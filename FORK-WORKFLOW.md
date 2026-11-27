@@ -153,15 +153,74 @@ git merge main
 
 Resolve conflicts (rerere will reapply earlier resolutions), build, run `/test-all`, and push. Where an upstream change collides with
 a fork-only rewrite (such as EF-322d), the fork's behaviour is generally the one to keep, with the upstream fix re-applied on top.
+Record any regression that the tests find and that also affects upstream in `docs/upstream-regressions.md`.
 
 ### 4.3 When upstream merges one of your PRs
 
-The merge usually conflicts or duplicates, because upstream squashed your commits and often edited them in review.
+The merge usually conflicts, because upstream squashed your commits and often edited them in review. Git doesn't match
+commits up, not even identical patches: it compares both tips with their last common commit, which is older than both copies of
+the work. Wherever `release` has moved on since the copy was taken, that shows up as a conflict. The same happens when upstream
+takes a whole block of `release` history, as `upstream/dev` was doing in November 2026.
 
-- For the files of that change, use upstream's version where it is the final word. Here `main` is the side being merged in, so
-  `git checkout --theirs <file>`, then `git add` it.
+Below, `M` is the commit on `main` that brings your work back (use its SHA).
+
+**First, sync up to just before it** as in 4.2 (`git merge M^` for a squashed PR; for a block of commits, the last `main`
+commit before the block), so that what is left is only the returning work. Then try `git merge M`.
+
+**A few small conflicts:** resolve them by hand. Don't use `git checkout --theirs <file>` unless `release` has exactly what you
+sent upstream, that is, `git diff <your PR branch> HEAD -- <file>` prints nothing. Otherwise it replaces the whole file and
+discards whatever `release` has changed in it, with no further warning.
+
+**Many conflicts:** run `git merge --abort`, then give git a better common commit, `C`, by temporarily recording it as a second
+parent of `M`:
+
+```
+git replace --graft M $(git rev-parse M^@) C
+git merge-base --all HEAD M      # C must be listed
+git merge M
+# resolve, make the checks below, build, run /test-all, commit
+git replace -d M                 # always, also if you abort
+```
+
+The merge commit records the real `M` as its parent; the graft only changes how the conflicts are computed. While it is in
+place, `git log` shows the false parent too.
+
+`C` must already be in `release`'s history, and **everything in `C` must be something upstream was offered**. Git takes every
+difference from `C` to `M` as a change that `main` made, and applies it to `release` **without a conflict** wherever `release`
+still matches `C`. That includes removing whatever `main` never had.
+
+- **An upstream PR (section 3):** `C` is the tip of your PR branch. It was cut from `upstream/main`, so it holds no fork-only
+  work. A cherry-picked branch from section 5 is *not* in `release`'s history, so it can't be used this way.
+- **A block of `release` history:** `C` is the `release` commit that upstream copied up to. To find candidates, list the
+  `release` commits whose files are closest to `M` (slow, and only a heuristic: confirm against the commit subjects):
+
+  ```
+  for c in $(git rev-list M..release); do
+    echo "$(git diff --numstat --no-renames $c M | awk '{n+=$1+$2} END {print n+0}') $(git log -1 --format='%h %s' $c)"
+  done | sort -n | head -5
+  ```
+
+  This only works while `C` predates fork-only work, or all of that work went upstream too. `git cat-file -e C:FORK.md` should
+  fail. A `C` that contains the fork's own files makes the merge delete them, and every other fork-only file that is unchanged
+  since `C`. If no commit qualifies, don't graft: resolve by hand.
+
+Checks before committing a grafted merge:
+
+- `git diff --diff-filter=D --name-only --no-renames C M` lists the files `main` is taken to have deleted. Each one should be a
+  real upstream deletion or rename.
+- `git diff C M` is everything `main` is taken to have changed. Look for removed or reverted lines. If upstream dropped part of
+  your PR in review, it shows up here, and the merge removes it from `release` too. Restore it if the fork wants to keep it.
+- `git diff HEAD^1 --stat` (after committing, or `git diff --cached --stat HEAD` before) should only touch what you expect.
+
+For scale, in a trial merge of `upstream/dev` on 2026-11-27 (not resolved or built), the plain merge had 331 conflicted files
+and a graft of `f193daea`, which predates the fork's own files, had 23. With a recent `release` commit as `C` instead, a trial
+merge of `upstream/main` would have deleted 675 files, including `FORK.md` and the publish workflow.
+
+**Afterwards:**
+
 - Where the fork needs more than upstream took, keep the extra parts as a small fork-only change.
-- Remove the entry from "Changes not in upstream" in `FORK.md`, and delete the branch:
+- Remove the entry from "Changes not in upstream" in `FORK.md`.
+- Once the merge is committed (until then you may want the branch name for `C`), delete the branch:
   `git branch -d EF-nnnn; git push origin --delete EF-nnnn`.
 
 ---
