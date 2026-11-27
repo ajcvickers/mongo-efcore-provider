@@ -32,6 +32,20 @@ public class BsonTypeTests(TemporaryDatabaseFixture database)
             a => new ObjectId(a),
             mb => mb.Entity<EntityWithId<string>>().Property(e => e._id).HasBsonRepresentation(BsonType.ObjectId));
 
+    // Fails: .NET 11 made the double -> decimal conversion exact, so the driver's lossless check in
+    // RepresentationConverter.ToDouble rejects a decimal that a double cannot hold exactly. .NET 10 saved it.
+    // https://github.com/ajcvickers/mongo-efcore-provider/issues/24
+    [Fact]
+    public void Decimal_with_Double_storage_rejects_a_value_a_double_cannot_hold_exactly()
+    {
+        var collection = database.CreateCollection<EntityWithValue<decimal>>();
+        using var db = SingleEntityDbContext.Create(collection,
+            mb => mb.Entity<EntityWithValue<decimal>>().Property(e => e.value).HasBsonRepresentation(BsonType.Double));
+        db.Entities.Add(new EntityWithValue<decimal> { _id = ObjectId.GenerateNewId(), value = 456.78m });
+
+        Assert.Throws<TruncationException>(() => db.SaveChanges());
+    }
+
     [Fact]
     public void ObjectId_clr_id_with_String_storage()
         => Exerciser.TestConvertedIdRoundTrip(database,

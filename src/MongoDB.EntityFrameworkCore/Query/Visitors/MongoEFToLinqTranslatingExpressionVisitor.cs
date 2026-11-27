@@ -46,9 +46,12 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
     // keeps working where converting it would not (the driver cannot render decimal.MinValue/MaxValue constants).
     private readonly HashSet<Expression> _storedFormOperands = new(ReferenceEqualityComparer.Instance);
 
-    private static readonly MethodInfo MqlFieldMethodInfo =
-        typeof(Mql).GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .Single(m => m.Name == nameof(Mql.Field) && m.GetParameters().Length == 3);
+    private static readonly MethodInfo MqlFieldMethodInfo = GetMqlFieldMethodDefinition();
+
+    private static MethodInfo GetMqlFieldMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<object, string, IBsonSerializer<object>, object>>)
+            ((document, fieldName, serializer) => Mql.Field(document, fieldName, serializer))).Body)
+            .Method.GetGenericMethodDefinition();
 
     /// <summary>
     /// <c>Mql.Field&lt;TSource, TField&gt;(source, elementName, serializer)</c>: reads <paramref name="elementName"/> off
@@ -1431,6 +1434,20 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
         return true;
     }
 
+    private static readonly MethodInfo QueryableAnyWithPredicateMethod = GetQueryableAnyWithPredicateMethodDefinition();
+
+    private static MethodInfo GetQueryableAnyWithPredicateMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<IQueryable<object>, Expression<Func<object, bool>>, bool>>)
+            ((source, predicate) => source.Any(predicate))).Body)
+            .Method.GetGenericMethodDefinition();
+
+    private static readonly MethodInfo EnumerableAnyWithPredicateMethod = GetEnumerableAnyWithPredicateMethodDefinition();
+
+    private static MethodInfo GetEnumerableAnyWithPredicateMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<IEnumerable<object>, Func<object, bool>, bool>>)
+            ((source, predicate) => source.Any(predicate))).Body)
+            .Method.GetGenericMethodDefinition();
+
     /// <summary>
     /// Find the outer-entity reference in an FK-equality predicate body — the sub-expression rooted at a
     /// parameter other than the inner Where lambda parameter (e.g. <c>c</c> in
@@ -1536,9 +1553,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             Expression.Equal(selector.Body, item, liftToNull: false, method: null),
             selector.Parameters[0]);
 
-        var anySource = isQueryable ? typeof(Queryable) : typeof(Enumerable);
-        var anyMethod = anySource.GetMethods()
-            .First(m => m.Name == nameof(Enumerable.Any) && m.GetParameters().Length == 2)
+        var anyMethod = (isQueryable ? QueryableAnyWithPredicateMethod : EnumerableAnyWithPredicateMethod)
             .MakeGenericMethod(elementType);
 
         return Expression.Call(null, anyMethod, selectCall.Arguments[0],
@@ -1768,9 +1783,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
 
             var isQueryable = collection.Type.IsGenericType
                               && collection.Type.GetGenericTypeDefinition() == typeof(IQueryable<>);
-            var anySource = isQueryable ? typeof(Queryable) : typeof(Enumerable);
-            var anyMethod = anySource.GetMethods()
-                .First(m => m.Name == nameof(Enumerable.Any) && m.GetParameters().Length == 2)
+            var anyMethod = (isQueryable ? QueryableAnyWithPredicateMethod : EnumerableAnyWithPredicateMethod)
                 .MakeGenericMethod(elementType);
 
             return Expression.Call(null, anyMethod, collection,
@@ -1875,7 +1888,10 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
         return Expression.Constant(value, property.ClrType);
     }
 
-    private static readonly MethodInfo AsMethodInfo = typeof(MongoQueryable)
-        .GetMethods()
-        .First(mi => mi is { Name: nameof(MongoQueryable.As), IsPublic: true, IsStatic: true } && mi.GetParameters().Length == 2);
+    private static readonly MethodInfo AsMethodInfo = GetAsMethodDefinition();
+
+    private static MethodInfo GetAsMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<IQueryable<object>, IBsonSerializer<object>, IQueryable<object>>>)
+            ((source, serializer) => MongoQueryable.As(source, serializer))).Body)
+            .Method.GetGenericMethodDefinition();
 }

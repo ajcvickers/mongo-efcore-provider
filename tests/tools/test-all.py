@@ -18,7 +18,8 @@ as INCOMPLETE rather than as a smaller green number. Output (logs, TRX, summary.
 <repo>/bin/test-all/<timestamp>/ (override with --out). Exit code: 0 all green, 1 failures or incomplete runs, 2 usage or
 pre-flight error.
 
-Needs: .NET SDK + runtime for each selected version (net8.0, net10.0, net11.0), Docker (unless --shared-db), Python 3.9+.
+Needs: the .NET 11 SDK + runtime (the test projects target net11.0 for every EF version), Docker (unless --shared-db),
+Python 3.9+.
 """
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ REPO = Path(__file__).resolve().parents[2]
 SLN = REPO / 'MongoDB.EFCoreProvider.sln'
 
 VERSIONS = ['EF8', 'EF9', 'EF10', 'EF11']
-TFM = {'EF8': 'net8.0', 'EF9': 'net8.0', 'EF10': 'net10.0', 'EF11': 'net11.0'}
+TEST_TFM = 'net11.0'  # tests/Directory.Build.props: the same for every EF version, whatever the provider targets
 PROJECTS = {
     'unit': 'MongoDB.EntityFrameworkCore.UnitTests',
     'functional': 'MongoDB.EntityFrameworkCore.FunctionalTests',
@@ -187,12 +188,11 @@ def preflight(versions: List[str], shared_db: bool, dotnet: str) -> None:
     rc, out = capture([dotnet, '--list-runtimes'])
     runtime_majors = {int(m.group(1)) for m in re.finditer(r'^Microsoft\.NETCore\.App (\d+)\.', out, re.M)} \
         if rc == 0 else set()
-    for v in versions:
-        major = int(re.match(r'net(\d+)', TFM[v]).group(1))
-        if not sdk_majors or max(sdk_majors) < major:
-            problems.append(f'{v} builds {TFM[v]}: a .NET {major}.x SDK is required but not installed.')
-        if major not in runtime_majors:
-            problems.append(f'{v} runs on {TFM[v]}: the .NET {major}.x runtime (Microsoft.NETCore.App) is not installed.')
+    major = int(re.match(r'net(\d+)', TEST_TFM).group(1))
+    if not sdk_majors or max(sdk_majors) < major:
+        problems.append(f'The test projects build {TEST_TFM}: a .NET {major}.x SDK is required but not installed.')
+    if major not in runtime_majors:
+        problems.append(f'The tests run on {TEST_TFM}: the .NET {major}.x runtime (Microsoft.NETCore.App) is not installed.')
     if shared_db:
         if not real_external_db('MONGODB_URI'):
             problems.append('--shared-db needs MONGODB_URI to be set to a real server.')
@@ -392,7 +392,7 @@ class Context:
         name = f'{version}-{mode}-{key}'
         trx = self.out / f'{name}.trx'
         if version == 'EF11' and key == 'spec':
-            dll = REPO / 'tests' / PROJECTS[key] / 'bin' / f'Debug {version}' / TFM[version] / f'{PROJECTS[key]}.dll'
+            dll = REPO / 'tests' / PROJECTS[key] / 'bin' / f'Debug {version}' / TEST_TFM / f'{PROJECTS[key]}.dll'
             cmd = [self.dotnet, str(dll), '-noColor', '-noLogo', '-result-trx', str(trx)]
             if self.filter:
                 cmd += ['-filterVSTest', self.filter]

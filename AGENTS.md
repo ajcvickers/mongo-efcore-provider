@@ -7,7 +7,8 @@ The MongoDB database provider for [Entity Framework Core](https://github.com/dot
 
 - **Multi-EF-version targeting via build *configurations*, not target frameworks:** `Debug|Release EF8`, `EF9`,
   `EF10`, `EF11` (EF8/EF9 build `net8.0`, EF10 `net10.0`, EF11 `net11.0`), selected by the `EF8`/`EF9`/`EF10`/`EF11` define constant (see the
-  `.csproj`). EF and driver versions are pinned in `Versions.props`; `DRIVER_VERSION` overrides the driver.
+  `.csproj`). The test projects target `net11.0` for every EF version, so they run the shipped `net8.0`/`net10.0` assemblies on a
+  .NET 11 runtime. EF and driver versions are pinned in `Versions.props`; `DRIVER_VERSION` overrides the driver.
 - `src/` is `<Nullable>enable</Nullable>`. `EF1001` is suppressed: the provider intentionally uses EF internals.
 - xUnit with **plain `Assert.*`** (no FluentAssertions). `UnitTests` and `FunctionalTests` use xUnit v3
   (`xunit.v3`); `SpecificationTests` uses xUnit v2 for EF8-EF10 and xUnit v3 for EF11 (`#if EF11`; EF11's
@@ -37,7 +38,7 @@ dotnet test  MongoDB.EFCoreProvider.sln -c "Debug EF10" --no-build --filter "Ful
 For all four versions, run `test-all.cmd` (Windows) or `./test-all.sh` from a command prompt, or invoke the `/test-all` skill,
 which only wraps that script. By default it runs 8 runs in parallel: EF8, EF9, EF10, EF11 × Default and NativeOnly, each test
 process in its own Docker container (`--help` lists the options; results are read from TRX files into `bin/test-all/<timestamp>/`).
-EF11 needs the .NET 11 SDK.
+Every EF version needs the .NET 11 SDK and runtime to build and run the tests.
 Every suite must also pass with `MONGODB_EF_QUERY_MODE=NativeOnly` (no driver-LINQ fallback), which is why the script's default
 includes it (`--mode default` skips it); CI runs it (GitHub Actions `native-only` job for EF10 and EF11, Evergreen for EF10). A
 test whose expected outcome differs by mode branches on `MongoSpecTestHelpers.IsNativeOnly`.

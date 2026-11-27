@@ -4143,81 +4143,6 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
         string? expectedDocument = null)
         => ValidateIndex(fixture.GetCollection<BsonDocument>(collectionNamespace), indexName, expectedDocument);
 
-    // Newer Atlas Local images no longer echo default-valued properties back in "latestDefinition" and return the
-    // storedSource include/exclude lists in a different order. Both sides are normalized the same way before comparing,
-    // so the same expectations hold for old and new servers. Only values equal to the documented default are dropped.
-    private static readonly Dictionary<string, BsonValue> DefaultSearchProperties = new()
-    {
-        ["store"] = true,
-        ["indexOptions"] = "offsets",
-        ["norms"] = "include",
-        ["indexDoubles"] = true,
-        ["indexIntegers"] = true,
-        ["foldDiacritics"] = true,
-        ["representation"] = "double",
-        ["minGrams"] = 2,
-        ["maxGrams"] = 15,
-        ["tokenization"] = "edgeGram",
-        ["indexShapes"] = false,
-        ["termNotInBounds"] = "omit",
-        ["originalTokens"] = "omit",
-        ["ignoreCase"] = true,
-        ["generateNumberParts"] = true,
-        ["concatenateWords"] = false,
-        ["concatenateNumbers"] = false,
-        ["concatenateAll"] = false,
-        ["splitOnNumerics"] = true,
-        ["splitOnCaseChange"] = true,
-        ["stemEnglishPossessive"] = true,
-        ["ignoreKeywords"] = false,
-        ["preserveOriginal"] = false,
-    };
-
-    private static BsonValue NormalizeSearchDefinition(BsonValue value, string? name = null)
-    {
-        switch (value)
-        {
-            case BsonDocument document:
-                var result = new BsonDocument();
-                foreach (var element in document)
-                {
-                    if (DefaultSearchProperties.TryGetValue(element.Name, out var defaultValue) && element.Value == defaultValue)
-                    {
-                        continue;
-                    }
-
-                    // The length token filter's "max" defaults to 255.
-                    if (element.Name == "max" && element.Value == 255 && document.GetValue("type", "") == "length")
-                    {
-                        continue;
-                    }
-
-                    var normalized = NormalizeSearchDefinition(element.Value, element.Name);
-                    if (element.Name == "fields" && normalized is BsonDocument { ElementCount: 0 })
-                    {
-                        continue;
-                    }
-
-                    result.Add(element.Name, normalized);
-                }
-
-                // Key order is not significant (and differs between server versions).
-                return new BsonDocument(result.OrderBy(e => e.Name, StringComparer.Ordinal));
-
-            case BsonArray array:
-                var items = array.Select(v => NormalizeSearchDefinition(v)).ToList();
-                if (name is "include" or "exclude")
-                {
-                    items = items.OrderBy(v => v.ToString(), StringComparer.Ordinal).ToList();
-                }
-
-                return new BsonArray(items);
-
-            default:
-                return value;
-        }
-    }
-
     internal static BsonDocument ValidateIndex(IMongoCollection<BsonDocument> collection,
         string indexName = "default",
         string? expectedDocument = null)
@@ -4228,21 +4153,68 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
         Assert.Equal("search", index["type"].AsString);
         Assert.Equal("READY", index["status"].AsString);
         Assert.True(index["queryable"].AsBoolean);
-        // Atlas Local replaced "latestVersion" with "latestDefinitionVersion": { version, createdAt } in newer images.
-        var latestVersion = index.TryGetValue("latestVersion", out var legacyVersion)
-            ? legacyVersion.AsInt32
-            : index["latestDefinitionVersion"]["version"].AsInt32;
+        // Newer Atlas Search servers report "latestDefinitionVersion": { version, createdAt };
+        // older ones report a plain "latestVersion" number.
+        var latestVersion = index.TryGetValue("latestDefinitionVersion", out var definitionVersion)
+            ? definitionVersion["version"].AsInt32
+            : index["latestVersion"].AsInt32;
         Assert.Equal(0, latestVersion);
 
         if (expectedDocument != null)
         {
-            var settings = new JsonWriterSettings { Indent = true };
-            var expected = NormalizeSearchDefinition(BsonDocument.Parse(expectedDocument)).ToJson(settings);
-            var document = NormalizeSearchDefinition(index["latestDefinition"]).ToJson(settings);
-            Assert.Equal(expected, document, ignoreLineEndingDifferences: true);
+            // Newer Atlas Search servers omit properties that equal their default, no longer preserve the order
+            // of keys or of list entries such as include/exclude, so compare canonicalized documents.
+            var expected = Canonicalize(BsonDocument.Parse(expectedDocument)).ToJson(IndentedJson);
+            var actual = Canonicalize(index["latestDefinition"]).ToJson(IndentedJson);
+            Assert.Equal(expected, actual, ignoreLineEndingDifferences: true);
         }
 
         return index;
+    }
+
+    private static readonly JsonWriterSettings IndentedJson = new() { Indent = true };
+
+    // Search index definition properties and the default value the server may omit them for.
+    private static readonly (string Name, BsonValue Default)[] ServerDefaults =
+    [
+        ("concatenateAll", false), ("concatenateNumbers", false), ("concatenateWords", false),
+        ("foldDiacritics", true), ("generateNumberParts", true), ("ignoreCase", true), ("ignoreKeywords", false),
+        ("indexDoubles", true), ("indexIntegers", true), ("indexOptions", "offsets"), ("indexShapes", false),
+        ("max", 255), ("maxGrams", 15), ("minGrams", 2), ("norms", "include"), ("originalTokens", "omit"),
+        ("preserveOriginal", false), ("representation", "double"), ("splitOnCaseChange", true),
+        ("splitOnNumerics", true), ("stemEnglishPossessive", true), ("store", true),
+        ("termNotInBounds", "omit"), ("tokenization", "edgeGram")
+    ];
+
+    private static bool IsSameValue(BsonValue a, BsonValue b)
+        => a.IsNumeric && b.IsNumeric ? a.ToDouble() == b.ToDouble() : a.Equals(b);
+
+    private static BsonValue Canonicalize(BsonValue value)
+    {
+        switch (value)
+        {
+            case BsonDocument document:
+                var result = new BsonDocument();
+                foreach (var element in document.Elements.OrderBy(e => e.Name, StringComparer.Ordinal))
+                {
+                    if (ServerDefaults.Any(d => d.Name == element.Name && IsSameValue(d.Default, element.Value)))
+                    {
+                        continue;
+                    }
+
+                    result.Add(element.Name, Canonicalize(element.Value));
+                }
+
+                return result;
+            case BsonArray array:
+                var items = array.Select(Canonicalize).ToList();
+                // Scalar lists (e.g. include/exclude paths) are sets; lists of documents keep their order.
+                return new BsonArray(items.All(i => i is not (BsonDocument or BsonArray))
+                    ? items.OrderBy(i => i.ToJson(), StringComparer.Ordinal)
+                    : items);
+            default:
+                return value.IsNumeric && !value.IsDouble && !value.IsDecimal128 ? value.ToInt64() : value;
+        }
     }
 
     private class Cat
