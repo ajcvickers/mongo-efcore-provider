@@ -49,7 +49,7 @@ git switch -c EF-nnnn release          # use fork-<name> if there is no JIRA num
 - Keep the branch **linear and focused on one feature**, with meaningful commits. You may want to extract those commits later
   (section 5).
 - If `release` moves while you work, `git rebase release` is fine on this branch, because it is private to you and the fork.
-- Build and test: `dotnet build MongoDB.EFCoreProvider.sln -c "Debug EF10"`, or run `test-all.cmd` / `./test-all.sh` (or `/test-all`) for EF8, EF9, EF10 and EF11 in both query modes.
+- Build and test: `dotnet build MongoDB.EFCoreProvider.sln -c "Debug EF10"`, or run `test-all.cmd` / `./test-all.sh` (or `/test-all`) for EF8, EF9, EF10 and EF11 in both query providers.
 
 ### 2.2 In-fork PR
 

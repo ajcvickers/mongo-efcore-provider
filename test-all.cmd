@@ -1,5 +1,5 @@
 @echo off
-rem Build and test EF8-EF11 in Default and NativeOnly query modes (8 parallel runs, each with its own Docker container).
+rem Build and test EF8-EF11 in Default and NativeOnly query providers (8 parallel runs, each with its own Docker container).
 rem Thin wrapper around tests\tools\test-all.py; run "test-all --help" for the options.
 setlocal
 set "SCRIPT=%~dp0tests\tools\test-all.py"

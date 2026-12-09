@@ -1676,7 +1676,7 @@ JsonEntitiesBasic.{ "$project" : { "Id" : "$_id", "x" : "$$ROOT", "_id" : 0 } }
         public override async LifetimeTask InitializeAsync()
         {
             var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryMode: true);
+            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
 
             await base.InitializeAsync();
         }

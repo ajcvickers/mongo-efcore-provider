@@ -120,11 +120,11 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         public IMongoCollection<BsonDocument> Raw { get; }
             = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
-        public SingleEntityDbContext<BCustomer> Context(MongoQueryMode mode = MongoQueryMode.Native)
+        public SingleEntityDbContext<BCustomer> Context(MongoQueryProvider mode = MongoQueryProvider.Native)
             => SingleEntityDbContext.Create(Collection, Configure, null, b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
         /// <summary>
@@ -368,7 +368,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
             ("a", d => { d["bill"] = bill.DeepClone(); d["Shipping"] = ship.DeepClone(); }),
             ("c", d => { d["bill"] = bill.DeepClone(); d["Shipping"] = ship.DeepClone(); }));
 
-        using var read = store.Context(MongoQueryMode.NativeOnly);
+        using var read = store.Context(MongoQueryProvider.NativeOnly);
         Assert.Equal(["N/8/80/9.5", "Z/3/30/3.5", "N/8/80/9.5"],
             read.Entities.AsNoTracking().OrderBy(c => c.Name).ToList().Select(c => $"{c.Billing.City}/{c.Billing.Code}/{c.Billing.Rep}/{c.Billing.Location.Lat}"));
     }
@@ -516,7 +516,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
     private void AssertBulkSelectsTheQueryRows(Expression<Func<BCustomer, bool>> predicate, string[] expected, [CallerMemberName] string name = "")
     {
         var queryStore = Seed(name);
-        using (var db = queryStore.Context(MongoQueryMode.NativeOnly))
+        using (var db = queryStore.Context(MongoQueryProvider.NativeOnly))
         {
             Assert.Equal(expected, db.Entities.AsNoTracking().Where(predicate).Select(c => c.Name).ToList().Order(StringComparer.Ordinal));
         }
@@ -602,7 +602,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         store.AssertUnchanged();
 
         // The same query is served natively (member-wise): the refusal is the bulk path's limit, not wrong rows.
-        using var query = store.Context(MongoQueryMode.NativeOnly);
+        using var query = store.Context(MongoQueryProvider.NativeOnly);
         Assert.Equal(["a"], query.Entities.AsNoTracking().Where(c => c.Billing == other).Select(c => c.Name).ToList());
     }
 
@@ -737,11 +737,11 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         public IMongoCollection<BsonDocument> Raw { get; }
             = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
-        public SingleEntityDbContext<OHolder> Context(MongoQueryMode mode = MongoQueryMode.Native)
+        public SingleEntityDbContext<OHolder> Context(MongoQueryProvider mode = MongoQueryProvider.Native)
             => SingleEntityDbContext.Create(collection, mb => mb.Entity<OHolder>().ComplexProperty(h => h.Opt), null, b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
         public List<string> Stored()
@@ -865,7 +865,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
     private void AssertOptional(Expression<Func<OHolder, bool>> predicate, string[] expected, [CallerMemberName] string name = "")
     {
         var query = SeedOptional(name);
-        using (var db = query.Context(MongoQueryMode.NativeOnly))
+        using (var db = query.Context(MongoQueryProvider.NativeOnly))
         {
             Assert.Equal(expected, db.Entities.AsNoTracking().Where(predicate).Select(h => h.Name).ToList().Order(StringComparer.Ordinal));
         }

@@ -811,7 +811,7 @@ internal sealed class MongoSelectDefinition
 
     /// <summary>
     /// <see langword="true"/> when the current projection reads a whole complex value anywhere (bare, inside an anonymous
-    /// type, member-init DTO or nested construction, beside the entity), set in every query mode by
+    /// type, member-init DTO or nested construction, beside the entity), set in every query provider by
     /// <c>MongoQueryableMethodTranslatingExpressionVisitor.RecordComplexValueShaperLeaf</c> after every <c>TranslateSelect</c>
     /// arm. <c>ThrowIfComplexValueOperand</c> then refuses EVERY later operator except the projected-value-free ones (Take,
     /// Skip, predicate-less First/Single/Last(OrDefault)/Count/LongCount/Any) with <see cref="System.NotSupportedException"/>

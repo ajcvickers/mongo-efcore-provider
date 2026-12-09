@@ -97,14 +97,14 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
     private static void ConfigureOrder(ModelBuilder mb) => mb.Entity<KOrder>().OwnsMany(o => o.Lines);
 
     private static SingleEntityDbContext<T> Context<T>(
-        IMongoCollection<T> collection, MongoQueryMode mode, Action<ModelBuilder> configure,
+        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.NoTracking)
         where T : class
         => SingleEntityDbContext.Create(collection, configure, null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
             b.UseQueryTrackingBehavior(tracking);
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
@@ -113,7 +113,7 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
     private IMongoCollection<T> Create<T>(string name)
         => database.CreateCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..6]);
 
-    private static readonly MongoQueryMode[] Modes = [MongoQueryMode.NativeOnly, MongoQueryMode.Native, MongoQueryMode.DriverLinq];
+    private static readonly MongoQueryProvider[] Modes = [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq];
 
     // Kills ComplexTypeMaterializationBuilder.BuildCollection (wrong BSON type for the collection) and CreateCollection (wrong
     // BSON type for an element): a complex collection whose stored value is not an array of documents/nulls must throw the same
@@ -171,7 +171,7 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
             }
         });
 
-        using (var db = Context(collection, MongoQueryMode.NativeOnly, ConfigureOrder))
+        using (var db = Context(collection, MongoQueryProvider.NativeOnly, ConfigureOrder))
         {
             Assert.True(StreamingEligibility.IsEligible(db.Model.FindEntityType(typeof(KOrder))!), "the one-pass shaper must be the one under test");
         }
@@ -207,7 +207,7 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
         var collection = SeedDoc(nameof(Bulk_set_of_a_whole_complex_value_with_a_null_required_member_below_the_first_level_is_refused_and_writes_nothing));
         var before = Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d.ToJson()).ToList();
 
-        using (var db = Context(collection, MongoQueryMode.Native, ConfigureDoc))
+        using (var db = Context(collection, MongoQueryProvider.Native, ConfigureDoc))
         {
             var nested = new KOuter { N = 2, Inner = new KTag { Label = null! } };
             var ex = Assert.ThrowsAny<InvalidOperationException>(() => db.Entities.ExecuteUpdate(s => s.SetProperty(d => d.Outer, nested)));
@@ -231,7 +231,7 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
         var collection = SeedDoc(nameof(Bulk_setter_reading_the_Count_of_an_optional_complex_collection_is_refused_and_writes_nothing));
         var before = Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d.ToJson()).ToList();
 
-        using (var db = Context(collection, MongoQueryMode.Native, ConfigureDoc))
+        using (var db = Context(collection, MongoQueryProvider.Native, ConfigureDoc))
         {
             var ex = Assert.Throws<InvalidOperationException>(
                 () => db.Entities.ExecuteUpdate(s => s.SetProperty(d => d.Rank, d => d.Opt!.Count)));

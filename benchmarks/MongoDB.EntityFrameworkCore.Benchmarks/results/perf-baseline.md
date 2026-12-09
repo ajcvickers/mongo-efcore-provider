@@ -56,8 +56,8 @@ Run: 2026-06-29, **quiet Apple M4 Max** (14 cores), machine held idle during the
 
 Three configs:
 - **DriverOnly** — raw MongoDB C# driver LINQ, no EF Core (floor).
-- **EF_DriverLinq** — EF provider pinned to `UseQueryMode(MongoQueryMode.DriverLinq)` (pre-rebuild baseline; matches the EF numbers in the table above).
-- **EF_Native** — EF provider using `UseQueryMode(MongoQueryMode.Native)` (new path).
+- **EF_DriverLinq** — EF provider pinned to `UseQueryProvider(MongoQueryProvider.DriverLinq)` (pre-rebuild baseline; matches the EF numbers in the table above).
+- **EF_Native** — EF provider using `UseQueryProvider(MongoQueryProvider.Native)` (new path).
 
 N = 10,000. Config: Release EF10, InProcessEmitToolchain, 3 warmup / 10 iterations, MemoryDiagnoser.
 
@@ -100,7 +100,7 @@ N = 10,000. Config: Release EF10, InProcessEmitToolchain, 3 warmup / 10 iteratio
 
 ### Genuine-native confirmation (NativeOnly mode)
 
-Verified by running each shape against `MongoQueryMode.NativeOnly` — a mode that throws `NativeTranslationNotSupportedException` instead of falling back:
+Verified by running each shape against `MongoQueryProvider.NativeOnly` — a mode that throws `NativeTranslationNotSupportedException` instead of falling back:
 
 | Shape | Result |
 |---|---|

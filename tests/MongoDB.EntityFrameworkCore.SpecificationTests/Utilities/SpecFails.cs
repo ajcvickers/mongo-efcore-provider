@@ -118,7 +118,7 @@ public static class SpecFails
 
     /// <summary>
     /// Exactly this exception type (any message), unwrapping reflection and aggregate wrappers. For failures whose message
-    /// is not stable across query modes or EF versions.
+    /// is not stable across query providers or EF versions.
     /// </summary>
     public static void Throws<TException>(Action test)
         where TException : Exception
@@ -143,7 +143,7 @@ public static class SpecFails
         => Assert.ThrowsAnyAsync<TException>(test);
 
     /// <summary>
-    /// The query fails to translate, in whichever form the active query mode reports it (see
+    /// The query fails to translate, in whichever form the active query provider reports it (see
     /// <c>MongoSpecTestHelpers.AssertNativeTranslationFailed</c>). A wrong-data failure from the test body is not accepted.
     /// </summary>
     public static void TranslationFailed(Action test, params Type[] additionalAcceptedTypes)

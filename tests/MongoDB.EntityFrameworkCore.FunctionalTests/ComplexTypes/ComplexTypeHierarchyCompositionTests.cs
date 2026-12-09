@@ -32,14 +32,14 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 [XUnitCollection("QueryTests")]
 public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
-    private DbContextOptions Options<TContext>(MongoQueryMode mode) where TContext : DbContext
+    private DbContextOptions Options<TContext>(MongoQueryProvider mode) where TContext : DbContext
     {
         var builder = new DbContextOptionsBuilder<TContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return builder.Options;
     }
 
@@ -99,7 +99,7 @@ public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture datab
 
     // Generic (A) Paris; Rex (D, Kennel 2/20, Age 3) Rome; Fido (D, Kennel 5/50, Age 7) Paris; Tom (C, vet Oslo) Rome.
     // Generic's document also holds a decoy `Kennel` (9/9): only Dogs map it.
-    private Func<MongoQueryMode, List<string>> Zoo(Func<ZooContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, List<string>> Zoo(Func<ZooContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = Collection(name,
@@ -218,7 +218,7 @@ public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture datab
                 { "Where", Addr("Paris", 9) }
             });
 
-        Func<MongoQueryMode, List<string>> Run(Func<SharedContext, IEnumerable<string>> query)
+        Func<MongoQueryProvider, List<string>> Run(Func<SharedContext, IEnumerable<string>> query)
             => mode =>
             {
                 using var db = new SharedContext(Options<SharedContext>(mode), a, b);
@@ -237,13 +237,13 @@ public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture datab
         // ("Paris") instead of `at.c` ("Oslo"), in Native and DriverLinq. A renamed SCALAR of B read on the same path is
         // misread the same way (measured: `a1:Paris` for `y.City` stored as `c`); it only reads right when the join goes
         // native. Not fixed here: the bridge needs per-parameter entity-type tracking. Pinned so a fix is noticed.
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             Assert.Equal(["a1:Paris", "a2:Paris"], Run(db => [.. db.A.Join(db.B, x => x.Where.Code, y => y.Where.Code, (x, y) => x.Name + ":" + y.Where.City).ToList().Order()])(mode));
         }
 
         Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(
-            () => Run(db => [.. db.A.Join(db.B, x => x.Where.Code, y => y.Where.Code, (x, y) => x.Name + ":" + y.Where.City)])(MongoQueryMode.NativeOnly));
+            () => Run(db => [.. db.A.Join(db.B, x => x.Where.Code, y => y.Where.Code, (x, y) => x.Name + ":" + y.Where.City)])(MongoQueryProvider.NativeOnly));
     }
 
     // ── Owned types containing complex properties ─────────────────────────────────────────────────────────────
@@ -294,7 +294,7 @@ public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture datab
 
     // Ann: Garage Paris plate (P1, 1), lots [x (L1, 3), y (L2, 1)], Address Rome; Bob: Garage Rome plate (P2, 2), lots [z (L3, 2)],
     // Address Paris.
-    private Func<MongoQueryMode, List<string>> Owners(Func<OwnerContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, List<string>> Owners(Func<OwnerContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = Collection(name,

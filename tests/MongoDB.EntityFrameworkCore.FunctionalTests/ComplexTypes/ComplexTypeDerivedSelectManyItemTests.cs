@@ -135,17 +135,17 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
         return collectionName;
     }
 
-    private DbContextOptions Options<TContext>(MongoQueryMode mode) where TContext : DbContext
+    private DbContextOptions Options<TContext>(MongoQueryProvider mode) where TContext : DbContext
     {
         var builder = new DbContextOptionsBuilder<TContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return builder.Options;
     }
 
-    private PeopleContext People(string collection, MongoQueryMode mode, bool withTags = false)
+    private PeopleContext People(string collection, MongoQueryProvider mode, bool withTags = false)
         => new(Options<PeopleContext>(mode), collection, withTags);
 
     // ── Per-mode pins ──────────────────────────────────────────────────────────────────────────────────────────
@@ -172,7 +172,7 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
     // exception whose message contains the fragment (`||`-separated alternatives). A mode that starts serving where it threw
     // (or the reverse), or serves different rows, fails the test.
     private static void AssertPerMode<TContext>(
-        Func<MongoQueryMode, TContext> create, Func<TContext, IEnumerable<string>> query, string[] expected,
+        Func<MongoQueryProvider, TContext> create, Func<TContext, IEnumerable<string>> query, string[] expected,
         Outcome nativeOnly, Outcome native, Outcome driverLinq)
         where TContext : DbContext
         => CompositionAssert.PerMode(
@@ -219,7 +219,7 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
         // These are the shapes that would reach the fallback reader with the item shaper (IsRootProjectionShaper true, the
         // item type assignable to the root). None is native, and the fallback has no oracle: loud in every mode.
         var collection = Seed(nameof(Derived_item_mixed_and_complex_value_projections_never_return_rows));
-        var q = (Func<MongoQueryMode, PeopleContext>)(m => People(collection, m));
+        var q = (Func<MongoQueryProvider, PeopleContext>)(m => People(collection, m));
 
         // Whole outer and whole item beside an item member.
         AssertPerMode(q, db => db.People.SelectMany(p => p.Reports, (p, e) => new { p, e, E = e.Name }).ToList().Select(x => $"{x.p.Name}|{x.e.Name}|{x.E}"),
@@ -255,7 +255,7 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
         // `db.People.OfType<Employee>().Where(e => e.ManagerId == p.Id)` as the collection selector: EF's own translation
         // fails before any provider binder sees it (pre-existing; the shape the Important named). Never rows.
         var collection = Seed(nameof(OfType_narrowed_correlated_subquery_is_refused_by_EF_in_every_mode));
-        var q = (Func<MongoQueryMode, PeopleContext>)(m => People(collection, m));
+        var q = (Func<MongoQueryProvider, PeopleContext>)(m => People(collection, m));
         AssertPerMode(q, db => db.People.SelectMany(p => db.People.OfType<Employee>().Where(e => e.ManagerId == p.Id), (p, e) => new { p.Name, E = e.Name, e.Level })
                 .ToList().Select(x => $"{x.Name}|{x.E}|{x.Level}"),
             ["Boss|Dev|2"], NotTranslated, NotTranslated, NotTranslated);
@@ -288,7 +288,7 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
         // (`shaperEntityType == _rootEntityType`, `shaper.StructuralType == _rootEntityType`) classify it as the root. The
         // fallback has no oracle, so it never serves a row.
         var collection = Seed(nameof(Same_type_item_mixed_and_complex_projections_never_return_rows));
-        var q = (Func<MongoQueryMode, PeopleContext>)(m => People(collection, m));
+        var q = (Func<MongoQueryProvider, PeopleContext>)(m => People(collection, m));
         AssertPerMode(q, db => db.People.SelectMany(p => p.Followers, (p, f) => new { p.Name, F = f.Name, C = f.Badge.Code }).ToList().Select(x => $"{x.Name}|{x.F}|{x.C}"),
             ["Boss|Dev|B-dev", "Boss|Guest|B-guest"], NotNativeAny, DriverNotSupported, DriverNotSupported);
         AssertPerMode(q, db => db.People.SelectMany(p => p.Followers, (p, f) => new { p.Name, f.Badge }).ToList().Select(x => $"{x.Name}|{x.Badge.Code}"),
@@ -307,7 +307,7 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
         // ArgumentException ("Property 'Int32 Level' is not defined for type 'Person'") in every mode, even DriverLinq.
         // It now declines (NativeOnly) and the fallback serves what the driver can: the owned Tags unwind.
         var collection = Seed(nameof(Derived_outer_root_SelectMany_with_a_derived_member_declines_cleanly));
-        var q = (Func<MongoQueryMode, PeopleContext>)(m => People(collection, m, withTags: true));
+        var q = (Func<MongoQueryProvider, PeopleContext>)(m => People(collection, m, withTags: true));
         AssertPerMode(q, db => db.People.OfType<Employee>().SelectMany(e => e.Tags, (e, t) => new { e.Name, e.Level, T = t.Label }).ToList().Select(x => $"{x.Name}|{x.Level}|{x.T}"),
             ["Dev|2|t-dev1", "Dev|2|t-dev2"], NotNativeAny, Serves, Serves);
         // Base-declared members only: native, and the derived root's own values.
@@ -393,8 +393,8 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
             => mb.Entity<CtlRoot>(b => { b.ToCollection(collection); b.OwnsMany(p => p.Reports); });
     }
 
-    private OwnedDerivedContext Owned(string collection, MongoQueryMode mode) => new(Options<OwnedDerivedContext>(mode), collection);
-    private CtlContext Ctl(string collection, MongoQueryMode mode) => new(Options<CtlContext>(mode), collection);
+    private OwnedDerivedContext Owned(string collection, MongoQueryProvider mode) => new(Options<OwnedDerivedContext>(mode), collection);
+    private CtlContext Ctl(string collection, MongoQueryProvider mode) => new(Options<CtlContext>(mode), collection);
 
     // Boss (B-boss) with elements Dev (2, B-dev, Desk 2) and Ops (3, B-ops, Desk 3); Guest with none.
     private string SeedOwned(string name)
@@ -423,7 +423,7 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
     [Fact]
     public void Owned_element_type_derived_from_the_root_is_modelled_as_an_owned_type_without_a_base_type()
     {
-        using var db = Owned("x", MongoQueryMode.Native);
+        using var db = Owned("x", MongoQueryProvider.Native);
         var element = db.Model.FindEntityType(typeof(OwnedEmp))!;
         Assert.True(element.IsOwned());
         Assert.Null(element.BaseType);
@@ -435,8 +435,8 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
     public void Owned_derived_element_SelectMany_serves_the_element_values_or_fails_loudly_like_the_control()
     {
         var collection = SeedOwned(nameof(Owned_derived_element_SelectMany_serves_the_element_values_or_fails_loudly_like_the_control));
-        var owned = (Func<MongoQueryMode, OwnedDerivedContext>)(m => Owned(collection, m));
-        var ctl = (Func<MongoQueryMode, CtlContext>)(m => Ctl(collection, m));
+        var owned = (Func<MongoQueryProvider, OwnedDerivedContext>)(m => Owned(collection, m));
+        var ctl = (Func<MongoQueryProvider, CtlContext>)(m => Ctl(collection, m));
 
         // Scalar: native, every mode.
         AssertPerMode(owned, db => db.People.SelectMany(p => p.Reports, (p, e) => new { p.Name, E = e.Name, e.Level }).ToList().Select(x => $"{x.Name}|{x.E}|{x.Level}"),

@@ -33,7 +33,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 [XUnitCollection("QueryTests")]
 public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
-    private static readonly MongoQueryMode[] AllModes = [MongoQueryMode.NativeOnly, MongoQueryMode.Native, MongoQueryMode.DriverLinq];
+    private static readonly MongoQueryProvider[] AllModes = [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq];
 
     private IMongoCollection<T> Collection<T>([CallerMemberName] string name = "")
         => database.CreateCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
@@ -44,7 +44,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     private static SingleEntityDbContext<T> Context<T>(
         IMongoCollection<T> collection,
         Action<ModelBuilder> configure,
-        MongoQueryMode mode = MongoQueryMode.Native,
+        MongoQueryProvider mode = MongoQueryProvider.Native,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll,
         Action<ModelConfigurationBuilder>? conventions = null)
         where T : class
@@ -52,13 +52,13 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
             b.UseQueryTrackingBehavior(tracking);
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     private static List<TResult> Query<T, TResult>(
         IMongoCollection<T> collection,
         Action<ModelBuilder> configure,
-        MongoQueryMode mode,
+        MongoQueryProvider mode,
         Func<IQueryable<T>, IEnumerable<TResult>> query,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.NoTracking,
         Action<ModelConfigurationBuilder>? conventions = null)
@@ -236,7 +236,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         using var capture = new CommandCapture(database);
         var captured = capture.Collection(collection);
 
-        using (var db = Context(captured, ConfigureDeep, MongoQueryMode.NativeOnly))
+        using (var db = Context(captured, ConfigureDeep, MongoQueryProvider.NativeOnly))
         {
             var a = db.Entities.Single(r => r.Name == "a");
             capture.Clear();
@@ -447,7 +447,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
 
     // Each read is run so that NativeOnly ToList takes the one-pass streaming materializer (the entity is streaming
     // eligible), First takes the native DOM shaper, and DriverLinq takes the driver DOM path.
-    private static IEnumerable<(string Read, MongoQueryMode Mode, Func<IMongoCollection<MRoot>, List<string>> Run)> MalformedReads()
+    private static IEnumerable<(string Read, MongoQueryProvider Mode, Func<IMongoCollection<MRoot>, List<string>> Run)> MalformedReads()
     {
         foreach (var mode in AllModes)
         {
@@ -596,7 +596,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     {
         var collection = Collection<ScalarRoot>(nameof(RootScalarWrongTypeMessage));
         Raw(collection).InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Floor", value } });
-        var ex = Assert.Throws<FormatException>(() => Query(collection, _ => { }, MongoQueryMode.DriverLinq, q => q.ToList().Select(s => s.Floor.ToString())));
+        var ex = Assert.Throws<FormatException>(() => Query(collection, _ => { }, MongoQueryProvider.DriverLinq, q => q.ToList().Select(s => s.Floor.ToString())));
         return ex.Message;
     }
 
@@ -1266,7 +1266,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             db.SaveChanges();
         }
 
-        var expected = Query(roots, ConfigureScalarEntity, MongoQueryMode.NativeOnly, q => q.OrderBy(r => r.Id).ToList().Select(FmtScalars), tracking);
+        var expected = Query(roots, ConfigureScalarEntity, MongoQueryProvider.NativeOnly, q => q.OrderBy(r => r.Id).ToList().Select(FmtScalars), tracking);
         Assert.Equal(
             written.Select(w => w.Replace(":06.0000000/Unspecified", ":06.0000000Z/Utc").Replace("T00:00:00.0000000/Unspecified", "T00:00:00.0000000Z/Utc")),
             expected);
@@ -1410,7 +1410,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     }
 
     private const string NativeOnlyDecline =
-        "NativeOnly=NativeTranslationNotSupportedException: Query projects a non-entity result and MongoQueryMode.NativeOnly forbids the driver-LINQ fallback.";
+        "NativeOnly=NativeTranslationNotSupportedException: Query projects a non-entity result and MongoQueryProvider.NativeOnly forbids the driver-LINQ fallback.";
 
     // Measured exceptions to "native and right in every mode". Each is IDENTICAL for the same root scalar (asserted
     // above), so none is complex-specific: native gaps (the fallback serves the right rows; list Count and array Length are
@@ -1447,7 +1447,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             var changed = Fill(new ScalarLeaves(), true);
             var other = Fill(new ScalarLeaves(), false);
             member.SetValue(changed, member.Name == nameof(ScalarLeaves.NullableInt) ? 41 : member.GetValue(other));
-            var rows = Query(collection, ConfigureTyped, MongoQueryMode.NativeOnly, q => q.Where(r => r.Leaves.Scalars == changed).Select(r => r.Name));
+            var rows = Query(collection, ConfigureTyped, MongoQueryProvider.NativeOnly, q => q.Where(r => r.Leaves.Scalars == changed).Select(r => r.Name));
             Assert.True(rows.Count == 0, $"{member.Name}: a leaf that differs must make the values unequal, got [{string.Join(",", rows)}]");
         }
     }
@@ -1704,7 +1704,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             {
                 Assert.True(expected.SequenceEqual(rows!), $"{shape} [{mode}] served wrong rows [{string.Join(";", rows!)}], expected [{string.Join(";", expected)}]");
             }
-            else if (mode == MongoQueryMode.NativeOnly)
+            else if (mode == MongoQueryProvider.NativeOnly)
             {
                 Assert.True(error is MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException,
                     $"{shape} [NativeOnly]: a decline must be NativeTranslationNotSupportedException, got {error.GetType().Name}: {error.Message}");

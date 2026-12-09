@@ -141,11 +141,11 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
         public IMongoCollection<BsonDocument> Raw { get; }
             = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
-        public SingleEntityDbContext<Route> Context(MongoQueryMode mode = MongoQueryMode.Native)
+        public SingleEntityDbContext<Route> Context(MongoQueryProvider mode = MongoQueryProvider.Native)
             => SingleEntityDbContext.Create(collection, Configure, null, b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
         public List<BsonDocument> Stored() => Raw.Find(FilterDefinition<BsonDocument>.Empty).ToList().OrderBy(d => d["_id"]).ToList();
@@ -165,7 +165,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
         return new Store(collection, seed);
     }
 
-    private static string[] QueryRows(Store store, Expression<Func<Route, bool>> predicate, MongoQueryMode mode = MongoQueryMode.NativeOnly)
+    private static string[] QueryRows(Store store, Expression<Func<Route, bool>> predicate, MongoQueryProvider mode = MongoQueryProvider.NativeOnly)
     {
         using var db = store.Context(mode);
         return [.. db.Entities.AsNoTracking().Where(predicate).Select(r => r.Name).ToList().Order(StringComparer.Ordinal)];
@@ -176,11 +176,11 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
     /// select exactly those rows (affected count + raw documents; untouched documents byte-identical).
     /// </summary>
     private void Supported(Expression<Func<Route, bool>> predicate, string[] expected, [CallerMemberName] string name = "")
-        => Supported(predicate, expected, MongoQueryMode.NativeOnly, name);
+        => Supported(predicate, expected, MongoQueryProvider.NativeOnly, name);
 
-    private void Supported(Expression<Func<Route, bool>> predicate, string[] expected, MongoQueryMode queryMode, string name)
+    private void Supported(Expression<Func<Route, bool>> predicate, string[] expected, MongoQueryProvider queryProvider, string name)
     {
-        Assert.Equal(expected, QueryRows(Seed(name), predicate, queryMode));
+        Assert.Equal(expected, QueryRows(Seed(name), predicate, queryProvider));
 
         var update = Seed(name);
         using (var db = update.Context())
@@ -272,7 +272,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
             // outer message held "hunter2-secret"), and the shape and remedy stay.
             Assert.DoesNotContain("hunter2-secret", ex.FullMessage(skipEfWrapper: true));
             Assert.Contains(".Note.StartsWith(?)", ex.FullMessage());
-            Assert.Contains("MongoQueryMode.DriverLinq", ex.FullMessage());
+            Assert.Contains("MongoQueryProvider.DriverLinq", ex.FullMessage());
 
             // A literal in the filter's root predicate and in a SIBLING setter value.
             ex = Assert.Throws<InvalidOperationException>(() => db.Entities
@@ -417,8 +417,8 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
         // The documented opt-out: the user asked for driver-LINQ semantics (the matching DriverLinq query returns the same
         // rows), so the bulk operation runs them: the null-element rows ARE deleted.
         var store = Seed();
-        Assert.Equal(["r-emptyelem", "r-mixed", "r-null"], QueryRows(store, r => r.Stops.Any(s => s.Floor < 1), MongoQueryMode.DriverLinq));
-        using (var db = store.Context(MongoQueryMode.DriverLinq))
+        Assert.Equal(["r-emptyelem", "r-mixed", "r-null"], QueryRows(store, r => r.Stops.Any(s => s.Floor < 1), MongoQueryProvider.DriverLinq));
+        using (var db = store.Context(MongoQueryProvider.DriverLinq))
         {
             Assert.Equal(3, db.Entities.Where(r => r.Stops.Any(s => s.Floor < 1)).ExecuteDelete());
         }
@@ -550,7 +550,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
             ["r-missing", "r-mixed", "r-null", "r-nullarr"]);
 
         // The remedies the message names are native (NativeOnly) and answer C#.
-        using (var db = store.Context(MongoQueryMode.NativeOnly))
+        using (var db = store.Context(MongoQueryProvider.NativeOnly))
         {
             Assert.Equal(["r-empty", "r-emptyelem", "r-missing", "r-mixed", "r-nullarr"], Names(db.Entities.Where(r => !r.Detours!.Any())));
             Assert.Equal(["r-empty", "r-emptyelem", "r-missing", "r-mixed", "r-nullarr"], Names(db.Entities.Where(r => r.Detours!.Count == 0)));
@@ -572,21 +572,21 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
     private static void RefusedCollectionNullCheck(
         Store store, Func<SingleEntityDbContext<Route>, IEnumerable<string>> query, string collection, string[] driverRows)
     {
-        using (var db = store.Context(MongoQueryMode.NativeOnly))
+        using (var db = store.Context(MongoQueryProvider.NativeOnly))
         {
             Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => query(db).ToList()));
         }
 
-        using (var db = store.Context(MongoQueryMode.Native))
+        using (var db = store.Context(MongoQueryProvider.Native))
         {
             var refusal = Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => query(db).ToList()));
             Assert.Contains(CollectionNullCheckRefusal, refusal.FullMessage());
             Assert.Contains($"'{collection}'", refusal.FullMessage());
             Assert.Contains("'!c.Collection.Any()'", refusal.FullMessage());
-            Assert.Contains("MongoQueryMode.DriverLinq", refusal.FullMessage());
+            Assert.Contains("MongoQueryProvider.DriverLinq", refusal.FullMessage());
         }
 
-        using (var db = store.Context(MongoQueryMode.DriverLinq))
+        using (var db = store.Context(MongoQueryProvider.DriverLinq))
         {
             Assert.Equal(driverRows, query(db).Order(StringComparer.Ordinal));
         }
@@ -634,7 +634,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
         Assert.Equal(new BsonArray(), stored["r-null"]["Stops"]);
         Assert.Equal(new BsonArray(), stored["r-mixed"]["Stops"]);
 
-        using var read = store.Context(MongoQueryMode.NativeOnly);
+        using var read = store.Context(MongoQueryProvider.NativeOnly);
         Assert.Equal(["Rome/9/t"], read.Entities.AsNoTracking().Where(r => r.Name == "r-full").ToList().Single().Stops.Select(s => $"{s.City}/{s.Code}/{s.Tags.Single().Label}"));
     }
 
@@ -889,13 +889,13 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
 
     // ── Model-level query filters ───────────────────────────────────────────────────────────────
 
-    private SingleEntityDbContext<Route> FilteredContext(Store store, Expression<Func<Route, bool>> filter, MongoQueryMode mode = MongoQueryMode.Native)
+    private SingleEntityDbContext<Route> FilteredContext(Store store, Expression<Func<Route, bool>> filter, MongoQueryProvider mode = MongoQueryProvider.Native)
         => SingleEntityDbContext.Create(
             store.Raw.Database.GetCollection<Route>(store.Raw.CollectionNamespace.CollectionName),
             mb => { Configure(mb); mb.Entity<Route>().HasQueryFilter(filter); }, null, b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
     [Fact]
@@ -925,7 +925,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
     public void A_query_filter_with_a_safe_element_predicate_selects_the_query_rows()
     {
         var queryStore = Seed();
-        using (var db = FilteredContext(queryStore, r => r.Stops.Any(s => s.City == "Oslo"), MongoQueryMode.NativeOnly))
+        using (var db = FilteredContext(queryStore, r => r.Stops.Any(s => s.City == "Oslo"), MongoQueryProvider.NativeOnly))
         {
             Assert.Equal(["r-full", "r-mixed"], db.Entities.AsNoTracking().Select(r => r.Name).ToList().Order(StringComparer.Ordinal));
             Assert.Equal(AllRows, db.Entities.IgnoreQueryFilters().AsNoTracking().Select(r => r.Name).ToList().Order(StringComparer.Ordinal));
@@ -1024,7 +1024,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
                 return collection;
             }
 
-            SingleEntityDbContext<HopRoute> Ctx(IMongoCollection<HopRoute> c, MongoQueryMode mode)
+            SingleEntityDbContext<HopRoute> Ctx(IMongoCollection<HopRoute> c, MongoQueryProvider mode)
                 => SingleEntityDbContext.Create(c, mb => mb.Entity<HopRoute>().ComplexProperty(r => r.Opt, o => o.ComplexCollection(x => x.Stops, st =>
                 {
                     st.Property(x => x.City).Metadata.SetElementName("city");
@@ -1034,16 +1034,16 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
                 })), null, b =>
                 {
                     b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                    new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                    new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
                 });
 
-            using (var db = Ctx(New(), MongoQueryMode.NativeOnly))
+            using (var db = Ctx(New(), MongoQueryProvider.NativeOnly))
             {
                 Assert.Equal(expected, db.Entities.AsNoTracking().Where(predicate).Select(r => r.Name).ToList().Order(StringComparer.Ordinal));
             }
 
             var update = New();
-            using (var db = Ctx(update, MongoQueryMode.Native))
+            using (var db = Ctx(update, MongoQueryProvider.Native))
             {
                 Assert.Equal(expected.Length, db.Entities.Where(predicate).ExecuteUpdate(s => s.SetProperty(r => r.Rank, 1)));
             }
@@ -1055,7 +1055,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
                 raw.Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d.Contains("Opt") ? d["Opt"].ToJson() : "<missing>").Order(StringComparer.Ordinal));
 
             var delete = New();
-            using (var db = Ctx(delete, MongoQueryMode.Native))
+            using (var db = Ctx(delete, MongoQueryProvider.Native))
             {
                 Assert.Equal(expected.Length, db.Entities.Where(predicate).ExecuteDelete());
             }

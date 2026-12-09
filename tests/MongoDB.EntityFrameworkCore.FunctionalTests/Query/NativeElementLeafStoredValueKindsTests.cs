@@ -278,7 +278,7 @@ public class NativeElementLeafStoredValueKindsTests(TemporaryDatabaseFixture dat
                 new DbContextOptionsBuilder<ItemDbContext>()
                     .UseMongoDB(
                         database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName,
-                        b => b.UseQueryMode(MongoQueryMode.NativeOnly))
+                        b => b.UseQueryProvider(MongoQueryProvider.NativeOnly))
                     .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                     .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
                     .Options)

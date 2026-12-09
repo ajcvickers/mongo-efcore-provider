@@ -52,7 +52,7 @@ internal static class MongoBulkPlanBuilder
     /// <summary>Builds the plan for a bulk delete or update: filter, update and target-id queries are translated at execution time; only the definitions cross to the executor.</summary>
     internal static MongoBulkPlan Create(
         IReadOnlyEntityType entityType, BsonSerializerFactory bsonSerializerFactory, MongoNonQueryExpression nonQuery,
-        MongoQueryMode mode)
+        MongoQueryProvider mode)
         => (MongoBulkPlan)InvokeUnwrapped(
             CreateBulkPlanMethodInfo.MakeGenericMethod(entityType.ClrType), [entityType, bsonSerializerFactory, nonQuery, mode])!;
 
@@ -77,7 +77,7 @@ internal static class MongoBulkPlanBuilder
         IReadOnlyEntityType entityType,
         BsonSerializerFactory bsonSerializerFactory,
         MongoNonQueryExpression nonQuery,
-        MongoQueryMode mode)
+        MongoQueryProvider mode)
     {
         var isUpdate = nonQuery.Kind == MongoNonQueryExpression.OperationKind.Update;
         var isTwoPhase = nonQuery.Strategy == MongoNonQueryExpression.BulkStrategy.TwoPhase;
@@ -122,10 +122,10 @@ internal static class MongoBulkPlanBuilder
     /// written (the strict allow-list of <c>ComplexElementNullGuardRefusal</c>). Runs in <c>BuildFilter</c> and
     /// <c>BuildTargetIdQuery</c>, one of which <c>MongoBulkOperationExecutor</c> calls before anything else for every plan
     /// (and before <c>BuildUpdate</c>), with this execution's parameter values. A no-op on EF9 (no complex collections) and
-    /// under explicit <see cref="MongoQueryMode.DriverLinq"/>.
+    /// under explicit <see cref="MongoQueryProvider.DriverLinq"/>.
     /// </summary>
     private static void ThrowIfBulkMisreadsNullElements(
-        QueryContext queryContext, IReadOnlyEntityType entityType, MongoNonQueryExpression nonQuery, MongoQueryMode mode)
+        QueryContext queryContext, IReadOnlyEntityType entityType, MongoNonQueryExpression nonQuery, MongoQueryProvider mode)
     {
 #if !EF8 && !EF9
         ComplexElementNullGuardRefusal.ThrowIfBulkMisreadsNullElements(

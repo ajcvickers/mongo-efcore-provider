@@ -134,7 +134,7 @@ internal static class ComplexTypeMaterializationBuilder
     /// document, so it fails loudly instead; that is defence in depth: the only producer would be a complex property bound
     /// to an entity constructor parameter, which EF (8 and 10 measured) rejects at model building. Shadow
     /// complex leaves (EF8/EF9 only; EF10 rejects them) have no CLR member and are not read. Measured: EF8/EF9 can't
-    /// track such an entity from a query at all (EF's own shadow-value snapshot indexing throws, in every query mode),
+    /// track such an entity from a query at all (EF's own shadow-value snapshot indexing throws, in every query provider),
     /// so only no-tracking queries of such a model materialize; see <c>ComplexTypeMaterializationTests.Shadow_leaf_on_a_complex_type</c>.
     /// </remarks>
     internal static Expression MarkComplexPropertyAssignments(Expression injectedBody)

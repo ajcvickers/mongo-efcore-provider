@@ -356,7 +356,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
            || methodDefinition == QueryableMethods.AnyWithoutPredicate;
 
     /// <summary>
-    /// Refuses, in every query mode, a value-reading operator (<c>Distinct</c>, a set operation, <c>GroupBy</c>, a later
+    /// Refuses, in every query provider, a value-reading operator (<c>Distinct</c>, a set operation, <c>GroupBy</c>, a later
     /// <c>Select</c>, ...) over a source whose shaper reads a whole complex value (<see cref="MongoSelectDefinition.HasComplexValueShaperLeaf"/>).
     /// No path answers it correctly: natively the operator would dedupe/combine the STORED subdocuments, and
     /// the driver-LINQ push-down can't read a complex value back (<c>ComplexTypeSerializer</c> can't deserialize; the

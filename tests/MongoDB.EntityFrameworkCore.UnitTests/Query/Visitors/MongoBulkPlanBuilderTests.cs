@@ -75,7 +75,7 @@ public class MongoBulkPlanBuilderTests
                 strategy)
             : new MongoNonQueryExpression(source, strategy);
 
-        return MongoBulkPlanBuilder.Create(entityType, new BsonSerializerFactory(), nonQuery, MongoQueryMode.Native);
+        return MongoBulkPlanBuilder.Create(entityType, new BsonSerializerFactory(), nonQuery, MongoQueryProvider.Native);
     }
 
     [Fact]

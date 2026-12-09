@@ -77,12 +77,12 @@ public class NativeUntranslatableLeafDeclineTests(TemporaryDatabaseFixture datab
             };
     }
 
-    private static List<T> Run<T>(IMongoCollection<House> collection, MongoQueryMode mode, Func<IQueryable<House>, IEnumerable<T>> query)
+    private static List<T> Run<T>(IMongoCollection<House> collection, MongoQueryProvider mode, Func<IQueryable<House>, IEnumerable<T>> query)
     {
         using var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<House>().OwnsOne(h => h.Home), optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
         return query(db.Entities.AsNoTracking()).ToList();
     }
@@ -129,8 +129,8 @@ public class NativeUntranslatableLeafDeclineTests(TemporaryDatabaseFixture datab
             .Select(h => new { V = (float)EF.Property<double>(EF.Property<Spot>(EF.Property<Home>(h, "Home"), "Spot"), "Lat") }).ToList()
             .Select(x => x.V);
         Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(
-            () => Run(collection, MongoQueryMode.NativeOnly, run));
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+            () => Run(collection, MongoQueryProvider.NativeOnly, run));
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             var ex = Assert.ThrowsAny<Exception>(() => Run(collection, mode, run));
             Assert.Contains("Expression not supported", ex.Message);

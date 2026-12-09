@@ -103,7 +103,7 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
 
     // Root (H1/hs1, W1/ws1, A1/as1, pt 1,2 / 3,4, Opt O1); Leaf (referrer Root; H2/null, W2/ws2, A2/as2, pt 5,6 / 7,8,
     // Opt null).
-    private Func<MongoQueryMode, List<string>> Run(Func<SiteContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, List<string>> Run(Func<SiteContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
@@ -132,7 +132,7 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
                 .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
             using var db = new SiteContext(builder.Options, collection);
             return query(db).ToList();
         };

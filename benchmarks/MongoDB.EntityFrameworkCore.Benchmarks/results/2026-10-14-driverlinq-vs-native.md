@@ -5,8 +5,8 @@ MemoryDiagnoser. Server: `mongodb/mongodb-atlas-local:8` container (single-node 
 the local mongod used for the 2026-06 baselines, so absolute times are not comparable with `perf-baseline.md`;
 compare configs within this table only. Timing is directional (machine not held idle); Allocated is deterministic.
 
-Configs: **DriverOnly** (raw driver, floor), **EF_DriverLinq** (`UseQueryMode(DriverLinq)`),
-**EF_Native** (`UseQueryMode(Native)`). The extended set gained the EF_DriverLinq/EF_Native split in this change.
+Configs: **DriverOnly** (raw driver, floor), **EF_DriverLinq** (`UseQueryProvider(DriverLinq)`),
+**EF_Native** (`UseQueryProvider(Native)`). The extended set gained the EF_DriverLinq/EF_Native split in this change.
 
 ## Headline (N = 10,000)
 

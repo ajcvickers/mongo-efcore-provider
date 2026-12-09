@@ -77,12 +77,12 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
 
     private static void Configure(ModelBuilder mb) => mb.Entity<TypedHolder>().ComplexCollection(h => h.Many);
 
-    private static SingleEntityDbContext<TypedHolder> Context(IMongoCollection<TypedHolder> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<TypedHolder> Context(IMongoCollection<TypedHolder> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, Configure, null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
             b.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     private static IMongoCollection<BsonDocument> Raw(IMongoCollection<TypedHolder> collection)
@@ -174,7 +174,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
     private IMongoCollection<TypedHolder> Seed(string name, bool withNullElements)
     {
         var collection = database.CreateCollection<TypedHolder>(Unique(name));
-        using (var db = Context(collection, MongoQueryMode.Native))
+        using (var db = Context(collection, MongoQueryProvider.Native))
         {
             db.Entities.AddRange(CleanData());
             if (withNullElements)
@@ -291,7 +291,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
     }
 
     private static List<string> Run(
-        IMongoCollection<TypedHolder> collection, MongoQueryMode mode, Expression<Func<TypedHolder, bool>> query, string label = "")
+        IMongoCollection<TypedHolder> collection, MongoQueryProvider mode, Expression<Func<TypedHolder, bool>> query, string label = "")
     {
         using var db = Context(collection, mode);
         try
@@ -316,8 +316,8 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         {
             var rows = Expected(withNullElements: true, expected);
             // NativeOnly proves it did not fall back; Native may not have fallen back either (it would be refused on this data).
-            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryMode.NativeOnly, query, label)), $"NativeOnly: {label}");
-            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryMode.Native, query, label)), $"Native: {label}");
+            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryProvider.NativeOnly, query, label)), $"NativeOnly: {label}");
+            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryProvider.Native, query, label)), $"Native: {label}");
         }
     }
 
@@ -329,9 +329,9 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         foreach (var (label, query, expected) in ServedCases())
         {
             var rows = Expected(withNullElements: false, expected);
-            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryMode.NativeOnly, query, label)), $"NativeOnly: {label}");
-            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryMode.Native, query, label)), $"Native: {label}");
-            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryMode.DriverLinq, query, label)), $"DriverLinq: {label}");
+            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryProvider.NativeOnly, query, label)), $"NativeOnly: {label}");
+            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryProvider.Native, query, label)), $"Native: {label}");
+            Assert.True(rows.SequenceEqual(Run(collection, MongoQueryProvider.DriverLinq, query, label)), $"DriverLinq: {label}");
         }
     }
 
@@ -340,7 +340,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
     {
         // The reason native translation matters: the driver's `$in` over a null element's missing array.
         var collection = Seed(nameof(A_null_element_still_fails_the_whole_query_on_explicit_driver_LINQ), withNullElements: true);
-        Assert.Throws<MongoCommandException>(() => Run(collection, MongoQueryMode.DriverLinq, h => h.Many.Any(m => m.Nums.Contains(5))));
+        Assert.Throws<MongoCommandException>(() => Run(collection, MongoQueryProvider.DriverLinq, h => h.Many.Any(m => m.Nums.Contains(5))));
     }
 
     [Fact]
@@ -352,18 +352,18 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         foreach (var (label, query, expected) in DeclinedCases())
         {
             Assert.True(
-                Throws<NativeTranslationNotSupportedException>(() => Run(withNull, MongoQueryMode.NativeOnly, query)), $"NativeOnly: {label}");
+                Throws<NativeTranslationNotSupportedException>(() => Run(withNull, MongoQueryProvider.NativeOnly, query)), $"NativeOnly: {label}");
             Assert.True(
-                Throws<NativeTranslationNotSupportedException>(() => Run(withNull, MongoQueryMode.Native, query)), $"Native: {label}");
+                Throws<NativeTranslationNotSupportedException>(() => Run(withNull, MongoQueryProvider.Native, query)), $"Native: {label}");
 
             // The refusal is structural: it applies over data that holds no null element too (a deliberate tightening of Native
             // for shapes the native path cannot serve; explicit DriverLinq is the opt-in).
             Assert.True(
-                Throws<NativeTranslationNotSupportedException>(() => Run(clean, MongoQueryMode.Native, query)), $"Native, clean data: {label}");
+                Throws<NativeTranslationNotSupportedException>(() => Run(clean, MongoQueryProvider.Native, query)), $"Native, clean data: {label}");
 
             // Explicit DriverLinq is the opt-in.
             Assert.True(
-                Expected(withNullElements: false, expected).SequenceEqual(Run(clean, MongoQueryMode.DriverLinq, query, label)), $"DriverLinq: {label}");
+                Expected(withNullElements: false, expected).SequenceEqual(Run(clean, MongoQueryProvider.DriverLinq, query, label)), $"DriverLinq: {label}");
         }
     }
 
@@ -373,7 +373,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         var collection = Seed(nameof(Contains_in_a_projection_over_an_element_primitive_collection_matches_in_memory_LINQ), withNullElements: true);
         var oracle = Oracle(withNullElements: true).OrderBy(h => h.Name, StringComparer.Ordinal).ToList();
 
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Context(collection, mode);
 
@@ -382,7 +382,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         }
     }
 
-    private static void Project<T>(MongoQueryMode mode, string label, IEnumerable<T> expected, Func<List<T>> run)
+    private static void Project<T>(MongoQueryProvider mode, string label, IEnumerable<T> expected, Func<List<T>> run)
     {
         try
         {
@@ -400,7 +400,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         var collection = Seed(nameof(A_cached_plan_reads_the_parameter_per_execution), withNullElements: true);
         var oracle = Oracle(withNullElements: true);
 
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Context(collection, mode);
             foreach (var n in new[] { 5, 7, 8, 99, 5 })
@@ -426,7 +426,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         var oracle = Oracle(withNullElements: true).OrderBy(h => h.Top.Contains(5)).ThenBy(h => h.Name, StringComparer.Ordinal)
             .Select(h => h.Name).ToList();
 
-        foreach (var mode in new[] { MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.Native })
         {
             using var db = Context(collection, mode);
             Assert.Equal(oracle, db.Entities.OrderBy(h => h.Top.Contains(5)).ThenBy(h => h.Name).Select(h => h.Name).ToList());

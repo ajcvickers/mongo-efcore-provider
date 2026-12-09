@@ -112,7 +112,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     /// b-empty: []. c-null: BSON null. d-missing: no element. e-one: [Paris(3, zip 9, tags y, x)], home Oslo.
     /// f-nullelem: [Oslo(2), null], home Oslo.
     /// </summary>
-    private Func<MongoQueryMode, List<string>> Customers(
+    private Func<MongoQueryProvider, List<string>> Customers(
         Func<IQueryable<Customer>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<Customer>(Unique(name));
@@ -257,7 +257,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     /// r-null: [null] (only a null element). r-mixed: [Oslo(floor 5, verified, tag x), null]. r-full: [Oslo(floor 5, verified,
     /// tag x)] (the same present element, no null: the control). Home is Oslo everywhere.
     /// </summary>
-    private Func<MongoQueryMode, List<string>> Routes(
+    private Func<MongoQueryProvider, List<string>> Routes(
         Func<IQueryable<Route>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<Route>(Unique(name));
@@ -352,10 +352,10 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     // `$eq`/`$ne` against null don't equate MISSING with null, and its relational operators carry no null guard, so it
     // reads a null element's missing leaves as below every value). Breaks loudly when the driver changes.
     private static void NullElement(
-        Func<MongoQueryMode, List<string>> run, string[] expected, string[]? driverRows = null, string? driverError = null,
+        Func<MongoQueryProvider, List<string>> run, string[] expected, string[]? driverRows = null, string? driverError = null,
         Type? driverErrorType = null, bool nativeOnlyDeclines = false)
     {
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             if (nativeOnlyDeclines)
             {
@@ -371,7 +371,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
 
         if (driverError is not null)
         {
-            var e = Assert.ThrowsAny<Exception>(() => run(MongoQueryMode.DriverLinq));
+            var e = Assert.ThrowsAny<Exception>(() => run(MongoQueryProvider.DriverLinq));
             Assert.Contains(driverError, e.Message);
             if (driverErrorType is not null)
             {
@@ -380,7 +380,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
             return;
         }
 
-        var driver = run(MongoQueryMode.DriverLinq);
+        var driver = run(MongoQueryProvider.DriverLinq);
         var want = driverRows ?? expected;
         Assert.True(want.SequenceEqual(driver), $"DriverLinq: expected [{string.Join("; ", want)}], got [{string.Join("; ", driver)}]");
     }
@@ -427,8 +427,8 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     private const string NullElementRefusalMessage = "incorrectly when the element is null";
     private static readonly Outcome NullElementRefusal = Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(NullElementRefusalMessage);
 
-    private static void Refused(Func<MongoQueryMode, List<string>> run, string[] driverRows)
-        => CompositionAssert.Refused(run, driverRows, NullElementRefusalMessage, "MongoQueryMode.DriverLinq");
+    private static void Refused(Func<MongoQueryProvider, List<string>> run, string[] driverRows)
+        => CompositionAssert.Refused(run, driverRows, NullElementRefusalMessage, "MongoQueryProvider.DriverLinq");
 
     [Fact]
     public void Null_element_shapes_the_native_path_declines_are_refused_rather_than_served_wrong()
@@ -567,7 +567,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         var at = new DateTimeOffset(2024, 5, 10, 0, 0, 0, TimeSpan.Zero);
         var collection = database.CreateCollection<Schedule>(Unique(nameof(Null_element_DateTimeOffset_members_read_null)));
         static void Configure(ModelBuilder mb) => mb.Entity<Schedule>().ComplexCollection(s => s.Clocks);
-        using (var db = Context(collection, MongoQueryMode.Native, Configure))
+        using (var db = Context(collection, MongoQueryProvider.Native, Configure))
         {
             db.Entities.Add(new Schedule { Name = "d-full", Clocks = [new Clock { Label = "c", At = at }] });
             db.Entities.Add(new Schedule { Name = "d-mixed", Clocks = [new Clock { Label = "c", At = at }, null!] });
@@ -577,7 +577,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
 
         IEnumerable<string> N(IQueryable<Schedule> q) => q.Select(s => s.Name).ToList().Order(StringComparer.Ordinal);
         var cutoff = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        Func<Func<IQueryable<Schedule>, IEnumerable<string>>, Func<MongoQueryMode, List<string>>> run = query => m => Run(collection, m, Configure, query);
+        Func<Func<IQueryable<Schedule>, IEnumerable<string>>, Func<MongoQueryProvider, List<string>>> run = query => m => Run(collection, m, Configure, query);
         // Driver-LINQ can't translate a DateTimeOffset member here at all (CSHARP-5296: its serializer exposes no member
         // fields; the bridge's rewrite only covers entity/complex-hop receivers): loud in every row.
         const string DriverDto = "does not represent members as fields";
@@ -627,7 +627,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         static void Configure(ModelBuilder mb) => mb.Entity<ProbeHolder>().ComplexCollection(h => h.Ps);
         var at = new DateTimeOffset(2024, 5, 10, 0, 0, 0, TimeSpan.FromHours(2));
         Probe P() => new() { City = "Oslo", Note = "lo", Opt = false, Zip = 5, Marks = Mark.A, At = at, Labels = ["x"] };
-        using (var db = Context(collection, MongoQueryMode.Native, Configure))
+        using (var db = Context(collection, MongoQueryProvider.Native, Configure))
         {
             db.Entities.AddRange(
                 new ProbeHolder { Name = "full", Ps = [P()] }, new ProbeHolder { Name = "mixed", Ps = [P(), null!] },
@@ -635,7 +635,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
             db.SaveChanges();
         }
 
-        Func<MongoQueryMode, List<string>> Q(Func<IQueryable<ProbeHolder>, IEnumerable<string>> query) => m => Run(collection, m, Configure, query);
+        Func<MongoQueryProvider, List<string>> Q(Func<IQueryable<ProbeHolder>, IEnumerable<string>> query) => m => Run(collection, m, Configure, query);
         IEnumerable<string> N(IQueryable<ProbeHolder> q) => q.Select(h => h.Name).ToList().Order(StringComparer.Ordinal);
         var cutoff = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var pattern = "^O";
@@ -711,7 +711,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // non-nullable by its CLR type, so no null guard), where C# would throw and the absent-reads-null rule says false.
         // Driver-LINQ is wrong for DateTime/Year too and right for UtcDateTime. Pinned so it breaks loudly when fixed.
         var collection = database.CreateCollection<Stamped>(Unique(nameof(Root_nullable_DateTimeOffset_member_comparisons_match_null_rows_PRE_EXISTING)));
-        using (var db = Context(collection, MongoQueryMode.Native, _ => { }))
+        using (var db = Context(collection, MongoQueryProvider.Native, _ => { }))
         {
             db.Entities.AddRange(new Stamped { Name = "v", Dto = new DateTimeOffset(2024, 5, 1, 0, 0, 0, TimeSpan.Zero) }, new Stamped { Name = "n" });
             db.SaveChanges();
@@ -719,7 +719,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
 
         Raw(collection).InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "m" } });
         var d = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        Func<MongoQueryMode, List<string>> Q(System.Linq.Expressions.Expression<Func<Stamped, bool>> predicate)
+        Func<MongoQueryProvider, List<string>> Q(System.Linq.Expressions.Expression<Func<Stamped, bool>> predicate)
             => m => Run(collection, m, _ => { }, q => q.Where(predicate).Select(e => e.Name).ToList().Order(StringComparer.Ordinal));
         PerMode(Q(e => e.Dto!.Value.DateTime < d), ["m", "n", "v"], NotNative, Serves, Serves);
         PerMode(Q(e => e.Dto!.Value.Year < 2030), ["m", "n", "v"], Serves, Serves, Serves);
@@ -829,7 +829,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     /// t-match: [Rome/null/3 with an unmapped field, reordered elements]. t-near: [Rome/null/3.5]. t-nullelem: [null].
     /// t-zipmissing: [Rome (Zip MISSING)/3]. t-empty: []. t-null: BSON null.
     /// </summary>
-    private Func<MongoQueryMode, List<string>> Travellers(
+    private Func<MongoQueryProvider, List<string>> Travellers(
         Func<IQueryable<Traveller>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<Traveller>(Unique(name));
@@ -953,12 +953,12 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // Driver-LINQ misses the null element's MISSING Note (its `$eq` against null isn't missing-safe in a $map scope):
         // the same driver behaviour pinned for owned elements (not filed). Pinned so the test
         // breaks when the driver changes.
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             Assert.Equal(["k-nullelem"], Run(collection, mode, Configure, q => N(q.Where(b => b.Reviews.Any(r => r.Note == null)))));
         }
 
-        Assert.Empty(Run(collection, MongoQueryMode.DriverLinq, Configure, q => N(q.Where(b => b.Reviews.Any(r => r.Note == null)))));
+        Assert.Empty(Run(collection, MongoQueryProvider.DriverLinq, Configure, q => N(q.Where(b => b.Reviews.Any(r => r.Note == null)))));
     }
 
     // ── Indexers and element operators: declined (no native element access), fallback correct ──────────────────
@@ -1180,7 +1180,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
 
         IEnumerable<string> N(IQueryable<Member> q) => q.Select(t => t.Name).ToList().Order();
         // Premise: the list on the owned type is a complex collection (EF10 maps it via [ComplexType]).
-        using (var db = Context(collection, MongoQueryMode.Native, Configure))
+        using (var db = Context(collection, MongoQueryProvider.Native, Configure))
         {
             Assert.True(db.Model.FindEntityType(typeof(Membership))!.FindComplexProperty(nameof(Membership.Badges))!.IsCollection);
         }
@@ -1249,14 +1249,14 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "ShopId", s2 }, { "Amount", 7 } }
         ]);
 
-        Func<MongoQueryMode, List<string>> Shops(Func<ShopContext, IEnumerable<string>> query) => mode =>
+        Func<MongoQueryProvider, List<string>> Shops(Func<ShopContext, IEnumerable<string>> query) => mode =>
         {
             var builder = new DbContextOptionsBuilder<ShopContext>()
                 .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
                 .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
             using var db = new ShopContext(builder.Options, shops, sales);
             return query(db).ToList();
         };
@@ -1365,7 +1365,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "empty" }, { "Items", new BsonArray() } }
         ]);
 
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             Assert.Equal(["has"], Run(collection, mode, Configure, q => q.AsNoTracking().Where(c => c.Items.Any(i => i.Label == "l")).Select(c => c.Name).ToList()));
             var whole = Run(collection, mode, Configure, q => q.AsNoTracking().OrderBy(c => c.Name).ToList().Select(c => c.Name + ":" + c.Items.Length + ":" + string.Join(",", c.Items.Select(i => i.Label))).ToList());
@@ -1389,7 +1389,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
 
         var update = database.CreateCollection<Traveller>(Unique(nameof(ExecuteUpdate_and_ExecuteDelete_filter_on_a_complex_collection_quantifier) + "u"));
         Raw(update).InsertMany(Seed());
-        using (var db = Context(update, MongoQueryMode.Native, ConfigureTraveller))
+        using (var db = Context(update, MongoQueryProvider.Native, ConfigureTraveller))
         {
             // Required collection: null/missing arrays read empty (Any() false) instead of aborting the server-side $size.
             Assert.Equal(1, db.Entities.Where(t => t.Spots.Any(s => s.City == "Rome")).ExecuteUpdate(s => s.SetProperty(t => t.Name, t => t.Name + "!")));
@@ -1401,7 +1401,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
 
         var delete = database.CreateCollection<Traveller>(Unique(nameof(ExecuteUpdate_and_ExecuteDelete_filter_on_a_complex_collection_quantifier) + "d"));
         Raw(delete).InsertMany(Seed());
-        using (var db = Context(delete, MongoQueryMode.Native, ConfigureTraveller))
+        using (var db = Context(delete, MongoQueryProvider.Native, ConfigureTraveller))
         {
             Assert.Equal(3, db.Entities.Where(t => t.Spots.Count == 0 || t.Spots.Any(s => s.City == "Rome")).ExecuteDelete());
         }
@@ -1423,7 +1423,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         var collection = database.CreateCollection<PointHolder>(Unique(nameof(Struct_element_collections_are_rejected_by_EF10_at_model_building)));
         var ex = Assert.Throws<InvalidOperationException>(() =>
         {
-            using var db = Context(collection, MongoQueryMode.Native, mb => mb.Entity<PointHolder>().ComplexCollection(h => h.Points));
+            using var db = Context(collection, MongoQueryProvider.Native, mb => mb.Entity<PointHolder>().ComplexCollection(h => h.Points));
             _ = db.Model;
         });
         Assert.Contains("complex value type collections are not supported", ex.Message);
@@ -1475,7 +1475,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     /// s1 Tags [hot(rank 5)] with a receipt of 5; s2 Tags [] with a receipt of 7; s3 Tags [null] (a null element only) with a
     /// receipt of 9.
     /// </summary>
-    private Func<MongoQueryMode, List<string>> Receipts(
+    private Func<MongoQueryProvider, List<string>> Receipts(
         Func<StoreContext, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -1503,7 +1503,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
                 .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
             using var db = new StoreContext(builder.Options, stores, receipts);
             return query(db).ToList();
         };
@@ -1520,7 +1520,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     }
 
     /// <summary>The Route seed (r-null, r-mixed, r-full) with a nullable root member <c>Alias</c> that is null on every row.</summary>
-    private Func<MongoQueryMode, List<string>> AliasedRoutes(
+    private Func<MongoQueryProvider, List<string>> AliasedRoutes(
         Func<IQueryable<AliasedRoute>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<AliasedRoute>(Unique(name));
@@ -1542,7 +1542,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     /// mode serves the DRIVER's rows, which differ from the hand-written C# answer. Pinned to the exact measured rows so the
     /// test breaks loudly when the behaviour changes (the shape becomes native, refused, or the driver changes).
     /// </summary>
-    private static void KnownLimit(Func<MongoQueryMode, List<string>> run, string[] csharpRows, string[] measuredRows)
+    private static void KnownLimit(Func<MongoQueryProvider, List<string>> run, string[] csharpRows, string[] measuredRows)
     {
         Assert.False(csharpRows.SequenceEqual(measuredRows), "not a limit: the measured rows equal C#'s; pin it as correct instead");
         PerMode(run, measuredRows, NotNative, Serves, Serves);
@@ -1628,7 +1628,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     // ── Plumbing ────────────────────────────────────────────────────────────────────────────────────────────────
 
     private static List<string> Run<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryMode mode, Action<ModelBuilder> configure,
+        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         Func<IQueryable<TEntity>, IEnumerable<string>> query, Action<ModelConfigurationBuilder>? conventions = null)
         where TEntity : class
     {
@@ -1637,13 +1637,13 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     }
 
     private static SingleEntityDbContext<TEntity> Context<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryMode mode, Action<ModelBuilder> configure,
+        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         Action<ModelConfigurationBuilder>? conventions = null)
         where TEntity : class
         => SingleEntityDbContext.Create(collection, configure, conventions, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)

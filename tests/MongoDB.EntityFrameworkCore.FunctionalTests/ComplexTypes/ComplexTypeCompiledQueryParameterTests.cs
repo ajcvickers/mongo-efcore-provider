@@ -94,14 +94,14 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
         return collection;
     }
 
-    private ShopContext Context(string collection, MongoQueryMode mode)
+    private ShopContext Context(string collection, MongoQueryProvider mode)
     {
         var builder = new DbContextOptionsBuilder<ShopContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return new ShopContext(builder.Options, collection);
     }
 
@@ -111,13 +111,13 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = Seed(name);
-        using (var db = Context(collection, MongoQueryMode.NativeOnly))
+        using (var db = Context(collection, MongoQueryProvider.NativeOnly))
         {
             var compiled = EF.CompileQuery(query);
             Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => compiled(db, Probe).ToList()));
         }
 
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             using var db = Context(collection, mode);
             var compiled = EF.CompileQuery(query);
@@ -153,13 +153,13 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
         foreach (var query in new[] { ComplexEquality, ComplexNotEqual })
         {
             var collection = Seed(nameof(Whole_complex_value_equal_to_a_compiled_entity_parameters_value) + (query == ComplexEquality ? "eq" : "ne"));
-            using (var db = Context(collection, MongoQueryMode.NativeOnly))
+            using (var db = Context(collection, MongoQueryProvider.NativeOnly))
             {
                 var compiled = EF.CompileQuery(query);
                 Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => compiled(db, Probe).ToList()));
             }
 
-            foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+            foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
             {
                 using var db = Context(collection, mode);
                 var compiled = EF.CompileQuery(query);

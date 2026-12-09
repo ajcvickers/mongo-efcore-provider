@@ -37,10 +37,10 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   collection catalog changes` (code 246); don't run the projects concurrently against such a server. Heavy fixtures
   use `[CollectionDefinition]` + `[XUnitCollection]`; encryption and compatibility tests get their own collections.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
-- `MONGODB_EF_QUERY_MODE=Native|NativeOnly|DriverLinq` (case-insensitive) sets the query mode for every spec and
-  functional context (`TestQueryMode`, the single resolver); `NativeOnly` makes any fallback throw.
+- `MONGODB_EF_QUERY_PROVIDER=Native|NativeOnly|DriverLinq` (case-insensitive) sets the query provider for every spec and
+  functional context (`TestQueryProvider`, the single resolver); `NativeOnly` makes any fallback throw.
   `MONGODB_EF_NATIVE_ONLY=1` is an alias for `NativeOnly`. An unrecognised value, or the alias combined with a
-  different `MONGODB_EF_QUERY_MODE`, throws at startup. MQL shape alone does not prove a query went native.
+  different `MONGODB_EF_QUERY_PROVIDER`, throws at startup. MQL shape alone does not prove a query went native.
 - MQL assertions are field-order-sensitive; a new translator branch often needs baselines updated across many tests.
 - After a `Mongo:*` annotation change, regenerate design-time compiled-model output under
   `FunctionalTests/Design/Generated/EF{8,9,10}/`. `Encryption/` is gated on `CRYPT_SHARED_LIB_PATH` (tests skip silently, with
@@ -61,7 +61,7 @@ in behavior (including the test starting to pass) is detected.
   `Throws<T>`/`ThrowsAsync<T>` (exact type; with a fragment it also checks the message; fails if the test unexpectedly passes),
   `Sync<T>`/`Async<T>` (unwrap `TargetInvocationException`/`AggregateException`), `SyncSomeRows<T>`/`AsyncSomeRows<T>` for theories
   where only some rows fail or fail only in some environments, and `TranslationFailed`/`TranslationFailedAsync` (the translation fails
-  in whichever form the active query mode reports it).
+  in whichever form the active query provider reports it).
   `Capture<T>`/`CaptureAsync<T>` return the exception when the override must inspect it. Never use raw `Assert.Throws*` in a `// Fails:`
   method: `python tests/tools/count-spec-fails.py --check` rejects it.
 - **Model adaptation lives in `Utilities/MongoSpecModelHelpers`**: `MapSingleKeysToId(modelBuilder, generateIntegerKeys, temporaryIntegerKeys)` (single-property
@@ -77,8 +77,8 @@ in behavior (including the test starting to pass) is detected.
 - **On EF11 (xUnit v3) a `new` hiding method is rejected** ("has overloads, which is not supported"). The hides are wrapped in `#if !EF11`,
   and an inherited test that fails as base is skipped at run time by `Ef11TestSkips.SkipIfListed(...)` from a field initializer in the test
   class (EF-X711). Upstream tests that exist only on some versions are wrapped the same way.
-- **Pin the default query mode for a ported suite.** CI runs the specification tests again with `MONGODB_EF_QUERY_MODE=NativeOnly`. Ported
-  suites are baselined in the default mode only, so build their store with `new MongoTestStoreFactory(server, pinDefaultQueryMode: true)`
+- **Pin the default query provider for a ported suite.** CI runs the specification tests again with `MONGODB_EF_QUERY_PROVIDER=NativeOnly`. Ported
+  suites are baselined in the default mode only, so build their store with `new MongoTestStoreFactory(server, pinDefaultQueryProvider: true)`
   (or a fixture that does). Without the pin, every test whose fallback is refused fails in that CI job.
 - **Time zone dependent assertions.** CI runs in UTC; a developer machine often does not. A `DateTime` of kind Unspecified is treated as local
   time (EF-X006), so some known failures only appear outside UTC. `SpecFails.Either`/`EitherAsync` require a pass in a UTC environment and accept the
@@ -117,8 +117,8 @@ var to confirm green.
   empty `AssertMql();` remains in an arm the build compiles. Skipped tests never run, so leave them without `AssertMql`.
 - MQL that embeds a client-generated integer key (`TestIntegerValueGenerator`, process-wide counter) is not stable; normalize it before
   comparing (see `AssertMqlIgnoringGeneratedKeys` in `FiltersInheritanceQueryMongoTest`).
-- Ported suites are pinned to the default query mode, so `NativeOnly` does not reveal fallbacks. To find them, temporarily set
-  `pinDefaultQueryMode: false`, run with `MONGODB_EF_QUERY_MODE=NativeOnly`, note the failing tests in a comment, then restore the pin.
+- Ported suites are pinned to the default query provider, so `NativeOnly` does not reveal fallbacks. To find them, temporarily set
+  `pinDefaultQueryProvider: false`, run with `MONGODB_EF_QUERY_PROVIDER=NativeOnly`, note the failing tests in a comment, then restore the pin.
 - Always scope with a tight `--filter`, then `git diff` and rebuild before trusting it. The rewriter (`Utilities/QueryBaselineRewriter`,
   tested by `QueryBaselineRewriterTests`, #64) changes only the argument list of the `AssertMql(...)` call that *starts* on the line the
   stack trace names, and otherwise leaves the file untouched and prints `Baseline NOT rewritten (...)` in the test output. It refuses when
@@ -137,7 +137,7 @@ Test folders mirror `src/` (`UnitTests/`, `FunctionalTests/`, `SpecificationTest
 
 ## Native/driver differential runner
 
-`tests/tools/native-parity-diff.sh <EF8|EF9|EF10> <outdir> [--gate]` runs the SpecificationTests and FunctionalTests projects twice (4 parallel `dotnet test` processes, each with its own Atlas-local container): once with `MONGODB_EF_QUERY_MODE=DriverLinq`, once with `NativeOnly`; then `native-parity-diff.py` compares the TRX files. It needs a prior `Debug <ver>` build (`--no-build`) and unsets `MONGODB_URI`/`ATLAS_URI`/`MONGODB_EF_NATIVE_ONLY`.
+`tests/tools/native-parity-diff.sh <EF8|EF9|EF10> <outdir> [--gate]` runs the SpecificationTests and FunctionalTests projects twice (4 parallel `dotnet test` processes, each with its own Atlas-local container): once with `MONGODB_EF_QUERY_PROVIDER=DriverLinq`, once with `NativeOnly`; then `native-parity-diff.py` compares the TRX files. It needs a prior `Debug <ver>` build (`--no-build`) and unsets `MONGODB_URI`/`ATLAS_URI`/`MONGODB_EF_NATIVE_ONLY`.
 
 - On Windows run it from **Git Bash**, not PowerShell: there `bash` resolves to WSL, which can't see the Windows `dotnet`/Docker. Python is the first of `python3`, `python`, `py` (override with `PYTHON=<cmd>`).
 - Exits nonzero on a missing TRX, a test missing from one mode, or an unexpected outcome; `--gate` (or `NATIVE_PARITY_FAIL_ON_REGRESS=1`) also fails on any regress entry.

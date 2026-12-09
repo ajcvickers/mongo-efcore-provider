@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and test the provider on EF8, EF9, EF10 and EF11, in both query modes, all runs in parallel.
+"""Build and test the provider on EF8, EF9, EF10 and EF11, in both query providers, all runs in parallel.
 
 By default this is EIGHT runs: {EF8, EF9, EF10, EF11} x {Default, NativeOnly}. Each run executes UnitTests, FunctionalTests
 and SpecificationTests one after the other, and every test process starts its own MongoDB Atlas Local Docker container
@@ -136,7 +136,7 @@ def run_logged(cmd: List[str], log: Path, env: Dict[str, str], timeout_s: Option
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, 'w', encoding='utf-8', errors='replace', newline='\n') as f:
         f.write('$ ' + subprocess.list2cmdline(cmd) + '\n')
-        for name in ('MONGODB_EF_QUERY_MODE', 'MONGODB_URI', 'ATLAS_URI', 'CRYPT_SHARED_LIB_PATH', 'MONGODB_BINARIES',
+        for name in ('MONGODB_EF_QUERY_PROVIDER', 'MONGODB_URI', 'ATLAS_URI', 'CRYPT_SHARED_LIB_PATH', 'MONGODB_BINARIES',
                      'DRIVER_VERSION'):
             f.write(f'# {name}={env[name] if name in env else "<unset>"}\n')
         f.flush()
@@ -368,10 +368,10 @@ class Context:
         env = os.environ.copy()
         env['DOTNET_NOLOGO'] = '1'
         env['DOTNET_CLI_TELEMETRY_OPTOUT'] = '1'
-        env.pop('MONGODB_EF_QUERY_MODE', None)
+        env.pop('MONGODB_EF_QUERY_PROVIDER', None)
         env.pop('MONGODB_EF_NATIVE_ONLY', None)  # setting both makes the resolver throw; neither is inherited
         if mode == 'native':
-            env['MONGODB_EF_QUERY_MODE'] = 'NativeOnly'
+            env['MONGODB_EF_QUERY_PROVIDER'] = 'NativeOnly'
         if not self.args.shared_db:
             env.pop('MONGODB_URI', None)  # unset => TestContainers boots a private container per test process
             env.pop('ATLAS_URI', None)
@@ -683,7 +683,7 @@ def main() -> int:
 
     ap = argparse.ArgumentParser(
         prog='test-all', formatter_class=argparse.RawDescriptionHelpFormatter,
-        description='Build and test EF8-EF11 in Default and NativeOnly query modes, all runs in parallel, each test '
+        description='Build and test EF8-EF11 in Default and NativeOnly query providers, all runs in parallel, each test '
                     'process with its own Docker container.',
         epilog='Examples:\n'
                '  test-all                                  all 8 runs (4 EF versions x 2 modes)\n'
@@ -693,7 +693,7 @@ def main() -> int:
                '  test-all --filter "FullyQualifiedName~A|FullyQualifiedName~B"   any VSTest filter expression')
     ap.add_argument('--versions', default='8,9,10,11', help='EF versions to run (default: 8,9,10,11)')
     ap.add_argument('--mode', choices=['both', 'default', 'native'], default='both',
-                    help='query modes: default, native (MONGODB_EF_QUERY_MODE=NativeOnly) or both (default)')
+                    help='query providers: default, native (MONGODB_EF_QUERY_PROVIDER=NativeOnly) or both (default)')
     ap.add_argument('--projects', default='unit,functional,spec', help='unit, functional, spec (default: all three)')
     ap.add_argument('--filter', help='bare text = fully qualified name contains it; or a VSTest filter expression')
     ap.add_argument('--parallel', type=int, default=0, metavar='N',
@@ -742,7 +742,7 @@ def main() -> int:
             for m in modes:
                 for k in projects:
                     cmd, _, _ = ctx.test_cmd(v, m, k)
-                    env = 'MONGODB_EF_QUERY_MODE=NativeOnly ' if m == 'native' else ''
+                    env = 'MONGODB_EF_QUERY_PROVIDER=NativeOnly ' if m == 'native' else ''
                     print(env + subprocess.list2cmdline(cmd))
         return 0
 

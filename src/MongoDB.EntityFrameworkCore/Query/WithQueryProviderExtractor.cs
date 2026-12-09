@@ -21,23 +21,23 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 namespace MongoDB.EntityFrameworkCore.Query;
 
 /// <summary>
-/// Removes <c>WithQueryMode</c> markers from a query and reports the mode they asked for.
+/// Removes <c>WithQueryProvider</c> markers from a query and reports the mode they asked for.
 /// </summary>
 /// <remarks>
 /// Runs on the raw query before it is captured as <see cref="MongoQueryCompilationContext.OriginalExpression"/>, because the
 /// driver-LINQ fallback executes that captured chain and the driver does not know the marker.
 /// </remarks>
-internal sealed class WithQueryModeExtractor : ExpressionVisitor
+internal sealed class WithQueryProviderExtractor : ExpressionVisitor
 {
-    private MongoQueryMode? _mode;
+    private MongoQueryProvider? _mode;
 
-    private WithQueryModeExtractor()
+    private WithQueryProviderExtractor()
     {
     }
 
-    public static Expression Extract(Expression query, out MongoQueryMode? mode)
+    public static Expression Extract(Expression query, out MongoQueryProvider? mode)
     {
-        var visitor = new WithQueryModeExtractor();
+        var visitor = new WithQueryProviderExtractor();
         var processed = visitor.Visit(query);
         mode = visitor._mode;
         return processed;
@@ -45,7 +45,7 @@ internal sealed class WithQueryModeExtractor : ExpressionVisitor
 
     protected override Expression VisitMethodCall(MethodCallExpression methodCallExpression)
     {
-        if (!methodCallExpression.TryGetWithQueryMode(out var mode))
+        if (!methodCallExpression.TryGetWithQueryProvider(out var mode))
         {
             return base.VisitMethodCall(methodCallExpression);
         }
@@ -53,8 +53,8 @@ internal sealed class WithQueryModeExtractor : ExpressionVisitor
         if (_mode != null && _mode != mode)
         {
             throw new InvalidOperationException(
-                $"WithQueryMode was applied to more than one query root with conflicting modes ('{_mode}' and '{mode}'). "
-                + "A query can only run in one query mode.");
+                $"WithQueryProvider was applied to more than one query root with conflicting modes ('{_mode}' and '{mode}'). "
+                + "A query can only run in one query provider.");
         }
 
         _mode = mode;

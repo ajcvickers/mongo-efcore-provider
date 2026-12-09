@@ -94,17 +94,17 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         return collectionName;
     }
 
-    private PeopleContext Create(string collection, MongoQueryMode mode)
+    private PeopleContext Create(string collection, MongoQueryProvider mode)
     {
         var builder = new DbContextOptionsBuilder<PeopleContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return new PeopleContext(builder.Options, collection);
     }
 
-    private List<string> Outcome(string collection, MongoQueryMode mode, Func<PeopleContext, IEnumerable<string>> query)
+    private List<string> Outcome(string collection, MongoQueryProvider mode, Func<PeopleContext, IEnumerable<string>> query)
     {
         using var db = Create(collection, mode);
         return query(db).ToList();
@@ -174,7 +174,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         // expressible by the driver ("Expression not supported"). Jira candidate (not filed): support
         // a discriminator-narrowed join inner. Pinned so it never returns rows unnoticed.
         var collection = Seed(nameof(Explicit_join_to_an_OfType_set_is_not_served));
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             Assert.ThrowsAny<Exception>(() => Outcome(collection, mode,
                 db => db.People.Join(db.People.OfType<Employee>(), p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
@@ -234,13 +234,13 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         }
     }
 
-    private List<string> PlainOutcome(string collection, MongoQueryMode mode, Func<PlainPeopleContext, IEnumerable<string>> query)
+    private List<string> PlainOutcome(string collection, MongoQueryProvider mode, Func<PlainPeopleContext, IEnumerable<string>> query)
     {
         var builder = new DbContextOptionsBuilder<PlainPeopleContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         using var db = new PlainPeopleContext(builder.Options, collection);
         return query(db).ToList();
     }
@@ -252,7 +252,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         // outer root, `e.Name` the OUTER name, `R` the referrer's): at 040cecdf it answered `Dev|Boss|Boss` (the outer Name
         // read off the joined referrer document; observed). Hand-written answer.
         var collection = Seed(nameof(Derived_outer_root_in_a_join_without_complex_properties));
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             Assert.Equal(["Dev|Dev|Boss"], PlainOutcome(collection, mode, db => db.People.OfType<PlainEmployee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, e.Name, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.Name}|{x.R}")));
@@ -261,7 +261,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         }
 
         Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(() => PlainOutcome(collection,
-            MongoQueryMode.NativeOnly, db => db.People.OfType<PlainEmployee>().Where(e => e.ReferrerId != null)
+            MongoQueryProvider.NativeOnly, db => db.People.OfType<PlainEmployee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, e.Name, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.Name}|{x.R}")));
     }
 
@@ -296,13 +296,13 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         }
     }
 
-    private List<string> StaffOutcome(string collection, MongoQueryMode mode, Func<StaffContext, IEnumerable<string>> query)
+    private List<string> StaffOutcome(string collection, MongoQueryProvider mode, Func<StaffContext, IEnumerable<string>> query)
     {
         var builder = new DbContextOptionsBuilder<StaffContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         using var db = new StaffContext(builder.Options, collection);
         return query(db).ToList();
     }

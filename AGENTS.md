@@ -39,7 +39,7 @@ For all four versions, run `test-all.cmd` (Windows) or `./test-all.sh` from a co
 which only wraps that script. By default it runs 8 runs in parallel: EF8, EF9, EF10, EF11 × Default and NativeOnly, each test
 process in its own Docker container (`--help` lists the options; results are read from TRX files into `bin/test-all/<timestamp>/`).
 Every EF version needs the .NET 11 SDK and runtime to build and run the tests.
-Every suite must also pass with `MONGODB_EF_QUERY_MODE=NativeOnly` (no driver-LINQ fallback), which is why the script's default
+Every suite must also pass with `MONGODB_EF_QUERY_PROVIDER=NativeOnly` (no driver-LINQ fallback), which is why the script's default
 includes it (`--mode default` skips it); CI runs it (GitHub Actions `native-only` job for EF10 and EF11, Evergreen for EF10). A
 test whose expected outcome differs by mode branches on `MongoSpecTestHelpers.IsNativeOnly`.
 
@@ -82,7 +82,7 @@ registers BSON serializers at load.
 | Driver-version override | `DRIVER_VERSION` |
 
 See `tests/MongoDB.EntityFrameworkCore.SpecificationTests/AGENTS.md` for baseline regeneration,
-`MONGODB_EF_QUERY_MODE` (query mode for all test suites; `MONGODB_EF_NATIVE_ONLY=1` is an alias for `NativeOnly`)
+`MONGODB_EF_QUERY_PROVIDER` (query provider for all test suites; `MONGODB_EF_NATIVE_ONLY=1` is an alias for `NativeOnly`)
 and fixture patterns.
 
 ## Versioning & breaking changes
@@ -118,7 +118,7 @@ surface, even though users are warned not to implement these); default-value cha
   operation is contract.
 - **Which internal path a supported LINQ query takes** (native MQL translator vs. driver-LINQ) and **the exact
   MQL emitted**. In particular, the native translator being the **default** is not a break: results are
-  unchanged, unsupported shapes fall back automatically, and `UseQueryMode(MongoQueryMode.DriverLinq)` restores
+  unchanged, unsupported shapes fall back automatically, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` restores
   the previous path.
 
 ## Several checkouts at once

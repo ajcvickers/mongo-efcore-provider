@@ -34,7 +34,7 @@ jobs:
       - name: Test
         run: dotnet test
 
-  # The native translator with no driver-LINQ fallback (MongoQueryMode.NativeOnly) must pass every suite too.
+  # The native translator with no driver-LINQ fallback (MongoQueryProvider.NativeOnly) must pass every suite too.
   # See MongoSpecTestHelpers.IsNativeOnly for tests whose expectation depends on the mode.
   native-only:
     runs-on: ubuntu-latest
@@ -43,7 +43,7 @@ jobs:
       matrix:
         configuration: ["Debug EF10", "Debug EF11"]
     env:
-      MONGODB_EF_QUERY_MODE: NativeOnly
+      MONGODB_EF_QUERY_PROVIDER: NativeOnly
       BUILD_CONFIGURATION: ${{ matrix.configuration }}
 
     steps:

@@ -87,12 +87,12 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
             };
     }
 
-    private static List<T> RunBlogs<T>(IMongoCollection<Blog> collection, MongoQueryMode mode, Func<IQueryable<Blog>, IEnumerable<T>> query)
+    private static List<T> RunBlogs<T>(IMongoCollection<Blog> collection, MongoQueryProvider mode, Func<IQueryable<Blog>, IEnumerable<T>> query)
     {
         using var db = SingleEntityDbContext.Create(collection, BlogModel, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
         return query(db.Entities.AsNoTracking()).ToList();
     }
@@ -161,13 +161,13 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
         ]);
         var collection = database.MongoDatabase.GetCollection<Line>(raw.CollectionNamespace.CollectionName);
 
-        List<T> Run<T>(MongoQueryMode mode, Func<IQueryable<Line>, IEnumerable<T>> query)
+        List<T> Run<T>(MongoQueryProvider mode, Func<IQueryable<Line>, IEnumerable<T>> query)
         {
             using var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<Line>().HasKey(x => new { x.OrderId, x.CustomerId }),
                 optionsBuilderAction: b =>
                 {
                     b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                    new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                    new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
                 });
             return query(db.Entities.AsNoTracking()).ToList();
         }
@@ -252,7 +252,7 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
         // `(long)…Floor` is a $toLong cast, read strictly (Query AGENTS.md: a `$toX` cast over a missing field throws, as
         // driver-LINQ's deserializer does), so the missing parent throws rather than reading 0. Exception type is not contract.
         var collection = SeedWithMissingHome(nameof(Widening_cast_of_a_hop_leaf_under_a_missing_owned_parent_throws_in_every_mode));
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             var ex = Assert.ThrowsAny<Exception>(() => RunBlogs(collection, mode, q => q.OrderBy(b => b.Title)
                 .Select(b => new { F = (long)EF.Property<int>(EF.Property<Home>(b, "Home"), "Floor") }).ToList().Select(x => x.F.ToString())));

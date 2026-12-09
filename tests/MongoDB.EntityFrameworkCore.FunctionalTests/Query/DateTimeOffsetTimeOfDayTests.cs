@@ -40,12 +40,12 @@ public class DateTimeOffsetTimeOfDayTests(TemporaryDatabaseFixture database)
     [Theory]
     [MemberData(nameof(Values))]
     public void TimeOfDay_keeps_every_tick_native(DateTimeOffset value)
-        => AssertTimeOfDay(value, MongoQueryMode.Native);
+        => AssertTimeOfDay(value, MongoQueryProvider.Native);
 
     [Theory]
     [MemberData(nameof(Values))]
     public void TimeOfDay_keeps_every_tick_native_only(DateTimeOffset value)
-        => AssertTimeOfDay(value, MongoQueryMode.NativeOnly);
+        => AssertTimeOfDay(value, MongoQueryProvider.NativeOnly);
 
     [Fact]
     public void Optional_TimeOfDay_is_exact()
@@ -54,11 +54,11 @@ public class DateTimeOffsetTimeOfDayTests(TemporaryDatabaseFixture database)
         var collection = database.CreateCollection<Entity>();
         collection.InsertOne(new Entity { Id = 1, Value = value, Optional = value });
 
-        using var db = CreateContext(collection, MongoQueryMode.NativeOnly);
+        using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
         Assert.Equal(value.TimeOfDay, db.Entities.Select(e => e.Optional!.Value.TimeOfDay).Single());
     }
 
-    private void AssertTimeOfDay(DateTimeOffset value, MongoQueryMode mode)
+    private void AssertTimeOfDay(DateTimeOffset value, MongoQueryProvider mode)
     {
         var collection = database.CreateCollection<Entity>(name: $"{mode}_{value.Ticks}");
         collection.InsertOne(new Entity { Id = 1, Value = value });
@@ -67,11 +67,11 @@ public class DateTimeOffsetTimeOfDayTests(TemporaryDatabaseFixture database)
         Assert.Equal(value.TimeOfDay, db.Entities.Select(e => e.Value.TimeOfDay).Single());
     }
 
-    private static SingleEntityDbContext<Entity> CreateContext(IMongoCollection<Entity> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Entity> CreateContext(IMongoCollection<Entity> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     public class Entity

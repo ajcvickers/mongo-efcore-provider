@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and test EF8-EF11 in Default and NativeOnly query modes (8 parallel runs, each with its own Docker container).
+# Build and test EF8-EF11 in Default and NativeOnly query providers (8 parallel runs, each with its own Docker container).
 # Thin wrapper around tests/tools/test-all.py; run `./test-all.sh --help` for the options.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

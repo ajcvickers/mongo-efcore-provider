@@ -31,8 +31,8 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// collection's element scope, it holds a shape the driver evaluates wrongly over a NULL element (EF10 writes a null
 /// element as BSON null; in a <c>$map</c>/<c>$filter</c> scope its members are MISSING, which the driver's aggregation
 /// operators order below every value and never equate with null, where the native path reads every member as null). Such a
-/// query is refused at the compile-time gate under <see cref="MongoQueryMode.Native"/> instead of silently returning
-/// wrong rows; explicit <see cref="MongoQueryMode.DriverLinq"/> is the user's opt-in and runs the driver.
+/// query is refused at the compile-time gate under <see cref="MongoQueryProvider.Native"/> instead of silently returning
+/// wrong rows; explicit <see cref="MongoQueryProvider.DriverLinq"/> is the user's opt-in and runs the driver.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -53,11 +53,11 @@ internal static class ComplexElementNullGuardRefusal
     /// <summary>
     /// Throws <see cref="NativeTranslationNotSupportedException"/> when <paramref name="captured"/>, about to run on
     /// driver-LINQ, holds a null-guard-requiring shape in a complex collection's element scope. A no-op under
-    /// <see cref="MongoQueryMode.DriverLinq"/>.
+    /// <see cref="MongoQueryProvider.DriverLinq"/>.
     /// </summary>
-    internal static void ThrowIfDriverLinqMisreadsNullElements(Expression? captured, IModel model, MongoQueryMode mode)
+    internal static void ThrowIfDriverLinqMisreadsNullElements(Expression? captured, IModel model, MongoQueryProvider mode)
     {
-        if (mode == MongoQueryMode.DriverLinq)
+        if (mode == MongoQueryProvider.DriverLinq)
         {
             return;
         }
@@ -81,7 +81,7 @@ internal static class ComplexElementNullGuardRefusal
     /// The <see cref="Find"/> shape for a complex COLLECTION compared with <see langword="null"/>: the driver
     /// renders <c>r.Detours == null</c> as <c>{Detours: null}</c>, which also matches <c>[null]</c> (EF10 writes a null
     /// element as BSON null) and, for a required collection, a missing or null array (which reads as empty). The native
-    /// path declines such a comparison, so under <see cref="MongoQueryMode.Native"/> the fallback would serve those rows.
+    /// path declines such a comparison, so under <see cref="MongoQueryProvider.Native"/> the fallback would serve those rows.
     /// </summary>
     internal const string CollectionNullCheckShape = "a comparison of the collection with null";
 
@@ -112,19 +112,19 @@ internal static class ComplexElementNullGuardRefusal
     /// on the driver-LINQ bridge, so a complex-element read the driver evaluates differently from the native null-element rule would update
     /// or DELETE rows the equivalent query excludes. Throws <see cref="NativeTranslationNotSupportedException"/> unless every
     /// read of a complex collection's element in <paramref name="expressions"/> is one the driver provably answers like the native path
-    /// (the strict allow-list, <see cref="Finder"/>); a no-op under explicit <see cref="MongoQueryMode.DriverLinq"/>, where
+    /// (the strict allow-list, <see cref="Finder"/>); a no-op under explicit <see cref="MongoQueryProvider.DriverLinq"/>, where
     /// the matching query runs on the driver too.
     /// </summary>
     /// <param name="expressions">The bulk source chain and each setter value.</param>
     /// <param name="model">The model.</param>
-    /// <param name="mode">The context's query mode.</param>
+    /// <param name="mode">The context's query provider.</param>
     /// <param name="parameterValue">
     /// The value of a query parameter for this execution (by name), so a comparand known non-null at run time is admitted.
     /// </param>
     internal static void ThrowIfBulkMisreadsNullElements(
-        IEnumerable<Expression?> expressions, IModel model, MongoQueryMode mode, Func<string, object?> parameterValue)
+        IEnumerable<Expression?> expressions, IModel model, MongoQueryProvider mode, Func<string, object?> parameterValue)
     {
-        if (mode == MongoQueryMode.DriverLinq || FindForBulk(expressions, model, parameterValue) is not { } found)
+        if (mode == MongoQueryProvider.DriverLinq || FindForBulk(expressions, model, parameterValue) is not { } found)
         {
             return;
         }

@@ -98,15 +98,15 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
 
     // Boss (E; Badge B-boss, Desk 9, Card c-boss, Spare S-boss); Dev (E; referrer Boss; B-dev, 2, c-dev, Spare null);
     // Guest (P; referrer Boss; B-guest, 1, c-guest, Spare missing).
-    private Func<MongoQueryMode, QueryTrackingBehavior, List<string>> Seed(Func<PeopleContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> Seed(Func<PeopleContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
         => Seed(query, withOwned: false, name);
 
-    private Func<MongoQueryMode, QueryTrackingBehavior, List<string>> SeedOwned(Func<PeopleContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> SeedOwned(Func<PeopleContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
         => Seed(query, withOwned: true, name);
 
-    private Func<MongoQueryMode, QueryTrackingBehavior, List<string>> Seed(Func<PeopleContext, IEnumerable<string>> query, bool withOwned, string name)
+    private Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> Seed(Func<PeopleContext, IEnumerable<string>> query, bool withOwned, string name)
     {
         var collection = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         static BsonDocument Desk(double lat) => new() { { "Lat", lat }, { "Lon", lat + 0.5 } };
@@ -137,16 +137,16 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .UseQueryTrackingBehavior(tracking)
                 .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
             using var db = new PeopleContext(builder.Options, collection, withOwned);
             return query(db).ToList();
         };
     }
 
-    private static Func<MongoQueryMode, List<string>> NoTracking(Func<MongoQueryMode, QueryTrackingBehavior, List<string>> run)
+    private static Func<MongoQueryProvider, List<string>> NoTracking(Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> run)
         => mode => run(mode, QueryTrackingBehavior.NoTracking);
 
-    private static Func<MongoQueryMode, List<string>> Tracking(Func<MongoQueryMode, QueryTrackingBehavior, List<string>> run)
+    private static Func<MongoQueryProvider, List<string>> Tracking(Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> run)
         => mode => run(mode, QueryTrackingBehavior.TrackAll);
 
     private static IQueryable<Person> Referred(PeopleContext db) => db.People.Where(p => p.ReferrerId != null).OrderBy(p => p.Name);
@@ -266,7 +266,7 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
         // A collection Include of the same type over this model (it has an OWNED reference) fails loudly in every mode:
         // PRE-EXISTING and not complex-specific (reproduced with no complex property: "variable 'bsonArray3Object' ...
         // referenced from scope '', but it is not defined"); listed for the owner, pinned so a fix is noticed.
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             var ex = Assert.Throws<InvalidOperationException>(() => Tracking(SeedOwned(db => [.. db.People.Include(p => p.Referrals).ToList()
                 .Select(p => p.Name)], "IncludeReferrals" + mode))(mode));

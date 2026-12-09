@@ -1847,7 +1847,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     }
 #endif
 
-    // A Join the native translator would turn into a $lookup runs through the driver's LINQ provider under MongoQueryMode.DriverLinq,
+    // A Join the native translator would turn into a $lookup runs through the driver's LINQ provider under MongoQueryProvider.DriverLinq,
     // with the inner collection as a second source that must also be bound to the shared transaction's session.
 
     private class JoinLeft
@@ -1869,7 +1869,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             .UseMongoDB(
                 fixture.Client,
                 fixture.MongoDatabase.DatabaseNamespace.DatabaseName,
-                b => b.UseQueryMode(MongoQueryMode.DriverLinq))
+                b => b.UseQueryProvider(MongoQueryProvider.DriverLinq))
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
             .Options)

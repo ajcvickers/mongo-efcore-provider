@@ -80,8 +80,8 @@ individually); expect them to split once someone looks at the individual failure
 
 ---
 
-**Query mode.** CI also runs every suite with the driver fallback disabled (`MONGODB_EF_QUERY_MODE=NativeOnly`, the `native-only` job). The suites
-ported in #35 were baselined in the default query mode only, so their stores are pinned to it (`MongoTestStoreFactory(server, pinDefaultQueryMode: true)`;
+**Query provider.** CI also runs every suite with the driver fallback disabled (`MONGODB_EF_QUERY_PROVIDER=NativeOnly`, the `native-only` job). The suites
+ported in #35 were baselined in the default query provider only, so their stores are pinned to it (`MongoTestStoreFactory(server, pinDefaultQueryProvider: true)`;
 `MongoPinnedBasicTypesQueryFixture` for the Translations suites). Under NativeOnly the same tests would fail with
 `NativeTranslationNotSupportedException` and different messages. Baselining them in NativeOnly too is a follow-up; until then these suites give no
 native-only coverage.

@@ -27,37 +27,37 @@ public class MongoTestStore : TestStore
 {
     public TestServer TestServer { get; }
 
-    private readonly bool _pinDefaultQueryMode;
+    private readonly bool _pinDefaultQueryProvider;
 
     // EF's convention: a fixture's store is shared (initialized once per name); the store of a non-shared test is not, so it is
     // initialized, cleaned and seeded for every test (TestStore.InitializeAsync).
-    public static MongoTestStore Create(string name, TestServer testServer, bool shared = false, bool pinDefaultQueryMode = false)
-        => new(name, testServer, shared, pinDefaultQueryMode);
+    public static MongoTestStore Create(string name, TestServer testServer, bool shared = false, bool pinDefaultQueryProvider = false)
+        => new(name, testServer, shared, pinDefaultQueryProvider);
 
-    private MongoTestStore(string name, TestServer testServer, bool shared, bool pinDefaultQueryMode)
+    private MongoTestStore(string name, TestServer testServer, bool shared, bool pinDefaultQueryProvider)
         : base(name, shared)
     {
         TestServer = testServer;
-        _pinDefaultQueryMode = pinDefaultQueryMode;
+        _pinDefaultQueryProvider = pinDefaultQueryProvider;
     }
 
     protected override DbContext CreateDefaultContext()
         => throw new NotSupportedException();
 
-    // MONGODB_EF_QUERY_MODE=NativeOnly|DriverLinq (or the alias MONGODB_EF_NATIVE_ONLY=1) flips every spec context
-    // to that MongoQueryMode; see TestQueryMode (the single resolver, shared with the functional suite).
+    // MONGODB_EF_QUERY_PROVIDER=NativeOnly|DriverLinq (or the alias MONGODB_EF_NATIVE_ONLY=1) flips every spec context
+    // to that MongoQueryProvider; see TestQueryProvider (the single resolver, shared with the functional suite).
     //
     // TODO(EF-417): this switch and the functional Native* parity tests use driver-LINQ as the oracle; retiring the
     // fallback needs a replacement oracle (in-memory LINQ or pinned result sets).
     //
-    // A store created with pinDefaultQueryMode ignores that switch and always runs the default query mode (an explicit
-    // UseQueryMode wins over the process default). The suites ported in #35 are baselined in the default mode only.
+    // A store created with pinDefaultQueryProvider ignores that switch and always runs the default query provider (an explicit
+    // UseQueryProvider wins over the process default). The suites ported in #35 are baselined in the default mode only.
     public override DbContextOptionsBuilder AddProviderOptions(DbContextOptionsBuilder builder)
         => builder.UseMongoDB(TestServer.Client, Name,
-            _pinDefaultQueryMode
-                ? o => o.UseQueryMode(MongoQueryMode.Native)
-                : TestQueryMode.Current != MongoQueryMode.Native
-                    ? o => o.UseQueryMode(TestQueryMode.Current)
+            _pinDefaultQueryProvider
+                ? o => o.UseQueryProvider(MongoQueryProvider.Native)
+                : TestQueryProvider.Current != MongoQueryProvider.Native
+                    ? o => o.UseQueryProvider(TestQueryProvider.Current)
                     : null);
 
 #if !EF8

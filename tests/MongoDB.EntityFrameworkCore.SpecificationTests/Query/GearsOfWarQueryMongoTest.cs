@@ -7689,7 +7689,7 @@ Weapons.{ "$project" : { "_v" : { "$and" : [{ "$eq" : ["$AmmunitionType", 1] }, 
         public override async LifetimeTask InitializeAsync()
         {
             var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryMode: true);
+            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
 
             await base.InitializeAsync();
         }

@@ -86,7 +86,7 @@ public class NativeDictionaryTests(TemporaryDatabaseFixture database) : IClassFi
     public void A_key_a_dotted_path_cannot_address_declines()
     {
         var collection = Seed();
-        using var db = Create(collection, MongoQueryMode.NativeOnly);
+        using var db = Create(collection, MongoQueryProvider.NativeOnly);
 
         // "a.b" would be read as the nested path a -> b.
         Assert.Throws<NativeTranslationNotSupportedException>(
@@ -99,20 +99,20 @@ public class NativeDictionaryTests(TemporaryDatabaseFixture database) : IClassFi
     public void A_parameterized_key_declines()
     {
         var collection = Seed();
-        using var db = Create(collection, MongoQueryMode.NativeOnly);
+        using var db = Create(collection, MongoQueryProvider.NativeOnly);
         var key = "a";
 
         Assert.Throws<NativeTranslationNotSupportedException>(
             () => db.Entities.Where(x => x.Counts.ContainsKey(key)).Select(x => x.Name).ToList());
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
     private IMongoCollection<Row> Seed()

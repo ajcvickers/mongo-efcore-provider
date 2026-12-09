@@ -35,14 +35,14 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 [XUnitCollection("QueryTests")]
 public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
-    private DbContextOptions Options<TContext>(MongoQueryMode mode) where TContext : DbContext
+    private DbContextOptions Options<TContext>(MongoQueryProvider mode) where TContext : DbContext
     {
         var builder = new DbContextOptionsBuilder<TContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return builder.Options;
     }
 
@@ -116,7 +116,7 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
             new() { { "_id", ObjectId.GenerateNewId() }, { "_t", "A" }, { "Name", "rex" }, { "Rank", 3 } }
         ];
 
-    private Func<MongoQueryMode, List<string>> Zoo(Func<ZooContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, List<string>> Zoo(Func<ZooContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = Collection(name, ZooSeed());
@@ -173,7 +173,7 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
         // RED (5547cfa2): deleted 0 (C# deletes kit: its Code 2 < 5). Now refused like the OfType spelling; nothing deleted.
         var seed = ZooSeed();
         var collection = Collection(nameof(Bulk_delete_filtered_by_a_converted_complex_leaf_through_a_downcast_is_refused_before_any_write), seed);
-        using (var db = new ZooContext(Options<ZooContext>(MongoQueryMode.Native), collection))
+        using (var db = new ZooContext(Options<ZooContext>(MongoQueryProvider.Native), collection))
         {
             var ex = Assert.Throws<InvalidOperationException>(() => db.Animals.Where(a => a is Cat && ((Cat)a).Vet.Code < 5).ExecuteDelete());
             Assert.Contains(StoredOrderingRefusalMessage, ex.FullMessage());
@@ -267,7 +267,7 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
         ];
     }
 
-    private Func<MongoQueryMode, List<string>> Fleet(Func<IQueryable<Base>, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, List<string>> Fleet(Func<IQueryable<Base>, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = Collection(name, FleetSeed());
@@ -336,7 +336,7 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
     {
         var seed = FleetSeed();
         var collection = Collection(nameof(Bulk_operations_reading_a_derived_collection_through_a_downcast_are_refused_before_any_write), seed);
-        using (var db = new FleetContext(Options<FleetContext>(MongoQueryMode.Native), collection))
+        using (var db = new FleetContext(Options<FleetContext>(MongoQueryProvider.Native), collection))
         {
             const string read = "a read of the collection other than as the source of";
             // RED (5547cfa2): deleted b, d-nullarr AND d-nullelem (C#: d-nullelem's Detours is not null).
@@ -366,7 +366,7 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
         // element's City is missing on the server, not equal to "Oslo" (C#'s `null == "Oslo"` is false too).
         var seed = FleetSeed();
         var collection = Collection(nameof(Bulk_update_with_an_allowed_element_predicate_through_a_downcast), seed);
-        using (var db = new FleetContext(Options<FleetContext>(MongoQueryMode.Native), collection))
+        using (var db = new FleetContext(Options<FleetContext>(MongoQueryProvider.Native), collection))
         {
             Assert.Equal(1, db.Fleet.Where(x => ((Derived)x).Stops.Any(s => s.City == "Oslo")).ExecuteUpdate(s => s.SetProperty(x => x.Rank, 9)));
         }

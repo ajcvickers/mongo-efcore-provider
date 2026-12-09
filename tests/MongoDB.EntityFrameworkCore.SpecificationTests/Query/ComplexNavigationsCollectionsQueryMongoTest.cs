@@ -1398,7 +1398,7 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$co
         public override async LifetimeTask InitializeAsync()
         {
             var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryMode: true);
+            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
 
             await base.InitializeAsync();
         }

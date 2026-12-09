@@ -213,7 +213,7 @@ functions:
           ATLAS_URI="${ATLAS_URI}" \
           MONGODB_VERSION="${VERSION}" \
           CRYPT_SHARED_LIB_PATH=${CRYPT_SHARED_LIB_PATH} \
-          MONGODB_EF_QUERY_MODE=NativeOnly \
+          MONGODB_EF_QUERY_PROVIDER=NativeOnly \
           BUILD_CONFIGURATION="Debug EF10" \
             ./evergreen/run-tests.sh
 

@@ -75,7 +75,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     }
 
     private AnimalDbContext CreateContext(
-        MongoQueryMode mode, string name, out ObjectId withMethods, out ObjectId withoutMethods,
+        MongoQueryProvider mode, string name, out ObjectId withMethods, out ObjectId withoutMethods,
         ILoggerFactory? loggerFactory = null, QueryTrackingBehavior? tracking = null)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -111,7 +111,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_member_returns_correct_value_when_a_related_row_exists()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(FirstOrDefault_member_returns_correct_value_when_a_related_row_exists),
+            MongoQueryProvider.NativeOnly, nameof(FirstOrDefault_member_returns_correct_value_when_a_related_row_exists),
             out var withMethods, out _);
 
         var result = db.Animals
@@ -130,7 +130,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_over_empty_reference_collection_reads_as_default()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(FirstOrDefault_over_empty_reference_collection_reads_as_default),
+            MongoQueryProvider.NativeOnly, nameof(FirstOrDefault_over_empty_reference_collection_reads_as_default),
             out _, out var withoutMethods);
 
         var result = db.Animals
@@ -145,7 +145,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void First_member_returns_correct_value_when_a_related_row_exists()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(First_member_returns_correct_value_when_a_related_row_exists),
+            MongoQueryProvider.NativeOnly, nameof(First_member_returns_correct_value_when_a_related_row_exists),
             out var withMethods, out _);
 
         var result = db.Animals
@@ -160,7 +160,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public async Task First_over_empty_reference_collection_throws()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(First_over_empty_reference_collection_throws),
+            MongoQueryProvider.NativeOnly, nameof(First_over_empty_reference_collection_throws),
             out _, out var withoutMethods);
 
         var query = db.Animals
@@ -171,13 +171,13 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
         Assert.Equal("Sequence contains no elements", ex.Message);
     }
 
-    /// <summary>Throw-on-empty under the default <see cref="MongoQueryMode.Native"/> mode too, not just
+    /// <summary>Throw-on-empty under the default <see cref="MongoQueryProvider.Native"/> mode too, not just
     /// <c>NativeOnly</c>.</summary>
     [Fact]
     public void First_over_empty_reference_collection_throws_under_default_native_mode()
     {
         using var db = CreateContext(
-            MongoQueryMode.Native, nameof(First_over_empty_reference_collection_throws_under_default_native_mode),
+            MongoQueryProvider.Native, nameof(First_over_empty_reference_collection_throws_under_default_native_mode),
             out _, out var withoutMethods);
 
         var query = db.Animals
@@ -196,7 +196,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void First_over_nullable_typed_member_reads_the_member_of_the_first_row()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(First_over_nullable_typed_member_reads_the_member_of_the_first_row),
+            MongoQueryProvider.NativeOnly, nameof(First_over_nullable_typed_member_reads_the_member_of_the_first_row),
             out var withMethods, out _);
 
         var result = db.Animals
@@ -212,7 +212,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void First_over_nullable_typed_member_of_an_empty_collection_throws()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(First_over_nullable_typed_member_of_an_empty_collection_throws),
+            MongoQueryProvider.NativeOnly, nameof(First_over_nullable_typed_member_of_an_empty_collection_throws),
             out _, out var withoutMethods);
 
         var query = db.Animals
@@ -231,7 +231,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_over_nullable_typed_member_still_works()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(FirstOrDefault_over_nullable_typed_member_still_works),
+            MongoQueryProvider.NativeOnly, nameof(FirstOrDefault_over_nullable_typed_member_still_works),
             out var withMethods, out _);
 
         var result = db.Animals
@@ -250,7 +250,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Two_leaves_over_one_navigation_read_their_own_rows()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Two_leaves_over_one_navigation_read_their_own_rows), out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(Two_leaves_over_one_navigation_read_their_own_rows), out var withMethods, out _);
 
         var result = db.Animals
             .Where(a => a.Id == withMethods)
@@ -273,7 +273,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_reducer_leaf_beside_an_element_leaf_over_one_navigation_reads_their_own_rows()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_reducer_leaf_beside_an_element_leaf_over_one_navigation_reads_their_own_rows),
+            MongoQueryProvider.NativeOnly, nameof(A_reducer_leaf_beside_an_element_leaf_over_one_navigation_reads_their_own_rows),
             out var withMethods, out _);
 
         var result = db.Animals
@@ -296,7 +296,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Single_over_a_navigation_throws_for_two_rows_and_reads_one()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Single_over_a_navigation_throws_for_two_rows_and_reads_one), out var withMethods, out var withoutMethods);
+            MongoQueryProvider.NativeOnly, nameof(Single_over_a_navigation_throws_for_two_rows_and_reads_one), out var withMethods, out var withoutMethods);
 
         var ambiguous = db.Animals
             .Where(a => a.Id == withMethods)
@@ -329,7 +329,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_scalar_selector_returns_the_stored_value_not_an_unsaved_change_to_a_tracked_row(string terminal)
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_scalar_selector_returns_the_stored_value_not_an_unsaved_change_to_a_tracked_row)
+            MongoQueryProvider.NativeOnly, nameof(A_scalar_selector_returns_the_stored_value_not_an_unsaved_change_to_a_tracked_row)
             + terminal, out var withMethods, out _);
 
         // Rank 2 is the only row each query below can return.
@@ -361,7 +361,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Scalar_selectors_of_lists_and_constructions_return_stored_values_for_a_tracked_row()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(Scalar_selectors_of_lists_and_constructions_return_stored_values_for_a_tracked_row),
             out var withMethods, out _);
 
@@ -395,16 +395,16 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     }
 
     /// <summary>
-    /// The stored value is read in every query mode and tracking behavior of the query: tracked, <c>AsNoTracking</c> and
+    /// The stored value is read in every query provider and tracking behavior of the query: tracked, <c>AsNoTracking</c> and
     /// <c>AsNoTrackingWithIdentityResolution</c>, with an unsaved change to the same row held by a tracked context.
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.Native, "Tracked")]
-    [InlineData(MongoQueryMode.Native, "NoTracking")]
-    [InlineData(MongoQueryMode.Native, "NoTrackingWithIdentityResolution")]
-    [InlineData(MongoQueryMode.NativeOnly, "NoTracking")]
-    [InlineData(MongoQueryMode.NativeOnly, "NoTrackingWithIdentityResolution")]
-    public void A_scalar_selector_returns_the_stored_value_in_every_query_mode_and_tracking_behavior(MongoQueryMode mode, string tracking)
+    [InlineData(MongoQueryProvider.Native, "Tracked")]
+    [InlineData(MongoQueryProvider.Native, "NoTracking")]
+    [InlineData(MongoQueryProvider.Native, "NoTrackingWithIdentityResolution")]
+    [InlineData(MongoQueryProvider.NativeOnly, "NoTracking")]
+    [InlineData(MongoQueryProvider.NativeOnly, "NoTrackingWithIdentityResolution")]
+    public void A_scalar_selector_returns_the_stored_value_in_every_query_mode_and_tracking_behavior(MongoQueryProvider mode, string tracking)
     {
         using var db = CreateContext(
             mode, nameof(A_scalar_selector_returns_the_stored_value_in_every_query_mode_and_tracking_behavior) + tracking,
@@ -438,7 +438,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_scalar_selector_over_an_empty_group_reads_as_LINQ_does()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_scalar_selector_over_an_empty_group_reads_as_LINQ_does), out var withMethods, out var withoutMethods);
+            MongoQueryProvider.NativeOnly, nameof(A_scalar_selector_over_an_empty_group_reads_as_LINQ_does), out var withMethods, out var withoutMethods);
 
         var rows = db.Animals
             .OrderBy(a => a.Name)
@@ -470,7 +470,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_tracked_root_beside_a_scalar_selector_leaf_keeps_its_identity()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_tracked_root_beside_a_scalar_selector_leaf_keeps_its_identity), out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(A_tracked_root_beside_a_scalar_selector_leaf_keeps_its_identity), out var withMethods, out _);
 
         var tracked = db.IdentificationMethods.Single(m => m.AnimalId == withMethods && m.Rank == 2);
         tracked.Method = "Unsaved";
@@ -508,7 +508,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_scalar_selector_the_fusion_declines_returns_the_stored_row(string form, string expected)
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_scalar_selector_the_fusion_declines_returns_the_stored_row) + form, out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(A_scalar_selector_the_fusion_declines_returns_the_stored_row) + form, out var withMethods, out _);
 
         var tracked = db.IdentificationMethods.Single(m => m.AnimalId == withMethods && m.Rank == 2);
         var trackedId = tracked.Id;
@@ -551,7 +551,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public async Task A_scalar_selector_the_fusion_declines_returns_the_stored_row_when_enumerated_asynchronously()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_scalar_selector_the_fusion_declines_returns_the_stored_row_when_enumerated_asynchronously),
+            MongoQueryProvider.NativeOnly, nameof(A_scalar_selector_the_fusion_declines_returns_the_stored_row_when_enumerated_asynchronously),
             out var withMethods, out _);
 
         var tracked = await db.IdentificationMethods.SingleAsync(m => m.AnimalId == withMethods && m.Rank == 2);
@@ -581,7 +581,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void An_entity_projected_beside_a_declined_scalar_leaf_is_still_the_tracked_instance(string form)
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(An_entity_projected_beside_a_declined_scalar_leaf_is_still_the_tracked_instance) + form,
+            MongoQueryProvider.NativeOnly, nameof(An_entity_projected_beside_a_declined_scalar_leaf_is_still_the_tracked_instance) + form,
             out var withMethods, out _);
 
         var tracked = db.IdentificationMethods.Single(m => m.AnimalId == withMethods && m.Rank == 2);
@@ -633,7 +633,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
         QueryTrackingBehavior defaultBehavior, string perQuery, bool expectTrackedInstance)
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(A_selector_that_uses_the_element_sees_the_tracked_instance_only_when_the_query_tracks) + defaultBehavior + perQuery,
             out var withMethods, out _, tracking: defaultBehavior);
 
@@ -676,7 +676,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_negative_captured_ElementAt_index_is_default_for_OrDefault_and_throws_for_ElementAt()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_negative_captured_ElementAt_index_is_default_for_OrDefault_and_throws_for_ElementAt),
+            MongoQueryProvider.NativeOnly, nameof(A_negative_captured_ElementAt_index_is_default_for_OrDefault_and_throws_for_ElementAt),
             out var withMethods, out _);
 
         string? OrDefault(int index)
@@ -702,7 +702,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void ThenBy_and_Skip_in_the_navigation_chain_read_the_right_row()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(ThenBy_and_Skip_in_the_navigation_chain_read_the_right_row), out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(ThenBy_and_Skip_in_the_navigation_chain_read_the_right_row), out var withMethods, out _);
 
         var result = db.Animals
             .Where(a => a.Id == withMethods)
@@ -723,7 +723,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_count_beside_a_leaf_over_the_same_navigation_reads_both()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_count_beside_a_leaf_over_the_same_navigation_reads_both), out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(A_count_beside_a_leaf_over_the_same_navigation_reads_both), out var withMethods, out _);
 
         var result = db.Animals
             .Where(a => a.Id == withMethods)
@@ -742,7 +742,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_captured_predicate_value_is_read_per_execution()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_captured_predicate_value_is_read_per_execution), out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(A_captured_predicate_value_is_read_per_execution), out var withMethods, out _);
 
         string? Run(int threshold)
             => db.Animals
@@ -762,7 +762,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void A_bare_selector_body_reads_the_leaf()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(A_bare_selector_body_reads_the_leaf), out var withMethods, out var withoutMethods);
+            MongoQueryProvider.NativeOnly, nameof(A_bare_selector_body_reads_the_leaf), out var withMethods, out var withoutMethods);
 
         var methods = db.Animals
             .Where(a => a.Id == withMethods || a.Id == withoutMethods)
@@ -777,7 +777,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     // No driver-LINQ oracle: expected values are hand-computed from the seed, with several candidates per case so a
     // wrong pick gives a different answer.
 
-    private AnimalDbContext CreateEmptyContext(MongoQueryMode mode, string name, out string animals, out string methods)
+    private AnimalDbContext CreateEmptyContext(MongoQueryProvider mode, string name, out string animals, out string methods)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         animals = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "A" + suffix;
@@ -789,7 +789,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_with_constant_predicate_returns_the_matching_row_not_the_positional_first()
     {
         using var db = CreateEmptyContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(FirstOrDefault_with_constant_predicate_returns_the_matching_row_not_the_positional_first),
             out var animals, out var methods);
 
@@ -816,7 +816,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void OrderBy_and_OrderByDescending_FirstOrDefault_pick_opposite_rows()
     {
         using var db = CreateEmptyContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(OrderBy_and_OrderByDescending_FirstOrDefault_pick_opposite_rows),
             out var animals, out var methods);
 
@@ -848,7 +848,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void OrderBy_combined_with_predicate_excludes_the_row_that_would_otherwise_sort_first()
     {
         using var db = CreateEmptyContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(OrderBy_combined_with_predicate_excludes_the_row_that_would_otherwise_sort_first),
             out var animals, out var methods);
 
@@ -879,7 +879,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Each_outer_document_picks_its_own_first_row_not_a_global_one()
     {
         using var db = CreateEmptyContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(Each_outer_document_picks_its_own_first_row_not_a_global_one),
             out var animals, out var methods);
 
@@ -915,7 +915,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public async Task Correlated_reducer_projection_with_predicate_and_ordering_succeeds_under_NativeOnly()
     {
         using var db = CreateEmptyContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(Correlated_reducer_projection_with_predicate_and_ordering_succeeds_under_NativeOnly),
             out var animals, out var methods);
 
@@ -947,7 +947,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_over_a_non_nullable_int_member_returns_the_correct_value()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(FirstOrDefault_over_a_non_nullable_int_member_returns_the_correct_value),
+            MongoQueryProvider.NativeOnly, nameof(FirstOrDefault_over_a_non_nullable_int_member_returns_the_correct_value),
             out var withMethods, out _);
 
         var result = db.Animals
@@ -968,7 +968,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_over_a_non_nullable_int_member_reads_as_default_for_an_empty_collection()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(FirstOrDefault_over_a_non_nullable_int_member_reads_as_default_for_an_empty_collection),
             out _, out var withoutMethods);
 
@@ -984,7 +984,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_over_an_enum_member_returns_the_correct_value()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(FirstOrDefault_over_an_enum_member_returns_the_correct_value),
+            MongoQueryProvider.NativeOnly, nameof(FirstOrDefault_over_an_enum_member_returns_the_correct_value),
             out var withMethods, out _);
 
         var result = db.Animals
@@ -1001,7 +1001,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_over_an_enum_member_reads_as_default_for_an_empty_collection()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(FirstOrDefault_over_an_enum_member_reads_as_default_for_an_empty_collection),
             out _, out var withoutMethods);
 
@@ -1021,7 +1021,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public async Task FirstOrDefault_over_a_value_type_member_mixes_populated_and_empty_rows_in_one_query()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(FirstOrDefault_over_a_value_type_member_mixes_populated_and_empty_rows_in_one_query),
             out var withMethods, out var withoutMethods);
 
@@ -1049,7 +1049,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void FirstOrDefault_over_a_value_type_member_with_predicate_and_ordering_returns_the_correct_value()
     {
         using var db = CreateEmptyContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(FirstOrDefault_over_a_value_type_member_with_predicate_and_ordering_returns_the_correct_value),
             out var animals, out var methods);
 
@@ -1099,7 +1099,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Whole_root_entity_leaf_beside_a_reducer_leaf_reads_both_correctly()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Whole_root_entity_leaf_beside_a_reducer_leaf_reads_both_correctly),
+            MongoQueryProvider.NativeOnly, nameof(Whole_root_entity_leaf_beside_a_reducer_leaf_reads_both_correctly),
             out var withMethods, out var withoutMethods);
 
         var results = db.Animals
@@ -1126,7 +1126,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public async Task Whole_root_entity_leaf_beside_a_string_reducer_leaf_reads_both_correctly()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly,
+            MongoQueryProvider.NativeOnly,
             nameof(Whole_root_entity_leaf_beside_a_string_reducer_leaf_reads_both_correctly),
             out var withMethods, out var withoutMethods);
 
@@ -1149,7 +1149,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
         private readonly string _methods;
 
         public AnimalDbContext(
-            TemporaryDatabaseFixture database, string animals, string methods, MongoQueryMode mode,
+            TemporaryDatabaseFixture database, string animals, string methods, MongoQueryProvider mode,
             ILoggerFactory? loggerFactory, QueryTrackingBehavior? tracking = null)
             : base(Configure(database, mode, loggerFactory, tracking))
         {
@@ -1158,11 +1158,11 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
         }
 
         private static DbContextOptions<AnimalDbContext> Configure(
-            TemporaryDatabaseFixture database, MongoQueryMode mode, ILoggerFactory? loggerFactory, QueryTrackingBehavior? tracking)
+            TemporaryDatabaseFixture database, MongoQueryProvider mode, ILoggerFactory? loggerFactory, QueryTrackingBehavior? tracking)
         {
             var builder = new DbContextOptionsBuilder<AnimalDbContext>()
                 .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName,
-                    b => b.UseQueryMode(mode))
+                    b => b.UseQueryProvider(mode))
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
 

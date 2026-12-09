@@ -65,21 +65,21 @@ public class QueryFilterContextMemberTests(TemporaryDatabaseFixture database) : 
         return collection;
     }
 
-    private FilterContext Context(string collection, MongoQueryMode mode)
+    private FilterContext Context(string collection, MongoQueryProvider mode)
     {
         var builder = new DbContextOptionsBuilder<FilterContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return new FilterContext(builder.Options, collection);
     }
 
-    public static TheoryData<MongoQueryMode> Modes => new() { MongoQueryMode.Native, MongoQueryMode.NativeOnly };
+    public static TheoryData<MongoQueryProvider> Modes => new() { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly };
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Unset_list_is_harmless_when_its_branch_is_not_taken(MongoQueryMode mode)
+    public void Unset_list_is_harmless_when_its_branch_is_not_taken(MongoQueryProvider mode)
     {
         using var db = Context(Seed(nameof(Unset_list_is_harmless_when_its_branch_is_not_taken) + mode), mode);
         db.Foo = 0;
@@ -91,7 +91,7 @@ public class QueryFilterContextMemberTests(TemporaryDatabaseFixture database) : 
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void List_is_used_when_its_branch_is_taken(MongoQueryMode mode)
+    public void List_is_used_when_its_branch_is_taken(MongoQueryProvider mode)
     {
         using var db = Context(Seed(nameof(List_is_used_when_its_branch_is_taken) + mode), mode);
         db.Foo = 1;
@@ -103,7 +103,7 @@ public class QueryFilterContextMemberTests(TemporaryDatabaseFixture database) : 
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Unset_list_matches_nothing_when_its_branch_is_taken(MongoQueryMode mode)
+    public void Unset_list_matches_nothing_when_its_branch_is_taken(MongoQueryProvider mode)
     {
         using var db = Context(Seed(nameof(Unset_list_matches_nothing_when_its_branch_is_taken) + mode), mode);
         db.Foo = 1;

@@ -48,7 +48,7 @@ public class ComplexValueConstructorProjectionTests(TemporaryDatabaseFixture dat
         public string? N { get; set; }
     }
 
-    private Func<MongoQueryMode, List<string>> Run(Func<Composition.ShopContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, List<string>> Run(Func<Composition.ShopContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collections = Composition.Seed(database, name);
@@ -109,7 +109,7 @@ public class ComplexValueConstructorProjectionTests(TemporaryDatabaseFixture dat
 
     public record PTwo(PA A, PA B);
 
-    private Func<MongoQueryMode, List<string>> Pair(bool owned, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
+    private Func<MongoQueryProvider, List<string>> Pair(bool owned, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<PP>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertOne(new BsonDocument
@@ -134,7 +134,7 @@ public class ComplexValueConstructorProjectionTests(TemporaryDatabaseFixture dat
                 b =>
                 {
                     b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                    new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                    new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
                 });
             return db.Entities.AsNoTracking().Select(x => new PTwo(x.Home, x.Work)).ToList().Select(t => t.A.City + "|" + t.B.City).ToList();
         };
