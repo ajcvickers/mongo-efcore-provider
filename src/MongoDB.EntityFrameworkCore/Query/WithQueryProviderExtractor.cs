@@ -53,7 +53,7 @@ internal sealed class WithQueryProviderExtractor : ExpressionVisitor
         if (_mode != null && _mode != mode)
         {
             throw new InvalidOperationException(
-                $"WithQueryProvider was applied to more than one query root with conflicting modes ('{_mode}' and '{mode}'). "
+                $"{nameof(MongoQueryableExtensions.WithQueryProvider)} was applied to more than one query root with conflicting modes ('{_mode}' and '{mode}'). "
                 + "A query can only run in one query provider.");
         }
 

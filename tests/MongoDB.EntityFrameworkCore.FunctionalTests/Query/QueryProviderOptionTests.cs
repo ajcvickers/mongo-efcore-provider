@@ -88,7 +88,7 @@ public class QueryProviderOptionTests
     }
 
     [Fact]
-    public void Differing_query_mode_yields_distinct_service_provider_hash_and_not_same_provider()
+    public void Differing_query_provider_yields_distinct_service_provider_hash_and_not_same_provider()
     {
         var native = new MongoOptionsExtension().WithConnectionString("mongodb://localhost")
             .WithQueryProvider(MongoQueryProvider.Native);
@@ -99,7 +99,7 @@ public class QueryProviderOptionTests
     }
 
     [Fact]
-    public void LogFragment_omits_query_mode_when_native_and_includes_when_not()
+    public void LogFragment_omits_query_provider_when_native_and_includes_when_not()
     {
         var native = new MongoOptionsExtension().WithQueryProvider(MongoQueryProvider.Native);
         var driverLinq = native.WithQueryProvider(MongoQueryProvider.DriverLinq);

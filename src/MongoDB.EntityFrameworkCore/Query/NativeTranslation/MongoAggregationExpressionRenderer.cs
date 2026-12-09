@@ -91,13 +91,15 @@ internal static class MongoAggregationExpressionRenderer
             MongoArrayContainsExpression arrayContains => RenderArrayContains(arrayContains, placeholders, elementVariable),
             MongoComputedInExpression computedIn => RenderComputedIn(computedIn, placeholders, elementVariable),
             MongoUnaryExpression unary => RenderUnary(unary, placeholders, elementVariable),
+            // RenderOperand: the operand's CLR type is unconstrained (an object-typed concat operand gets $toString),
+            // so a bare "$"-prefixed string would be read as a field path and a document as an expression.
             MongoConvertExpression convert
                 => new BsonDocument(
                     MongoConvertExpression.ToOperatorFor(convert.Type)
                         ?? throw new NativeTranslationNotSupportedException(
                             $"MQL has no conversion operator for '{convert.Type.Name}'. A convert to an "
                             + "unrenderable target should have been declined at translate time."),
-                    Render(convert.Operand, placeholders, elementVariable)),
+                    RenderOperand(convert.Operand, placeholders, elementVariable)),
             MongoConditionalExpression conditional
                 => new BsonDocument("$cond", new BsonDocument
                 {
@@ -303,7 +305,7 @@ internal static class MongoAggregationExpressionRenderer
 
     // A constant is wrapped only when its BSON would otherwise be evaluated as an expression (string, array,
     // document), so numeric operands stay bare; a parameter's value is only known per execution, so always wrapped.
-    private static BsonValue RenderOperand(MongoExpression node, PlaceholderTable placeholders, string? elementVariable)
+    internal static BsonValue RenderOperand(MongoExpression node, PlaceholderTable placeholders, string? elementVariable = null)
     {
         var rendered = Render(node, placeholders, elementVariable);
         return node is MongoParameterExpression
@@ -746,13 +748,13 @@ internal static class MongoAggregationExpressionRenderer
     // silently folding through $toLower.
     private static BsonValue RenderLiteralRegexAsExpr(MongoRegexExpression regex, BsonValue field, PlaceholderTable placeholders)
     {
-        var caseInsensitive = regex.Kind == MongoRegexKind.Like || regex.CaseInsensitive;
+        var options = MongoRegexPatternBuilder.GetOptions(regex);
         BsonValue regexValue = regex.Term switch
         {
             MongoConstantExpression { Value: string literal } => new BsonRegularExpression(
-                MongoRegexPatternBuilder.BuildPattern(literal, regex.Kind), caseInsensitive ? "is" : "s"),
+                MongoRegexPatternBuilder.BuildPattern(literal, regex.Kind), options),
             MongoParameterExpression parameter =>
-                placeholders.CreateRegexPlaceholder(parameter.Name, regex.Kind, caseInsensitive),
+                placeholders.CreateRegexPlaceholder(parameter.Name, regex.Kind, options),
             _ => throw new NativeTranslationNotSupportedException(
                 $"MongoAggregationExpressionRenderer cannot render a field-to-field {nameof(MongoRegexKind)}."
                 + $"{nameof(MongoRegexKind.Exact)} term.")

@@ -122,7 +122,7 @@ internal static class NativeAggregateReadBack
 
         return MongoAggregationExpressionRenderer.DriverReadsNullAsDefault(resultType)
             ? null
-            : throw new InvalidOperationException(NullableValueMessage.Text);
+            : throw new InvalidOperationException(RuntimeNullableValueMessage.Text);
     }
 
     /// <summary>

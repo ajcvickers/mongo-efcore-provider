@@ -776,7 +776,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in shapes)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
 
         Assert.Equal([1.0, 3.0], Optional(collection, mode,
@@ -806,7 +806,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in shapes)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
 
         Assert.Equal(["1:1", "3:1"], Optional(collection, mode,
@@ -843,7 +843,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in shapes)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
     }
 
@@ -888,7 +888,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in allGroups)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
 
         // Groups that all have a parent answer their value.

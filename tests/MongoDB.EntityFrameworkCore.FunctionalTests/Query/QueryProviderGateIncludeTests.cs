@@ -32,7 +32,7 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// Tests covering <c>Include</c> behavior under the query-mode gate.
+/// Tests covering <c>Include</c> behavior under the query-provider gate.
 /// <para>
 /// Not version-gated: a required reference <c>Include</c> lowers to <c>Queryable.Join</c> on every EF major
 /// (only an optional one uses the EF10-only <c>LeftJoin</c>).

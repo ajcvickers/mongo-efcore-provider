@@ -424,9 +424,12 @@ internal sealed class MongoPipelineFactory
     private static BsonDocument RenderUnset(MongoUnsetStage stage)
         => new("$unset", new BsonArray(stage.FieldNames));
 
+    // The operand is a value position: a captured "$Name" (Max(x => probe)) would otherwise be read as a field path and
+    // return that field's stored maximum. RenderOperand $literal-wraps parameters and string/array/document constants,
+    // leaving a numeric constant bare (Sum(x => 1) stays { $sum: 1 }).
     private static BsonDocument RenderGroup(MongoGroupAccumulatorStage stage, PlaceholderTable placeholders)
     {
-        var operand = MongoAggregationExpressionRenderer.Render(stage.Operand, placeholders);
+        var operand = MongoAggregationExpressionRenderer.RenderOperand(stage.Operand, placeholders);
         return new BsonDocument("$group", new BsonDocument
         {
             { "_id", BsonNull.Value },
@@ -932,7 +935,7 @@ internal sealed class MongoPipelineFactory
         int index,
         IReadOnlyDictionary<string, object?> parameterValues)
     {
-        var (name, serializer, isArray, regexKind, entityMemberProperty, arrayElementIndex, regexCaseInsensitive, compositeKeys) =
+        var (name, serializer, isArray, regexKind, entityMemberProperty, arrayElementIndex, regexOptions, compositeKeys) =
             _placeholders.Entries[index];
 
         // Coerces to the serializer's ValueType (which differs from the property ClrType the compile-time path
@@ -1002,13 +1005,18 @@ internal sealed class MongoPipelineFactory
             };
         }
 
-        // Parameterized StartsWith/EndsWith/Contains: escape and anchor per execution, matching
-        // MongoQueryLanguageRenderer.RenderRegex's constant branch.
+        // Parameterized StartsWith/EndsWith/Contains/Like: escape and anchor per execution; a Regex.IsMatch pattern
+        // passes through verbatim. Matches MongoQueryLanguageRenderer.RenderRegex's constant branch.
         if (regexKind is not null)
         {
+            // A null Regex.IsMatch pattern matches nothing (.NET would throw), as $regexMatch with a null regex does.
+            // "(?!)" can never match, so { $not: /(?!)/ } is the complement, matching every document.
+            if (rawValue is null && regexKind == MongoRegexKind.Pattern)
+                return new BsonRegularExpression(MongoRegexPatternBuilder.NeverMatchPattern);
+
             var term = rawValue is char ch ? ch.ToString() : (string)rawValue!;
             var pattern = MongoRegexPatternBuilder.BuildPattern(term, regexKind.Value);
-            return new BsonRegularExpression(pattern, regexCaseInsensitive ? "is" : "s");
+            return new BsonRegularExpression(pattern, regexOptions);
         }
 
         // Property-less primitive (e.g. Skip/Take count): serialize via BsonValue.Create. A char has no BSON form;

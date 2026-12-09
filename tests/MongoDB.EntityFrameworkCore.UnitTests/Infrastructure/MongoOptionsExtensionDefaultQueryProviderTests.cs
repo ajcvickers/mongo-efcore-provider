@@ -19,13 +19,13 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 namespace MongoDB.EntityFrameworkCore.UnitTests.Infrastructure;
 
 /// <summary>
-/// Tests that mutate process-wide query-mode state (<c>MongoOptionsExtension.DefaultQueryProvider</c>, environment
+/// Tests that mutate process-wide query-provider state (<c>MongoOptionsExtension.DefaultQueryProvider</c>, environment
 /// variables). UnitTests run in parallel, so these must not overlap with any other test.
 /// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class ProcessWideQueryProviderStateCollection
 {
-    public const string Name = "Process-wide query-mode state";
+    public const string Name = "Process-wide query-provider state";
 }
 
 [Collection(ProcessWideQueryProviderStateCollection.Name)]

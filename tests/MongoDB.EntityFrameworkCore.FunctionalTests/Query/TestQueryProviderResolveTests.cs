@@ -49,13 +49,13 @@ public class TestQueryProviderResolveTests
         => Assert.Equal(MongoQueryProvider.NativeOnly, TestQueryProvider.Resolve("1", null));
 
     [Fact]
-    public void Alias_with_NativeOnly_query_mode_resolves_to_NativeOnly()
+    public void Alias_with_NativeOnly_query_provider_resolves_to_NativeOnly()
         => Assert.Equal(MongoQueryProvider.NativeOnly, TestQueryProvider.Resolve("1", "nativeonly"));
 
     [Theory]
     [InlineData("DriverLinq")]
     [InlineData("Native")]
-    public void Alias_with_conflicting_query_mode_throws(string value)
+    public void Alias_with_conflicting_query_provider_throws(string value)
     {
         var ex = Assert.Throws<InvalidOperationException>(() => TestQueryProvider.Resolve("1", value));
         Assert.Contains("MONGODB_EF_NATIVE_ONLY", ex.Message);
@@ -69,14 +69,14 @@ public class TestQueryProviderResolveTests
     [InlineData("1")]
     [InlineData("-1")]
     [InlineData("Native, DriverLinq")]
-    public void Unrecognised_query_mode_throws(string value)
+    public void Unrecognised_query_provider_throws(string value)
     {
         var ex = Assert.Throws<InvalidOperationException>(() => TestQueryProvider.Resolve(null, value));
         Assert.Contains("MONGODB_EF_QUERY_PROVIDER", ex.Message);
     }
 
     [Fact]
-    public void Garbage_query_mode_throws_even_with_alias()
+    public void Garbage_query_provider_throws_even_with_alias()
         => Assert.Throws<InvalidOperationException>(() => TestQueryProvider.Resolve("1", "garbage"));
 
     [Theory]
