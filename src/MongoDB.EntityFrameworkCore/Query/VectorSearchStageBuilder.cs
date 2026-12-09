@@ -185,6 +185,16 @@ internal static class VectorSearchStageBuilder
             .MakeGenericMethod(entityType.ClrType)
             .Invoke(null, [stage, entitySerializer])!;
 
+    private static readonly MethodInfo VectorSearchPipelineStageMethodInfo =
+        GetVectorSearchPipelineStageMethodDefinition();
+
+    private static MethodInfo GetVectorSearchPipelineStageMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<Expression<Func<object, object>>, QueryVector, int,
+            VectorSearchOptions<object>, PipelineStageDefinition<object, object>>>)
+            ((field, queryVector, limit, options) =>
+                PipelineStageDefinitionBuilder.VectorSearch<object, object>(field, queryVector, limit, options))).Body)
+            .Method.GetGenericMethodDefinition();
+
     private static readonly MethodInfo RenderStageMethodInfo =
         typeof(VectorSearchStageBuilder).GetMethod(nameof(RenderStageCore), BindingFlags.Static | BindingFlags.NonPublic)!;
 
