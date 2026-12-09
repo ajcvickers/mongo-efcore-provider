@@ -45,7 +45,13 @@ internal static class MongoBulkOperationExecutor
 {
     // Explicit arms plus throw: a new MongoBulkStrategy must add an arm rather than fall through to single-command/delete.
     public static int Execute(QueryContext queryContext, MongoBulkPlan plan)
-        => (plan.Strategy, plan.Kind) switch
+    {
+        // Runs before anything else, including translation of the filter and setters, so with both an unsupported
+        // setter and a System.Transactions scope the caller sees the scope error. No round trip has started, so no
+        // Executing event is raised.
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
+        return (plan.Strategy, plan.Kind) switch
         {
             (MongoBulkStrategy.SingleCommand, MongoBulkOperationKind.Delete) => ExecuteDelete(queryContext, plan),
             (MongoBulkStrategy.SingleCommand, MongoBulkOperationKind.Update) => ExecuteUpdate(queryContext, plan),
@@ -53,9 +59,22 @@ internal static class MongoBulkOperationExecutor
             (MongoBulkStrategy.TwoPhase, MongoBulkOperationKind.Update) => ExecuteTwoPhaseUpdate(queryContext, plan),
             _ => throw new ArgumentOutOfRangeException(nameof(plan), $"Unsupported bulk plan: {plan.Strategy}/{plan.Kind}.")
         };
+    }
 
     public static Task<int> ExecuteAsync(QueryContext queryContext, MongoBulkPlan plan)
-        => (plan.Strategy, plan.Kind) switch
+    {
+        // A Task-returning method reports failure through the Task, not by throwing out of the call (see
+        // ExecuteTwoPhaseUpdateAsync), so the ambient-transaction guard is turned into a faulted Task.
+        try
+        {
+            MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+        }
+        catch (Exception exception)
+        {
+            return Task.FromException<int>(exception);
+        }
+
+        return (plan.Strategy, plan.Kind) switch
         {
             (MongoBulkStrategy.SingleCommand, MongoBulkOperationKind.Delete) => ExecuteDeleteAsync(queryContext, plan),
             (MongoBulkStrategy.SingleCommand, MongoBulkOperationKind.Update) => ExecuteUpdateAsync(queryContext, plan),
@@ -63,6 +82,7 @@ internal static class MongoBulkOperationExecutor
             (MongoBulkStrategy.TwoPhase, MongoBulkOperationKind.Update) => ExecuteTwoPhaseUpdateAsync(queryContext, plan),
             _ => throw new ArgumentOutOfRangeException(nameof(plan), $"Unsupported bulk plan: {plan.Strategy}/{plan.Kind}.")
         };
+    }
 
     // Phases reported on the bulk events (MongoBulkDeleteEventData.Phase): one per database round trip.
     private const string CommandPhase = "Command";

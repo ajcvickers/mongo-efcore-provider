@@ -77,6 +77,8 @@ public class MongoDatabaseCreator(
     /// <inheritdoc/>
     public bool EnsureDeleted()
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         if (!DatabaseExists())
             return false;
 
@@ -87,6 +89,8 @@ public class MongoDatabaseCreator(
     /// <inheritdoc/>
     public async Task<bool> EnsureDeletedAsync(CancellationToken cancellationToken = default)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         if (!await DatabaseExistsAsync(cancellationToken).ConfigureAwait(false))
             return false;
 
@@ -105,6 +109,9 @@ public class MongoDatabaseCreator(
     /// <inheritdoc/>
     public bool EnsureCreated(MongoDatabaseCreationOptions options)
     {
+        // Seeding writes through SaveChanges, so fail before creating anything rather than after the collections exist.
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var existed = DatabaseExists();
 
         if (options.CreateMissingCollections)
@@ -167,6 +174,8 @@ public class MongoDatabaseCreator(
     /// <inheritdoc/>
     public async Task<bool> EnsureCreatedAsync(MongoDatabaseCreationOptions options, CancellationToken cancellationToken = default)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var existed = await DatabaseExistsAsync(cancellationToken).ConfigureAwait(false);
 
         if (options.CreateMissingCollections)
@@ -337,6 +346,8 @@ public class MongoDatabaseCreator(
     /// <inheritdoc />
     public void CreateMissingIndexes()
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var collectionNames = new List<string>();
         var existingIndexesMap = new Dictionary<string, List<string>>();
         var indexModelsMap = new Dictionary<string, List<CreateIndexModel<BsonDocument>>>();
@@ -379,6 +390,8 @@ public class MongoDatabaseCreator(
 
     private void CreateMissingAtlasIndexes(bool forVectors)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var collectionNames = new List<string>();
         var existingIndexesMap = new Dictionary<string, List<string>>();
         var indexModelsMap = new Dictionary<string, List<CreateSearchIndexModel>>();
@@ -443,6 +456,8 @@ public class MongoDatabaseCreator(
     /// <inheritdoc />
     public void CreateIndex(IIndex index)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var collectionName = index.DeclaringEntityType.GetCollectionName();
         var vectorIndexOptions = index.GetVectorIndexOptions();
 
@@ -456,6 +471,8 @@ public class MongoDatabaseCreator(
     /// <inheritdoc />
     public async Task CreateIndexAsync(IIndex index, CancellationToken cancellationToken = default)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var collectionName = index.DeclaringEntityType.GetCollectionName();
         var vectorIndexOptions = index.GetVectorIndexOptions();
 
@@ -572,6 +589,8 @@ public class MongoDatabaseCreator(
     /// <inheritdoc />
     public async Task CreateMissingIndexesAsync(CancellationToken cancellationToken = default)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var collectionNames = new List<string>();
         var existingIndexesMap = new Dictionary<string, List<string>>();
         var indexModelsMap = new Dictionary<string, List<CreateIndexModel<BsonDocument>>>();
@@ -614,6 +633,8 @@ public class MongoDatabaseCreator(
 
     private async Task CreateMissingAtlasIndexesAsync(bool forVectors, CancellationToken cancellationToken)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var collectionNames = new List<string>();
         var existingIndexesMap = new Dictionary<string, List<string>>();
         var indexModelsMap = new Dictionary<string, List<CreateSearchIndexModel>>();
