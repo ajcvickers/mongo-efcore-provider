@@ -338,19 +338,47 @@ public class QueryShapeBenchmarks
 
     public IEnumerable<object> Shapes() => AllShapes;
 
-    private DbContextOptions<BenchmarkDbContext> _efOptionsDriverLinq = null!;
-    private DbContextOptions<BenchmarkDbContext> _efOptionsNative = null!;
-    private IDbContextFactory<BenchmarkDbContext> _driverLinqFactory = null!;
-    private IDbContextFactory<BenchmarkDbContext> _nativeFactory = null!;
-    private Collections _collections = null!;
-    private string _dbName = null!;
+    // BenchmarkDotNet runs [GlobalSetup] once per benchmark case (every shape x config) on a fresh instance, and this class has ~190 cases.
+    // Seeding ~50,000 documents and validating all 64 shapes took about two thirds of each ~30 s case, so the state is static: the first case
+    // builds it, the rest reuse it, and it is dropped when the process exits. The in-process toolchain keeps every case in one process.
+    private static readonly object SetupLock = new();
+    private static bool _ready;
+    private static DbContextOptions<BenchmarkDbContext> _efOptionsDriverLinq = null!;
+    private static DbContextOptions<BenchmarkDbContext> _efOptionsNative = null!;
+    private static IDbContextFactory<BenchmarkDbContext> _driverLinqFactory = null!;
+    private static IDbContextFactory<BenchmarkDbContext> _nativeFactory = null!;
+    private static Collections _collections = null!;
+    private static string _dbName = null!;
 
     [GlobalSetup]
     public void Setup()
     {
+        lock (SetupLock)
+        {
+            if (_ready)
+            {
+                return;
+            }
+
+            try
+            {
+                Initialize();
+                _ready = true;
+            }
+            catch
+            {
+                DropDatabase();
+                throw;
+            }
+        }
+    }
+
+    private static void Initialize()
+    {
         var conn = Environment.GetEnvironmentVariable("MONGODB_URI") ?? "mongodb://localhost:27017";
         _dbName = "ef_bench_shapes_" + Guid.NewGuid().ToString("N");
         var client = new MongoClient(conn);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => DropDatabase();
 
         _efOptionsDriverLinq = new DbContextOptionsBuilder<BenchmarkDbContext>()
             .UseMongoDB(client, _dbName, o => o.UseQueryProvider(MongoQueryProvider.DriverLinq))
@@ -391,7 +419,7 @@ public class QueryShapeBenchmarks
     }
 
     // Every shape must agree across the three configs, and none may be trivially empty (an empty result would make a shape measure nothing).
-    private void Validate()
+    private static void Validate()
     {
         var problems = new List<string>();
         foreach (var shape in AllShapes)
@@ -424,11 +452,23 @@ public class QueryShapeBenchmarks
         }
     }
 
-    [GlobalCleanup]
-    public void Cleanup()
+    // Best effort: runs at process exit, or after a failed setup. A no-op if setup never got as far as creating the options.
+    private static void DropDatabase()
     {
-        using var ctx = new BenchmarkDbContext(_efOptionsDriverLinq);
-        ctx.Database.EnsureDeleted();
+        if (_efOptionsDriverLinq is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var ctx = new BenchmarkDbContext(_efOptionsDriverLinq);
+            ctx.Database.EnsureDeleted();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Could not drop benchmark database {_dbName}: {ex.Message}");
+        }
     }
 
     [Benchmark]
