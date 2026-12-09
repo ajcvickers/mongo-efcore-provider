@@ -93,7 +93,7 @@ internal class MongoUpdate(IUpdateEntry entry, WriteModel<BsonDocument> model, I
         // An entity removed and another added with the same primary key: EF Core pairs the two entries (the added entry's
         // SharedIdentityEntry is the deleted one) and leaves the deleted one out of the entries to save, as the relational
         // providers then send one UPDATE. Inserting would collide with the document still there, and sending a delete as well
-        // would leave a moment with no document, so the document is replaced in one write (#109).
+        // would leave a moment with no document, so the document is replaced in one write (EF-490).
         if (entry.SharedIdentityEntry is { EntityState: EntityState.Deleted } removed)
         {
             return ConvertReplaced(entry, removed);
