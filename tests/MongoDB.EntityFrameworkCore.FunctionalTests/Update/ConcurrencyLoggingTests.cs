@@ -25,7 +25,7 @@ using MongoDB.EntityFrameworkCore.Extensions;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
 
 /// <summary>
-/// A concurrency conflict is reported the way EF Core's relational providers report it (#104): it logs
+/// A concurrency conflict is reported the way EF Core's relational providers report it: it logs
 /// <see cref="CoreEventId.OptimisticConcurrencyException"/> at Debug (and no <see cref="CoreEventId.SaveChangesFailed"/>
 /// for the same failure), and gives <see cref="ISaveChangesInterceptor.ThrowingConcurrencyException"/> a chance to
 /// observe or suppress it, in both the synchronous and the asynchronous save. A suppressed conflict does not throw, its
