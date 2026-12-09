@@ -168,6 +168,13 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" }, "_id" : { "$eq" : 1000019 } }
 
     private void AssertMqlIgnoringGeneratedKeys(params string[] expected)
     {
+        // The native and driver-LINQ MQL legitimately differ, as in TestMqlLoggerFactory.AssertBaseline.
+        if (Environment.GetEnvironmentVariable("MONGODB_EF_SKIP_MQL_ASSERTIONS") == "1")
+        {
+            Fixture.TestMqlLoggerFactory.Clear();
+            return;
+        }
+
         static string Normalize(string mql)
             => System.Text.RegularExpressions.Regex.Replace(mql, """_id" : (?:\{ "\$eq" : )?[1-9][0-9]{6,}(?![0-9])""", """_id" : <generated>""");
 

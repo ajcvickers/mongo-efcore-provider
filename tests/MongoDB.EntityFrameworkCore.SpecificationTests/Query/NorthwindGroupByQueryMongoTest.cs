@@ -166,21 +166,31 @@ Orders.{ "$group" : { "_id" : { "CustomerID" : "$CustomerID", "EmployeeID" : "$E
 
     // Fails under DriverLinq: Expected a translation failure but the query threw System.InvalidOperationException: Document elemen EF-X910
     public override Task GroupBy_Select_Entire_Entity_OrderBy_navigation(bool async)
-        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_OrderBy_navigation(async)) : base.GroupBy_Select_Entire_Entity_OrderBy_navigation(async);
+        => MongoSpecTestHelpers.IsDriverLinq
+            ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_OrderBy_navigation(async))
+            : MongoSpecTestHelpers.AssertKnownGapAsync(() => base.GroupBy_Select_Entire_Entity_OrderBy_navigation(async));
 
+    // The driver's LINQ runs this; the native translator refuses a GroupBy over a Join (its fallback answers wrongly).
     public override Task GroupBy_Select_Entire_Entity_Select_navigation_member(bool async)
-        => base.GroupBy_Select_Entire_Entity_Select_navigation_member(async);
+        => MongoSpecTestHelpers.IsDriverLinq
+            ? base.GroupBy_Select_Entire_Entity_Select_navigation_member(async)
+            : MongoSpecTestHelpers.AssertKnownGapAsync(() => base.GroupBy_Select_Entire_Entity_Select_navigation_member(async));
 
     // Fails under DriverLinq: Expected a translation failure but the query threw Xunit.Sdk.EqualException: Assert.Equal() Failure: EF-X912
     public override Task GroupBy_Select_Entire_Entity_Where_navigation(bool async)
-        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_Where_navigation(async)) : base.GroupBy_Select_Entire_Entity_Where_navigation(async);
+        => MongoSpecTestHelpers.IsDriverLinq
+            ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_Where_navigation(async))
+            : MongoSpecTestHelpers.AssertKnownGapAsync(() => base.GroupBy_Select_Entire_Entity_Where_navigation(async));
 
     // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
     public override Task GroupBy_Select_Entire_Entity_Select_referenced_twice(bool async)
         => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_Select_referenced_twice(async)) : base.GroupBy_Select_Entire_Entity_Select_referenced_twice(async);
 
+    // The driver's LINQ runs this; the native translator refuses a GroupBy over a Join (its fallback answers wrongly).
     public override Task GroupBy_Select_Entire_Entity_Join(bool async)
-        => base.GroupBy_Select_Entire_Entity_Join(async);
+        => MongoSpecTestHelpers.IsDriverLinq
+            ? base.GroupBy_Select_Entire_Entity_Join(async)
+            : MongoSpecTestHelpers.AssertKnownGapAsync(() => base.GroupBy_Select_Entire_Entity_Join(async));
 
 #endif
 

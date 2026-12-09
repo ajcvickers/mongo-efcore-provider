@@ -370,7 +370,14 @@ Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 
     // Fails under DriverLinq: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: (c.ShippingAddress = EF-X904
     public override Task Complex_type_equals_complex_type(bool async)
+#if EF8
         => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_complex_type(async)) : base.Complex_type_equals_complex_type(async);
+#else
+        // The native translator refuses whole-value equality here (NativeOnly); Fails: Query shape not translated natively #35
+        => MongoSpecTestHelpers.IsDriverLinq
+            ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_complex_type(async))
+            : MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Complex_type_equals_complex_type(async));
+#endif
 
     public override async Task Complex_type_equals_constant(bool async)
     {
@@ -380,7 +387,14 @@ Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 
     // Fails under DriverLinq: System.NotSupportedException : Comparing complex type 'X' as a whole value is not supported. Compare EF-X903
     public override Task Complex_type_equals_parameter(bool async)
+#if EF8
         => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_parameter(async)) : base.Complex_type_equals_parameter(async);
+#else
+        // The native translator refuses whole-value equality here (NativeOnly); Fails: Whole-value equality over a type with collection leaves is refused #35
+        => MongoSpecTestHelpers.IsDriverLinq
+            ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_parameter(async))
+            : MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Complex_type_equals_parameter(async));
+#endif
 
     public override async Task Subquery_over_complex_type(bool async)
     {
@@ -960,6 +974,13 @@ Customer.{ "$match" : { "ShippingAddress" : null } }
 
     private void AssertMqlIgnoringGuids(params string[] expected)
     {
+        // The native and driver-LINQ MQL legitimately differ, as in TestMqlLoggerFactory.AssertBaseline.
+        if (Environment.GetEnvironmentVariable("MONGODB_EF_SKIP_MQL_ASSERTIONS") == "1")
+        {
+            Fixture.TestMqlLoggerFactory.Clear();
+            return;
+        }
+
         static string Normalize(string mql)
             => System.Text.RegularExpressions.Regex.Replace(
                 mql, """\{ "base64" : "[^"]*", "subType" : "04" \}""", """{ "base64" : <guid>, "subType" : "04" }""");

@@ -364,6 +364,20 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X866 | Owned associate comparison with inline/parameter value does not throw as expected | 2 |
 | EF-X867 | **Wrong results, not yet run in isolation (see the test pollution warning).** Associate/collection equality or Distinct returns the wrong number of rows (`NavigationsStructuralEquality.Two_nested_associates` 7 instead of 1, `Two_nested_collections` 1 instead of 2, `OwnedNavigationsCollection.Distinct_over_projected_filtered_nested_collection` 3 instead of 5) | 3 |
 | EF-X900 | Ad hoc JSON data for MongoDB not ported: the abstract `Seed*` methods write raw relational JSON column values and are no-ops here (EF10 AdHocJson, and the AdHocJson tests merged into `JsonQueryTestBase<>` on EF11), so those tests find no or incomplete data | 48 |
+| EF-X901 | **Regression vs `release` @ `1299dcd6`.** An alternate-key Include chain (`GraphUpdatesMongoTest`, `ProxyGraphUpdatesMongoTest`) has more joins than join-replacing lookups, so the bridge's join-strip guard (from upstream, sync to `a7be50f7`) refuses it with EF's "could not be translated"; the join used to be dropped silently | 11 |
+| EF-X902 | Default provider (`DriverLinq`) only: a subquery over a second `DbSet` (`Unsupported cross-DbSet query`) is supported only by the native translator (Northwind Include/Navigations/Miscellaneous/Select) | 26 |
+| EF-X903 | Default provider only: the driver cannot compare a whole complex type (`Comparing complex type ... as a whole value is not supported`) | 4 |
+| EF-X904 | Default provider only: driver `ExpressionNotSupportedException` comparing two complex properties (`ComplexTypeQueryMongoTest`) | 1 |
+| EF-X905 | Default provider only: driver `ExpressionNotSupportedException` comparing two struct complex properties | 1 |
+| EF-X906 | Default provider only: `GroupBy` + `First` over an entity with a complex type throws "Document element is missing for required non-nullable property" | 1 |
+| EF-X908 | `Can_query_using_any_nullable_data_type_as_literal`: the driver's LINQ translator (3.14.1) casts a `ValueConverterSerializer` to `INullableSerializer` (`InvalidCastException`); the native translator declines the query. Suspected driver 3.14.1 behavior, not reproduced against the driver alone | 2 |
+| EF-X909 | Default provider only: `GroupBy` selecting the whole entity throws "Document element is missing for required non-nullable property" (Northwind GroupBy, EF11 `MinBy`/`MaxBy`) | 7 |
+| EF-X910 | Default provider only: `GroupBy_Select_Entire_Entity_OrderBy_navigation` fails in the driver instead of with a translation error | 1 |
+| EF-X912 | Default provider only: `GroupBy_Select_Entire_Entity_Where_navigation` fails with an assertion in the driver instead of with a translation error | 1 |
+| EF-X913 | Default provider only: `MinBy`/`MaxBy` over a subquery over a second `DbSet` (`Unsupported cross-DbSet query`) | 2 |
+| EF-X914 | Default provider only: `MinBy`/`MaxBy` over nested/summed subqueries is native-only (`NativeTranslationNotSupportedException` from the bridge) | 4 |
+| EF-X915 | Default provider only: `Project_keyless_entity_FirstOrDefault_without_orderby` needs a subquery over a second `DbSet` | 1 |
+| EF-X916 | Default provider only: `Select_value_type_property_on_null_associate_throws` throws `NullReferenceException` in the driver where the base test expects `InvalidOperationException` | 1 |
 
 ### Shared root causes across the ported suites
 

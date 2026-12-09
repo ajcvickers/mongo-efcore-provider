@@ -11,6 +11,7 @@ unmodified `upstream/main` has the same problem.
 | Found | Regression | Fork issue | Upstream |
 |---|---|---|---|
 | 2026-11-27 (known on EF11 since 2026-11-06) | On .NET 11, `SaveChanges` throws for most `decimal` values mapped to `BsonType.Double` | #24 | no upstream report recorded |
+| 2026-12-09 | Native translator: a `Convert.ChangeType` round-trip check in `BsonValueSerializer.Coerce` refuses every enum value coerced to a number (`Value of type 'Taste' cannot be converted to 'Int32' without loss`) | fixed in the sync branch | not reported; `upstream/main` @ `a7be50f7` has the same code, not run there |
 
 ### `decimal` stored as `Double` on .NET 11
 
@@ -34,3 +35,26 @@ unmodified `upstream/main` has the same problem.
 - **2026-11-27, sync to `99c881ab`:** `Non_nullable_property_through_optional_navigation` failed on EF8-EF10. Only the
   fork was affected. Its override runs EF's base test, which expects .NET 10's wording of the nullable-value exception,
   and the test projects now run on .NET 11. Upstream's override of that test expects a `MongoCommandException` instead.
+
+### Enum parameter coerced to its underlying number (native translator)
+
+- **Symptom:** `AdHocMiscellaneousQueryMongoTest.Comparing_enum_casted_to_byte_with_int_parameter` threw `InvalidCastException`:
+  "Value of type 'Taste' cannot be converted to 'Int32' without loss".
+- **Cause:** upstream's `BsonValueSerializer.Coerce` now checks that a numeric conversion round-trips. `RoundTrips` converts the
+  result back with `Convert.ChangeType(converted, original.GetType())`, which cannot convert a number to an enum type, so every enum
+  original reported a loss.
+- **Fix in the fork:** an enum original is compared as its underlying number. `upstream/main` has the pre-fix code.
+
+## Sync to `a7be50f7` (2026-12-09): fork tests that changed, and why
+
+- **`GraphUpdatesMongoTest` / `ProxyGraphUpdatesMongoTest` alternate-key graphs (EF-X901):** upstream's join-strip guard in the bridge's
+  `LeftJoin` visitor now throws "could not be translated" when a join chain has more joins than join-replacing lookups. Before, those joins
+  were dropped silently and the tests passed, or failed later with a `NullReferenceException`. Not an upstream regression: the guard is a fix.
+  The fork's tests now assert the translation failure.
+- **Driver 3.14.1:** filters render as `{ "f" : { "$eq" : v } }` instead of `{ "f" : v }`, which changed MQL baselines across the spec and
+  functional suites (rewritten with `EF_TEST_REWRITE_BASELINES=1`; some EF9/EF8 arms differ and carry `#if` arms). The driver also stopped
+  rendering `EndsWith` with `$strLenCP`, so `Any_with_string_operators_on_element_leaves` no longer expects a server error.
+- **EF-495:** `SaveChanges` under an ambient `TransactionScope` is refused even with an explicit transaction open, so the fork's test that
+  expected the write to be silently kept out of the scope now expects `NotSupportedException`.
+- **Default query provider is `DriverLinq`:** the unpinned Northwind and ComplexType suites run under it. Tests it cannot run expect the failure
+  only under `IsDriverLinq` (inventory: `docs/failing-spec-tests.md`, EF-X902-EF-X916), so the `NativeOnly` runs still run the base tests.
