@@ -9,8 +9,9 @@ adjacent-areas: [Storage, Metadata, Serializers, "C# driver LINQ v3"]
 
 Translates `IQueryable<T>` into aggregation pipelines via two paths, chosen at compile time by `MongoQueryProvider`:
 
-- **Native (default):** the provider builds the `BsonDocument[]` pipeline from its own query tree.
-- **Driver-LINQ (fallback):** anything not representable natively goes to the driver's LINQ v3 provider.
+- **Driver-LINQ (default):** the query goes to the driver's LINQ v3 provider (`MongoQueryProvider.DriverLinq`).
+- **Native (opt-in):** `MongoQueryProvider.Native` builds the `BsonDocument[]` pipeline from the provider's own query
+  tree; anything not representable natively falls back to the driver's LINQ v3 provider.
   `MongoQueryProvider.NativeOnly` throws at compile time instead of falling back.
 
 Which path a query takes, the exact MQL, and the exception type for an unsupported shape are not contract.
@@ -408,9 +409,10 @@ Rendering (null/missing/dialect semantics):
   closed subtree holding one becomes a `MongoParameterExpression` with a `RuntimeEvaluator`, evaluated per `Build`; one
   predicate (`RuntimeClock.IsRuntimeEvaluable`) gates `IsSimpleValue` and the factory. `TryEvaluateClosedSubtree` declines
   any clock.
-- **Local-collection folding never folds a non-deterministic call or a clock member**
-  (`LocalCollectionFilterFoldingVisitor`). The fold runs in the preprocessor for every mode, so a folded
-  `Guid.NewGuid()`/`DateTime.UtcNow` would be baked into the cached plan.
+- **Local-collection folding never evaluates the filter at compile time** (`LocalCollectionFilterFoldingVisitor`). Every
+  source, constant included, becomes a runtime parameter filtered per execution, and a non-deterministic call is not folded
+  at all. The fold runs in the preprocessor for every mode, so a compile-time fold would bake a clock reading, or the answer
+  of user code over mutable state (`e => Policy.IsAllowed(e)`, which passes the closed-predicate check), into the cached plan.
 - **A non-deterministic call must stay in the tree for `NonDeterministicCalls` to refuse it.** EF's default filter only keeps
   `Random.Next` and `Guid.NewGuid`; `MongoEvaluatableExpressionFilter` keeps every call `IsNonDeterministic` recognizes
   (`NextDouble`, `NextSingle`, `NextInt64`, `Guid.CreateVersion7`), or EF parameterizes it and every row shares one value (EF-464).
