@@ -361,6 +361,127 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
         Assert.Equal(["A1:1:1,2", "A2:4:4", "B1:5:5", "C0::"], rows);
     }
 
+    // ---- a scalar selector reads the STORED value, not a tracked row's unsaved change (#32)
+    // The cursor evaluates the scalar Select per element, so no element entity is resolved against the change tracker or tracked.
+
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly, "Tracked")]
+    [InlineData(MongoQueryProvider.NativeOnly, "NoTracking")]
+    [InlineData(MongoQueryProvider.NativeOnly, "NoTrackingWithIdentityResolution")]
+    [InlineData(MongoQueryProvider.Native, "Tracked")]
+    [InlineData(MongoQueryProvider.Native, "NoTracking")]
+    [InlineData(MongoQueryProvider.Native, "NoTrackingWithIdentityResolution")]
+    public void A_scalar_selector_of_a_list_returns_the_stored_value_in_every_query_mode_and_tracking_behavior(MongoQueryProvider mode, string tracking)
+    {
+        var names = Seed();
+        using var db = Create(names, mode, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+
+        var customers = tracking switch
+        {
+            "NoTracking" => db.Set<Cust>().AsNoTracking(),
+            "NoTrackingWithIdentityResolution" => db.Set<Cust>().AsNoTrackingWithIdentityResolution(),
+            _ => db.Set<Cust>().AsQueryable()
+        };
+
+        var totals = customers.Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total).ToList() }).Single().Ts;
+
+        Assert.Equal([10, 20, 600], totals);
+        Assert.Equal(999, tracked.Total);
+    }
+
+    [Fact]
+    public void A_computed_scalar_selector_of_a_list_reads_stored_values_and_tracks_nothing()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+        var trackedBefore = db.ChangeTracker.Entries<Ord>().Count();
+
+        var totals = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total * 2 + o.Id).ToList() }).Single().Ts;
+
+        Assert.Equal([21, 42, 1203], totals);
+        Assert.Equal(999, tracked.Total);
+        Assert.Equal(trackedBefore, db.ChangeTracker.Entries<Ord>().Count());
+    }
+
+    [Fact]
+    public void A_scalar_selector_of_a_list_over_an_empty_group_is_empty()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var rows = db.Set<Cust>()
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total).ToList() })
+            .AsEnumerable().Select(z => z.Id + ":" + string.Join(",", z.Ts)).OrderBy(s => s).ToList();
+
+        Assert.Equal(["A1:10,20,600", "A2:700", "B1:30", "C0:"], rows);
+    }
+
+    [Fact]
+    public void A_tracked_root_beside_a_scalar_selector_list_keeps_its_identity()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+        var customer = db.Set<Cust>().Single(c => c.Id == "A1");
+
+        var row = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { Customer = c, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total).ToList() })
+            .Single();
+
+        Assert.Same(customer, row.Customer);
+        Assert.Equal([10, 20, 600], row.Ts);
+        Assert.Equal(999, tracked.Total);
+    }
+
+    // A scalar selector the streaming fusion declines (int.ToString() is not one MongoElementSelectorRewriter accepts) still only reads scalar
+    // members of the element, so the elements are built outside the change tracker and it reads the stored value too.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void A_scalar_selector_the_fusion_declines_reads_the_stored_value_and_tracks_nothing(MongoQueryProvider mode)
+    {
+        var names = Seed();
+        using var db = Create(names, mode, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+        var trackedBefore = db.ChangeTracker.Entries<Ord>().Count();
+
+        var totals = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total.ToString()).ToList() }).Single().Ts;
+
+        Assert.Equal(["10", "20", "600"], totals);
+        Assert.Equal(999, tracked.Total);
+        Assert.Equal(trackedBefore, db.ChangeTracker.Entries<Ord>().Count());
+    }
+
+    // The leaf is the element itself: a tracking query returns the tracked instance, with its unsaved change (EF Core's identity resolution).
+    [Fact]
+    public void A_list_of_entities_is_resolved_against_the_change_tracker()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+
+        var orders = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Os = c.Orders.OrderBy(o => o.Id).ToList() }).Single().Os;
+
+        Assert.Same(tracked, orders.Single(o => o.Id == 2));
+        Assert.Equal(999, orders.Single(o => o.Id == 2).Total);
+    }
+
     private Ctx Create(string[] names, MongoQueryProvider mode, bool withNavigation)
     {
         var options = new DbContextOptionsBuilder<Ctx>()
