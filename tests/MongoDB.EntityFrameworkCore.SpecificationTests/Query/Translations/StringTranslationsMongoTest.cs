@@ -41,8 +41,8 @@ public class StringTranslationsMongoTest : StringTranslationsTestBase<MongoBasic
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-    // The base test is named "Equals", which xUnit1024 flags as colliding with object.Equals; the override
-    // can't be renamed.
+    // The base test is named "Equals" (EF11: "Instance_Equals"), which xUnit1024 flags as colliding with object.Equals;
+    // the override can't be renamed.
 #pragma warning disable xUnit1024
 #if EF11
     public override async Task Instance_Equals()
