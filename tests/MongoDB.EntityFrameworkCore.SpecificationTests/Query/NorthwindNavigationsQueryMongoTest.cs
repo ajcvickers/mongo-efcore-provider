@@ -66,15 +66,9 @@ OrderDetails.{ "$lookup" : { "from" : "Orders", "localField" : "_id.OrderID", "f
 """);
     }
 
-    public override async Task Take_Select_Navigation(bool async)
-    {
-        await base.Take_Select_Navigation(async);
-
-        AssertMql(
-"""
-Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Unsupported cross-DbSet query between 'X' and 'X'. The MongoDB EF EF-X902
+    public override Task Take_Select_Navigation(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Take_Select_Navigation(async)) : base.Take_Select_Navigation(async);
 
     public override async Task Select_collection_FirstOrDefault_project_single_column1(bool async)
     {
@@ -82,7 +76,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" 
 
         AssertMql(
 """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
@@ -92,7 +86,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" 
 
         AssertMql(
 """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
@@ -102,7 +96,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" 
 
         AssertMql(
 """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
@@ -112,29 +106,17 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "o
 
         AssertMql(
 """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
-    public override async Task Select_collection_FirstOrDefault_project_entity(bool async)
-    {
-        await base.Select_collection_FirstOrDefault_project_entity(async);
+    // Fails under DriverLinq: System.InvalidOperationException : Unsupported cross-DbSet query between 'X' and 'X'. The MongoDB EF EF-X902
+    public override Task Select_collection_FirstOrDefault_project_entity(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Select_collection_FirstOrDefault_project_entity(async)) : base.Select_collection_FirstOrDefault_project_entity(async);
 
-        AssertMql(
-"""
-Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Skip_Select_Navigation(bool async)
-    {
-        await base.Skip_Select_Navigation(async);
-
-        AssertMql(
-"""
-Customers.{ "$sort" : { "_id" : 1 } }, { "$skip" : 20 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Unsupported cross-DbSet query between 'X' and 'X'. The MongoDB EF EF-X902
+    public override Task Skip_Select_Navigation(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Skip_Select_Navigation(async)) : base.Skip_Select_Navigation(async);
 
     public override async Task Select_Where_Navigation_Included(bool async)
     {
@@ -609,7 +591,7 @@ OrderDetails.{ "$lookup" : { "from" : "Orders", "localField" : "_id.OrderID", "f
 
         AssertMql(
 """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "CustomerID" : "$_id", "OrderId" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "OrderId" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 

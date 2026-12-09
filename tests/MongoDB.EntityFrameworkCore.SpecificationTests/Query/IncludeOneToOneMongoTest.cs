@@ -148,7 +148,7 @@ Address.{ "$lookup" : { "from" : "Person", "localField" : "_id", "foreignField" 
 
         AssertMql(
             """
-Person.{ "$match" : { "Name" : "John Snow" } }, { "$limit" : 2 }
+Person.{ "$match" : { "Name" : { "$eq" : "John Snow" } } }, { "$limit" : 2 }
 """,
             //
             """
@@ -163,7 +163,7 @@ Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" 
 
         AssertMql(
             """
-Address.{ "$match" : { "City" : "Meereen" } }, { "$limit" : 2 }
+Address.{ "$match" : { "City" : { "$eq" : "Meereen" } } }, { "$limit" : 2 }
 """,
             //
             """

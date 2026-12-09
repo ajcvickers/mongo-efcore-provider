@@ -72,6 +72,12 @@ internal static class BsonValueSerializer
     {
         try
         {
+            // An enum original is compared as its underlying number: Convert.ChangeType cannot convert to an enum type.
+            if (original is Enum)
+            {
+                original = Convert.ChangeType(original, Enum.GetUnderlyingType(original.GetType()), CultureInfo.InvariantCulture);
+            }
+
             return Equals(Convert.ChangeType(converted, original.GetType(), CultureInfo.InvariantCulture), original);
         }
         catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException)

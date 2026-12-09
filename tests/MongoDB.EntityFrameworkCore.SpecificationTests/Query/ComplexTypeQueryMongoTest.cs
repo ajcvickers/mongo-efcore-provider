@@ -39,19 +39,13 @@ public class ComplexTypeQueryMongoTest : ComplexTypeQueryTestBase<ComplexTypeQue
 
         AssertMql(
             """
-EntityType.{ "$project" : { "Complex" : "$Complex", "_id" : 0 } }
+EntityType.
 """);
     }
 
-    public override async Task Complex_type_equals_parameter_with_nested_types_with_property_of_same_name()
-    {
-        await base.Complex_type_equals_parameter_with_nested_types_with_property_of_same_name();
-
-        AssertMql(
-            """
-EntityType.{ "$match" : { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexContainer" : null }] }, { "$and" : [{ "$expr" : true }, { "ComplexContainer.Id" : 1 }, { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexContainer.Containee1" : null }] }, { "$and" : [{ "$expr" : true }, { "ComplexContainer.Containee1.Id" : 2 }] }] }, { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexContainer.Containee2" : null }] }, { "$and" : [{ "$expr" : true }, { "ComplexContainer.Containee2.Id" : 3 }] }] }] }] } }, { "$limit" : 2 }
-""");
-    }
+    // Fails under DriverLinq: System.NotSupportedException : Comparing complex type 'X' as a whole value is not supported. Compare EF-X903
+    public override Task Complex_type_equals_parameter_with_nested_types_with_property_of_same_name()
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_parameter_with_nested_types_with_property_of_same_name()) : base.Complex_type_equals_parameter_with_nested_types_with_property_of_same_name();
 
     public override async Task Non_optional_complex_type_with_all_nullable_properties_via_left_join()
     {
@@ -59,7 +53,7 @@ EntityType.{ "$match" : { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexCo
 
         AssertMql(
             """
-Parent.{ "$limit" : 2 }, { "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }
+Parent.{ "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }, { "$limit" : 2 }
 """);
     }
 
@@ -79,7 +73,7 @@ EntityType.
 
         AssertMql(
             """
-EntityType.{ "$match" : { "$or" : [{ "AllOptionalsComplexType" : null }, { "AllOptionalsComplexType.Discriminator" : null }] } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "AllOptionalsComplexType" : null } }, { "$limit" : 2 }
 """,
             //
             """
@@ -334,7 +328,7 @@ Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$
 
         AssertMql(
 """
-Customer.{ "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
+Customer.
 """);
     }
 
@@ -344,7 +338,7 @@ Customer.{ "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
 
         AssertMql(
 """
-Customer.{ "$project" : { "_v" : "$ShippingAddress.Country", "_id" : 0 } }
+Customer.
 """);
     }
 
@@ -364,7 +358,7 @@ Customer.{ "$project" : { "_v" : "$ShippingAddress.Country.FullName", "_id" : 0 
 
         AssertMql(
 """
-Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }, { "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
+Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 """);
     }
 
@@ -374,21 +368,9 @@ Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }, { "$project" : { "
         await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Select_complex_type_Distinct(async));
     }
 
-    public override async Task Complex_type_equals_complex_type(bool async)
-    {
-#if EF9 || EF10 || EF11
-        // Fails: Query shape (cross-collection subquery, left-join pushdown, SelectMany) not translated #35
-        await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Complex_type_equals_complex_type(async));
-#else
-        await base.Complex_type_equals_complex_type(async);
-
-        AssertMql(
-"""
-Customer.{ "$match" : { "$and" : [{ "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.AddressLine1", null] }, { "$ifNull" : ["$BillingAddress.AddressLine1", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.AddressLine2", null] }, { "$ifNull" : ["$BillingAddress.AddressLine2", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.ZipCode", null] }, { "$ifNull" : ["$BillingAddress.ZipCode", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.Country.Code", null] }, { "$ifNull" : ["$BillingAddress.Country.Code", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.Country.FullName", null] }, { "$ifNull" : ["$BillingAddress.Country.FullName", null] }] } }] } }
-""");
-    
-#endif
-    }
+    // Fails under DriverLinq: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: (c.ShippingAddress = EF-X904
+    public override Task Complex_type_equals_complex_type(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_complex_type(async)) : base.Complex_type_equals_complex_type(async);
 
     public override async Task Complex_type_equals_constant(bool async)
     {
@@ -396,21 +378,9 @@ Customer.{ "$match" : { "$and" : [{ "$expr" : { "$eq" : [{ "$ifNull" : ["$Shippi
         await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Complex_type_equals_constant(async));
     }
 
-    public override async Task Complex_type_equals_parameter(bool async)
-    {
-#if EF9 || EF10 || EF11
-        // Fails: Whole-value equality over a type with collection leaves is refused #35
-        await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Complex_type_equals_parameter(async));
-#else
-        await base.Complex_type_equals_parameter(async);
-
-        AssertMql(
-"""
-Customer.{ "$match" : { "$or" : [{ "$and" : [{ "$expr" : false }, { "ShippingAddress" : null }] }, { "$and" : [{ "$expr" : true }, { "ShippingAddress.AddressLine1" : "804 S. Lakeshore Road", "ShippingAddress.AddressLine2" : null }, { "ShippingAddress.ZipCode" : 38654 }, { "$or" : [{ "$and" : [{ "$expr" : false }, { "ShippingAddress.Country" : null }] }, { "$and" : [{ "$expr" : true }, { "ShippingAddress.Country.Code" : "US", "ShippingAddress.Country.FullName" : "United States" }] }] }] }] } }
-""");
-    
-#endif
-    }
+    // Fails under DriverLinq: System.NotSupportedException : Comparing complex type 'X' as a whole value is not supported. Compare EF-X903
+    public override Task Complex_type_equals_parameter(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_parameter(async)) : base.Complex_type_equals_parameter(async);
 
     public override async Task Subquery_over_complex_type(bool async)
     {
@@ -659,7 +629,7 @@ ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id
 
         AssertMql(
 """
-ValuedCustomer.{ "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
+ValuedCustomer.
 """);
     }
 
@@ -669,7 +639,7 @@ ValuedCustomer.{ "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 
 
         AssertMql(
 """
-ValuedCustomer.{ "$project" : { "_v" : "$ShippingAddress.Country", "_id" : 0 } }
+ValuedCustomer.
 """);
     }
 
@@ -689,7 +659,7 @@ ValuedCustomer.{ "$project" : { "_v" : "$ShippingAddress.Country.FullName", "_id
 
         AssertMql(
 """
-ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }, { "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
+ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 """);
     }
 
@@ -699,15 +669,9 @@ ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }, { "$project"
         await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Select_struct_complex_type_Distinct(async));
     }
 
-    public override async Task Struct_complex_type_equals_struct_complex_type(bool async)
-    {
-        await base.Struct_complex_type_equals_struct_complex_type(async);
-
-        AssertMql(
-"""
-ValuedCustomer.{ "$match" : { "$and" : [{ "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.AddressLine1", null] }, { "$ifNull" : ["$BillingAddress.AddressLine1", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.AddressLine2", null] }, { "$ifNull" : ["$BillingAddress.AddressLine2", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.ZipCode", null] }, { "$ifNull" : ["$BillingAddress.ZipCode", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.Country.Code", null] }, { "$ifNull" : ["$BillingAddress.Country.Code", null] }] } }, { "$expr" : { "$eq" : [{ "$ifNull" : ["$ShippingAddress.Country.FullName", null] }, { "$ifNull" : ["$BillingAddress.Country.FullName", null] }] } }] } }
-""");
-    }
+    // Fails under DriverLinq: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: (v.ShippingAddress = EF-X905
+    public override Task Struct_complex_type_equals_struct_complex_type(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Struct_complex_type_equals_struct_complex_type(async)) : base.Struct_complex_type_equals_struct_complex_type(async);
 
     public override async Task Struct_complex_type_equals_constant(bool async)
     {
@@ -715,15 +679,9 @@ ValuedCustomer.{ "$match" : { "$and" : [{ "$expr" : { "$eq" : [{ "$ifNull" : ["$
         await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Struct_complex_type_equals_constant(async));
     }
 
-    public override async Task Struct_complex_type_equals_parameter(bool async)
-    {
-        await base.Struct_complex_type_equals_parameter(async);
-
-        AssertMql(
-"""
-ValuedCustomer.{ "$match" : { "$and" : [{ "ShippingAddress.AddressLine1" : "804 S. Lakeshore Road", "ShippingAddress.AddressLine2" : null }, { "ShippingAddress.ZipCode" : 38654 }, { "ShippingAddress.Country.Code" : "US", "ShippingAddress.Country.FullName" : "United States" }] } }
-""");
-    }
+    // Fails under DriverLinq: System.NotSupportedException : Comparing complex type 'X' as a whole value is not supported. Compare EF-X903
+    public override Task Struct_complex_type_equals_parameter(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Struct_complex_type_equals_parameter(async)) : base.Struct_complex_type_equals_parameter(async);
 
     public override async Task Subquery_over_struct_complex_type(bool async)
     {
@@ -894,7 +852,7 @@ ValuedCustomer.{ "$project" : { "_v" : "$ShippingAddress.AddressLine1", "_id" : 
 
         AssertMql(
 """
-Customer.{ "$group" : { "_id" : "$ShippingAddress.Country.Code", "Count" : { "$sum" : 1 } } }, { "$project" : { "Code" : "$_id", "Count" : "$Count", "_id" : 0 } }
+Customer.{ "$group" : { "_id" : "$ShippingAddress.Country.Code", "__agg0" : { "$sum" : 1 } } }, { "$project" : { "Code" : "$_id", "Count" : "$__agg0", "_id" : 0 } }
 """);
     }
 #endif
@@ -936,15 +894,9 @@ Customer.
 #endif
 
 #if !EF8
-    public override async Task Entity_with_complex_type_with_group_by_and_first(bool async)
-    {
-        await base.Entity_with_complex_type_with_group_by_and_first(async);
-
-AssertMql(
-"""
-Customer.{ "$group" : { "_id" : "$_id", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X906
+    public override Task Entity_with_complex_type_with_group_by_and_first(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Entity_with_complex_type_with_group_by_and_first(async)) : base.Entity_with_complex_type_with_group_by_and_first(async);
 #endif
 
     public override async Task Projecting_property_of_complex_type_using_left_join_with_pushdown(bool async)

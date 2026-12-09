@@ -291,7 +291,7 @@ Entities.
 
         AssertMql(
             """
-Junk.{ "$match" : { "_id" : 1 } }, { "$limit" : 1 }, { "$project" : { "Collection" : "$Collection", "_id" : "$_id" } }
+Junk.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$limit" : 1 }, { "$project" : { "Collection" : "$Collection", "_id" : "$_id" } }
 """);
     }
 
@@ -705,7 +705,7 @@ JsonEntitiesInheritance.
 
         AssertMql(
             """
-JsonEntitiesInheritance.{ "$match" : { "_t" : "JsonEntityInheritanceDerived" } }
+JsonEntitiesInheritance.{ "$match" : { "_t" : { "$eq" : "JsonEntityInheritanceDerived" } } }
 """);
     }
 
@@ -882,7 +882,7 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$le
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.OwnedCollectionBranch" : { "$elemMatch" : { "OwnedReferenceLeaf.SomethingSomething" : "e1_r_c1_r" } } } }
+JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.OwnedCollectionBranch" : { "$elemMatch" : { "OwnedReferenceLeaf.SomethingSomething" : { "$eq" : "e1_r_c1_r" } } } } }
 """);
     }
 
@@ -1049,7 +1049,7 @@ JsonEntitiesBasic.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : 
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.Names" : "e1_r1" } }
+JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.Names" : { "$eq" : "e1_r1" } } }
 """);
     }
 
@@ -1234,7 +1234,7 @@ JsonEntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesBasicForReference", "loc
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesBasicForCollection", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_JsonEntityBasicForCollection_ParentId__id" } }, { "$lookup" : { "from" : "JsonEntitiesBasicForCollection", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_EntityCollection" } }
+JsonEntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesBasicForCollection", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_EntityCollection" } }
 """);
     }
 
@@ -1469,7 +1469,7 @@ JsonEntitiesAllTypes.{ "$project" : { "_v" : { "$not" : ["$Reference.TestBoolean
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToIntZeroOne" : 1 } }
+JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToIntZeroOne" : { "$eq" : 1 } } }
 """);
     }
 
@@ -1479,7 +1479,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToIntZeroOne" : 1 
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToIntZeroOne" : 0 } }
+JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToIntZeroOne" : { "$eq" : 0 } } }
 """);
     }
 
@@ -1489,7 +1489,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToIntZeroOne" : 0 
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringTrueFalse" : "True" } }
+JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringTrueFalse" : { "$eq" : "True" } } }
 """);
     }
 
@@ -1499,7 +1499,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringTrueFalse"
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringTrueFalse" : "True" } }
+JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringTrueFalse" : { "$eq" : "True" } } }
 """);
     }
 
@@ -1509,7 +1509,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringTrueFalse"
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringYN" : "Y" } }
+JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringYN" : { "$eq" : "Y" } } }
 """);
     }
 
@@ -1519,7 +1519,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringYN" : "Y" 
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringYN" : "N" } }
+JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringYN" : { "$eq" : "N" } } }
 """);
     }
 
@@ -1529,7 +1529,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.BoolConvertedToStringYN" : "N" 
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.IntZeroOneConvertedToBool" : true } }
+JsonEntitiesConverters.{ "$match" : { "Reference.IntZeroOneConvertedToBool" : { "$eq" : true } } }
 """);
     }
 
@@ -1539,7 +1539,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.IntZeroOneConvertedToBool" : tr
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.StringTrueFalseConvertedToBool" : false } }
+JsonEntitiesConverters.{ "$match" : { "Reference.StringTrueFalseConvertedToBool" : { "$eq" : false } } }
 """);
     }
 
@@ -1549,7 +1549,7 @@ JsonEntitiesConverters.{ "$match" : { "Reference.StringTrueFalseConvertedToBool"
 
         AssertMql(
             """
-JsonEntitiesConverters.{ "$match" : { "Reference.StringYNConvertedToBool" : false } }
+JsonEntitiesConverters.{ "$match" : { "Reference.StringYNConvertedToBool" : { "$eq" : false } } }
 """);
     }
 

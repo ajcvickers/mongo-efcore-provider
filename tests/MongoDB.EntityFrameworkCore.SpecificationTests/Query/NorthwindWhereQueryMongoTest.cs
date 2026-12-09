@@ -67,7 +67,7 @@ Customers.{ "$match" : { "_id" : { "$type" : -1 } } }
 
             AssertMql(
                 """
-Customers.{ "$match" : { } }
+Customers.
 """);
         }
         else
@@ -105,14 +105,14 @@ Customers.{ "$match" : { "_id" : { "$type" : -1 } } }
         {
             AssertMql(
                 """
-Customers.{ "$match" : { "$or" : [{ "_id" : { "$type" : -1 } }, { "_id" : { "$nin" : ["ALFKI", "ANATR"] } }] } }
+Customers.{ "$match" : { "_id" : { "$nin" : ["ALFKI", "ANATR"] } } }
 """);
         }
         else
         {
             AssertMql(
                 """
-Customers.{ "$match" : { } }
+Customers.
 """);
         }
     }
@@ -1484,7 +1484,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["10", "$_id", "10"]
 
         AssertMql(
 """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Order_CustomerID__id" } }, { "$match" : { "_lookup_Orders.0" : { "$exists" : false } } }, { "$project" : { "_lookup_Order_CustomerID__id" : "$_lookup_Order_CustomerID__id", "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$sort" : { "_id" : 1 } }, { "$match" : { "_lookup_Orders" : { "$size" : 0 } } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Order_CustomerID__id" } }, { "$set" : { "_lookup_Order_CustomerID__id" : "$_lookup_Order_CustomerID__id" } }
 """);
     }
 
@@ -1534,7 +1534,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "local
 
         AssertMql(
 """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Order_CustomerID__id" } }, { "$match" : { "_lookup_Orders.0" : { "$exists" : false } } }, { "$project" : { "_lookup_Order_CustomerID__id" : "$_lookup_Order_CustomerID__id", "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$sort" : { "_id" : 1 } }, { "$match" : { "_lookup_Orders" : { "$size" : 0 } } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Order_CustomerID__id" } }, { "$set" : { "_lookup_Order_CustomerID__id" : "$_lookup_Order_CustomerID__id" } }
 """);
     }
 
@@ -1552,7 +1552,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "local
 
         AssertMql(
 """
-Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$match" : { "_lookup_OrderDetails.3" : { "$exists" : true }, "_lookup_OrderDetails.4" : { "$exists" : false } } }, { "$project" : { "_lookup_OrderDetail__id_OrderID__id" : "$_lookup_OrderDetail__id_OrderID__id", "_id" : 0 } }
+Orders.{ "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$match" : { "_lookup_OrderDetails" : { "$size" : 4 } } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$set" : { "_lookup_OrderDetail__id_OrderID__id" : "$_lookup_OrderDetail__id_OrderID__id" } }
 """);
     }
 
@@ -1602,7 +1602,7 @@ Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }
 
         AssertMql(
 """
-Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$match" : { "_lookup_OrderDetails.2" : { "$exists" : true }, "_lookup_OrderDetails.3" : { "$exists" : false } } }, { "$project" : { "_lookup_OrderDetail__id_OrderID__id" : "$_lookup_OrderDetail__id_OrderID__id", "_id" : 0 } }
+Orders.{ "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$match" : { "_lookup_OrderDetails" : { "$size" : 3 } } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$set" : { "_lookup_OrderDetail__id_OrderID__id" : "$_lookup_OrderDetail__id_OrderID__id" } }
 """);
     }
 

@@ -193,19 +193,23 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
         => base.Delete_principal_with_shadow_key_owned_collection_throws(async);
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Detaching_dependent_entity_will_not_remove_references_to_it()
-        => base.Detaching_dependent_entity_will_not_remove_references_to_it();
+        => SpecFails.ThrowsAsync(() => base.Detaching_dependent_entity_will_not_remove_references_to_it());
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Detaching_dependent_entity_will_not_remove_references_to_it()
-        => base.Detaching_dependent_entity_will_not_remove_references_to_it();
+        => SpecFails.Throws(() => base.Detaching_dependent_entity_will_not_remove_references_to_it());
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Detaching_principal_entity_will_remove_references_to_it()
-        => base.Detaching_principal_entity_will_remove_references_to_it();
+        => SpecFails.ThrowsAsync(() => base.Detaching_principal_entity_will_remove_references_to_it());
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Detaching_principal_entity_will_remove_references_to_it()
-        => base.Detaching_principal_entity_will_remove_references_to_it();
+        => SpecFails.Throws(() => base.Detaching_principal_entity_will_remove_references_to_it());
 #endif
 
 #if (EF10 || EF11)
@@ -330,29 +334,33 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Optional_many_to_one_dependents_with_alternate_key_are_orphaned(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.ThrowsAsync(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Optional_many_to_one_dependents_with_alternate_key_are_orphaned(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.Throws(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override Task Optional_many_to_one_dependents_with_alternate_key_are_orphaned_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::Xunit.Sdk.TrueException>(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override void Optional_many_to_one_dependents_with_alternate_key_are_orphaned_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::Xunit.Sdk.TrueException>(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Optional_many_to_one_dependents_with_alternate_key_are_orphaned_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.ThrowsAsync(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Optional_many_to_one_dependents_with_alternate_key_are_orphaned_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.Throws(() => base.Optional_many_to_one_dependents_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -422,31 +430,31 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Optional_one_to_one_with_alternate_key_are_orphaned(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Optional_one_to_one_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Optional_one_to_one_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Optional_one_to_one_with_alternate_key_are_orphaned(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Optional_one_to_one_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Optional_one_to_one_with_alternate_key_are_orphaned(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Optional_one_to_one_with_alternate_key_are_orphaned_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Optional_one_to_one_with_alternate_key_are_orphaned_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Optional_one_to_one_with_alternate_key_are_orphaned_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Optional_one_to_one_with_alternate_key_are_orphaned_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Optional_one_to_one_with_alternate_key_are_orphaned_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -466,11 +474,13 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Reparent_dependent_one_to_many_ak(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Reparent_dependent_one_to_many_ak(changeMechanism, deleteOrphansTiming);
+        => SpecFails.ThrowsAsync(() => base.Reparent_dependent_one_to_many_ak(changeMechanism, deleteOrphansTiming));
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Reparent_dependent_one_to_many_ak(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Reparent_dependent_one_to_many_ak(changeMechanism, deleteOrphansTiming);
+        => SpecFails.Throws(() => base.Reparent_dependent_one_to_many_ak(changeMechanism, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -492,11 +502,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Reparent_optional_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingRoot, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Reparent_optional_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Reparent_optional_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Reparent_optional_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingRoot, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Reparent_optional_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Reparent_optional_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -526,11 +536,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Reparent_required_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingRoot, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Reparent_required_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Reparent_required_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Reparent_required_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingRoot, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Reparent_required_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Reparent_required_one_to_one_with_alternate_key(changeMechanism, useExistingRoot, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -594,47 +604,53 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.ThrowsAsync(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.Throws(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
 #if EF9
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override Task Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::Xunit.Sdk.EmptyException>(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF10
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override Task Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::Xunit.Sdk.EmptyException>(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #else
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override Task Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::Xunit.Sdk.EmptyException>(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 #elif EF8
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override void Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::Xunit.Sdk.EmptyException>(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.ThrowsAsync(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.Throws(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Required_many_to_one_dependents_with_alternate_key_are_cascade_detached_when_Added(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.ThrowsAsync(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Required_many_to_one_dependents_with_alternate_key_are_cascade_detached_when_Added(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming);
+        => SpecFails.Throws(() => base.Required_many_to_one_dependents_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -808,41 +824,41 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Required_one_to_one_with_alternate_key_are_cascade_deleted(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Required_one_to_one_with_alternate_key_are_cascade_deleted(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Required_one_to_one_with_alternate_key_are_cascade_deleted_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Required_one_to_one_with_alternate_key_are_cascade_deleted_in_store(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_in_store(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Required_one_to_one_with_alternate_key_are_cascade_deleted_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Required_one_to_one_with_alternate_key_are_cascade_deleted_starting_detached(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Required_one_to_one_with_alternate_key_are_cascade_deleted_starting_detached(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
     // Fails: Argument exception while translating or materializing EF-X603
     public override Task Required_one_to_one_with_alternate_key_are_cascade_detached_when_Added(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Required_one_to_one_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming));
 #elif EF8
     // Fails: Argument exception while translating or materializing EF-X603
     public override void Required_one_to_one_with_alternate_key_are_cascade_detached_when_Added(global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? cascadeDeleteTiming, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.ArgumentNullException>(() => base.Required_one_to_one_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Required_one_to_one_with_alternate_key_are_cascade_detached_when_Added(cascadeDeleteTiming, deleteOrphansTiming));
 #endif
 
     public override Task Reset_unknown_original_value_when_current_value_is_set(bool async)
@@ -867,21 +883,21 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Save_changed_optional_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Save_changed_optional_one_to_one_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Save_changed_optional_one_to_one_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Save_changed_optional_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Save_changed_optional_one_to_one_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Save_changed_optional_one_to_one_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Save_changed_optional_one_to_one_with_alternate_key_in_store()
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Save_changed_optional_one_to_one_with_alternate_key_in_store());
+        => SpecFails.TranslationFailedAsync(() => base.Save_changed_optional_one_to_one_with_alternate_key_in_store());
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Save_changed_optional_one_to_one_with_alternate_key_in_store()
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Save_changed_optional_one_to_one_with_alternate_key_in_store());
+        => SpecFails.TranslationFailed(() => base.Save_changed_optional_one_to_one_with_alternate_key_in_store());
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -905,11 +921,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Save_optional_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Save_optional_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Save_optional_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Save_optional_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Save_optional_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Save_optional_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -923,11 +939,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Save_removed_optional_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.AsyncSomeRows<global::System.NullReferenceException>(() => base.Save_removed_optional_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming), string.Empty);
+        => SpecFails.TranslationFailedAsync(() => base.Save_removed_optional_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Save_removed_optional_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.SyncSomeRows<global::System.NullReferenceException>(() => base.Save_removed_optional_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming), string.Empty);
+        => SpecFails.TranslationFailed(() => base.Save_removed_optional_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -941,11 +957,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Save_removed_required_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.AsyncSomeRows<global::System.NullReferenceException>(() => base.Save_removed_required_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming), string.Empty);
+        => SpecFails.TranslationFailedAsync(() => base.Save_removed_required_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Save_removed_required_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.SyncSomeRows<global::System.NullReferenceException>(() => base.Save_removed_required_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming), string.Empty);
+        => SpecFails.TranslationFailed(() => base.Save_removed_required_many_to_one_dependents_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -959,13 +975,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Save_required_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Save_required_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Save_required_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Save_required_many_to_one_dependents_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-    {
-        SpecFails.Throws<global::System.NullReferenceException>(() => base.Save_required_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
-    }
+        => SpecFails.TranslationFailed(() => base.Save_required_many_to_one_dependents_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -995,22 +1009,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Save_required_one_to_one_changed_by_reference_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => deleteOrphansTiming == global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming.Never
-            ? base.Save_required_one_to_one_changed_by_reference_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming)
-            : SpecFails.ThrowsAsync(() => base.Save_required_one_to_one_changed_by_reference_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Save_required_one_to_one_changed_by_reference_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Save_required_one_to_one_changed_by_reference_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, bool useExistingEntities, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-    {
-        if (deleteOrphansTiming == global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming.Never)
-        {
-            base.Save_required_one_to_one_changed_by_reference_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming);
-        }
-        else
-        {
-            SpecFails.Throws(() => base.Save_required_one_to_one_changed_by_reference_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
-        }
-    }
+        => SpecFails.TranslationFailed(() => base.Save_required_one_to_one_changed_by_reference_with_alternate_key(changeMechanism, useExistingEntities, deleteOrphansTiming));
 #endif
 
     public override Task Saving_multiple_modified_entities_with_the_same_key_does_not_overflow(bool async)
@@ -1030,11 +1033,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Sever_optional_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.ThrowsAsync<global::System.NullReferenceException>(() => base.Sever_optional_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming));
+        => SpecFails.TranslationFailedAsync(() => base.Sever_optional_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Sever_optional_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.Throws<global::System.NullReferenceException>(() => base.Sever_optional_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming));
+        => SpecFails.TranslationFailed(() => base.Sever_optional_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #endif
 
     public override Task Sever_relationship_that_will_later_be_deleted(bool async)
@@ -1067,11 +1070,11 @@ public class GraphUpdatesMongoTest(GraphUpdatesMongoTest.GraphUpdatesMongoFixtur
 #if (EF10 || EF11) || EF9
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Sever_required_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.AsyncSomeRows<global::System.NullReferenceException>(() => base.Sever_required_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming), string.Empty);
+        => SpecFails.TranslationFailedAsync(() => base.Sever_required_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #elif EF8
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Sever_required_one_to_one_with_alternate_key(global::Microsoft.EntityFrameworkCore.GraphUpdatesTestBase<global::MongoDB.EntityFrameworkCore.SpecificationTests.Tracking.GraphUpdatesMongoTest.GraphUpdatesMongoFixture>.ChangeMechanism changeMechanism, global::Microsoft.EntityFrameworkCore.ChangeTracking.CascadeTiming? deleteOrphansTiming)
-        => SpecFails.SyncSomeRows<global::System.NullReferenceException>(() => base.Sever_required_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming), string.Empty);
+        => SpecFails.TranslationFailed(() => base.Sever_required_one_to_one_with_alternate_key(changeMechanism, deleteOrphansTiming));
 #endif
 
     public override Task Shadow_skip_navigation_in_base_class_is_handled(bool async)

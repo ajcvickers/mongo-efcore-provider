@@ -126,7 +126,7 @@ Missions.{ "$match" : { "$expr" : { "$gte" : [{ "$indexOfCP" : [{ "$toString" : 
     public override async Task Include_multiple_one_to_one_optional_and_one_to_one_required(bool async)
     {
         // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include_multiple_one_to_one_optional_and_one_to_one_required(async), "Failure");
+        await SpecFails.TranslationFailedAsync(() => base.Include_multiple_one_to_one_optional_and_one_to_one_required(async));
     }
 #endif
 
@@ -153,7 +153,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "fore
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : "Marcus" } }, { "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Gears", "localField" : "_lookup_CityOfBirth._id", "foreignField" : "AssignedCityName", "as" : "_lookup_CityOfBirth._lookup_StationedGears" } }
+Gears.{ "$match" : { "_id.Nickname" : { "$eq" : "Marcus" } } }, { "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Gears", "localField" : "_lookup_CityOfBirth._id", "foreignField" : "AssignedCityName", "as" : "_lookup_CityOfBirth._lookup_StationedGears" } }
 """);
     }
 
@@ -163,7 +163,7 @@ Gears.{ "$match" : { "_id.Nickname" : "Marcus" } }, { "$lookup" : { "from" : "Ci
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : "Marcus" } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
+Gears.{ "$match" : { "_id.Nickname" : { "$eq" : "Marcus" } } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
 """);
     }
 
@@ -180,7 +180,7 @@ Gears.{ "$match" : { "_id.Nickname" : "Marcus" } }, { "$lookup" : { "from" : "We
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }
 """);
     }
 
@@ -190,7 +190,7 @@ Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Gears", "lo
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }
 """);
     }
 
@@ -200,7 +200,7 @@ Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Gears", "lo
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }
 """);
     }
 
@@ -321,7 +321,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "fore
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Tags", "let" : { "k0" : { "$ifNull" : ["$_id.SquadId", null] }, "k1" : { "$ifNull" : ["$_id.Nickname", null] } }, "pipeline" : [{ "$match" : { "$expr" : { "$and" : [{ "$eq" : [{ "$ifNull" : ["$GearSquadId", null] }, "$$k0"] }, { "$eq" : [{ "$ifNull" : ["$GearNickName", null] }, "$$k1"] }] } } }], "as" : "_lookup_CogTag" } }, { "$unwind" : { "path" : "$_lookup_CogTag", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Tags", "let" : { "k0" : { "$ifNull" : ["$_id.SquadId", null] }, "k1" : { "$ifNull" : ["$_id.Nickname", null] } }, "pipeline" : [{ "$match" : { "$expr" : { "$and" : [{ "$eq" : [{ "$ifNull" : ["$GearSquadId", null] }, "$$k0"] }, { "$eq" : [{ "$ifNull" : ["$GearNickName", null] }, "$$k1"] }] } } }], "as" : "_lookup_CogTag" } }, { "$unwind" : { "path" : "$_lookup_CogTag", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
 """);
     }
 #else
@@ -392,7 +392,7 @@ Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignFie
 
         AssertMql(
             """
-Weapons.{ "$match" : { "IsAutomatic" : true } }, { "$project" : { "Id" : "$_id", "Manual" : { "$not" : ["$IsAutomatic"] }, "_id" : 0 } }
+Weapons.{ "$match" : { "IsAutomatic" : { "$eq" : true } } }, { "$project" : { "Id" : "$_id", "Manual" : { "$not" : ["$IsAutomatic"] }, "_id" : 0 } }
 """);
     }
 
@@ -410,11 +410,11 @@ Weapons.{ "$match" : { "IsAutomatic" : true } }, { "$project" : { "Id" : "$_id",
 
         AssertMql(
             """
-Weapons.{ "$match" : { "AmmunitionType" : 1 } }, { "$project" : { "Id" : "$_id", "Cartridge" : { "$eq" : [{ "$ifNull" : ["$AmmunitionType", null] }, { "$literal" : 1 }] }, "_id" : 0 } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : 1 } } }, { "$project" : { "Id" : "$_id", "Cartridge" : { "$eq" : [{ "$ifNull" : ["$AmmunitionType", null] }, { "$literal" : 1 }] }, "_id" : 0 } }
 """,
             //
             """
-Weapons.{ "$match" : { "AmmunitionType" : null } }, { "$project" : { "Id" : "$_id", "Cartridge" : { "$eq" : [{ "$ifNull" : ["$AmmunitionType", null] }, { "$literal" : null }] }, "_id" : 0 } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : null } } }, { "$project" : { "Id" : "$_id", "Cartridge" : { "$eq" : [{ "$ifNull" : ["$AmmunitionType", null] }, { "$literal" : null }] }, "_id" : 0 } }
 """);
     }
 
@@ -466,7 +466,7 @@ Weapons.{ "$project" : { "Id" : "$_id", "Num" : { "$cond" : { "if" : { "$not" : 
 
         AssertMql(
             """
-Weapons.{ "$match" : { "$and" : [{ "AmmunitionType" : { "$ne" : null } }, { "AmmunitionType" : 1 }] } }, { "$project" : { "Id" : "$_id", "IsCartridge" : { "$cond" : { "if" : { "$and" : [{ "$ne" : [{ "$ifNull" : ["$AmmunitionType", null] }, null] }, { "$eq" : ["$AmmunitionType", 1] }] }, "then" : { "$literal" : "Yes" }, "else" : { "$literal" : "No" } } }, "_id" : 0 } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$ne" : null, "$eq" : 1 } } }, { "$project" : { "Id" : "$_id", "IsCartridge" : { "$cond" : { "if" : { "$and" : [{ "$ne" : [{ "$ifNull" : ["$AmmunitionType", null] }, null] }, { "$eq" : ["$AmmunitionType", 1] }] }, "then" : { "$literal" : "Yes" }, "else" : { "$literal" : "No" } } }, "_id" : 0 } }
 """);
     }
 
@@ -516,7 +516,7 @@ Weapons.{ "$project" : { "Id" : "$_id", "IsManualCartridge" : { "$cond" : { "if"
 
         AssertMql(
             """
-Gears.{ "$match" : { "LeaderNickname" : "Marcus" } }
+Gears.{ "$match" : { "LeaderNickname" : { "$eq" : "Marcus" } } }
 """);
     }
 
@@ -526,7 +526,7 @@ Gears.{ "$match" : { "LeaderNickname" : "Marcus" } }
 
         AssertMql(
             """
-Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$LeaderNickname", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$regexMatch" : { "input" : "$LeaderNickname", "regex" : { "$regularExpression" : { "pattern" : "us$", "options" : "s" } } } } } }, true] } } }
+Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$LeaderNickname", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$regexMatch" : { "input" : "$LeaderNickname", "regex" : { "$regularExpression" : { "pattern" : "us\\z", "options" : "s" } } } } } }, true] } } }
 """);
     }
 
@@ -536,7 +536,7 @@ Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$if
 
         AssertMql(
             """
-Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$LeaderNickname", null] }, null] }, "then" : { "$regexMatch" : { "input" : "$LeaderNickname", "regex" : { "$regularExpression" : { "pattern" : "us$", "options" : "s" } } } }, "else" : { "$literal" : null } } }, true] } } }
+Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$LeaderNickname", null] }, null] }, "then" : { "$regexMatch" : { "input" : "$LeaderNickname", "regex" : { "$regularExpression" : { "pattern" : "us\\z", "options" : "s" } } } }, "else" : { "$literal" : null } } }, true] } } }
 """);
     }
 
@@ -672,7 +672,7 @@ Gears.{ "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$L
     public override async Task Select_null_propagation_negative8(bool async)
     {
         // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Select_null_propagation_negative8(async), "Failure");
+        await SpecFails.TranslationFailedAsync(() => base.Select_null_propagation_negative8(async));
     }
 #endif
 
@@ -698,7 +698,7 @@ Gears.{ "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$L
     public override async Task Select_null_propagation_works_for_multiple_navigations_with_composite_keys(bool async)
     {
         // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Select_null_propagation_works_for_multiple_navigations_with_composite_keys(async), "Failure");
+        await SpecFails.TranslationFailedAsync(() => base.Select_null_propagation_works_for_multiple_navigations_with_composite_keys(async));
     }
 #endif
 
@@ -728,7 +728,7 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$project" : { "_v" : { "$cond" : 
 
         AssertMql(
             """
-Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$match" : { "$or" : [{ "LeaderNickname" : { "$not" : { "$ne" : null } } }, { "HasSoulPatch" : null }] } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$match" : { "$or" : [{ "LeaderNickname" : { "$not" : { "$ne" : null } } }, { "HasSoulPatch" : { "$eq" : null } }] } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 
@@ -738,7 +738,7 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$match" : { "$or" : [{ "LeaderNic
 
         AssertMql(
             """
-Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$match" : { "$or" : [{ "LeaderNickname" : null }, { "HasSoulPatch" : null }] } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$match" : { "$or" : [{ "LeaderNickname" : { "$eq" : null } }, { "HasSoulPatch" : { "$eq" : null } }] } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 
@@ -796,7 +796,7 @@ Gears.{ "$match" : { "$expr" : { "$ne" : [{ "$ifNull" : [{ "Name" : "$LeaderNick
 
         AssertMql(
             """
-Gears.{ "$match" : { "LeaderNickname" : "Marcus" } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$match" : { "LeaderNickname" : { "$eq" : "Marcus" } } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 
@@ -1150,7 +1150,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
     public override async Task Collection_with_inheritance_and_join_include_source(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Collection_with_inheritance_and_join_include_source(async));
+        await SpecFails.TranslationFailedAsync(() => base.Collection_with_inheritance_and_join_include_source(async));
     }
 #endif
 
@@ -1160,7 +1160,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Cities.{ "$match" : { "Location" : "Unknown" } }
+Cities.{ "$match" : { "Location" : { "$eq" : "Unknown" } } }
 """);
     }
 
@@ -1170,7 +1170,7 @@ Cities.{ "$match" : { "Location" : "Unknown" } }
 
         AssertMql(
             """
-Cities.{ "$match" : { "Location" : "Unknown" } }
+Cities.{ "$match" : { "Location" : { "$eq" : "Unknown" } } }
 """);
     }
 
@@ -1180,7 +1180,7 @@ Cities.{ "$match" : { "Location" : "Unknown" } }
 
         AssertMql(
             """
-Cities.{ "$match" : { "Location" : "Unknown" } }
+Cities.{ "$match" : { "Location" : { "$eq" : "Unknown" } } }
 """);
     }
 
@@ -1201,7 +1201,7 @@ Cities.{ "$match" : { "Location" : { "$in" : ["Unknown", "Jacinto's location", "
 
         AssertMql(
             """
-Cities.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "CityOfBirthName", "as" : "_lookup_BornGears" } }, { "$match" : { "$and" : [{ "Location" : "Unknown" }, { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$ifNull" : ["$_lookup_BornGears", []] }, "as" : "e", "cond" : { "$eq" : ["$$e._id.Nickname", { "$literal" : "Paduk" }] } } } }, 1] } }] } }
+Cities.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "CityOfBirthName", "as" : "_lookup_BornGears" } }, { "$match" : { "$and" : [{ "Location" : { "$eq" : "Unknown" } }, { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$ifNull" : ["$_lookup_BornGears", []] }, "as" : "e", "cond" : { "$eq" : ["$$e._id.Nickname", { "$literal" : "Paduk" }] } } } }, 1] } }] } }
 """);
     }
 #else
@@ -1218,7 +1218,7 @@ Cities.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$match" : { "_id.Nickname" : "Marcus", "_lookup_CityOfBirth.Location" : "Jacinto's location" } }
+Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$match" : { "_id.Nickname" : { "$eq" : "Marcus" }, "_lookup_CityOfBirth.Location" : { "$eq" : "Jacinto's location" } } }
 """);
     }
 
@@ -1644,7 +1644,7 @@ Tags.{ "$match" : { "_id" : { "$in" : [{ "$binary" : { "base64" : "3zb0k0Y/QSOD+
 
         AssertMql(
             """
-Gears.{ "$sort" : { "Rank" : 1 } }, { "$match" : { "HasSoulPatch" : true } }, { "$project" : { "FullName" : "$FullName", "_id" : 0 } }
+Gears.{ "$sort" : { "Rank" : 1 } }, { "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$project" : { "FullName" : "$FullName", "_id" : 0 } }
 """);
     }
 
@@ -1931,7 +1931,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_id", "foreignField" : "LocustHordeId", "as" : "_lookup_LocustLeader_LocustHordeId__id" } }, { "$project" : { "Name" : "$Name", "LeadersCount" : { "$size" : { "$ifNull" : ["$_lookup_LocustLeader_LocustHordeId__id", []] } }, "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_id", "foreignField" : "LocustHordeId", "as" : "_lookup_LocustLeader_LocustHordeId__id" } }, { "$project" : { "Name" : "$Name", "LeadersCount" : { "$size" : { "$ifNull" : ["$_lookup_LocustLeader_LocustHordeId__id", []] } }, "_id" : 0 } }
 """);
     }
 #else
@@ -1963,7 +1963,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }
 """);
     }
 #endif
@@ -2096,7 +2096,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_v" : { "$co
     public override async Task Include_reference_on_derived_type_using_string_nested1(bool async)
     {
         // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include_reference_on_derived_type_using_string_nested1(async), "Failure");
+        await SpecFails.TranslationFailedAsync(() => base.Include_reference_on_derived_type_using_string_nested1(async));
     }
 #endif
 
@@ -2282,7 +2282,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : true }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : { "$eq" : true } }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2300,7 +2300,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : true }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : { "$eq" : true } }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2324,7 +2324,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : true }, { "Name" : { "$ne" : "foo" } }] } }, { "$sort" : { "Name" : -1 } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : { "$eq" : true } }, { "Name" : { "$ne" : "foo" } }] } }, { "$sort" : { "Name" : -1 } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2348,7 +2348,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : true }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : { "$eq" : true } }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2366,7 +2366,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : true }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : { "$eq" : true } }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2384,7 +2384,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : true }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "$or" : [{ "IsAutomatic" : { "$eq" : true } }, { "Name" : { "$ne" : "foo" } }] } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2438,7 +2438,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$sort" : { "_
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "IsAutomatic" : true } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "FullName" : "$FullName", "First" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "Second" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "IsAutomatic" : { "$eq" : true } } }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "FullName" : "$FullName", "First" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "Second" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2878,7 +2878,7 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$limit" : 1 }, { "$lookup" : { "f
 
         AssertMql(
             """
-Squads.{ "$match" : { "Name" : "Kilo" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "SquadId" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$match" : { "Name" : { "$eq" : "Kilo" } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "SquadId" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2896,7 +2896,7 @@ Squads.{ "$match" : { "Name" : "Kilo" } }, { "$lookup" : { "from" : "Gears", "lo
 
         AssertMql(
             """
-Squads.{ "$match" : { "Name" : "Kilo" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "SquadId" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$match" : { "Name" : { "$eq" : "Kilo" } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "SquadId" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2914,7 +2914,7 @@ Squads.{ "$match" : { "Name" : "Kilo" } }, { "$lookup" : { "from" : "Gears", "lo
 
         AssertMql(
             """
-Squads.{ "$match" : { "Name" : "Kilo" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "SquadId" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$match" : { "Name" : { "$eq" : "Kilo" } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "SquadId" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2938,7 +2938,7 @@ Squads.{ "$match" : { "Name" : "Kilo" } }, { "$lookup" : { "from" : "Gears", "lo
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2956,7 +2956,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2974,7 +2974,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -2992,7 +2992,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -3010,7 +3010,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -3044,7 +3044,7 @@ Squads.{ "$set" : { "__sort0" : { "$literal" : 42 } } }, { "$sort" : { "__sort0"
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -3062,7 +3062,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }, { "$limit" : 1 }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$project" : { "Name" : "$Name", "Gear" : "$_lookup_Gear__id_SquadId__id_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -3086,7 +3086,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }, { "$set" : { "__sort0" : { "$size" : { "$ifNull" : ["$_lookup_Weapons", []] } } } }, { "$sort" : { "__sort0" : 1, "_id.Nickname" : 1 } }, { "$unset" : ["__sort0"] }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }, { "$set" : { "__sort0" : { "$size" : { "$ifNull" : ["$_lookup_Weapons", []] } } } }, { "$sort" : { "__sort0" : 1, "_id.Nickname" : 1 } }, { "$unset" : ["__sort0"] }
 """);
     }
 #else
@@ -3104,7 +3104,7 @@ Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Weapons", "
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }, { "$set" : { "__sort0" : { "$let" : { "vars" : { "best" : { "$reduce" : { "input" : { "$map" : { "input" : { "$ifNull" : ["$_lookup_Weapons", []] }, "as" : "e", "in" : { "k" : "$$e._id", "m" : "$$e.IsAutomatic" } } }, "initialValue" : null, "in" : { "$cond" : [{ "$or" : [{ "$eq" : ["$$value", null] }, { "$lt" : ["$$this.k", "$$value.k"] }] }, "$$this", "$$value"] } } } }, "in" : { "$ifNull" : ["$$best.m", null] } } } } }, { "$sort" : { "__sort0" : 1, "_id.Nickname" : 1 } }, { "$unset" : ["__sort0"] }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }, { "$set" : { "__sort0" : { "$let" : { "vars" : { "best" : { "$reduce" : { "input" : { "$map" : { "input" : { "$ifNull" : ["$_lookup_Weapons", []] }, "as" : "e", "in" : { "k" : "$$e._id", "m" : "$$e.IsAutomatic" } } }, "initialValue" : null, "in" : { "$cond" : [{ "$or" : [{ "$eq" : ["$$value", null] }, { "$lt" : ["$$this.k", "$$value.k"] }] }, "$$this", "$$value"] } } } }, "in" : { "$ifNull" : ["$$best.m", null] } } } } }, { "$sort" : { "__sort0" : 1, "_id.Nickname" : 1 } }, { "$unset" : ["__sort0"] }
 """);
     }
 #else
@@ -3122,7 +3122,7 @@ Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Weapons", "
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }, { "$set" : { "__sort0" : { "$let" : { "vars" : { "best" : { "$reduce" : { "input" : { "$map" : { "input" : { "$ifNull" : ["$_lookup_Weapons", []] }, "as" : "e", "in" : { "k" : "$$e._id", "m" : "$$e.IsAutomatic" } } }, "initialValue" : null, "in" : { "$cond" : [{ "$or" : [{ "$eq" : ["$$value", null] }, { "$lt" : ["$$this.k", "$$value.k"] }] }, "$$this", "$$value"] } } } }, "in" : { "$ifNull" : ["$$best.m", null] } } } } }, { "$sort" : { "__sort0" : 1, "_id.Nickname" : 1 } }, { "$unset" : ["__sort0"] }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }, { "$set" : { "__sort0" : { "$let" : { "vars" : { "best" : { "$reduce" : { "input" : { "$map" : { "input" : { "$ifNull" : ["$_lookup_Weapons", []] }, "as" : "e", "in" : { "k" : "$$e._id", "m" : "$$e.IsAutomatic" } } }, "initialValue" : null, "in" : { "$cond" : [{ "$or" : [{ "$eq" : ["$$value", null] }, { "$lt" : ["$$this.k", "$$value.k"] }] }, "$$this", "$$value"] } } } }, "in" : { "$ifNull" : ["$$best.m", null] } } } } }, { "$sort" : { "__sort0" : 1, "_id.Nickname" : 1 } }, { "$unset" : ["__sort0"] }
 """);
     }
 #else
@@ -3157,7 +3157,7 @@ Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Weapons", "
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }
 """);
     }
 
@@ -3216,7 +3216,7 @@ Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignFie
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "Name" : "BFG" } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "Name" : { "$eq" : "BFG" } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Weapon_OwnerFullName_FullName_f1" } }, { "$project" : { "_lookup_Weapon_OwnerFullName_FullName_f1" : "$_lookup_Weapon_OwnerFullName_FullName_f1", "_id" : 0 } }
 """);
     }
 #else
@@ -3402,7 +3402,7 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 
         AssertMql(
             """
-Gears.{ "$project" : { "_v" : { "$concat" : [{ "$ifNull" : ["$FullName", ""] }, { "$ifNull" : [null, ""] }, { "$ifNull" : ["$LeaderNickname", ""] }, { "$ifNull" : [{ "$toString" : null }, ""] }] }, "_id" : 0 } }
+Gears.{ "$project" : { "_v" : { "$concat" : [{ "$ifNull" : ["$FullName", ""] }, { "$ifNull" : [null, ""] }, { "$ifNull" : ["$LeaderNickname", ""] }, { "$ifNull" : [{ "$toString" : { "$literal" : null } }, ""] }] }, "_id" : 0 } }
 """);
     }
 #else
@@ -3579,7 +3579,7 @@ Gears.{ "$group" : { "_id" : "$_id.Nickname", "c" : { "$sum" : 1 } } }, { "$sort
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
 """);
     }
 
@@ -3668,7 +3668,7 @@ Gears.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$ne" : [{
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Dom" } } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "IsAutomatic" : true } }, { "$sort" : { "AmmunitionType" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Weapons" } }, { "$unwind" : { "path" : "$_lookup_Weapons", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "Nickname" : "$_id.Nickname", "WeaponName" : "$_lookup_Weapons.Name", "_id" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Dom" } } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "IsAutomatic" : { "$eq" : true } } }, { "$sort" : { "AmmunitionType" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Weapons" } }, { "$unwind" : { "path" : "$_lookup_Weapons", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "Nickname" : "$_id.Nickname", "WeaponName" : "$_lookup_Weapons.Name", "_id" : 0 } }
 """);
     }
 #else
@@ -3691,7 +3691,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Dom" } } }, { "$lookup" : { "fr
     public override async Task Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(bool async)
     {
         // Fails: Server error executing the generated pipeline EF-X528
-        await SpecFails.ThrowsAsync(() => base.Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(async), "MongoCommandException");
+        await SpecFails.TranslationFailedAsync(() => base.Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(async));
     }
 #endif
 
@@ -4011,7 +4011,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "IsEradicated" : { "$eq" : ["$Eradicated", true] }, "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$project" : { "IsEradicated" : { "$eq" : ["$Eradicated", true] }, "_id" : 0 } }
 """);
     }
 
@@ -4025,7 +4025,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "IsEradicated
     public override async Task Reference_include_chain_loads_correctly_when_middle_is_null(bool async)
     {
         // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Reference_include_chain_loads_correctly_when_middle_is_null(async), "Failure");
+        await SpecFails.TranslationFailedAsync(() => base.Reference_include_chain_loads_correctly_when_middle_is_null(async));
     }
 #endif
 
@@ -4103,7 +4103,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Marcus" } } }, { "$group" : { "
 
         AssertMql(
             """
-Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "$and" : [{ "_id.SquadId" : 1 }, { "_id.SquadId" : 1 }] } }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$match" : { "_lookup_Gear__id_SquadId__id_f1.0" : { "$exists" : true } } }
+Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "$and" : [{ "_id.SquadId" : { "$eq" : 1 } }, { "_id.SquadId" : { "$eq" : 1 } }] } }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$match" : { "_lookup_Gear__id_SquadId__id_f1.0" : { "$exists" : true } } }
 """);
     }
 #else
@@ -4249,8 +4249,7 @@ Gears.{ "$group" : { "_id" : { "CityOfBirthName" : { "$ifNull" : ["$CityOfBirthN
 #if EF8 || EF9 || (EF10 || EF11)
     public override async Task Select_StartsWith_with_null_parameter_as_argument(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Select_StartsWith_with_null_parameter_as_argument(async));
+        await base.Select_StartsWith_with_null_parameter_as_argument(async);
     }
 #else
     public override async Task Select_StartsWith_with_null_parameter_as_argument(bool async)
@@ -4283,8 +4282,7 @@ Gears.{ "$match" : { "$expr" : false } }
 #if EF8 || EF9 || (EF10 || EF11)
     public override async Task OrderBy_StartsWith_with_null_parameter_as_argument(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.OrderBy_StartsWith_with_null_parameter_as_argument(async));
+        await base.OrderBy_StartsWith_with_null_parameter_as_argument(async);
     }
 #else
     public override async Task OrderBy_StartsWith_with_null_parameter_as_argument(bool async)
@@ -4434,7 +4432,7 @@ Gears.{ "$match" : { "HasSoulPatch" : { "$ne" : false } } }
 
         AssertMql(
             """
-Gears.{ "$match" : { "_t" : "Officer" } }, { "$project" : { "FullName" : "$FullName", "_id" : 0 } }
+Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$project" : { "FullName" : "$FullName", "_id" : 0 } }
 """);
     }
 
@@ -4611,7 +4609,7 @@ LocustLeaders.{ "$match" : { "$expr" : { "$lte" : [{ "$toLong" : "$ThreatLevel" 
 
         AssertMql(
             """
-Weapons.{ "$match" : { "AmmunitionType" : 1 } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : 1 } } }
 """);
     }
 
@@ -4668,7 +4666,7 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 
         AssertMql(
             """
-Gears.{ "$match" : { "Rank" : 1 } }
+Gears.{ "$match" : { "Rank" : { "$eq" : 1 } } }
 """);
     }
 #endif
@@ -4804,7 +4802,7 @@ Cities.{ "$project" : { "_v" : { "$ifNull" : ["$Location", { "$literal" : "Unkno
 
         AssertMql(
             """
-Squads.{ "$match" : { "Name" : "Delta" } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : true } }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$match" : { "$expr" : { "$ne" : [{ "$let" : { "vars" : { "best" : { "$reduce" : { "input" : { "$map" : { "input" : { "$ifNull" : ["$_lookup_Gear__id_SquadId__id_f1", []] }, "as" : "e", "in" : { "k" : "$$e.FullName", "m" : "$$e._id.SquadId" } } }, "initialValue" : null, "in" : { "$cond" : [{ "$or" : [{ "$eq" : ["$$value", null] }, { "$lt" : ["$$this.k", "$$value.k"] }] }, "$$this", "$$value"] } } } }, "in" : { "$ifNull" : ["$$best.m", null] } } }, 0] } } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
+Squads.{ "$match" : { "Name" : { "$eq" : "Delta" } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : "_id.SquadId", "pipeline" : [{ "$match" : { "HasSoulPatch" : { "$eq" : true } } }], "as" : "_lookup_Gear__id_SquadId__id_f1" } }, { "$match" : { "$expr" : { "$ne" : [{ "$let" : { "vars" : { "best" : { "$reduce" : { "input" : { "$map" : { "input" : { "$ifNull" : ["$_lookup_Gear__id_SquadId__id_f1", []] }, "as" : "e", "in" : { "k" : "$$e.FullName", "m" : "$$e._id.SquadId" } } }, "initialValue" : null, "in" : { "$cond" : [{ "$or" : [{ "$eq" : ["$$value", null] }, { "$lt" : ["$$this.k", "$$value.k"] }] }, "$$this", "$$value"] } } } }, "in" : { "$ifNull" : ["$$best.m", null] } } }, 0] } } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
 """);
     }
 #else
@@ -4877,7 +4875,7 @@ Missions.{ "$group" : { "_id" : "$CodeName", "_v" : { "$sum" : "$Rating" } } }, 
 
         AssertMql(
             """
-Missions.{ "$match" : { "CodeName" : "Operation Foobar" } }, { "$project" : { "Rating" : "$Rating", "_id" : 0 } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$Rating" } } }
+Missions.{ "$match" : { "CodeName" : { "$eq" : "Operation Foobar" } } }, { "$project" : { "Rating" : "$Rating", "_id" : 0 } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$Rating" } } }
 """);
     }
 
@@ -5155,7 +5153,7 @@ Gears.
 
         AssertMql(
             """
-Factions.{ "$match" : { "ServerAddress" : "127.0.0.1" } }
+Factions.{ "$match" : { "ServerAddress" : { "$eq" : "127.0.0.1" } } }
 """);
     }
 
@@ -5227,7 +5225,7 @@ Missions.{ "$match" : { "Rating" : null } }
 
         AssertMql(
             """
-Gears.{ "$match" : { "$and" : [{ "HasSoulPatch" : true }, { "HasSoulPatch" : { "$in" : [false, true] } }] } }
+Gears.{ "$match" : { "HasSoulPatch" : { "$eq" : true, "$in" : [false, true] } } }
 """);
     }
 
@@ -5237,7 +5235,7 @@ Gears.{ "$match" : { "$and" : [{ "HasSoulPatch" : true }, { "HasSoulPatch" : { "
 
         AssertMql(
             """
-Gears.{ "$match" : { "$and" : [{ "HasSoulPatch" : true }, { "HasSoulPatch" : { "$in" : [false, true] } }] } }
+Gears.{ "$match" : { "HasSoulPatch" : { "$eq" : true, "$in" : [false, true] } } }
 """);
     }
 
@@ -5475,7 +5473,7 @@ Tags.{ "$project" : { "A" : "$GearNickName", "B" : { "$toString" : "$_id" }, "_i
     public override async Task Include_multiple_one_to_one_optional_and_one_to_one_required(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include_multiple_one_to_one_optional_and_one_to_one_required(async));
+        await SpecFails.TranslationFailedAsync(() => base.Include_multiple_one_to_one_optional_and_one_to_one_required(async));
     }
 #endif
 
@@ -5530,7 +5528,7 @@ Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "forei
 
         AssertMql(
             """
-Gears.{ "$match" : { "Rank" : 4 } }
+Gears.{ "$match" : { "Rank" : { "$eq" : 4 } } }
 """);
     }
 #endif
@@ -5542,7 +5540,7 @@ Gears.{ "$match" : { "Rank" : 4 } }
 
         AssertMql(
             """
-Weapons.{ "$match" : { "AmmunitionType" : 1 } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : 1 } } }
 """);
     }
 #endif
@@ -5554,7 +5552,7 @@ Weapons.{ "$match" : { "AmmunitionType" : 1 } }
 
         AssertMql(
             """
-Weapons.{ "$match" : { "AmmunitionType" : null } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : null } } }
 """);
     }
 #endif
@@ -5566,7 +5564,7 @@ Weapons.{ "$match" : { "AmmunitionType" : null } }
 
         AssertMql(
             """
-Weapons.{ "$match" : { "AmmunitionType" : 1 } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : 1 } } }
 """);
     }
 #endif
@@ -5578,11 +5576,11 @@ Weapons.{ "$match" : { "AmmunitionType" : 1 } }
 
         AssertMql(
             """
-Weapons.{ "$match" : { "AmmunitionType" : 1 } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : 1 } } }
 """,
             //
             """
-Weapons.{ "$match" : { "AmmunitionType" : null } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$eq" : null } } }
 """);
     }
 #endif
@@ -5779,7 +5777,7 @@ Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }
     public override async Task Select_null_propagation_negative8(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Select_null_propagation_negative8(async));
+        await SpecFails.TranslationFailedAsync(() => base.Select_null_propagation_negative8(async));
     }
 #endif
 
@@ -5795,7 +5793,7 @@ Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }
     public override async Task Select_null_propagation_works_for_multiple_navigations_with_composite_keys(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Select_null_propagation_works_for_multiple_navigations_with_composite_keys(async));
+        await SpecFails.TranslationFailedAsync(() => base.Select_null_propagation_works_for_multiple_navigations_with_composite_keys(async));
     }
 #endif
 
@@ -5887,7 +5885,7 @@ Weapons.{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$lookup" : { "from" : 
     public override async Task Collection_with_inheritance_and_join_include_source(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Collection_with_inheritance_and_join_include_source(async));
+        await SpecFails.TranslationFailedAsync(() => base.Collection_with_inheritance_and_join_include_source(async));
     }
 #endif
 
@@ -6315,7 +6313,7 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
 
         AssertMql(
             """
-Missions.{ "$match" : { "Timeline" : { "DateTime" : { "$date" : { "$numberLong" : "-2145799799876" } }, "Ticks" : 599898024001234567, "Offset" : 90 } } }, { "$count" : "v" }
+Missions.{ "$match" : { "Timeline" : { "$eq" : { "DateTime" : { "$date" : { "$numberLong" : "-2145799799876" } }, "Ticks" : 599898024001234567, "Offset" : 90 } } } }, { "$count" : "v" }
 """);
     }
 #endif
@@ -6471,7 +6469,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }
 """);
     }
 #endif
@@ -6516,7 +6514,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "for
     public override async Task Include_reference_on_derived_type_using_string_nested1(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include_reference_on_derived_type_using_string_nested1(async));
+        await SpecFails.TranslationFailedAsync(() => base.Include_reference_on_derived_type_using_string_nested1(async));
     }
 #endif
 
@@ -6829,13 +6827,13 @@ Missions.{ "$project" : { "_v" : { "$mod" : ["$Timeline.Ticks", 864000000000] },
     public override async Task Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(bool async)
     {
         // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(async));
+        await SpecFails.TranslationFailedAsync(() => base.Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(async));
     }
 #else
     public override async Task Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(bool async)
     {
         // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(async));
+        await SpecFails.TranslationFailedAsync(() => base.Null_semantics_is_correctly_applied_for_function_comparisons_that_take_arguments_from_optional_navigation_complex(async));
     }
 #endif
 #endif
@@ -6847,7 +6845,7 @@ Missions.{ "$project" : { "_v" : { "$mod" : ["$Timeline.Ticks", 864000000000] },
 
         AssertMql(
             """
-Tags.{ "$match" : { "_id" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+WsTXe63ug==", "subType" : "04" } } } }
+Tags.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+WsTXe63ug==", "subType" : "04" } } } } }
 """);
     }
 #endif
@@ -7004,7 +7002,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$
     public override async Task Reference_include_chain_loads_correctly_when_middle_is_null(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Reference_include_chain_loads_correctly_when_middle_is_null(async));
+        await SpecFails.TranslationFailedAsync(() => base.Reference_include_chain_loads_correctly_when_middle_is_null(async));
     }
 #endif
 

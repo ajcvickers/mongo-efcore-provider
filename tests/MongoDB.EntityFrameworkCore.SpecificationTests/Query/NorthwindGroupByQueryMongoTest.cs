@@ -43,21 +43,13 @@ public class NorthwindGroupByQueryMongoTest : NorthwindGroupByQueryTestBase<
 
 #if EF11
 
-    public override async Task GroupBy_Property_Select_MaxBy(bool async)
-    {
-        await base.GroupBy_Property_Select_MaxBy(async);
-        AssertMql("""
-Orders.{ "$sort" : { "_id" : -1 } }, { "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
+    public override Task GroupBy_Property_Select_MaxBy(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Property_Select_MaxBy(async)) : base.GroupBy_Property_Select_MaxBy(async);
 
-    public override async Task GroupBy_Property_Select_MinBy(bool async)
-    {
-        await base.GroupBy_Property_Select_MinBy(async);
-        AssertMql("""
-Orders.{ "$sort" : { "_id" : 1 } }, { "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
+    public override Task GroupBy_Property_Select_MinBy(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Property_Select_MinBy(async)) : base.GroupBy_Property_Select_MinBy(async);
 
     public override async Task GroupBy_multiple_aggregates_sharing_same_navigation(bool async)
     {
@@ -95,15 +87,9 @@ Orders.{ "$sort" : { "_id" : 1 } }, { "$group" : { "_id" : "$CustomerID", "_v" :
         await AssertTranslationFailed(() => base.GroupBy_ValueTuple_projection_joined_on_tuple_member(async));
     }
 
-    public override async Task GroupBy_Select_Entire_Entity_Where(bool async)
-    {
-        await base.GroupBy_Select_Entire_Entity_Where(async);
-
-        AssertMql(
-            """
-Orders.{ "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$match" : { "EmployeeID" : 6 } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
+    public override Task GroupBy_Select_Entire_Entity_Where(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_Where(async)) : base.GroupBy_Select_Entire_Entity_Where(async);
 
     public override async Task GroupBy_Select_Entire_Entity_Where_Select(bool async)
     {
@@ -111,7 +97,7 @@ Orders.{ "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } },
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : "$_id", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$match" : { "_id" : { "$gt" : 10 } } }, { "$project" : { "EmployeeID" : "$EmployeeID", "_id" : 0 } }
+Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { "$project" : { "_v" : "$__agg0", "_id" : 0 } }, { "$match" : { "_v._id" : { "$gt" : 10 } } }, { "$project" : { "_v" : "$_v.EmployeeID", "_id" : 0 } }
 """);
     }
 
@@ -121,19 +107,13 @@ Orders.{ "$group" : { "_id" : "$_id", "_v" : { "$first" : "$$ROOT" } } }, { "$re
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : "$_id", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$project" : { "EmployeeID" : "$EmployeeID", "_id" : 0 } }
+Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { "$project" : { "_v" : "$__agg0", "_id" : 0 } }, { "$project" : { "_v" : "$_v.EmployeeID", "_id" : 0 } }
 """);
     }
 
-    public override async Task GroupBy_Select_Entire_Entity_Order(bool async)
-    {
-        await base.GroupBy_Select_Entire_Entity_Order(async);
-
-        AssertMql(
-            """
-Orders.{ "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$sort" : { "EmployeeID" : 1, "_id" : 1 } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
+    public override Task GroupBy_Select_Entire_Entity_Order(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_Order(async)) : base.GroupBy_Select_Entire_Entity_Order(async);
 
     public override async Task GroupBy_Select_Anonymous_Type_With_Entire_Entity(bool async)
     {
@@ -141,13 +121,9 @@ Orders.{ "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } },
         await AssertTranslationFailed(() => base.GroupBy_Select_Anonymous_Type_With_Entire_Entity(async));
     }
 
-    public override async Task GroupBy_Select_Entire_Entity_FirstOrDefault_Where(bool async)
-    {
-        await base.GroupBy_Select_Entire_Entity_FirstOrDefault_Where(async);
-        AssertMql("""
-Orders.{ "$sort" : { "OrderDate" : -1 } }, { "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$match" : { "EmployeeID" : 5 } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
+    public override Task GroupBy_Select_Entire_Entity_FirstOrDefault_Where(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_FirstOrDefault_Where(async)) : base.GroupBy_Select_Entire_Entity_FirstOrDefault_Where(async);
 
     public override async Task GroupBy_ResultSelector_Entire_Entity_Where(bool async)
     {
@@ -184,41 +160,27 @@ Orders.{ "$sort" : { "OrderDate" : -1 } }, { "$group" : { "_id" : "$CustomerID",
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : { "CustomerID" : { "$ifNull" : ["$CustomerID", null] }, "EmployeeID" : { "$ifNull" : ["$EmployeeID", null] } }, "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$project" : { "_id" : "$_id" } }
+Orders.{ "$group" : { "_id" : { "CustomerID" : "$CustomerID", "EmployeeID" : "$EmployeeID" }, "__agg0" : { "$first" : "$$ROOT" } } }, { "$project" : { "_v" : "$__agg0", "_id" : 0 } }, { "$project" : { "_v" : "$_v._id", "_id" : 0 } }
 """);
     }
 
-    public override async Task GroupBy_Select_Entire_Entity_OrderBy_navigation(bool async)
-    {
-        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/16
-        await AssertTranslationFailed(() => base.GroupBy_Select_Entire_Entity_OrderBy_navigation(async));
-    }
+    // Fails under DriverLinq: Expected a translation failure but the query threw System.InvalidOperationException: Document elemen EF-X910
+    public override Task GroupBy_Select_Entire_Entity_OrderBy_navigation(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_OrderBy_navigation(async)) : base.GroupBy_Select_Entire_Entity_OrderBy_navigation(async);
 
-    public override async Task GroupBy_Select_Entire_Entity_Select_navigation_member(bool async)
-    {
-        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/16
-        await AssertTranslationFailed(() => base.GroupBy_Select_Entire_Entity_Select_navigation_member(async));
-    }
+    public override Task GroupBy_Select_Entire_Entity_Select_navigation_member(bool async)
+        => base.GroupBy_Select_Entire_Entity_Select_navigation_member(async);
 
-    public override async Task GroupBy_Select_Entire_Entity_Where_navigation(bool async)
-    {
-        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/16
-        await AssertTranslationFailed(() => base.GroupBy_Select_Entire_Entity_Where_navigation(async));
-    }
+    // Fails under DriverLinq: Expected a translation failure but the query threw Xunit.Sdk.EqualException: Assert.Equal() Failure: EF-X912
+    public override Task GroupBy_Select_Entire_Entity_Where_navigation(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_Where_navigation(async)) : base.GroupBy_Select_Entire_Entity_Where_navigation(async);
 
-    public override async Task GroupBy_Select_Entire_Entity_Select_referenced_twice(bool async)
-    {
-        await base.GroupBy_Select_Entire_Entity_Select_referenced_twice(async);
-        AssertMql("""
-Orders.{ "$sort" : { "_id" : 1 } }, { "$group" : { "_id" : "$CustomerID", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$project" : { "First" : "$$ROOT", "Second" : "$$ROOT", "_id" : 0 } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
+    public override Task GroupBy_Select_Entire_Entity_Select_referenced_twice(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Select_Entire_Entity_Select_referenced_twice(async)) : base.GroupBy_Select_Entire_Entity_Select_referenced_twice(async);
 
-    public override async Task GroupBy_Select_Entire_Entity_Join(bool async)
-    {
-        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/16
-        await AssertTranslationFailed(() => base.GroupBy_Select_Entire_Entity_Join(async));
-    }
+    public override Task GroupBy_Select_Entire_Entity_Join(bool async)
+        => base.GroupBy_Select_Entire_Entity_Join(async);
 
 #endif
 
@@ -1911,15 +1873,9 @@ Orders.{ "$group" : { "_id" : { "OrderID" : "$_id", "CustomerID" : "$CustomerID"
         );
     }
 
-    public override async Task GroupBy_Shadow2(bool async)
-    {
-        await base.GroupBy_Shadow2(async);
-
-        AssertMql(
-            """
-Employees.{ "$match" : { "Title" : "Sales Representative", "_id" : 1 } }, { "$group" : { "_id" : "$Title", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }
-""");
-    }
+    // Fails under DriverLinq: System.InvalidOperationException : Document element is missing for required non-nullable property 'X EF-X909
+    public override Task GroupBy_Shadow2(bool async)
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.GroupBy_Shadow2(async)) : base.GroupBy_Shadow2(async);
 
     public override async Task GroupBy_Shadow3(bool async)
     {

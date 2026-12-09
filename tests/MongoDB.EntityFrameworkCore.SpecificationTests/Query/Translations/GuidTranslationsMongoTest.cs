@@ -43,8 +43,8 @@ public class GuidTranslationsMongoTest : GuidTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$match" : { "Guid" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+WsTXe63ug==", "subType" : "04" } } } }
-    """);
+BasicTypesEntities.{ "$match" : { "Guid" : { "$eq" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+WsTXe63ug==", "subType" : "04" } } } } }
+""");
     }
 
     public override async Task New_with_parameter()
@@ -53,8 +53,8 @@ public class GuidTranslationsMongoTest : GuidTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$match" : { "Guid" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+WsTXe63ug==", "subType" : "04" } } } }
-    """);
+BasicTypesEntities.{ "$match" : { "Guid" : { "$eq" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+WsTXe63ug==", "subType" : "04" } } } } }
+""");
     }
 
     public override async Task ToString_projection()

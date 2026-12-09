@@ -35,7 +35,7 @@ public class LoggingMongoTest : LoggingTestBase
         => new TestLogger<MongoLoggingDefinitions>();
 
     protected override string DefaultOptions
-        => "DatabaseName=LoggingMongoTest ";
+        => "DatabaseName=LoggingMongoTest QueryProvider=Native ";
 
     protected override string ProviderName
         => typeof(MongoOptionsExtension).Assembly.GetName().Name!;

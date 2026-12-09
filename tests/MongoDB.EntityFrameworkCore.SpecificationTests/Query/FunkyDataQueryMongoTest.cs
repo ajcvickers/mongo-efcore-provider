@@ -34,20 +34,17 @@ public class FunkyDataQueryMongoTest : FunkyDataQueryTestBase<FunkyDataQueryMong
 #if EF8
     public override async Task String_contains_on_argument_with_wildcard_constant(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.String_contains_on_argument_with_wildcard_constant(async));
+        await base.String_contains_on_argument_with_wildcard_constant(async);
     }
 #elif EF9
     public override async Task String_contains_on_argument_with_wildcard_constant(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.String_contains_on_argument_with_wildcard_constant(async));
+        await base.String_contains_on_argument_with_wildcard_constant(async);
     }
 #elif (EF10 || EF11)
     public override async Task String_contains_on_argument_with_wildcard_constant(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.String_contains_on_argument_with_wildcard_constant(async));
+        await base.String_contains_on_argument_with_wildcard_constant(async);
     }
 #else
     public override async Task String_contains_on_argument_with_wildcard_constant(bool async)
@@ -59,8 +56,7 @@ public class FunkyDataQueryMongoTest : FunkyDataQueryTestBase<FunkyDataQueryMong
 
     public override async Task String_contains_on_argument_with_wildcard_parameter(bool async)
     {
-        // Fails: ArgumentNullException (null string/source argument) during translation or materialization EF-X531
-        await SpecFails.ThrowsAsync(() => base.String_contains_on_argument_with_wildcard_parameter(async), "ArgumentNullException");
+        await base.String_contains_on_argument_with_wildcard_parameter(async);
     }
 
     public override async Task String_contains_on_argument_with_wildcard_column(bool async)
@@ -78,20 +74,17 @@ public class FunkyDataQueryMongoTest : FunkyDataQueryTestBase<FunkyDataQueryMong
 #if EF8
     public override async Task String_starts_with_on_argument_with_wildcard_constant(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.String_starts_with_on_argument_with_wildcard_constant(async));
+        await base.String_starts_with_on_argument_with_wildcard_constant(async);
     }
 #elif EF9
     public override async Task String_starts_with_on_argument_with_wildcard_constant(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.String_starts_with_on_argument_with_wildcard_constant(async));
+        await base.String_starts_with_on_argument_with_wildcard_constant(async);
     }
 #elif (EF10 || EF11)
     public override async Task String_starts_with_on_argument_with_wildcard_constant(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.String_starts_with_on_argument_with_wildcard_constant(async));
+        await base.String_starts_with_on_argument_with_wildcard_constant(async);
     }
 #else
     public override async Task String_starts_with_on_argument_with_wildcard_constant(bool async)
@@ -103,8 +96,7 @@ public class FunkyDataQueryMongoTest : FunkyDataQueryTestBase<FunkyDataQueryMong
 
     public override async Task String_starts_with_on_argument_with_wildcard_parameter(bool async)
     {
-        // Fails: ArgumentNullException (null string/source argument) during translation or materialization EF-X531
-        await SpecFails.ThrowsAsync(() => base.String_starts_with_on_argument_with_wildcard_parameter(async), "ArgumentNullException");
+        await base.String_starts_with_on_argument_with_wildcard_parameter(async);
     }
 
     public override async Task String_starts_with_on_argument_with_bracket(bool async)
@@ -128,8 +120,7 @@ public class FunkyDataQueryMongoTest : FunkyDataQueryTestBase<FunkyDataQueryMong
 #if EF8 || EF9 || (EF10 || EF11)
     public override async Task String_ends_with_on_argument_with_wildcard_constant(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.String_ends_with_on_argument_with_wildcard_constant(async));
+        await base.String_ends_with_on_argument_with_wildcard_constant(async);
     }
 #else
     public override async Task String_ends_with_on_argument_with_wildcard_constant(bool async)
@@ -141,8 +132,7 @@ public class FunkyDataQueryMongoTest : FunkyDataQueryTestBase<FunkyDataQueryMong
 
     public override async Task String_ends_with_on_argument_with_wildcard_parameter(bool async)
     {
-        // Fails: ArgumentNullException (null string/source argument) during translation or materialization EF-X531
-        await SpecFails.ThrowsAsync(() => base.String_ends_with_on_argument_with_wildcard_parameter(async), "ArgumentNullException");
+        await base.String_ends_with_on_argument_with_wildcard_parameter(async);
     }
 
     public override async Task String_ends_with_on_argument_with_wildcard_column(bool async)

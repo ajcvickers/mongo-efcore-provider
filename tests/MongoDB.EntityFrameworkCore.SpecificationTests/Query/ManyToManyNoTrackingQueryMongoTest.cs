@@ -313,7 +313,7 @@ public class ManyToManyNoTrackingQueryMongoTest : ManyToManyNoTrackingQueryTestB
 
         AssertMql(
             """
-EntityRoots.{ "$match" : { "_t" : "EntityRoot" } }
+EntityRoots.{ "$match" : { "_t" : { "$eq" : "EntityRoot" } } }
 """);
     }
 
@@ -323,7 +323,7 @@ EntityRoots.{ "$match" : { "_t" : "EntityRoot" } }
 
         AssertMql(
             """
-EntityRoots.{ "$match" : { "_t" : "EntityBranch" } }
+EntityRoots.{ "$match" : { "_t" : { "$eq" : "EntityBranch" } } }
 """);
     }
 
@@ -333,7 +333,7 @@ EntityRoots.{ "$match" : { "_t" : "EntityBranch" } }
 
         AssertMql(
             """
-EntityRoots.{ "$match" : { "_t" : "EntityLeaf" } }
+EntityRoots.{ "$match" : { "_t" : { "$eq" : "EntityLeaf" } } }
 """);
     }
 
@@ -343,7 +343,7 @@ EntityRoots.{ "$match" : { "_t" : "EntityLeaf" } }
 
         AssertMql(
             """
-EntityRoots.{ "$match" : { "$and" : [{ "_t" : { "$in" : ["EntityBranch", "EntityLeaf"] } }, { "_t" : "EntityRoot" }] } }
+EntityRoots.{ "$match" : { "_t" : { "$in" : ["EntityBranch", "EntityLeaf"], "$eq" : "EntityRoot" } } }
 """);
     }
 
@@ -483,7 +483,7 @@ EntityRoots.{ "$match" : { "$and" : [{ "_t" : { "$in" : ["EntityBranch", "Entity
 
         AssertMql(
             """
-UnidirectionalEntityRoots.{ "$match" : { "_t" : "UnidirectionalEntityRoot" } }
+UnidirectionalEntityRoots.{ "$match" : { "_t" : { "$eq" : "UnidirectionalEntityRoot" } } }
 """);
     }
 
@@ -493,7 +493,7 @@ UnidirectionalEntityRoots.{ "$match" : { "_t" : "UnidirectionalEntityRoot" } }
 
         AssertMql(
             """
-UnidirectionalEntityRoots.{ "$match" : { "_t" : "UnidirectionalEntityBranch" } }
+UnidirectionalEntityRoots.{ "$match" : { "_t" : { "$eq" : "UnidirectionalEntityBranch" } } }
 """);
     }
 
@@ -503,7 +503,7 @@ UnidirectionalEntityRoots.{ "$match" : { "_t" : "UnidirectionalEntityBranch" } }
 
         AssertMql(
             """
-UnidirectionalEntityRoots.{ "$match" : { "_t" : "UnidirectionalEntityLeaf" } }
+UnidirectionalEntityRoots.{ "$match" : { "_t" : { "$eq" : "UnidirectionalEntityLeaf" } } }
 """);
     }
 
@@ -513,7 +513,7 @@ UnidirectionalEntityRoots.{ "$match" : { "_t" : "UnidirectionalEntityLeaf" } }
 
         AssertMql(
             """
-UnidirectionalEntityRoots.{ "$match" : { "$and" : [{ "_t" : { "$in" : ["UnidirectionalEntityBranch", "UnidirectionalEntityLeaf"] } }, { "_t" : "UnidirectionalEntityRoot" }] } }
+UnidirectionalEntityRoots.{ "$match" : { "_t" : { "$in" : ["UnidirectionalEntityBranch", "UnidirectionalEntityLeaf"], "$eq" : "UnidirectionalEntityRoot" } } }
 """);
     }
 

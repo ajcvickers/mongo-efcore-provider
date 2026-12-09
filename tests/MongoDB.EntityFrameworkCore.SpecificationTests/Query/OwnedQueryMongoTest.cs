@@ -137,7 +137,7 @@ OwnedPerson.{ "$sort" : { "_id" : 1 } }
 
         AssertMql(
             """
-OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : "USA" } }, { "$project" : { "_v" : "$PersonAddress.Country.Name", "_id" : 0 } }
+OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : { "$eq" : "USA" } } }, { "$project" : { "_v" : "$PersonAddress.Country.Name", "_id" : 0 } }
 """);
     }
 

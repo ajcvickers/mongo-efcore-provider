@@ -56,18 +56,23 @@ public class NorthwindSelectQueryMongoTest : NorthwindSelectQueryTestBase<Northw
         AssertMql(
             method switch
             {
-                "First" or "FirstOrDefault" => """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
+            "ElementAtOrDefault" or "ElementAt" =>
+                """
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$skip" : 0 }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
 """,
-                "Single" or "SingleOrDefault" => """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 2 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
+            "FirstOrDefault" or "First" =>
+                """
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
 """,
-                "Last" or "LastOrDefault" => """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
+            "LastOrDefault" or "Last" =>
+                """
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
 """,
-                _ => """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$skip" : 0 }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
-"""
+            "SingleOrDefault" or "Single" =>
+                """
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 2 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
+""",
+                _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
             });
     }
 
@@ -429,7 +434,7 @@ Customers.{ "$match" : { "City" : "London" } }, { "$project" : { "_v" : "$City",
 
         AssertMql(
 """
-Customers.{ "$match" : { "City" : "London" } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$match" : { "$expr" : { "$eq" : [{ "$year" : "$OrderDate" }, 1997] } } }, { "$sort" : { "_id" : 1 } }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$match" : { "City" : "London" } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$match" : { "$expr" : { "$eq" : [{ "$year" : "$OrderDate" }, 1997] } } }, { "$sort" : { "_id" : 1 } }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
@@ -755,7 +760,7 @@ Orders.{ "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$mod" : ["$_id
 
         AssertMql(
 """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
@@ -1289,7 +1294,7 @@ Orders.{ "$match" : { "_id" : 10250 } }, { "$project" : { "_v" : { "$divide" : [
 
         AssertMql(
 """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
@@ -1318,7 +1323,7 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "o
 
         AssertMql(
 """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "c" : "$$ROOT", "OrderDate" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "OrderDate" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
@@ -1366,12 +1371,20 @@ Orders.{ "$project" : { "_v" : { "$ifNull" : ["$EmployeeID", 0] }, "_id" : 0 } }
 
         AssertMql(
 """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
 """);
     }
 
     public override async Task Project_keyless_entity_FirstOrDefault_without_orderby(bool async)
     {
+        if (MongoSpecTestHelpers.IsDriverLinq)
+        {
+            // Fails under DriverLinq: the subquery over a second DbSet is only supported by the native translator EF-X915
+            await SpecFails.ThrowsAsync<InvalidOperationException>(
+                () => base.Project_keyless_entity_FirstOrDefault_without_orderby(async), "Unsupported cross-DbSet query");
+            return;
+        }
+
         await base.Project_keyless_entity_FirstOrDefault_without_orderby(async);
 
         AssertMql(

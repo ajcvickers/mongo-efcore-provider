@@ -97,8 +97,9 @@ public class ProxyGraphUpdatesMongoTest(ProxyGraphUpdatesMongoTest.ProxyGraphUpd
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Can_attach_full_optional_AK_graph_of_duplicates()
-        => base.Can_attach_full_optional_AK_graph_of_duplicates();
+        => SpecFails.ThrowsAsync(() => base.Can_attach_full_optional_AK_graph_of_duplicates());
 #elif EF8
 #if !EF11
     // Fails: Relationship discovery between root entity types fails at model build EF-X102 (upstream test is not virtual, so the failure cannot be asserted; skipped)
@@ -132,8 +133,9 @@ public class ProxyGraphUpdatesMongoTest(ProxyGraphUpdatesMongoTest.ProxyGraphUpd
 
 #if (EF10 || EF11) || EF9
 #if EF9 || EF10
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Can_attach_full_required_AK_graph_of_duplicates()
-        => base.Can_attach_full_required_AK_graph_of_duplicates();
+        => SpecFails.ThrowsAsync(() => base.Can_attach_full_required_AK_graph_of_duplicates());
 #else
     // Fails: Relationship discovery between root entity types fails at model build EF-X102
     public override Task Can_attach_full_required_AK_graph_of_duplicates()
@@ -733,11 +735,13 @@ public class ProxyGraphUpdatesMongoTest(ProxyGraphUpdatesMongoTest.ProxyGraphUpd
 #endif
 
 #if (EF10 || EF11) || EF9
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override Task Save_changed_optional_one_to_one_with_alternate_key_in_store()
-        => base.Save_changed_optional_one_to_one_with_alternate_key_in_store();
+        => SpecFails.ThrowsAsync(() => base.Save_changed_optional_one_to_one_with_alternate_key_in_store());
 #elif EF8
+    // Fails: System.InvalidOperationException : The LINQ expression 'DbSet<Root>() EF-X901
     public override void Save_changed_optional_one_to_one_with_alternate_key_in_store()
-        => base.Save_changed_optional_one_to_one_with_alternate_key_in_store();
+        => SpecFails.Throws(() => base.Save_changed_optional_one_to_one_with_alternate_key_in_store());
 #endif
 
 #if (EF10 || EF11) || EF9

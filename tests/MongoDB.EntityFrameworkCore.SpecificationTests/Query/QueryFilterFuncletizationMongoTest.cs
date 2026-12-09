@@ -37,7 +37,7 @@ public class QueryFilterFuncletizationMongoTest : QueryFilterFuncletizationTestB
 
         AssertMql(
             """
-FieldFilter.{ "$match" : { "$and" : [{ "IsEnabled" : false }, { "IsEnabled" : false }] } }
+FieldFilter.{ "$match" : { "$and" : [{ "IsEnabled" : { "$eq" : false } }, { "IsEnabled" : { "$eq" : false } }] } }
 """);
     }
 
@@ -47,11 +47,11 @@ FieldFilter.{ "$match" : { "$and" : [{ "IsEnabled" : false }, { "IsEnabled" : fa
 
         AssertMql(
             """
-FieldFilter.{ "$match" : { "IsEnabled" : false } }
+FieldFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-FieldFilter.{ "$match" : { "IsEnabled" : true } }
+FieldFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -61,11 +61,11 @@ FieldFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-PropertyFilter.{ "$match" : { "IsEnabled" : false } }
+PropertyFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-PropertyFilter.{ "$match" : { "IsEnabled" : true } }
+PropertyFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -75,7 +75,7 @@ PropertyFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-MethodCallFilter.{ "$match" : { "Tenant" : 2 } }
+MethodCallFilter.{ "$match" : { "Tenant" : { "$eq" : 2 } } }
 """);
     }
 
@@ -107,11 +107,11 @@ ListFilter.{ "$match" : { "Tenant" : { "$in" : [2, 3] } } }
 
         AssertMql(
             """
-PropertyChainFilter.{ "$match" : { "IsEnabled" : false } }
+PropertyChainFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-PropertyChainFilter.{ "$match" : { "IsEnabled" : true } }
+PropertyChainFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -121,7 +121,7 @@ PropertyChainFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-PropertyMethodCallFilter.{ "$match" : { "Tenant" : 2 } }
+PropertyMethodCallFilter.{ "$match" : { "Tenant" : { "$eq" : 2 } } }
 """);
     }
 
@@ -131,7 +131,7 @@ PropertyMethodCallFilter.{ "$match" : { "Tenant" : 2 } }
 
         AssertMql(
             """
-MethodCallChainFilter.{ "$match" : { "Tenant" : 2 } }
+MethodCallChainFilter.{ "$match" : { "Tenant" : { "$eq" : 2 } } }
 """);
     }
 
@@ -141,15 +141,15 @@ MethodCallChainFilter.{ "$match" : { "Tenant" : 2 } }
 
         AssertMql(
             """
-ComplexFilter.{ "$match" : { "$and" : [{ "IsEnabled" : false }, { "$expr" : true }] } }
+ComplexFilter.{ "$match" : { "$and" : [{ "IsEnabled" : { "$eq" : false } }, { "$expr" : true }] } }
 """,
             //
             """
-ComplexFilter.{ "$match" : { "$and" : [{ "IsEnabled" : true }, { "$expr" : true }] } }
+ComplexFilter.{ "$match" : { "$and" : [{ "IsEnabled" : { "$eq" : true } }, { "$expr" : true }] } }
 """,
             //
             """
-ComplexFilter.{ "$match" : { "$and" : [{ "IsEnabled" : true }, { "$expr" : false }] } }
+ComplexFilter.{ "$match" : { "$and" : [{ "IsEnabled" : { "$eq" : true } }, { "$expr" : false }] } }
 """);
     }
 
@@ -159,15 +159,15 @@ ComplexFilter.{ "$match" : { "$and" : [{ "IsEnabled" : true }, { "$expr" : false
 
         AssertMql(
             """
-ShortCircuitFilter.{ "$match" : { "$and" : [{ "IsDeleted" : { "$ne" : true } }, { "$or" : [{ "$expr" : false }, { "IsModerated" : true }] }] } }
+ShortCircuitFilter.{ "$match" : { "$and" : [{ "IsDeleted" : { "$ne" : true } }, { "$or" : [{ "$expr" : false }, { "IsModerated" : { "$eq" : true } }] }] } }
 """,
             //
             """
-ShortCircuitFilter.{ "$match" : { "$and" : [{ "IsDeleted" : { "$ne" : true } }, { "$or" : [{ "$expr" : false }, { "IsModerated" : false }] }] } }
+ShortCircuitFilter.{ "$match" : { "$and" : [{ "IsDeleted" : { "$ne" : true } }, { "$or" : [{ "$expr" : false }, { "IsModerated" : { "$eq" : false } }] }] } }
 """,
             //
             """
-ShortCircuitFilter.{ "$match" : { "$and" : [{ "IsDeleted" : { "$ne" : true } }, { "$or" : [{ "$expr" : true }, { "IsModerated" : null }] }] } }
+ShortCircuitFilter.{ "$match" : { "$and" : [{ "IsDeleted" : { "$ne" : true } }, { "$or" : [{ "$expr" : true }, { "IsModerated" : { "$eq" : null } }] }] } }
 """);
     }
 
@@ -177,11 +177,11 @@ ShortCircuitFilter.{ "$match" : { "$and" : [{ "IsDeleted" : { "$ne" : true } }, 
 
         AssertMql(
             """
-EntityTypeConfigurationFieldFilter.{ "$match" : { "IsEnabled" : false } }
+EntityTypeConfigurationFieldFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-EntityTypeConfigurationFieldFilter.{ "$match" : { "IsEnabled" : true } }
+EntityTypeConfigurationFieldFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -191,11 +191,11 @@ EntityTypeConfigurationFieldFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-EntityTypeConfigurationPropertyFilter.{ "$match" : { "IsEnabled" : false } }
+EntityTypeConfigurationPropertyFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-EntityTypeConfigurationPropertyFilter.{ "$match" : { "IsEnabled" : true } }
+EntityTypeConfigurationPropertyFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -205,7 +205,7 @@ EntityTypeConfigurationPropertyFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-EntityTypeConfigurationMethodCallFilter.{ "$match" : { "Tenant" : 2 } }
+EntityTypeConfigurationMethodCallFilter.{ "$match" : { "Tenant" : { "$eq" : 2 } } }
 """);
     }
 
@@ -215,11 +215,11 @@ EntityTypeConfigurationMethodCallFilter.{ "$match" : { "Tenant" : 2 } }
 
         AssertMql(
             """
-EntityTypeConfigurationPropertyChainFilter.{ "$match" : { "IsEnabled" : false } }
+EntityTypeConfigurationPropertyChainFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-EntityTypeConfigurationPropertyChainFilter.{ "$match" : { "IsEnabled" : true } }
+EntityTypeConfigurationPropertyChainFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -229,11 +229,11 @@ EntityTypeConfigurationPropertyChainFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-LocalMethodFilter.{ "$match" : { "IsEnabled" : false } }
+LocalMethodFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-LocalMethodFilter.{ "$match" : { "IsEnabled" : true } }
+LocalMethodFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -243,11 +243,11 @@ LocalMethodFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-LocalMethodParamsFilter.{ "$match" : { "IsEnabled" : false } }
+LocalMethodParamsFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-LocalMethodParamsFilter.{ "$match" : { "IsEnabled" : true } }
+LocalMethodParamsFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -257,7 +257,7 @@ LocalMethodParamsFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-RemoteMethodParamsFilter.{ "$match" : { "Tenant" : 2 } }
+RemoteMethodParamsFilter.{ "$match" : { "Tenant" : { "$eq" : 2 } } }
 """);
     }
 
@@ -267,11 +267,11 @@ RemoteMethodParamsFilter.{ "$match" : { "Tenant" : 2 } }
 
         AssertMql(
             """
-ExtensionBuilderFilter.{ "$match" : { "IsEnabled" : false } }
+ExtensionBuilderFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-ExtensionBuilderFilter.{ "$match" : { "IsEnabled" : true } }
+ExtensionBuilderFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -281,11 +281,11 @@ ExtensionBuilderFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-ExtensionContextFilter.{ "$match" : { "IsEnabled" : false } }
+ExtensionContextFilter.{ "$match" : { "IsEnabled" : { "$eq" : false } } }
 """,
             //
             """
-ExtensionContextFilter.{ "$match" : { "IsEnabled" : true } }
+ExtensionContextFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -317,7 +317,7 @@ DbContextStaticMemberFilter.{ "$match" : { "UserId" : { "$ne" : 1 } } }
 
         AssertMql(
             """
-StaticMemberFilter.{ "$match" : { "IsEnabled" : true } }
+StaticMemberFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -327,7 +327,7 @@ StaticMemberFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-LocalVariableFilter.{ "$match" : { "IsEnabled" : true } }
+LocalVariableFilter.{ "$match" : { "IsEnabled" : { "$eq" : true } } }
 """);
     }
 
@@ -344,7 +344,7 @@ LocalVariableFilter.{ "$match" : { "IsEnabled" : true } }
 
         AssertMql(
             """
-ParameterFilter.{ "$match" : { "Tenant" : 0 } }
+ParameterFilter.{ "$match" : { "Tenant" : { "$eq" : 0 } } }
 """);
     }
 
@@ -354,11 +354,11 @@ ParameterFilter.{ "$match" : { "Tenant" : 0 } }
 
         AssertMql(
             """
-MultiContextFilter.{ "$match" : { "IsEnabled" : false, "BossId" : 1 } }
+MultiContextFilter.{ "$match" : { "IsEnabled" : { "$eq" : false }, "BossId" : { "$eq" : 1 } } }
 """,
             //
             """
-MultiContextFilter.{ "$match" : { "IsEnabled" : true, "BossId" : 1 } }
+MultiContextFilter.{ "$match" : { "IsEnabled" : { "$eq" : true }, "BossId" : { "$eq" : 1 } } }
 """);
     }
 

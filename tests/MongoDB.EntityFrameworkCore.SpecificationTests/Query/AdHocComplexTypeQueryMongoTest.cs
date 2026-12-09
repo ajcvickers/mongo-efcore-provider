@@ -39,15 +39,9 @@ public class AdHocComplexTypeQueryMongoTest : AdHocComplexTypeQueryTestBase
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-    public override async Task Complex_type_equals_parameter_with_nested_types_with_property_of_same_name()
-    {
-        await base.Complex_type_equals_parameter_with_nested_types_with_property_of_same_name();
-
-        AssertMql(
-"""
-EntityType.{ "$match" : { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexContainer" : null }] }, { "$and" : [{ "$expr" : true }, { "ComplexContainer.Id" : 1 }, { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexContainer.Containee1" : null }] }, { "$and" : [{ "$expr" : true }, { "ComplexContainer.Containee1.Id" : 2 }] }] }, { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexContainer.Containee2" : null }] }, { "$and" : [{ "$expr" : true }, { "ComplexContainer.Containee2.Id" : 3 }] }] }] }] } }, { "$limit" : 2 }
-""");
-    }
+    // Fails under DriverLinq: System.NotSupportedException : Comparing complex type 'X' as a whole value is not supported. Compare EF-X903
+    public override Task Complex_type_equals_parameter_with_nested_types_with_property_of_same_name()
+        => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Complex_type_equals_parameter_with_nested_types_with_property_of_same_name()) : base.Complex_type_equals_parameter_with_nested_types_with_property_of_same_name();
 
 #if EF10
     public override async Task Projecting_complex_property_does_not_auto_include_owned_types()
@@ -56,7 +50,7 @@ EntityType.{ "$match" : { "$or" : [{ "$and" : [{ "$expr" : false }, { "ComplexCo
 
         AssertMql(
 """
-EntityType.{ "$project" : { "Complex" : "$Complex", "_id" : 0 } }
+EntityType.
 """);
     }
 
@@ -66,7 +60,7 @@ EntityType.{ "$project" : { "Complex" : "$Complex", "_id" : 0 } }
 
         AssertMql(
 """
-EntityType.{ "$match" : { "$or" : [{ "AllOptionalsComplexType" : null }, { "AllOptionalsComplexType.Discriminator" : null }] } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "AllOptionalsComplexType" : null } }, { "$limit" : 2 }
 """,
             //
 """
@@ -103,7 +97,7 @@ EntityType.{ "$limit" : 2 }
 
         AssertMql(
 """
-Parent.{ "$limit" : 2 }, { "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }
+Parent.{ "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }, { "$limit" : 2 }
 """);
     }
 

@@ -1012,7 +1012,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$ma
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -1024,7 +1024,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -1074,7 +1074,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "NullableStrings" : null } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Bools" : true } }
+PrimitiveCollectionsEntity.{ "$match" : { "Bools" : { "$eq" : true } } }
 """);
     }
 #endif
@@ -1614,7 +1614,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 """);
     }
 #endif
@@ -1638,7 +1638,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$concatArrays"
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 """);
     }
 #endif
@@ -1721,7 +1721,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "String" : "foo" } }
+PrimitiveCollectionsEntity.{ "$match" : { "String" : { "$eq" : "foo" } } }
 """);
     }
 
@@ -2569,7 +2569,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$ma
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -2581,7 +2581,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -2629,7 +2629,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "NullableStrings" : null } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Bools" : true } }
+PrimitiveCollectionsEntity.{ "$match" : { "Bools" : { "$eq" : true } } }
 """);
     }
 #endif
@@ -3145,7 +3145,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 """);
     }
 #endif
@@ -3167,10 +3167,17 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$concatArrays"
     {
         await base.Column_collection_equality_inline_collection(async);
 
+#if EF8
         AssertMql(
             """
 PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
 """);
+#else
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
+""");
+#endif
     }
 #endif
 

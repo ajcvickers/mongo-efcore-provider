@@ -54,15 +54,15 @@ Drinks.{ "$match" : { "Ints" : { "$ne" : null, "$not" : { "$size" : 0 } } } }
 
         AssertMql(
             """
-Drinks.{ "$match" : { "_t" : 1 } }, { "$limit" : 2 }
+Drinks.{ "$match" : { "_t" : { "$eq" : 1 } } }, { "$limit" : 2 }
 """,
             //
             """
-Drinks.{ "$match" : { "_t" : 2 } }, { "$limit" : 2 }
+Drinks.{ "$match" : { "_t" : { "$eq" : 2 } } }, { "$limit" : 2 }
 """,
             //
             """
-Drinks.{ "$match" : { "_t" : 3 } }, { "$limit" : 2 }
+Drinks.{ "$match" : { "_t" : { "$eq" : 3 } } }, { "$limit" : 2 }
 """);
     }
 #else
@@ -72,15 +72,15 @@ Drinks.{ "$match" : { "_t" : 3 } }, { "$limit" : 2 }
 
         AssertMql(
             """
-Drinks.{ "$match" : { "_t" : 1 } }, { "$limit" : 2 }
+Drinks.{ "$match" : { "_t" : { "$eq" : 1 } } }, { "$limit" : 2 }
 """,
             //
             """
-Drinks.{ "$match" : { "_t" : 2 } }, { "$limit" : 2 }
+Drinks.{ "$match" : { "_t" : { "$eq" : 2 } } }, { "$limit" : 2 }
 """,
             //
             """
-Drinks.{ "$match" : { "_t" : 3 } }, { "$limit" : 2 }
+Drinks.{ "$match" : { "_t" : { "$eq" : 3 } } }, { "$limit" : 2 }
 """);
     }
 #endif
@@ -130,7 +130,7 @@ Animals.{ "$sort" : { "Species" : 1 } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
@@ -152,7 +152,7 @@ Animals.{ "$project" : { "Value" : { "$cond" : { "if" : { "$eq" : ["$_t", "Kiwi"
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 #else
@@ -169,7 +169,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi", "CountryId" : 1 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "CountryId" : { "$eq" : 1 } } }
 """);
     }
 
@@ -200,7 +200,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 
         AssertMql(
             """
-Animals.{ "$match" : { "CountryId" : 1, "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "Species" : 1 } }
+Animals.{ "$match" : { "CountryId" : { "$eq" : 1 }, "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "Species" : 1 } }
 """);
     }
 
@@ -230,7 +230,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
@@ -241,7 +241,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 #else
@@ -258,7 +258,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }
 
         AssertMql(
             """
-Plants.{ "$match" : { "_t" : "Rose" } }
+Plants.{ "$match" : { "_t" : { "$eq" : "Rose" } } }
 """);
     }
 
@@ -319,7 +319,7 @@ Plants.{ "$match" : { "_t" : "Daisy" } }, { "$match" : { "AdditionalInfo.LeafStr
 
         AssertMql(
             """
-Animals.{ "$sort" : { "Species" : 1 } }, { "$match" : { "Name" : "Great spotted kiwi" } }
+Animals.{ "$sort" : { "Species" : 1 } }, { "$match" : { "Name" : { "$eq" : "Great spotted kiwi" } } }
 """);
     }
 
@@ -340,7 +340,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$limit" : 2 }
 """);
     }
 #else
@@ -358,7 +358,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$limit" : 2 }
 
         AssertMql(
             """
-Plants.{ "$match" : { "_t" : "Rose" } }, { "$limit" : 2 }
+Plants.{ "$match" : { "_t" : { "$eq" : "Rose" } } }, { "$limit" : 2 }
 """);
     }
 #else
@@ -386,7 +386,7 @@ Countries.{ "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "Animals", "loc
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Eagle" } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Animals", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$EagleId", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["Bird", "Eagle", "Kiwi"] } } }], "as" : "_lookup_Prey" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" } } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Animals", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$EagleId", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["Bird", "Eagle", "Kiwi"] } } }], "as" : "_lookup_Prey" } }
 """);
     }
 #else
@@ -403,7 +403,7 @@ Animals.{ "$match" : { "_t" : "Eagle" } }, { "$limit" : 2 }, { "$lookup" : { "fr
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi", "FoundOn" : 1 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "FoundOn" : { "$eq" : 1 } } }
 """);
     }
 
@@ -413,7 +413,7 @@ Animals.{ "$match" : { "_t" : "Kiwi", "FoundOn" : 1 } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi", "FoundOn" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "FoundOn" : { "$eq" : 0 } } }
 """);
     }
 
@@ -424,7 +424,7 @@ Animals.{ "$match" : { "_t" : "Kiwi", "FoundOn" : 0 } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$project" : { "FoundOn" : "$FoundOn", "_id" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "FoundOn" : "$FoundOn", "_id" : 0 } }
 """);
     }
 #else
@@ -451,7 +451,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$project" : 
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$project" : { "Predator" : "$Name", "_id" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "Predator" : "$Name", "_id" : 0 } }
 """);
     }
 
@@ -461,7 +461,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$project" : { "Predator" : "$Name",
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$project" : { "FoundOn" : "$FoundOn", "_id" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "FoundOn" : "$FoundOn", "_id" : 0 } }
 """);
     }
 
@@ -474,23 +474,23 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$project" : { "FoundOn" : "$FoundOn
 
             AssertMql(
                 """
-Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] }, "Species" : "Aquila chrysaetos canadensis" } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] }, "Species" : { "$eq" : "Aquila chrysaetos canadensis" } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Countries.{ "$match" : { "_id" : 1 } }, { "$limit" : 2 }
+Countries.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pattern" : "owenii$", "options" : "s" } } } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pattern" : "owenii$", "options" : "s" } } } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pattern" : "owenii$", "options" : "s" } } } }, { "$count" : "v" }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$count" : "v" }
 """);
         }
         finally
@@ -521,7 +521,7 @@ Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pa
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "Species" : 1 } }, { "$limit" : 5 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "Species" : 1 } }, { "$limit" : 5 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
@@ -552,7 +552,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$project" : { "_v" : { "$cond" : { "if" : "$IsFlightless", "then" : { "$literal" : 0 }, "else" : { "$literal" : 1 } } }, "_id" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "_v" : { "$cond" : { "if" : "$IsFlightless", "then" : { "$literal" : 0 }, "else" : { "$literal" : 1 } } }, "_id" : 0 } }
 """);
     }
 #else
@@ -570,7 +570,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$project" : { "_v" : { "$cond" : { 
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -607,7 +607,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$project" : 
 
         AssertMql(
             """
-Animals.{ "$match" : { "$and" : [{ "_t" : "Kiwi" }, { "_t" : "Eagle" }] } }
+Animals.{ "$match" : { "$and" : [{ "_t" : { "$eq" : "Kiwi" } }, { "_t" : { "$eq" : "Eagle" } }] } }
 """);
     }
 
@@ -617,7 +617,7 @@ Animals.{ "$match" : { "$and" : [{ "_t" : "Kiwi" }, { "_t" : "Eagle" }] } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "$and" : [{ "_t" : "Kiwi" }, { "_t" : "Eagle" }] } }
+Animals.{ "$match" : { "$and" : [{ "_t" : { "$eq" : "Kiwi" } }, { "_t" : { "$eq" : "Eagle" } }] } }
 """);
     }
 
@@ -653,7 +653,7 @@ Animals.{ "$match" : { "_id" : { "$type" : -1 } } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Eagle" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" } } }
 """);
     }
 
@@ -663,7 +663,7 @@ Animals.{ "$match" : { "_t" : "Eagle" } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
@@ -673,7 +673,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
@@ -696,23 +696,23 @@ Animals.{ "$match" : { "_t" : { "$ne" : "Kiwi" } } }
 
             AssertMql(
                 """
-Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] }, "Species" : "Aquila chrysaetos canadensis" } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] }, "Species" : { "$eq" : "Aquila chrysaetos canadensis" } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Countries.{ "$match" : { "_id" : 1 } }, { "$limit" : 2 }
+Countries.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pattern" : "owenii$", "options" : "s" } } } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pattern" : "owenii$", "options" : "s" } } } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$limit" : 2 }
 """,
                 //
                 """
-Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pattern" : "owenii$", "options" : "s" } } } }, { "$count" : "v" }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$count" : "v" }
 """);
         }
         finally
@@ -744,7 +744,7 @@ Animals.{ "$match" : { "_t" : "Kiwi", "Species" : { "$regularExpression" : { "pa
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
 """);
     }
 #endif

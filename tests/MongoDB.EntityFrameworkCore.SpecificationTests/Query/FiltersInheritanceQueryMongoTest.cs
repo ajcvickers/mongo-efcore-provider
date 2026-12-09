@@ -50,7 +50,7 @@ Animals.{ "$sort" : { "Species" : 1 } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
@@ -60,7 +60,7 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi", "CountryId" : 1 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "CountryId" : { "$eq" : 1 } } }
 """);
     }
 
@@ -91,7 +91,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 
         AssertMql(
             """
-Animals.{ "$match" : { "CountryId" : 1, "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "Species" : 1 } }
+Animals.{ "$match" : { "CountryId" : { "$eq" : 1 }, "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "Species" : 1 } }
 """);
     }
 
@@ -121,7 +121,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 
         AssertMql(
             """
-Animals.{ "$match" : { "_t" : "Kiwi" } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
@@ -148,11 +148,11 @@ Animals.{ "$match" : { "_t" : "Kiwi" } }
         // were generated earlier in the process, so generated keys are normalized before comparing.
         AssertMqlIgnoringGeneratedKeys(
             """
-Animals.{ "$match" : { "_t" : "Eagle" } }, { "$limit" : 2 }
+Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" } } }, { "$limit" : 2 }
 """,
             //
             """
-Animals.{ "$match" : { "_t" : "Eagle", "_id" : 1000019 } }, { "$limit" : 1 }, { "$project" : { "_ctorArg0" : "$_id", "_ctorArg1" : "$CountryId", "_ctorArg2" : "$_t", "_ctorArg3" : "$Name", "_ctorArg4" : "$Species", "_ctorArg5" : "$EagleId", "_ctorArg6" : "$IsFlightless", "_ctorArg7" : "$Group", "_id" : 0 } }
+Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" }, "_id" : { "$eq" : 1000019 } } }, { "$limit" : 1 }, { "$project" : { "_ctorArg0" : "$_id", "_ctorArg1" : "$CountryId", "_ctorArg2" : "$_t", "_ctorArg3" : "$Name", "_ctorArg4" : "$Species", "_ctorArg5" : "$EagleId", "_ctorArg6" : "$IsFlightless", "_ctorArg7" : "$Group", "_id" : 0 } }
 """);
     }
 #else
@@ -169,7 +169,7 @@ Animals.{ "$match" : { "_t" : "Eagle", "_id" : 1000019 } }, { "$limit" : 1 }, { 
     private void AssertMqlIgnoringGeneratedKeys(params string[] expected)
     {
         static string Normalize(string mql)
-            => System.Text.RegularExpressions.Regex.Replace(mql, """_id" : [1-9][0-9]{6,}(?![0-9])""", """_id" : <generated>""");
+            => System.Text.RegularExpressions.Regex.Replace(mql, """_id" : (?:\{ "\$eq" : )?[1-9][0-9]{6,}(?![0-9])""", """_id" : <generated>""");
 
         var actual = Fixture.TestMqlLoggerFactory.MqlStatements.Select(Normalize).ToArray();
         Fixture.TestMqlLoggerFactory.Clear();

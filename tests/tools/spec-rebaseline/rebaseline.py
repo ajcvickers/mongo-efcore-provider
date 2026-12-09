@@ -230,7 +230,7 @@ def classify(rows):
             return ('TRANSLATION',)
         if len(types) == 1:
             t = throws[0]
-            return ('THROW', t[1], t[2], t[3], [r[3] for r in throws])
+            return ('THROW', t[1], t[2], t[3], tuple(r[3] for r in throws))
         return ('MULTI',)
     # mixed pass + throw
     if len(types) == 1:
@@ -283,7 +283,7 @@ def preserved_comment(d, cl):
     if not ticket or ticket.group(1) in GENERIC_TICKETS:
         return None
     calls = ' '.join(l for l in d.text if 'SpecFails.' in l)
-    literals = [x for x in re.findall(r'"((?:[^"\]|\.)*)"', calls) if x]
+    literals = [x for x in re.findall(r'"((?:[^"\\]|\\.)*)"', calls) if x]
     if cl[0] == 'THROW':
         messages = cl[4]
     elif cl[0] == 'MIXED':
