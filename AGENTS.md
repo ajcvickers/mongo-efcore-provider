@@ -41,7 +41,9 @@ process in its own Docker container (`--help` lists the options; results are rea
 Every EF version needs the .NET 11 SDK and runtime to build and run the tests.
 Every suite must also pass with `MONGODB_EF_QUERY_PROVIDER=NativeOnly` (no driver-LINQ fallback), which is why the script's default
 includes it (`--mode default` skips it); CI runs it (GitHub Actions `native-only` job for EF10 and EF11, Evergreen for EF10). A
-test whose expected outcome differs by mode branches on `MongoSpecTestHelpers.IsNativeOnly`.
+test whose expected outcome differs by mode branches on `MongoSpecTestHelpers.IsNativeOnly`. "Default" is the product default,
+the driver-LINQ provider (`MongoQueryProvider.DriverLinq`), and the spec MQL baselines are its; the NativeOnly runs set
+`MONGODB_EF_SKIP_MQL_ASSERTIONS=1` because a native pipeline legitimately differs from them.
 
 **EF11 SpecificationTests run through their own executable, not `dotnet test`.** They use xUnit v3 4.x (EF11's
 Specification.Tests package requires it), which only supports Microsoft.Testing.Platform, and `dotnet test` on SDK 10+ rejects that

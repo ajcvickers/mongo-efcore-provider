@@ -22,6 +22,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Extensions;
+using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Metadata;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
@@ -808,8 +809,15 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         var seed = CrateSeed();
         raw.InsertMany(seed.Select(d => d.DeepClone().AsBsonDocument));
+        // The allow-list refusal runs for Native and NativeOnly and is opted out of by DriverLinq, the default provider, so a run under
+        // the default opts in to Native.
         var db = SingleEntityDbContext.Create(collection, configure, null,
-            b => b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning)));
+            b =>
+            {
+                b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(
+                    TestQueryProvider.IsDriverLinq ? MongoQueryProvider.Native : TestQueryProvider.Current);
+            });
         return (raw, db, seed);
     }
 

@@ -16,6 +16,7 @@
 using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
+using MongoDB.EntityFrameworkCore.Infrastructure;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
 
@@ -51,7 +52,13 @@ public class CompositeKeyDiscriminatorTests(TemporaryDatabaseFixture database)
         {
             b.Entity<Flyer>().HasKey(e => new { e.Id1, e.Id2, e.Discriminator });
             b.Entity<Pegasus>();
-        });
+        },
+        null,
+        // The driver's LINQ provider filters a derived-type query on the root-level discriminator element, which a key that holds the
+        // discriminator moves into _id, so the query finds nothing: only the native translator reads it back (EF-X703). The default
+        // provider is DriverLinq, so a run under it opts in to Native; NativeOnly runs keep their own mode.
+        o => new MongoDbContextOptionsBuilder(o).UseQueryProvider(
+            TestQueryProvider.IsDriverLinq ? MongoQueryProvider.Native : TestQueryProvider.Current));
 
     private abstract class Flyer
     {

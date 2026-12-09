@@ -177,6 +177,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         return spy.GetLogMessageByEventId(MongoEventId.ExecutedMqlQuery);
     }
 
+    // The native translator renders an equality filter as { "$eq" : value }.
+    private static string EqFilter(string path, string json) => $"\"{path}\" : {{ \"$eq\" : {json} }}";
+
     // ── Predicates ──────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -552,7 +555,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     {
         var collection = SeedRich();
 
-        Assert.Contains("\"Address.City\" : \"Paris\"", LoggedMql(collection, q => q.Where(c => c.Address.City == "Paris").Select(c => c.Name), ConfigureRich));
+        Assert.Contains(EqFilter("Address.City", "\"Paris\""), LoggedMql(collection, q => q.Where(c => c.Address.City == "Paris").Select(c => c.Name), ConfigureRich));
         Assert.Contains("\"Address.Location.Lat\" : { \"$gt\" : 1", LoggedMql(collection, q => q.Where(c => c.Address.Location.Lat > 1).Select(c => c.Name), ConfigureRich));
         Assert.Contains("\"Address.Location.Lat\" : -1", LoggedMql(collection, q => q.OrderByDescending(c => c.Address.Location.Lat).Select(c => c.Name), ConfigureRich));
         Assert.Contains("\"$Address.Location.Lon\"", LoggedMql(collection, q => q.Select(c => new { c.Name, c.Address.Location.Lon }), ConfigureRich));
@@ -608,8 +611,8 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         Assert.Equal(["x", "y", "z"], Both(q => q.OrderBy(c => c.Name).Select(c => c.Box.Label)));
 
         var mql = LoggedMql(collection, q => q.Where(c => c.Box.Count == 3 && c.Box.Code == 2).Select(c => c.Name), ConfigureConverted);
-        Assert.Contains("\"Box.Count\" : \"3\"", mql);
-        Assert.Contains("\"Box.Code\" : \"2\"", mql);
+        Assert.Contains(EqFilter("Box.Count", "\"3\""), mql);
+        Assert.Contains(EqFilter("Box.Code", "\"2\""), mql);
     }
 
     [Fact]

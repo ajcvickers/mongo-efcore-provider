@@ -2483,7 +2483,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     }
 
     [Fact]
-    public void A_TransactionScope_opened_after_enlisting_does_not_affect_the_shared_transaction()
+    public void A_TransactionScope_opened_after_enlisting_is_refused_and_does_not_affect_the_shared_transaction()
     {
         var collection = database.CreateCollection<SimpleEntity>();
         using var owner = SingleEntityDbContext.Create(collection);
@@ -2492,14 +2492,20 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         using var enlisted = SingleEntityDbContext.Create(collection);
         enlisted.Database.UseTransaction(owner.Database.CurrentTransaction!);
 
+        // The provider refuses a write under an ambient transaction even when an explicit one is open: the scope could neither
+        // commit nor roll back the write, so it must not be written silently outside the scope.
         using (var scope = new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
         {
             enlisted.Entities.Add(new SimpleEntity { name = "in-scope" });
-            enlisted.SaveChanges();
+            Assert.Throws<NotSupportedException>(() => enlisted.SaveChanges());
             scope.Complete();
         }
 
-        // The scope neither committed the write nor took it out of the shared transaction.
+        // Nothing was written, and the shared transaction is still usable once the scope is gone.
+        enlisted.ChangeTracker.Clear();
+        enlisted.Entities.Add(new SimpleEntity { name = "after-scope" });
+        enlisted.SaveChanges();
+
         using (var outsider = SingleEntityDbContext.Create(collection))
         {
             Assert.Equal(0, outsider.Entities.Count());

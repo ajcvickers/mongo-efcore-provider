@@ -44,6 +44,8 @@ jobs:
         configuration: ["Debug EF10", "Debug EF11"]
     env:
       MONGODB_EF_QUERY_PROVIDER: NativeOnly
+      # The spec MQL baselines are the default (driver-LINQ) provider's; a native pipeline legitimately differs from them.
+      MONGODB_EF_SKIP_MQL_ASSERTIONS: "1"
       BUILD_CONFIGURATION: ${{ matrix.configuration }}
 
     steps:

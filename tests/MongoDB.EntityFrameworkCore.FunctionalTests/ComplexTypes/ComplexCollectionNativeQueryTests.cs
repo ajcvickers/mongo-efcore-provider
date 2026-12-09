@@ -170,10 +170,10 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     public void Any_with_string_operators_on_element_leaves()
     {
         Native(Customers(q => Names(q.Where(c => c.Addresses.Any(a => a.City.StartsWith("Pa"))))), "a-two", "e-one");
-        // The driver renders EndsWith with $strLenCP, a server error over the null element's missing City (known driver
-        // behaviour, loud); native's regex is false for a missing field.
+        // The driver (before 3.14) rendered EndsWith with $strLenCP, a server error over the null element's missing City; all
+        // three providers now serve it.
         PerMode(Customers(q => Names(q.Where(c => c.Addresses.Any(a => a.City.EndsWith("lo"))))), ["f-nullelem"],
-            Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("$strLenCP requires a string argument"));
+            Serves, Serves, Serves);
         Native(Customers(q => Names(q.Where(c => c.Addresses.Any(a => a.City.Contains("om"))))), "a-two");
         // Length over the null element's missing City: native answers C#'s (null == 4 is false; Oslo has 4); the driver's
         // $strLenCP is a server error on a missing string (known driver behaviour, loud).

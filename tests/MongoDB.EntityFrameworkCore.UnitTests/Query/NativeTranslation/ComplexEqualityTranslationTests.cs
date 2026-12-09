@@ -103,7 +103,7 @@ public static class ComplexEqualityTranslationTests
         Assert.Equal("""{ "work" : { "$ne" : null } }""", Render(h => !(h.Work == null)));
         Assert.Equal("""{ "Home.Geo" : null }""", Render(h => null == (object)h.Home.Geo));
         Assert.Equal("""{ "Home" : null }""", Render(h => !(h.Home != null)));
-        Assert.Equal("""{ "Home.Geo.Lat" : 0.0, "Home.Geo.Lon" : 0.0 }""", Render(h => h.Home.Geo.Equals(new Pt())));
+        Assert.Equal("""{ "Home.Geo.Lat" : { "$eq" : 0.0 }, "Home.Geo.Lon" : { "$eq" : 0.0 } }""", Render(h => h.Home.Geo.Equals(new Pt())));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public static class ComplexEqualityTranslationTests
     {
         var rendered = Render(h => h.Home == new Addr { City = "Paris", Zip = null, Geo = new Pt { Lat = 1, Lon = 2 } });
         Assert.Equal(
-            """{ "$and" : [{ "Home.City" : "Paris", "Home.Zip" : null }, { "Home.Geo.Lat" : 1.0, "Home.Geo.Lon" : 2.0 }] }""",
+            """{ "$and" : [{ "Home.City" : { "$eq" : "Paris" }, "Home.Zip" : { "$eq" : null } }, { "Home.Geo.Lat" : { "$eq" : 1.0 }, "Home.Geo.Lon" : { "$eq" : 2.0 } }] }""",
             rendered);
     }
 
@@ -178,7 +178,7 @@ public static class ComplexEqualityTranslationTests
         var rendered = new MongoQueryLanguageRenderer().Render(node, new PlaceholderTable()).ToJson();
         Assert.StartsWith("""{ "$or" : [{ "$and" : [{ "$expr" : { "__mongoef_param__" : 0 } }, { "Home" : null }] }, { "$and" : [{ "$expr" : { "__mongoef_param__" : 1 } }, """,
             rendered);
-        Assert.Contains("\"Home.City\" : { \"__mongoef_param__\" : 2 }", rendered);
+        Assert.Contains("\"Home.City\" : { \"$eq\" : { \"__mongoef_param__\" : 2 } }", rendered);
 
         // A non-nullable struct comparand has no null branch.
         var pin = Expression.Call(
@@ -186,7 +186,7 @@ public static class ComplexEqualityTranslationTests
             typeof(object).GetMethod(nameof(object.Equals), [typeof(object)])!,
             Expression.Convert(QueryParameter("__pin_0", typeof(Pt)), typeof(object)));
         Assert.True(new MongoExpressionTranslator(Model(), parameter).TryTranslate(pin, out var pinNode));
-        Assert.Equal("""{ "Home.Geo.Lat" : { "__mongoef_param__" : 0 }, "Home.Geo.Lon" : { "__mongoef_param__" : 1 } }""",
+        Assert.Equal("""{ "Home.Geo.Lat" : { "$eq" : { "__mongoef_param__" : 0 } }, "Home.Geo.Lon" : { "$eq" : { "__mongoef_param__" : 1 } } }""",
             new MongoQueryLanguageRenderer().Render(pinNode, new PlaceholderTable()).ToJson());
     }
 
