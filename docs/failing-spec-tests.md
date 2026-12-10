@@ -948,6 +948,8 @@ Tests that also appear under existing tickets: cross-document queries in `ManyTo
 
 ## Spec tests the driver's LINQ provider cannot run (default query provider)
 
+The longer-term aim, with a baseline per provider instead of these one-sided wrappers, is #138.
+
 `DriverLinq` is the default query provider, so the suites run under it. A spec test whose query the driver's LINQ provider cannot
 translate or materialize asserts that failure under `MongoSpecTestHelpers.IsDriverLinq`, through
 `MongoSpecTestHelpers.AssertDriverLinqFailsAsync`, and keeps its native expectation for `Native`/`NativeOnly`. The helper accepts any

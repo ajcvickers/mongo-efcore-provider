@@ -11,7 +11,7 @@ unmodified `upstream/main` has the same problem.
 | Found | Regression | Fork issue | Upstream |
 |---|---|---|---|
 | 2026-11-27 (known on EF11 since 2026-11-06) | On .NET 11, `SaveChanges` throws for most `decimal` values mapped to `BsonType.Double` | #24 | no upstream report recorded |
-| 2026-12-09 | Native translator: a `Convert.ChangeType` round-trip check in `BsonValueSerializer.Coerce` refuses every enum value coerced to a number (`Value of type 'Taste' cannot be converted to 'Int32' without loss`) | fixed in the sync branch | not reported; `upstream/main` @ `a7be50f7` has the same code, not run there |
+| 2026-12-09 | Native translator: a `Convert.ChangeType` round-trip check in `BsonValueSerializer.Coerce` refuses every enum value coerced to a number (`Value of type 'Taste' cannot be converted to 'Int32' without loss`) | #139 (fixed in the sync branch) | not reported upstream yet; `upstream/main` @ `a7be50f7` has the same code, not run there |
 
 ### `decimal` stored as `Double` on .NET 11
 
@@ -43,7 +43,7 @@ unmodified `upstream/main` has the same problem.
 - **Cause:** upstream's `BsonValueSerializer.Coerce` now checks that a numeric conversion round-trips. `RoundTrips` converts the
   result back with `Convert.ChangeType(converted, original.GetType())`, which cannot convert a number to an enum type, so every enum
   original reported a loss.
-- **Fix in the fork:** an enum original is compared as its underlying number. `upstream/main` has the pre-fix code.
+- **Fix in the fork:** an enum original is compared as its underlying number (#139). `upstream/main` has the pre-fix code.
 
 ## Sync to `a7be50f7` (2026-12-09): fork tests that changed, and why
 
