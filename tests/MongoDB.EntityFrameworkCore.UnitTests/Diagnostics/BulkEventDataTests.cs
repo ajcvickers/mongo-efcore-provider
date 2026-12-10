@@ -104,7 +104,7 @@ public static class BulkEventDataTests
     public static void Update_event_data_built_without_a_phase_infers_it_from_the_strategy(string strategy, string expectedPhase)
     {
         var data = new MongoBulkUpdateEventData(
-            null!, NoMessage, TimeSpan.Zero, Namespace, modifyCount: 1, matchedCount: 2, targetCount: 5, strategy, command: "?",
+            null!, NoMessage, TimeSpan.Zero, Namespace, modifyCount: 1, targetCount: 5, matchedCount: 2, strategy, command: "?",
             logSensitiveData: true);
 
         Assert.Equal(strategy, data.Strategy);
@@ -116,10 +116,22 @@ public static class BulkEventDataTests
     }
 
     [Fact]
+    public static void Update_event_data_takes_the_target_count_before_the_matched_count()
+    {
+        // The positional order is public API shared with upstream: ..., modifyCount, targetCount, matchedCount, strategy, ...
+        var data = new MongoBulkUpdateEventData(
+            null!, NoMessage, TimeSpan.Zero, Namespace, 1L, 7L, 3L, "TwoPhase", "WriteTargets", null, false);
+
+        Assert.Equal(1, data.ModifyCount);
+        Assert.Equal(7, data.TargetCount);
+        Assert.Equal(3, data.MatchedCount);
+    }
+
+    [Fact]
     public static void Update_event_data_carries_an_explicit_phase()
     {
         var data = new MongoBulkUpdateEventData(
-            null!, NoMessage, TimeSpan.Zero, Namespace, modifyCount: 0, matchedCount: 0, targetCount: 4, "TwoPhase", "ReadTargets",
+            null!, NoMessage, TimeSpan.Zero, Namespace, modifyCount: 0, targetCount: 4, matchedCount: 0, "TwoPhase", "ReadTargets",
             command: null, logSensitiveData: false);
 
         Assert.Equal("ReadTargets", data.Phase);

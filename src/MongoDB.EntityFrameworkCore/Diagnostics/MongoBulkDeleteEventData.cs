@@ -19,6 +19,7 @@ using System;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Driver;
+using MongoDB.EntityFrameworkCore.Storage;
 
 namespace MongoDB.EntityFrameworkCore.Diagnostics;
 
@@ -50,7 +51,7 @@ public class MongoBulkDeleteEventData : EventData
         long? targetCount)
         : this(
             eventDefinition, messageGenerator, elapsed, collectionNamespace, deleteCount, targetCount,
-            strategy: targetCount == null ? "SingleCommand" : "TwoPhase", command: null, logSensitiveData: false)
+            strategy: targetCount == null ? nameof(MongoBulkStrategy.SingleCommand) : nameof(MongoBulkStrategy.TwoPhase), command: null, logSensitiveData: false)
     {
     }
 
@@ -79,12 +80,12 @@ public class MongoBulkDeleteEventData : EventData
         bool logSensitiveData)
         : this(
             eventDefinition, messageGenerator, elapsed, collectionNamespace, deleteCount, targetCount, strategy,
-            phase: strategy == "SingleCommand" ? "Command" : "WriteTargets", command, logSensitiveData)
+            phase: strategy == nameof(MongoBulkStrategy.SingleCommand) ? MongoBulkPhase.Command : MongoBulkPhase.WriteTargets, command, logSensitiveData)
     {
     }
 
     /// <summary>
-    /// Constructs the event payload.
+    /// Constructs the event payload. The first six parameters are those of the original constructor, in the same order.
     /// </summary>
     /// <param name="eventDefinition">The event definition.</param>
     /// <param name="messageGenerator">A delegate that generates a log message for this event.</param>
@@ -95,8 +96,8 @@ public class MongoBulkDeleteEventData : EventData
     /// <param name="deleteCount">The number of documents deleted by this round trip.</param>
     /// <param name="targetCount">The target count (see <see cref="TargetCount"/>).</param>
     /// <param name="strategy">
-    /// The execution strategy used for this operation: <c>SingleCommand</c> for a single server command, or
-    /// <c>TwoPhase</c> for an id-collecting read followed by a write by <c>_id</c>.
+    /// The execution strategy used for this operation — <c>SingleCommand</c> for a single
+    /// <c>deleteMany</c>/<c>updateMany</c>, or <c>TwoPhase</c> for the transactional collect-<c>_id</c>s-then-act-by-<c>$in</c> path.
     /// </param>
     /// <param name="phase">
     /// The database round trip this event describes: <c>Command</c> (the one server command of a <c>SingleCommand</c> operation),
@@ -105,14 +106,13 @@ public class MongoBulkDeleteEventData : EventData
     /// </param>
     /// <param name="command">
     /// The rendered MongoDB command for this round trip, or <c>"?"</c> when sensitive-data logging is disabled.
+    /// A JSON document: the <c>deleteMany</c> <c>filter</c>, preceded on the <c>TwoPhase</c> path by
+    /// <c>phase1Pipeline</c> — the aggregation pipeline phase one used to collect the target <c>_id</c>s.
     /// <see langword="null" /> on the <c>Executed</c> event, which does not carry the command, and on the <c>Executing</c> event of the
     /// <c>ReadTargets</c> phase (the pipeline is only known once that read has run; it is part of the command of the
     /// <c>WriteTargets</c> events).
     /// </param>
-    /// <param name="logSensitiveData">
-    /// Indicates whether the application allows logging of sensitive data. Always <see langword="false" /> on the <c>Executed</c>
-    /// event, which carries nothing sensitive.
-    /// </param>
+    /// <param name="logSensitiveData">Whether sensitive-data logging was enabled when this event was raised.</param>
     public MongoBulkDeleteEventData(
         EventDefinitionBase eventDefinition,
         Func<EventDefinitionBase, EventData, string> messageGenerator,
@@ -165,8 +165,8 @@ public class MongoBulkDeleteEventData : EventData
     public long? TargetCount { get; }
 
     /// <summary>
-    /// The execution strategy used for this operation: <c>SingleCommand</c> for a single server command, or
-    /// <c>TwoPhase</c> for an id-collecting read followed by a write by <c>_id</c>.
+    /// The execution strategy used for this operation — <c>SingleCommand</c> for a single
+    /// <c>deleteMany</c>/<c>updateMany</c>, or <c>TwoPhase</c> for the transactional collect-<c>_id</c>s-then-act-by-<c>$in</c> path.
     /// </summary>
     public string Strategy { get; }
 
@@ -180,16 +180,31 @@ public class MongoBulkDeleteEventData : EventData
 
     /// <summary>
     /// The rendered MongoDB command for this round trip (the filter, and for an update the update document), or <c>"?"</c> when
-    /// sensitive-data logging is disabled. <see langword="null" /> on the <c>Executed</c> event, which does not carry the command, and on
-    /// the <c>Executing</c> event of the <c>ReadTargets</c> phase (the pipeline is only known once that read has run; it is part of the
-    /// command of the <c>WriteTargets</c> events).
+    /// sensitive-data logging is disabled. A JSON document: the <c>deleteMany</c> <c>filter</c>, preceded on the <c>TwoPhase</c> path by
+    /// <c>phase1Pipeline</c> — the aggregation pipeline phase one used to collect the target <c>_id</c>s.
+    /// <see langword="null" /> on the <c>Executed</c> event, which does not carry the command, and on the <c>Executing</c> event of the
+    /// <c>ReadTargets</c> phase (the pipeline is only known once that read has run; it is part of the command of the
+    /// <c>WriteTargets</c> events).
     /// </summary>
+    /// <remarks>
+    /// The <c>phase1Pipeline</c> value is JSON <c>null</c> when the pipeline the driver actually sent is not
+    /// available to report — it is read from the driver query provider's logged stages, so a provider that is
+    /// not the MongoDB driver's, or a phase-1 query that has not executed, yields <c>null</c> rather than an
+    /// empty stage array (which would wrongly read as "phase 1 sent no stages").
+    /// </remarks>
     public string? Command { get; }
 
     /// <summary>
-    /// Indicates whether the application allows logging of sensitive data. Always <see langword="false" /> on the <c>Executed</c>
-    /// event, which carries nothing sensitive.
+    /// Whether sensitive-data logging was enabled when this event was raised, and therefore whether
+    /// <see cref="Command"/> carries the real command rather than <c>"?"</c>.
     /// </summary>
+    /// <remarks>
+    /// Always <see langword="false" /> on the <c>Executed</c> event regardless of the context's configuration:
+    /// that event carries no <see cref="Command"/> (see its documentation), so there is nothing sensitive on the
+    /// payload to flag, and reading the setting there would gratuitously trigger EF Core's one-shot
+    /// <c>SensitiveDataLoggingEnabledWarning</c> from a path that discloses nothing. Read this flag as a
+    /// property of <em>this payload</em>, not as a way to discover the context's configuration.
+    /// </remarks>
     public bool LogSensitiveData { get; }
 }
 

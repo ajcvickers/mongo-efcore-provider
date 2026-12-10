@@ -84,11 +84,6 @@ internal static class MongoBulkOperationExecutor
         };
     }
 
-    // Phases reported on the bulk events (MongoBulkDeleteEventData.Phase): one per database round trip.
-    private const string CommandPhase = "Command";
-    private const string ReadTargetsPhase = "ReadTargets";
-    private const string WriteTargetsPhase = "WriteTargets";
-
     // One database round trip. Constructing it starts its clock. Executing() raises the Executing event, and exactly one of ExecutedRead,
     // ExecutedDelete, ExecutedUpdate or Failed must then close it, so a subscriber sees every Executing followed by one Executed or one
     // failure event and can time and attribute the failure to the round trip that was open.
@@ -150,7 +145,7 @@ internal static class MongoBulkOperationExecutor
         var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
         var filter = plan.BuildFilter!(queryContext);
 
-        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, CommandPhase, targetCount: null);
+        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.Command, targetCount: null);
         roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery: null));
 
         DeleteResult result;
@@ -173,7 +168,7 @@ internal static class MongoBulkOperationExecutor
         var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
         var filter = plan.BuildFilter!(queryContext);
 
-        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, CommandPhase, targetCount: null);
+        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.Command, targetCount: null);
         roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery: null));
 
         var cancellationToken = queryContext.CancellationToken;
@@ -200,7 +195,7 @@ internal static class MongoBulkOperationExecutor
         var filter = plan.BuildFilter!(queryContext);
         var update = plan.BuildUpdate!(queryContext);
 
-        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, CommandPhase, targetCount: null);
+        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.Command, targetCount: null);
         roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery: null));
 
         UpdateResult result;
@@ -226,7 +221,7 @@ internal static class MongoBulkOperationExecutor
         var filter = plan.BuildFilter!(queryContext);
         var update = plan.BuildUpdate!(queryContext);
 
-        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, CommandPhase, targetCount: null);
+        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.Command, targetCount: null);
         roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery: null));
 
         var cancellationToken = queryContext.CancellationToken;
@@ -352,7 +347,7 @@ internal static class MongoBulkOperationExecutor
     private static List<BsonValue> ReadTargets(QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery)
     {
         var (collection, _) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
-        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, ReadTargetsPhase, targetCount: null);
+        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.ReadTargets, targetCount: null);
         roundTrip.Executing(renderCommand: null);
 
         List<BsonValue> ids;
@@ -374,7 +369,7 @@ internal static class MongoBulkOperationExecutor
         QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery)
     {
         var (collection, _) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
-        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, ReadTargetsPhase, targetCount: null);
+        var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.ReadTargets, targetCount: null);
         roundTrip.Executing(renderCommand: null);
 
         List<BsonValue> ids;
@@ -402,7 +397,7 @@ internal static class MongoBulkOperationExecutor
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
             var filter = Builders<BsonDocument>.Filter.In("_id", batch);
-            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, WriteTargetsPhase, batch.Count);
+            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery));
 
             DeleteResult result;
@@ -433,7 +428,7 @@ internal static class MongoBulkOperationExecutor
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
             var filter = Builders<BsonDocument>.Filter.In("_id", batch);
-            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, WriteTargetsPhase, batch.Count);
+            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery));
 
             DeleteResult result;
@@ -466,7 +461,7 @@ internal static class MongoBulkOperationExecutor
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
             var filter = Builders<BsonDocument>.Filter.In("_id", batch);
-            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, WriteTargetsPhase, batch.Count);
+            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery));
 
             UpdateResult result;
@@ -500,7 +495,7 @@ internal static class MongoBulkOperationExecutor
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
             var filter = Builders<BsonDocument>.Filter.In("_id", batch);
-            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, WriteTargetsPhase, batch.Count);
+            var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery));
 
             UpdateResult result;
