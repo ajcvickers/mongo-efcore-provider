@@ -7,7 +7,7 @@ namespace MongoDB.EntityFrameworkCore.Benchmarks;
 // (Category.Articles -> Article.Author). Kept apart from the other models so their documents, and so their numbers, do not change.
 public class Category
 {
-    public ObjectId Id { get; set; }
+    public BenchmarkKey Id { get; set; }
     public int Rank { get; set; }
     public string Name { get; set; } = "";
     public List<Article> Articles { get; set; } = new();
@@ -15,17 +15,17 @@ public class Category
 
 public class Author
 {
-    public ObjectId Id { get; set; }
+    public BenchmarkKey Id { get; set; }
     public string Name { get; set; } = "";
 }
 
 public class Article
 {
-    public ObjectId Id { get; set; }
+    public BenchmarkKey Id { get; set; }
     public string Title { get; set; } = "";
     public int Views { get; set; }
-    public ObjectId CategoryId { get; set; }
+    public BenchmarkKey CategoryId { get; set; }
     public Category? Category { get; set; }
-    public ObjectId AuthorId { get; set; }
+    public BenchmarkKey AuthorId { get; set; }
     public Author? Author { get; set; }
 }

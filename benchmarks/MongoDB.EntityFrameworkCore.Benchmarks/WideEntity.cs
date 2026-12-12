@@ -5,7 +5,7 @@ namespace MongoDB.EntityFrameworkCore.Benchmarks;
 // Generated: 400 scalar properties cycling int/long/double/bool/string. Do not edit by hand.
 public class WideEntity
 {
-    public ObjectId Id { get; set; }
+    public BenchmarkKey Id { get; set; }
     public int Prop001 { get; set; }
     public long Prop002 { get; set; }
     public double Prop003 { get; set; }

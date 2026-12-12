@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\Versions.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>MongoDB.EntityFrameworkCore.PostgresBenchmarks</AssemblyName>
+    <RootNamespace>MongoDB.EntityFrameworkCore.Benchmarks</RootNamespace>
+    <Configurations>Debug EF10;Release EF10</Configurations>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release EF10'">
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="$(EF10Version)" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(EF10Version)" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EF10Version)" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Cosmos" Version="$(EF10Version)" />
+    <!-- Pomelo.EntityFrameworkCore.MySql stops at EF Core 9 (9.0.0 pins Relational to 9.0.x) and points to this fork for EF Core 10. -->
+    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.14" />
+    <PackageReference Include="FirebirdSql.EntityFrameworkCore.Firebird" Version="13.0.0" />
+    <PackageReference Include="Oracle.EntityFrameworkCore" Version="10.23.26400" />
+    <!-- Oracle's own MySQL provider (UseMySQL), next to Microting's (UseMySql) above: two EF providers for one server. -->
+    <PackageReference Include="MySql.EntityFrameworkCore" Version="10.0.12" />
+    <!-- Couchbase's provider is a pre-release; it needs EFCore.NamingConventions so that SQL++ uses the documents' camelCase field names. -->
+    <PackageReference Include="Couchbase.EntityFrameworkCore" Version="2.0.0-beta.3" />
+    <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MongoDB.EntityFrameworkCore\MongoDB.EntityFrameworkCore.csproj" />
+  </ItemGroup>
+
+  <!-- The model, seeder and job configuration are the MongoDB benchmarks' own, so both suites measure the same shapes. -->
+  <ItemGroup>
+    <Compile Include="..\MongoDB.EntityFrameworkCore.Benchmarks\Model.cs" />
+    <Compile Include="..\MongoDB.EntityFrameworkCore.Benchmarks\Model.Extended.cs" />
+    <Compile Include="..\MongoDB.EntityFrameworkCore.Benchmarks\Model.Includes.cs" />
+    <Compile Include="..\MongoDB.EntityFrameworkCore.Benchmarks\MediumEntity.cs" />
+    <Compile Include="..\MongoDB.EntityFrameworkCore.Benchmarks\WideEntity.cs" />
+    <Compile Include="..\MongoDB.EntityFrameworkCore.Benchmarks\BenchmarkSeeder.cs" />
+    <Compile Include="..\MongoDB.EntityFrameworkCore.Benchmarks\BenchmarkConfig.cs" />
+  </ItemGroup>
+
+</Project>
