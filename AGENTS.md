@@ -21,7 +21,8 @@ The MongoDB database provider for [Entity Framework Core](https://github.com/dot
 
 - **Preserve file BOMs.** Annotate new `src/` types for nullability.
 - **Warnings fail the build** in every project and configuration (`TreatWarningsAsErrors` in the root `Directory.Build.props`).
-  `CS1591` (missing XML comment) and the NuGet audit warnings `NU1901`-`NU1904` are exempt. Fix a new warning rather than
+  `CS1591` (missing XML comment) and the NuGet audit warnings `NU1901`-`NU1904` are exempt.
+  `CS0618` (obsolete API) is also exempt when `DRIVER_VERSION` overrides the pinned driver. Fix a new warning rather than
   suppressing it; add a `NoWarn` only with a comment saying why.
 - Version-conditional code uses `#if EF8 || EF9` (legacy), `#if !EF8` (EF9+) and `#if EF10 || EF11` (EF10+); see
   `Storage/MongoTypeMappingSource.cs`, `Query/QueryingEnumerable.cs`.
@@ -35,9 +36,9 @@ dotnet test  MongoDB.EFCoreProvider.sln -c "Debug EF10" --no-build
 dotnet test  MongoDB.EFCoreProvider.sln -c "Debug EF10" --no-build --filter "FullyQualifiedName~ClassName"
 ```
 
-For all four versions, run `test-all.cmd` (Windows) or `./test-all.sh` from a command prompt, or invoke the `/test-all` skill,
-which only wraps that script. By default it runs 8 runs in parallel: EF8, EF9, EF10, EF11 × Default and NativeOnly, each test
-process in its own Docker container (`--help` lists the options; results are read from TRX files into `bin/test-all/<timestamp>/`).
+For all four EF versions in both query providers, run `./test-all.sh` (or `test-all.cmd`), or invoke the `/test-all` skill,
+which just runs it. Parallelism is chosen from the memory Docker reports, counted in Atlas containers (`--parallel N`
+overrides); it pulls the latest Atlas Local image first (`--no-pull` skips).
 Every EF version needs the .NET 11 SDK and runtime to build and run the tests.
 Every suite must also pass with `MONGODB_EF_QUERY_PROVIDER=NativeOnly` (no driver-LINQ fallback), which is why the script's default
 includes it (`--mode default` skips it); CI runs it (GitHub Actions `native-only` job for EF10 and EF11, Evergreen for EF10). A
