@@ -235,7 +235,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X200 | `Find`/derived-type `Set<T>` over a type hierarchy does not filter by discriminator (a base-type document is materialized as the derived type) | 0 |
 | EF-X201 | Single-property primary key set by explicit `HasKey`/constructor binding is not mapped to element `_id` (model validation fails); ported fixtures work around it with a test convention | 0 |
 | EF-X202 | ~~Explicit transaction cannot be shared by a second context (session disposed with the first context)~~ — resolved by `UseTransaction`, no remaining tags | 0 |
-| EF-X203 | Property hiding (`new Id` on a derived type) conflicts in the BSON class map | 9 |
+| EF-X203 | ~~Property hiding (`new Id` on a derived type) conflicts in the BSON class map~~ — resolved by no longer creating a class map for the queried entity type, no remaining tags | 0 |
 | EF-X205 | `int` keys are not store-generated (upstream models expect identity-style keys); ported fixtures work around it with a counter generator | 1 |
 | EF-X206 | Lazy-load/`Single` query over a type hierarchy returns more than one element | 0 |
 | EF-X207 | Unique index over a nullable one-to-one foreign key collides on `null` in MongoDB; ported fixtures drop the uniqueness | 1 |
@@ -808,8 +808,7 @@ Not tagged on tests: ported fixtures (`FieldMapping`, `WithConstructors`, the `L
 **Resolved** — no `// Fails:` tags remain and the tests pass. Formerly: the `Update_*` tests in `FieldMappingMongoTest` (EF9/EF10) enlisted a second context by assigning the owner's transaction to `CurrentTransaction` directly, and the session was disposed with the first context (`ObjectDisposedException`, `CoreSessionHandle`). The spec fixtures now call `Database.UseTransaction(transaction)`, which makes the second context a non-owning participant of the shared transaction.
 
 ### EF-X203 — Property hiding conflicts in the BSON class map
-Comment pattern: `// Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203`.
-Affected: the `*_hiding_props` tests in `FieldMappingMongoTest`. `BlogHiding`/`PostHiding` redeclare `Id` with `new`; the BSON class map throws `BsonSerializationException ... cannot use element name '_id' because it is already being used`.
+**Resolved** — no `// Fails:` tags remain and the tests pass. Formerly: the `*_hiding_props` tests in `FieldMappingMongoTest` (`BlogHiding`/`PostHiding` redeclare `Id` with `new`) threw `BsonSerializationException ... cannot use element name '_id' because it is already being used`, from the driver's auto-generated BSON class map for the entity. The provider no longer asks the driver for a typed entity collection, so that class map is never built.
 
 ### EF-X205 — `int` keys are not store-generated
 Comment pattern: `// Fails: int keys are not store-generated, so a second Id=0 insert hits a duplicate key EF-X205`.
