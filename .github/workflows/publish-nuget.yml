@@ -14,7 +14,7 @@ permissions:
   id-token: write # Required for NuGet trusted publishing (OIDC)
 
 env:
-  PACKAGE_ID: Unicorn.EntityFrameworkCore.MongoDB
+  PACKAGE_ID: Prolepsis.MongoDB.EntityFrameworkCore
   PACKAGE_DESCRIPTION: Unofficial community build of the MongoDB provider for Entity Framework Core that includes changes not yet merged upstream. Not supported by MongoDB. See https://github.com/ajcvickers/mongo-efcore-provider/blob/release/FORK.md
 
 jobs:
