@@ -74,7 +74,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         public string Breed { get; set; } = "";
     }
 
-    private static readonly MongoQueryMode[] AllModes = [MongoQueryMode.NativeOnly, MongoQueryMode.Native, MongoQueryMode.DriverLinq];
+    private static readonly MongoQueryProvider[] AllModes = [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq];
 
     [Fact]
     public void Select_leaf_beside_the_whole_array_reads_through_the_owned_serializer()
@@ -146,7 +146,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         using var db = CreateWithUnsavedChange(
             new MongoClient(settings).GetDatabase(collection.Database.DatabaseNamespace.DatabaseName)
                 .GetCollection<Owner>(collection.CollectionNamespace.CollectionName),
-            MongoQueryMode.NativeOnly);
+            MongoQueryProvider.NativeOnly);
         commands.Clear();
 
         var row = db.Entities.Where(e => e.Id == 1)
@@ -179,7 +179,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         using var db = CreateWithUnsavedChange(
             new MongoClient(settings).GetDatabase(collection.Database.DatabaseNamespace.DatabaseName)
                 .GetCollection<Owner>(collection.CollectionNamespace.CollectionName),
-            MongoQueryMode.NativeOnly);
+            MongoQueryProvider.NativeOnly);
 
         foreach (var offset in new[] { 10, 20 })
         {
@@ -270,7 +270,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         var collection = Seed();
         // Not native: EF drops the identity Select, leaving `ToList(AsQueryable(EF.Property(e, "Kids")))`, which no projection leaf arm
         // matches (neither the bare owned collection nor the element Select), so the provider's mixed shaper serves it.
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             using var db = CreateWithUnsavedChange(collection, mode);
 
@@ -291,7 +291,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     public void Bare_scalar_select_is_native(QueryTrackingBehavior tracking)
     {
         var collection = Seed();
-        using var db = CreateWithUnsavedChange(collection, MongoQueryMode.NativeOnly);
+        using var db = CreateWithUnsavedChange(collection, MongoQueryProvider.NativeOnly);
         var before = db.ChangeTracker.Entries().Count();
 
         var rows = db.Entities.AsTracking(tracking).OrderBy(e => e.Id)
@@ -309,7 +309,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     public void Whole_root_beside_scalar_select_is_native(QueryTrackingBehavior tracking)
     {
         var collection = Seed();
-        using var db = CreateWithUnsavedChange(collection, MongoQueryMode.NativeOnly);
+        using var db = CreateWithUnsavedChange(collection, MongoQueryProvider.NativeOnly);
         var tracked = db.Entities.Local.Single(e => e.Id == 1);
         var before = db.ChangeTracker.Entries().Count();
 
@@ -344,7 +344,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     public void Bare_other_selector_is_native()
     {
         var collection = Seed();
-        using var db = Create(collection, MongoQueryMode.NativeOnly);
+        using var db = Create(collection, MongoQueryProvider.NativeOnly);
 
         var rows = db.Entities.AsNoTracking().OrderBy(e => e.Id)
             .Select(r => r.Kids.Select(k => new { k, k.W }).ToList()).ToList();
@@ -366,7 +366,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     public void Bare_owned_collection_tracked_keeps_efs_refusal()
     {
         var collection = Seed();
-        using var db = Create(collection, MongoQueryMode.NativeOnly);
+        using var db = Create(collection, MongoQueryProvider.NativeOnly);
 
         var exception = Assert.Throws<InvalidOperationException>(
             () => db.Entities.OrderBy(e => e.Id).Select(r => r.Kids).ToList());
@@ -465,12 +465,12 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     /// owned entities (untracked: EF refuses an owned entity without its owner under tracking).
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.NoTracking)]
-    public void Captured_variable_in_selector_reads_per_execution(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTracking)]
+    public void Captured_variable_in_selector_reads_per_execution(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         var collection = Seed();
         using var db = CreateWithUnsavedChange(collection, mode);
@@ -527,7 +527,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
             });
 
     // The R5 seed: the owner with Id 1 is tracked and its second element's W changed to 99, unsaved; the stored values are 1 and 2.
-    private static SingleEntityDbContext<Owner> CreateWithUnsavedChange(IMongoCollection<Owner> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Owner> CreateWithUnsavedChange(IMongoCollection<Owner> collection, MongoQueryProvider mode)
     {
         var db = Create(collection, mode);
         var root = db.Entities.Single(e => e.Id == 1);
@@ -538,7 +538,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     // The oracle: the stored roots, materialized without tracking, so a query evaluated over them in memory reads the stored values.
     private static List<Owner> StoredRoots(IMongoCollection<Owner> collection)
     {
-        using var db = Create(collection, MongoQueryMode.NativeOnly);
+        using var db = Create(collection, MongoQueryProvider.NativeOnly);
         return db.Entities.AsNoTracking().OrderBy(e => e.Id).ToList();
     }
 
@@ -576,7 +576,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         return database.MongoDatabase.GetCollection<Owner>(name);
     }
 
-    private static SingleEntityDbContext<Animal> CreateAnimals(IMongoCollection<Animal> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Animal> CreateAnimals(IMongoCollection<Animal> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb =>
@@ -587,14 +587,14 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
     private IMongoCollection<Animal> SeedAnimals()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("animals") + Guid.NewGuid().ToString("N")[..8];
         var collection = database.MongoDatabase.GetCollection<Animal>(name);
-        using var db = CreateAnimals(collection, MongoQueryMode.DriverLinq);
+        using var db = CreateAnimals(collection, MongoQueryProvider.DriverLinq);
         db.Entities.Add(new Dog { Id = 1, Name = "rex", Breed = "lab", Kids = [new Kid { Label = "a", W = 1 }, new Kid { Label = "b", W = 2 }] });
         db.SaveChanges();
         return collection;

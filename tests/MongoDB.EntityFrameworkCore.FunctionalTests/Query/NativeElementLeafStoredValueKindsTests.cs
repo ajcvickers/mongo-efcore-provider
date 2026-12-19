@@ -73,7 +73,7 @@ public class NativeElementLeafStoredValueKindsTests(TemporaryDatabaseFixture dat
         public string Name { get; set; } = "";
     }
 
-    private ItemDbContext CreateContext(string name, out ObjectId owner, MongoQueryMode mode = MongoQueryMode.NativeOnly)
+    private ItemDbContext CreateContext(string name, out ObjectId owner, MongoQueryProvider mode = MongoQueryProvider.NativeOnly)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var owners = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "O" + suffix;
@@ -315,11 +315,11 @@ public class NativeElementLeafStoredValueKindsTests(TemporaryDatabaseFixture dat
     /// the matching <c>Enumerable</c> operators): the same values as the operators over the stored (or, tracked, the tracked) elements.
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, true)]
-    [InlineData(MongoQueryMode.NativeOnly, false)]
-    [InlineData(MongoQueryMode.Native, true)]
-    [InlineData(MongoQueryMode.DriverLinq, false)]
-    public void Owned_collection_operators_in_selector(MongoQueryMode mode, bool tracked)
+    [InlineData(MongoQueryProvider.NativeOnly, true)]
+    [InlineData(MongoQueryProvider.NativeOnly, false)]
+    [InlineData(MongoQueryProvider.Native, true)]
+    [InlineData(MongoQueryProvider.DriverLinq, false)]
+    public void Owned_collection_operators_in_selector(MongoQueryProvider mode, bool tracked)
     {
         using var db = CreateContext(nameof(Owned_collection_operators_in_selector) + mode + tracked, out var owner, mode);
 
@@ -381,11 +381,11 @@ public class NativeElementLeafStoredValueKindsTests(TemporaryDatabaseFixture dat
     /// fallback, so they give the same rows in every query mode.
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.Native, true)]
-    [InlineData(MongoQueryMode.Native, false)]
-    [InlineData(MongoQueryMode.DriverLinq, true)]
-    [InlineData(MongoQueryMode.DriverLinq, false)]
-    public void Owned_members_in_selector_in_every_query_mode(MongoQueryMode mode, bool tracked)
+    [InlineData(MongoQueryProvider.Native, true)]
+    [InlineData(MongoQueryProvider.Native, false)]
+    [InlineData(MongoQueryProvider.DriverLinq, true)]
+    [InlineData(MongoQueryProvider.DriverLinq, false)]
+    public void Owned_members_in_selector_in_every_query_mode(MongoQueryProvider mode, bool tracked)
     {
         using var db = CreateContext(nameof(Owned_members_in_selector_in_every_query_mode) + mode + tracked, out var owner, mode);
 
@@ -442,12 +442,12 @@ public class NativeElementLeafStoredValueKindsTests(TemporaryDatabaseFixture dat
         private readonly string _owners;
         private readonly string _items;
 
-        public ItemDbContext(TemporaryDatabaseFixture database, string owners, string items, MongoQueryMode mode = MongoQueryMode.NativeOnly)
+        public ItemDbContext(TemporaryDatabaseFixture database, string owners, string items, MongoQueryProvider mode = MongoQueryProvider.NativeOnly)
             : base(
                 new DbContextOptionsBuilder<ItemDbContext>()
                     .UseMongoDB(
                         database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName,
-                        b => b.UseQueryMode(mode))
+                        b => b.UseQueryProvider(mode))
                     .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                     .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
                     .Options)

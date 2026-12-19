@@ -767,12 +767,12 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     /// (<c>BesideRoot</c>). <c>DriverLinq</c> reads whole documents with the mixed shaper, the native modes with the streaming one.
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.NoTracking)]
-    public void Captured_variable_in_selector_reads_per_execution(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTracking)]
+    public void Captured_variable_in_selector_reads_per_execution(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
             mode, nameof(Captured_variable_in_selector_reads_per_execution) + mode + tracking, out var withMethods, out _, tracking: tracking);
@@ -814,12 +814,12 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     /// its null must reach the selector as null, on each read path (fused, declined, <c>Other</c>, terminal).
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.NoTracking)]
-    public void Captured_nullable_value_in_selector_reads_null_and_a_value(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTracking)]
+    public void Captured_nullable_value_in_selector_reads_null_and_a_value(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
             mode, nameof(Captured_nullable_value_in_selector_reads_null_and_a_value) + mode + tracking, out var withMethods, out _,
@@ -852,7 +852,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Captured_variable_beside_the_outer_entity_in_selector_is_still_declined()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Captured_variable_beside_the_outer_entity_in_selector_is_still_declined), out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(Captured_variable_beside_the_outer_entity_in_selector_is_still_declined), out var withMethods, out _);
         var suffix = "!";
 
         var exception = Assert.Throws<InvalidOperationException>(
@@ -894,7 +894,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Correlation_only_leaf_beside_root_reads_stored_values(QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Correlation_only_leaf_beside_root_reads_stored_values) + tracking,
+            MongoQueryProvider.NativeOnly, nameof(Correlation_only_leaf_beside_root_reads_stored_values) + tracking,
             out var withMethods, out var withoutMethods, tracking: tracking);
         var tracked = TrackAndChangeRank2(db, withMethods);
 
@@ -917,7 +917,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Correlation_only_leaf_beside_scalar(QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Correlation_only_leaf_beside_scalar) + tracking,
+            MongoQueryProvider.NativeOnly, nameof(Correlation_only_leaf_beside_scalar) + tracking,
             out var withMethods, out var withoutMethods, tracking: tracking);
         var tracked = TrackAndChangeRank2(db, withMethods);
         var trackedBefore = db.ChangeTracker.Entries<IdentificationMethod>().Count();
@@ -939,7 +939,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Correlation_only_entity_list_beside_root(QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Correlation_only_entity_list_beside_root) + tracking,
+            MongoQueryProvider.NativeOnly, nameof(Correlation_only_entity_list_beside_root) + tracking,
             out var withMethods, out var withoutMethods, tracking: tracking);
         var tracked = TrackAndChangeRank2(db, withMethods);
 
@@ -982,11 +982,11 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     /// Only the branch taken is evaluated, as in C#: Fido has no methods, and the <c>First</c> in the branch not taken for him must not throw.
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.TrackAll)]
-    public void Conditional_over_element_leaf(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll)]
+    public void Conditional_over_element_leaf(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
             mode, nameof(Conditional_over_element_leaf) + mode + tracking,
@@ -1031,11 +1031,11 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     /// A computed leaf, as a member and as a bare body: the operator runs over the leaf's value, and an empty group throws as LINQ's <c>First</c> does.
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.TrackAll)]
-    public void Computed_over_element_leaf(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll)]
+    public void Computed_over_element_leaf(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
             mode, nameof(Computed_over_element_leaf) + mode + tracking,
@@ -1068,7 +1068,7 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     public void Admitted_terminals_as_operands()
     {
         using var db = CreateContext(
-            MongoQueryMode.NativeOnly, nameof(Admitted_terminals_as_operands), out var withMethods, out _);
+            MongoQueryProvider.NativeOnly, nameof(Admitted_terminals_as_operands), out var withMethods, out _);
 
         var row = db.Animals
             .Where(a => a.Id == withMethods)
@@ -1097,11 +1097,11 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     /// alias that a whole-document read does not have, so it fails at compile time there (Query/AGENTS.md, computed sibling of an element leaf).
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.NoTracking)]
-    public void Short_circuit_operators_over_an_element_leaf(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTracking)]
+    public void Short_circuit_operators_over_an_element_leaf(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(
             mode, nameof(Short_circuit_operators_over_an_element_leaf) + mode + tracking, out _, out _, tracking: tracking);
@@ -1129,12 +1129,12 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
     /// <c>FirstOrDefault().Rank</c> where C# would throw, so the shaper cannot evaluate the operator in C#.
     /// </summary>
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, "Rank")]
-    [InlineData(MongoQueryMode.Native, "Rank")]
-    [InlineData(MongoQueryMode.DriverLinq, "Rank")]
-    [InlineData(MongoQueryMode.NativeOnly, "Method")]
-    [InlineData(MongoQueryMode.NativeOnly, "Conditional")]
-    public void OrDefault_member_under_operator_is_refused(MongoQueryMode mode, string form)
+    [InlineData(MongoQueryProvider.NativeOnly, "Rank")]
+    [InlineData(MongoQueryProvider.Native, "Rank")]
+    [InlineData(MongoQueryProvider.DriverLinq, "Rank")]
+    [InlineData(MongoQueryProvider.NativeOnly, "Method")]
+    [InlineData(MongoQueryProvider.NativeOnly, "Conditional")]
+    public void OrDefault_member_under_operator_is_refused(MongoQueryProvider mode, string form)
     {
         using var db = CreateContext(
             mode, nameof(OrDefault_member_under_operator_is_refused) + mode + form, out var withMethods, out _);

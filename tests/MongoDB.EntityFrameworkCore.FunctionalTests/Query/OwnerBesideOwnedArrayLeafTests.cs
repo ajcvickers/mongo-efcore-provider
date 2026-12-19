@@ -53,16 +53,16 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
     }
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.TrackAll)]
-    public void Owner_beside_owned_select_leaf_reads_both(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll)]
+    public void Owner_beside_owned_select_leaf_reads_both(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = Create(Seed(), mode, tracking);
 
@@ -75,16 +75,16 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
 
     // Native since #122 (a whole-root leaf beside an array leaf): NativeOnly proves the native read side serves the row.
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
-    [InlineData(MongoQueryMode.NativeOnly, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
-    [InlineData(MongoQueryMode.Native, QueryTrackingBehavior.TrackAll)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.NoTracking)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
-    [InlineData(MongoQueryMode.DriverLinq, QueryTrackingBehavior.TrackAll)]
-    public void Owner_beside_owned_collection_reads_both(MongoQueryMode mode, QueryTrackingBehavior tracking)
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTracking)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll)]
+    public void Owner_beside_owned_collection_reads_both(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = Create(Seed(), mode, tracking);
 
@@ -116,7 +116,7 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
     [InlineData(QueryTrackingBehavior.TrackAll)]
     public void Owner_beside_owned_reference_reads_both(QueryTrackingBehavior tracking)
     {
-        using var db = Create(Seed(), MongoQueryMode.NativeOnly, tracking);
+        using var db = Create(Seed(), MongoQueryProvider.NativeOnly, tracking);
 
         var row = db.Entities.Where(r => r.Id == 1).Select(r => new { r, r.Address }).Single();
 
@@ -140,7 +140,7 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
     [Fact]
     public void Owner_beside_owned_reference_is_the_tracked_instance()
     {
-        using var db = Create(Seed(), MongoQueryMode.NativeOnly);
+        using var db = Create(Seed(), MongoQueryProvider.NativeOnly);
         var tracked = db.Entities.Single(r => r.Id == 1);
         tracked.Address.City = "Bergen";
 
@@ -153,10 +153,10 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
     }
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.DriverLinq)]
-    public void Owner_beside_owned_select_leaf_tracks_owner_and_owned_graph(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Owner_beside_owned_select_leaf_tracks_owner_and_owned_graph(MongoQueryProvider mode)
     {
         using var db = Create(Seed(), mode, QueryTrackingBehavior.TrackAll);
 
@@ -186,7 +186,7 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
     }
 
     private static SingleEntityDbContext<Root> Create(
-        IMongoCollection<Root> collection, MongoQueryMode mode, QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
+        IMongoCollection<Root> collection, MongoQueryProvider mode, QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
         => SingleEntityDbContext.Create(
             collection,
             mb =>
@@ -198,14 +198,14 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
                 b.UseQueryTrackingBehavior(tracking);
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
     private IMongoCollection<Root> Seed()
     {
         var collection = database.MongoDatabase.GetCollection<Root>(
             TemporaryDatabaseFixtureBase.CreateCollectionName("ownerBesideLeaf") + Guid.NewGuid().ToString("N")[..8]);
-        using var db = Create(collection, MongoQueryMode.DriverLinq);
+        using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.Add(new Root { Id = 1, Name = "x", Kids = [new Kid { W = 1, Label = "a" }, new Kid { W = 2, Label = "b" }], Address = new Spot { City = "Oslo" } });
         db.SaveChanges();
         return collection;
