@@ -1888,8 +1888,9 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         // The driver's Join/GroupJoin translator needs the inner operand to be a bare IMongoQueryable over a collection (a ConstantExpression), so
         // .As(serializer) can't be used as for the outer source. Wrap the collection so its DocumentSerializer returns EF's entity serializer,
         // keeping EF's element-name / discriminator / BsonRepresentation mappings on the inner side.
+        // The wrapped collection is a BsonDocument one: GetCollection<TInner> would make the driver auto-map and globally register a class map for the inner entity type, which is never used.
         var innerCollection = new SerializerOverrideCollection<TInner>(
-            mongoQueryContext.MongoClient.GetCollection<TInner>(collectionName),
+            mongoQueryContext.MongoClient.GetCollection<BsonDocument>(collectionName),
             (IBsonSerializer<TInner>)bsonSerializerFactory.GetEntitySerializer(innerEntityType));
         var innerQueryable = transaction == null
             ? innerCollection.AsQueryable()
