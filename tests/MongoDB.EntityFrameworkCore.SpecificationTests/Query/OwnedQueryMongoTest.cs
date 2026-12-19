@@ -137,7 +137,7 @@ OwnedPerson.{ "$sort" : { "_id" : 1 } }
 
         AssertMql(
             """
-OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : "USA" } }, { "$project" : { "_v" : "$PersonAddress.Country.Name", "_id" : 0 } }
+OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : { "$eq" : "USA" } } }, { "$project" : { "_v" : "$PersonAddress.Country.Name", "_id" : 0 } }
 """);
     }
 
@@ -1029,7 +1029,7 @@ Fink.{ "$limit" : 2 }, { "$lookup" : { "from" : "Barton", "localField" : "Barton
         public override async LifetimeTask InitializeAsync()
         {
             var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryMode: true);
+            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
 
             await base.InitializeAsync();
         }

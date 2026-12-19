@@ -29,7 +29,7 @@ public class JsonTypesMongoTest
     : JsonTypesTestBase
 {
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        => optionsBuilder.UseMongoDB("mongodb://localhost:27017", "JsonTypes", o => o.UseQueryMode(global::MongoDB.EntityFrameworkCore.Infrastructure.MongoQueryMode.Native));
+        => optionsBuilder.UseMongoDB("mongodb://localhost:27017", "JsonTypes", o => o.UseQueryProvider(global::MongoDB.EntityFrameworkCore.Infrastructure.MongoQueryProvider.Native));
 #elif EF9
     : JsonTypesTestBase
 {
@@ -2431,7 +2431,7 @@ public class JsonTypesMongoTest
     public override async LifetimeTask InitializeAsync()
     {
         var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-        _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryMode: true);
+        _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
 
         await base.InitializeAsync();
     }

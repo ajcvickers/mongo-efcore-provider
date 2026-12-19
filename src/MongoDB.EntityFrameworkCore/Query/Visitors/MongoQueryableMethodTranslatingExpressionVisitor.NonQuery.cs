@@ -540,6 +540,15 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         return strategy;
     }
 
+    // EF11 dropped the "with details" message: the details travel as the inner exception instead.
+    internal static InvalidOperationException NonQueryTranslationFailed(
+        object? expression, string? details, Exception? innerException = null)
+#if EF11
+        => new(CoreStrings.NonQueryTranslationFailed(expression), innerException ?? new InvalidOperationException(details));
+#else
+        => new(CoreStrings.NonQueryTranslationFailedWithDetails(expression, details), innerException);
+#endif
+
     [DoesNotReturn]
     private void ThrowBulkSourceNotSupported(MongoQueryExpression mongoQueryExpression, string operatorName)
     {

@@ -20,7 +20,7 @@ using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query.Translations;
 
 /// <summary>
-/// The basic-types fixture for the translation suites ported in #35. Those suites are baselined in the default query mode
+/// The basic-types fixture for the translation suites ported in #35. Those suites are baselined in the default query provider
 /// only, so this fixture pins it (the NativeOnly baselines are a follow-up), and it has its own database so that it never
 /// shares a store with the unpinned fixture used by the Math and String suites.
 /// </summary>
@@ -31,7 +31,7 @@ public class MongoPinnedBasicTypesQueryFixture : MongoBasicTypesQueryFixture
     protected override string StoreName
         => UniquePinnedStoreName;
 
-    protected override bool PinDefaultQueryMode
+    protected override bool PinDefaultQueryProvider
         => true;
 }
 

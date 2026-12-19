@@ -53,6 +53,16 @@ namespace MongoDB.EntityFrameworkCore.Query;
 /// </remarks>
 internal static class VectorSearchStageBuilder
 {
+    private static readonly MethodInfo VectorSearchPipelineStageMethodInfo =
+        GetVectorSearchPipelineStageMethodDefinition();
+
+    private static MethodInfo GetVectorSearchPipelineStageMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<Expression<Func<object, object>>, QueryVector, int,
+            VectorSearchOptions<object>, PipelineStageDefinition<object, object>>>)
+            ((field, queryVector, limit, options) =>
+                PipelineStageDefinitionBuilder.VectorSearch<object, object>(field, queryVector, limit, options))).Body)
+            .Method.GetGenericMethodDefinition();
+
     /// <summary>
     /// Resolves the target member and index, applies the <c>Exact</c>+<c>NumberOfCandidates</c> guard, and logs
     /// <c>VectorSearchNeedsIndex</c> when the requested index isn't in the model. Must stay reflection-free (see
@@ -161,11 +171,7 @@ internal static class VectorSearchStageBuilder
                 filterDefinition);
         }
 
-        return typeof(PipelineStageDefinitionBuilder)
-            .GetTypeInfo().GetDeclaredMethods(nameof(PipelineStageDefinitionBuilder.VectorSearch))
-            .Single(mi =>
-                mi.GetParameters()[0].ParameterType.IsGenericType
-                && mi.GetParameters()[0].ParameterType.GetGenericTypeDefinition() == typeof(Expression<>))
+        return VectorSearchPipelineStageMethodInfo
             .MakeGenericMethod(entityType.ClrType, resolved.Member.ClrType)
             .Invoke(null, [propertyLambda, queryVector, limit, searchOptions])!;
     }

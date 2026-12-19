@@ -107,7 +107,7 @@ public class StreamingReferenceLookupsTests
 
         var lookup = result[0];
         Assert.False(lookup.Navigation!.IsCollection);
-        Assert.Equal("Customer", lookup.Navigation.Name);
+        Assert.Equal("Customer", lookup.Navigation!.Name);
         Assert.Equal("_lookup_Customer", lookup.As);
         var expectedFrom = customerEntityType.GetCollectionName();
         Assert.Equal(expectedFrom, lookup.From);

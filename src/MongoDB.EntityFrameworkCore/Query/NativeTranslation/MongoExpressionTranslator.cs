@@ -902,7 +902,7 @@ internal sealed partial class MongoExpressionTranslator
                 return new MongoConditionalExpression(test, ifTrue, ifFalse);
             }
 
-            // arrayField.Contains(constant) → { field: value }: mirror of the $in arm below, with a stored array receiver.
+            // arrayField.Contains(constant) → { field: { $eq: value } }: mirror of the $in arm below, with a stored array receiver.
             // MongoDB's implicit element match gives the semantics; see MongoArrayContainsExpression for why it isn't a
             // MongoBinaryOperator.Equal (which would mean whole-array equality in the aggregation dialect).
             // Constant items only: a parameterized item would need a placeholder resolved through the element
@@ -1054,6 +1054,13 @@ internal sealed partial class MongoExpressionTranslator
                     : TranslateValue(Unwrap(termExpr), property);
                 if (termNode is null && termExpr.Type == typeof(char))
                     return null; // a computed char (e.g. c.Text[0]) has no regex-term form
+
+                // A literal null term is known now: it matches nothing (as EF relational folds it to false), and
+                // its negation matches everything. Left alone it would lower to $indexOfCP/$strLenCP with a null
+                // operand, which the server rejects. A null parameter is the per-execution case, handled in
+                // MongoPipelineFactory.SerializeParameter.
+                if (termNode is MongoConstantExpression { Value: null })
+                    return new MongoConstantExpression(false, forSerialization: null);
 
                 if (termNode is null)
                 {
@@ -2229,7 +2236,7 @@ internal sealed partial class MongoExpressionTranslator
         if (!RuntimeClock.IsRuntimeEvaluable(node))
             return null;
 
-        var name = "__mongoef_runtime_" + Interlocked.Increment(ref _runtimeParameterSeed);
+        var name = NativeQueryParameter.CreateSyntheticName("runtime", Interlocked.Increment(ref _runtimeParameterSeed));
         return new MongoParameterExpression(
             name, forSerialization, valueType: node.Type, runtimeEvaluator: RuntimeClock.CompileEvaluator(node));
     }

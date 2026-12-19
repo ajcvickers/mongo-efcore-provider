@@ -57,7 +57,7 @@ public class ComplexTypeOptionalParentAggregationTests(TemporaryDatabaseFixture 
     private IMongoCollection<Plain> Seed(string name)
     {
         var collection = database.CreateCollection<Plain>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..6]);
-        using (var db = Context(collection, MongoQueryMode.Native))
+        using (var db = Context(collection, MongoQueryProvider.Native))
         {
             db.Entities.Add(new Plain { Name = "a", Opt = new Inner { I = 1, E = Col.Green, D = new DateTimeOffset(2021, 6, 1, 0, 0, 0, TimeSpan.Zero), M = 10m } });
             db.Entities.Add(new Plain { Name = "b", Opt = null });
@@ -71,12 +71,12 @@ public class ComplexTypeOptionalParentAggregationTests(TemporaryDatabaseFixture 
         return collection;
     }
 
-    private static SingleEntityDbContext<Plain> Context(IMongoCollection<Plain> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Plain> Context(IMongoCollection<Plain> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, mb => mb.Entity<Plain>().ComplexProperty(p => p.Opt), null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
             b.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     // NativeOnly answers or declines cleanly; Native answers. (Explicit DriverLinq is the driver's own semantics, not asserted.)
@@ -84,7 +84,7 @@ public class ComplexTypeOptionalParentAggregationTests(TemporaryDatabaseFixture 
         string name, Func<IQueryable<Plain>, IEnumerable<TResult>> query, params TResult[] expected)
     {
         var collection = Seed(name);
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Context(collection, mode);
             List<TResult> rows;
@@ -92,7 +92,7 @@ public class ComplexTypeOptionalParentAggregationTests(TemporaryDatabaseFixture 
             {
                 rows = query(db.Entities.OrderBy(p => p.Name)).ToList();
             }
-            catch (NativeTranslationNotSupportedException) when (mode == MongoQueryMode.NativeOnly)
+            catch (NativeTranslationNotSupportedException) when (mode == MongoQueryProvider.NativeOnly)
             {
                 continue;
             }

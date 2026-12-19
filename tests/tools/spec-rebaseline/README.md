@@ -25,5 +25,5 @@ the inventory is `docs/failing-spec-tests.md`; `../count-spec-fails.py` refreshe
 Needs a clone to build in (`CLONE`, default `~/work/ef`), .NET 10 SDK in `~/dotnet10`, .NET 11 SDK in `~/dotnet11`, and a MongoDB
 container on port 27099 (`mongodb/mongodb-atlas-local:latest`; the scripts set `MONGODB_URI=mongodb://localhost:27099/?directConnection=true`
 and `ATLAS_URI=Disabled`). `SRC` (default: this checkout) is fetched into `CLONE` at `BRANCH` (default `release`) and hard-reset.
-`OUT_ROOT` (default `~/work/spec-out`) receives TRX files. Set `MONGODB_EF_QUERY_MODE=NativeOnly` via the third argument of `run_linux.sh`
+`OUT_ROOT` (default `~/work/spec-out`) receives TRX files. Set `MONGODB_EF_QUERY_PROVIDER=NativeOnly` via the third argument of `run_linux.sh`
 to reproduce the CI `native-only` job. Python is run with `-I`.

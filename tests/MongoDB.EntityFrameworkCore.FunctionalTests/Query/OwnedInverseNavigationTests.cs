@@ -50,10 +50,10 @@ public class OwnedInverseNavigationTests(TemporaryDatabaseFixture database)
     }
 
     [Theory]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.DriverLinq)]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    public void Insert_and_query_with_inverse_navigation_between_owned_types(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    public void Insert_and_query_with_inverse_navigation_between_owned_types(MongoQueryProvider mode)
     {
         var collection = database.CreateCollection<Shop>(values: mode);
 
@@ -96,16 +96,16 @@ public class OwnedInverseNavigationTests(TemporaryDatabaseFixture database)
     }
 
     [Theory]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.DriverLinq)]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    public void Insert_and_query_with_inverse_navigation_from_owned_collection(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    public void Insert_and_query_with_inverse_navigation_from_owned_collection(MongoQueryProvider mode)
     {
         var collection = database.CreateCollection<Depot>(values: mode);
         Action<DbContextOptionsBuilder> options = b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         };
         Action<ModelBuilder> model = mb => mb.Entity<Depot>().OwnsOne(
             d => d.Section, s => s.OwnsMany(x => x.Bins, bin => bin.WithOwner(x => x.Section)));
@@ -125,7 +125,7 @@ public class OwnedInverseNavigationTests(TemporaryDatabaseFixture database)
         }
     }
 
-    private static SingleEntityDbContext<Shop> CreateContext(MongoDB.Driver.IMongoCollection<Shop> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Shop> CreateContext(MongoDB.Driver.IMongoCollection<Shop> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb => mb.Entity<Shop>().OwnsOne(
@@ -133,6 +133,6 @@ public class OwnedInverseNavigationTests(TemporaryDatabaseFixture database)
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 }

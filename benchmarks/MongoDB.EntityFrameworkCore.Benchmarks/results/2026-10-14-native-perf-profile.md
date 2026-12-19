@@ -151,7 +151,7 @@ timing in `ServerOnly.cs`, not full EF runs.
   only from the server-only script, not full EF runs.
 - Per-op GC counts are in the profile loop output but no systematic GC table was built, and no LOH check was done for
   Wide and Nested.
-- NativeOnly spec on EF10 (`MONGODB_EF_QUERY_MODE=NativeOnly`): 4768 passed, 0 failed, 14 skipped.
+- NativeOnly spec on EF10 (`MONGODB_EF_QUERY_PROVIDER=NativeOnly`): 4768 passed, 0 failed, 14 skipped.
 - Fix 3 was not benchmarked on a sharded cluster or with a non-co-located foreign collection.
 - The F2 and F4 mitigations were not implemented or prototyped end to end; the numbers for F2 come from toggling
   `EnableThreadSafetyChecks(false)`, those for F4 from allocation traces.

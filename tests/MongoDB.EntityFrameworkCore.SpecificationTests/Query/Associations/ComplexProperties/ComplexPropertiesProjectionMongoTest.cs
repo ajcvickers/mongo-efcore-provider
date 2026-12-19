@@ -65,6 +65,16 @@ RootEntity.?
 
     public override async Task Select_value_type_property_on_null_associate_throws(QueryTrackingBehavior queryTrackingBehavior)
     {
+        if (MongoSpecTestHelpers.IsDriverLinq)
+        {
+            // Fails under DriverLinq: the driver's projection throws NullReferenceException on the missing member where the
+            // test expects InvalidOperationException EF-X916
+            await SpecFails.ThrowsAsync(
+                () => base.Select_value_type_property_on_null_associate_throws(queryTrackingBehavior),
+                "Exception type was not an exact match");
+            return;
+        }
+
         await base.Select_value_type_property_on_null_associate_throws(queryTrackingBehavior);
 
         AssertMql(

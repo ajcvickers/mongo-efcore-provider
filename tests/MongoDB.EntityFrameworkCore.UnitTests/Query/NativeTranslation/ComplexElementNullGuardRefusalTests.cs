@@ -212,14 +212,14 @@ public class ComplexElementNullGuardRefusalTests
     public void Explicit_DriverLinq_is_never_refused()
     {
         var captured = Query(q => q.Where(r => r.Stops.Any(s => s.Floor < 1)));
-        ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(captured, Model, MongoQueryMode.DriverLinq);
+        ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(captured, Model, MongoQueryProvider.DriverLinq);
         var native = Assert.Throws<NativeTranslationNotSupportedException>(
-            () => ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(captured, Model, MongoQueryMode.Native));
+            () => ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(captured, Model, MongoQueryProvider.Native));
         Assert.Contains("'Route.Stops'", native.Message);
         Assert.Contains("a relational comparison", native.Message);
-        Assert.Contains("MongoQueryMode.DriverLinq", native.Message);
+        Assert.Contains("MongoQueryProvider.DriverLinq", native.Message);
         Assert.Throws<NativeTranslationNotSupportedException>(
-            () => ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(captured, Model, MongoQueryMode.NativeOnly));
+            () => ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(captured, Model, MongoQueryProvider.NativeOnly));
     }
 
     // ── Strict (bulk ExecuteUpdate/ExecuteDelete) allow-list ──────────────────────────────────────────────────────
@@ -378,7 +378,7 @@ public class ComplexElementNullGuardRefusalTests
         var wrapped = Expression.Call(((MethodCallExpression)captured).Method, ((MethodCallExpression)captured).Arguments[0], Expression.Quote(hidden));
         var found = ComplexElementNullGuardRefusal.FindForBulk([wrapped], Model);
         Assert.Contains("of type 'OpaqueExtension' the bulk check cannot inspect", found!.Value.Shape);
-        // Query mode (non-strict) is unchanged: it skips extension nodes.
+        // Query provider (non-strict) is unchanged: it skips extension nodes.
         Assert.Null(ComplexElementNullGuardRefusal.Find(wrapped, Model));
     }
 

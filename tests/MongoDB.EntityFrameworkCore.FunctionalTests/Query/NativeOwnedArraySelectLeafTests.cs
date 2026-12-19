@@ -512,7 +512,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         Assert.Equal(["a:21", "b:22"], Other(20));
     }
 
-    private static SingleEntityDbContext<Owner> Create(IMongoCollection<Owner> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Owner> Create(IMongoCollection<Owner> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Owner>().OwnsMany(e => e.Kids, o =>
@@ -523,7 +523,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
     // The R5 seed: the owner with Id 1 is tracked and its second element's W changed to 99, unsaved; the stored values are 1 and 2.
@@ -546,7 +546,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("kids") + Guid.NewGuid().ToString("N")[..8];
         var collection = database.MongoDatabase.GetCollection<Owner>(name);
-        using var db = Create(collection, MongoQueryMode.DriverLinq);
+        using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.AddRange(
             new Owner
             {

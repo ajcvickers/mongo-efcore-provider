@@ -99,6 +99,20 @@ public class NativeStringDollarLiteralTests(TemporaryDatabaseFixture database) :
     }
 
     [Fact]
+    public void Concat_with_dollar_prefixed_object_typed_parameter_is_literal()
+    {
+        using var context = CreateContext(nameof(Concat_with_dollar_prefixed_object_typed_parameter_is_literal));
+
+        // A non-string concat operand is wrapped in $toString; an unwrapped "$Label" inside it would read the Label
+        // field instead of the captured value.
+        object suffix = "$Label";
+        Assert.Equal(Rows.Select(r => r.Text + suffix),
+            context.Entities.OrderBy(x => x.Order).Select(x => x.Text + suffix).ToList());
+        Assert.Equal(["plain"],
+            context.Entities.Where(x => x.Text + suffix == "abc$Label").Select(x => x.Label).ToList());
+    }
+
+    [Fact]
     public void IndexOf_over_dollar_prefixed_constant_haystack_is_literal()
     {
         using var context = CreateContext(nameof(IndexOf_over_dollar_prefixed_constant_haystack_is_literal));
@@ -121,6 +135,17 @@ public class NativeStringDollarLiteralTests(TemporaryDatabaseFixture database) :
             context.Entities.OrderBy(x => x.Order).Select(x => x.Text.TrimEnd('$', 'b')).ToList());
     }
 
+    [Fact]
+    public void Terminal_min_and_max_over_dollar_prefixed_parameter_are_literal()
+    {
+        using var context = CreateContext(nameof(Terminal_min_and_max_over_dollar_prefixed_parameter_are_literal));
+
+        // The single-accumulator $group: an unwrapped "$Text" would aggregate the Text field instead.
+        var term = "$Text";
+        Assert.Equal("$Text", context.Entities.Max(x => term));
+        Assert.Equal("$Text", context.Entities.Min(x => term));
+    }
+
     private SingleEntityDbContext<Row> CreateContext(string testName)
     {
         var collection = database.MongoDatabase.GetCollection<Row>(
@@ -132,7 +157,7 @@ public class NativeStringDollarLiteralTests(TemporaryDatabaseFixture database) :
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(MongoQueryMode.NativeOnly);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
             });
     }
 }

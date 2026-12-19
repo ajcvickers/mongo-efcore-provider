@@ -74,11 +74,11 @@ public class ComplexCollectionStringContainsTests(TemporaryDatabaseFixture datab
     private static IMongoCollection<BsonDocument> Raw(IMongoCollection<Route> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
-    private static SingleEntityDbContext<Route> Context(IMongoCollection<Route> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Route> Context(IMongoCollection<Route> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, mb => mb.Entity<Route>().ComplexCollection(r => r.Stops), null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     private static void AssertUnchanged(IMongoCollection<Route> collection, BsonDocument[] seed)
@@ -99,7 +99,7 @@ public class ComplexCollectionStringContainsTests(TemporaryDatabaseFixture datab
     {
         var hay = "Oslo-Bergen";
         var (collection, seed) = Seed(nameof(Bulk_operations_with_a_string_Contains_of_an_element_member_are_refused_before_any_write));
-        using (var db = Context(collection, MongoQueryMode.Native))
+        using (var db = Context(collection, MongoQueryProvider.Native))
         {
             // RED (5547cfa2): MongoWriteException "$indexOfCP requires a string as the second argument, found: missing" on
             // r-null, after r-full had been updated (a partial write).
@@ -119,7 +119,7 @@ public class ComplexCollectionStringContainsTests(TemporaryDatabaseFixture datab
         // Control: a real non-nullable list (no null item) keeps the allow-listed atom. r-full and r-two hold Oslo.
         var cities = new List<string> { "Oslo" };
         var (collection, _) = Seed(nameof(Bulk_operations_with_a_list_Contains_of_an_element_member_are_still_admitted));
-        using (var db = Context(collection, MongoQueryMode.Native))
+        using (var db = Context(collection, MongoQueryProvider.Native))
         {
             Assert.Equal(2, db.Entities.Where(r => r.Stops.Any(s => cities.Contains(s.City))).ExecuteUpdate(s => s.SetProperty(r => r.Rank, -1)));
         }
@@ -137,7 +137,7 @@ public class ComplexCollectionStringContainsTests(TemporaryDatabaseFixture datab
         // a member value in a local collection" (the same string-is-a-list misclassification as the bulk allow-list).
         var hay = "Oslo-Bergen";
         var (collection, _) = Seed(nameof(Query_with_a_string_Contains_of_an_element_member));
-        List<string> Run(MongoQueryMode mode)
+        List<string> Run(MongoQueryProvider mode)
         {
             using var db = Context(collection, mode);
             return [.. db.Entities.Where(r => r.Stops.Any(s => hay.Contains(s.City))).Select(r => r.Name).ToList().Order(StringComparer.Ordinal)];

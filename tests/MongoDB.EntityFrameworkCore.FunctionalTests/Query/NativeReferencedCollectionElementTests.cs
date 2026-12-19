@@ -34,7 +34,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 /// Hand-computed over raw seeds, including a customer with no orders (the empty group: <c>FirstOrDefault</c> is null,
 /// <c>ToList</c> is empty) and orders whose customer is dangling or null (never in any group).
 /// <para>
-/// Every mode must answer exactly, including the explicit <see cref="MongoQueryMode.DriverLinq"/> one. A shape the bridge
+/// Every mode must answer exactly, including the explicit <see cref="MongoQueryProvider.DriverLinq"/> one. A shape the bridge
 /// cannot answer must fail loudly, never come back empty.
 /// </para>
 /// </summary>
@@ -88,7 +88,7 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
     private void Strict3<T>(bool withNavigation, Func<Ctx, IQueryable<T>> query, Func<T, string> format, List<string> expected)
     {
         var names = Seed();
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native, MongoQueryMode.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             using var db = Create(names, mode, withNavigation);
             var rows = query(db).AsEnumerable().Select(format).OrderBy(s => s).ToList();
@@ -143,7 +143,7 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
         // The driver-LINQ shaper reads whole documents, so a computed sibling leaf (the Count) cannot be read there: it fails loudly at
         // compile time rather than answering. The native modes answer.
         var names = Seed();
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Create(names, mode, withNavigation: true);
             var rows = db.Set<Cust>().Select(c => new { c.Id, N = c.Orders.Count, Os = c.Orders.OrderBy(o => o.Id).ToList() })
@@ -151,7 +151,7 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
             Assert.Equal(["A1:3:1,2,3", "A2:1:4", "B1:1:5", "C0:0:"], rows);
         }
 
-        using var driver = Create(names, MongoQueryMode.DriverLinq, withNavigation: true);
+        using var driver = Create(names, MongoQueryProvider.DriverLinq, withNavigation: true);
         Assert.ThrowsAny<Exception>(() => driver.Set<Cust>()
             .Select(c => new { c.Id, N = c.Orders.Count, Os = c.Orders.OrderBy(o => o.Id).ToList() })
             .AsEnumerable().ToList());
@@ -233,7 +233,7 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
         // The page is the group's first two orders (1:10, 2:20 for A1); the filter then keeps the one above 15. Applying the filter before
         // the page would answer A1:2,3 instead. The shape is declined, so native-only fails loudly rather than answering either.
         var names = Seed();
-        using var db = Create(names, MongoQueryMode.NativeOnly, withNavigation: true);
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
 
         Assert.ThrowsAny<Exception>(() => db.Set<Cust>()
             .Select(c => new { c.Id, Os = c.Orders.OrderBy(o => o.Id).Take(2).Where(o => o.Total > 15).ToList() })
@@ -248,14 +248,14 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
         // The driver-LINQ translation copies the group's array to the member's alias in the whole document; `Name` is also a stored field of
         // the customer, so that would clobber it. The native modes project under the alias and are unaffected.
         var names = Seed();
-        using (var native = Create(names, MongoQueryMode.NativeOnly, withNavigation: true))
+        using (var native = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true))
         {
             var rows = native.Set<Cust>().Select(c => new { c.Id, Name = c.Orders.OrderBy(o => o.Id).ToList() })
                 .AsEnumerable().Select(z => z.Id + ":" + Ids(z.Name)).OrderBy(s => s).ToList();
             Assert.Equal(["A1:1,2,3", "A2:4", "B1:5", "C0:"], rows);
         }
 
-        using var driver = Create(names, MongoQueryMode.DriverLinq, withNavigation: true);
+        using var driver = Create(names, MongoQueryProvider.DriverLinq, withNavigation: true);
         Assert.ThrowsAny<Exception>(() => driver.Set<Cust>()
             .Select(c => new { c.Id, Name = c.Orders.OrderBy(o => o.Id).ToList() })
             .AsEnumerable().ToList());
@@ -268,10 +268,10 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
             .AsEnumerable().Select(z => z.Id + ":" + Id(z.F)).OrderBy(s => s).ToList();
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.DriverLinq)]
-    public void Parameterized_FirstOrDefault_predicate_is_read_per_execution(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Parameterized_FirstOrDefault_predicate_is_read_per_execution(MongoQueryProvider mode)
     {
         var names = Seed();
 
@@ -295,10 +295,10 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
             .AsEnumerable().Select(z => z.Id + ":" + Ids(z.Os)).OrderBy(s => s).ToList();
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.DriverLinq)]
-    public void Parameterized_Take_is_read_per_execution(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Parameterized_Take_is_read_per_execution(MongoQueryProvider mode)
     {
         var names = Seed();
 
@@ -315,10 +315,10 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
     }
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.DriverLinq)]
-    public void Parameterized_Skip_is_read_per_execution(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Parameterized_Skip_is_read_per_execution(MongoQueryProvider mode)
     {
         var names = Seed();
         using var db = Create(names, mode, withNavigation: true);
@@ -331,10 +331,10 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
     }
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.DriverLinq)]
-    public void Parameterized_Skip_with_a_constant_Take_is_read_per_execution(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Parameterized_Skip_with_a_constant_Take_is_read_per_execution(MongoQueryProvider mode)
     {
         var names = Seed();
         using var db = Create(names, mode, withNavigation: true);
@@ -344,9 +344,9 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
     }
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    [InlineData(MongoQueryMode.Native)]
-    public void Two_leaves_with_different_Take_parameters_do_not_share_an_array(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void Two_leaves_with_different_Take_parameters_do_not_share_an_array(MongoQueryProvider mode)
     {
         // The parameters are told apart by name, not by value: two leaves over one group with different parameters get their own arrays.
         var names = Seed();
@@ -361,10 +361,131 @@ public class NativeReferencedCollectionElementTests(TemporaryDatabaseFixture dat
         Assert.Equal(["A1:1:1,2", "A2:4:4", "B1:5:5", "C0::"], rows);
     }
 
-    private Ctx Create(string[] names, MongoQueryMode mode, bool withNavigation)
+    // ---- a scalar selector reads the STORED value, not a tracked row's unsaved change (#32)
+    // The cursor evaluates the scalar Select per element, so no element entity is resolved against the change tracker or tracked.
+
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly, "Tracked")]
+    [InlineData(MongoQueryProvider.NativeOnly, "NoTracking")]
+    [InlineData(MongoQueryProvider.NativeOnly, "NoTrackingWithIdentityResolution")]
+    [InlineData(MongoQueryProvider.Native, "Tracked")]
+    [InlineData(MongoQueryProvider.Native, "NoTracking")]
+    [InlineData(MongoQueryProvider.Native, "NoTrackingWithIdentityResolution")]
+    public void A_scalar_selector_of_a_list_returns_the_stored_value_in_every_query_mode_and_tracking_behavior(MongoQueryProvider mode, string tracking)
+    {
+        var names = Seed();
+        using var db = Create(names, mode, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+
+        var customers = tracking switch
+        {
+            "NoTracking" => db.Set<Cust>().AsNoTracking(),
+            "NoTrackingWithIdentityResolution" => db.Set<Cust>().AsNoTrackingWithIdentityResolution(),
+            _ => db.Set<Cust>().AsQueryable()
+        };
+
+        var totals = customers.Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total).ToList() }).Single().Ts;
+
+        Assert.Equal([10, 20, 600], totals);
+        Assert.Equal(999, tracked.Total);
+    }
+
+    [Fact]
+    public void A_computed_scalar_selector_of_a_list_reads_stored_values_and_tracks_nothing()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+        var trackedBefore = db.ChangeTracker.Entries<Ord>().Count();
+
+        var totals = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total * 2 + o.Id).ToList() }).Single().Ts;
+
+        Assert.Equal([21, 42, 1203], totals);
+        Assert.Equal(999, tracked.Total);
+        Assert.Equal(trackedBefore, db.ChangeTracker.Entries<Ord>().Count());
+    }
+
+    [Fact]
+    public void A_scalar_selector_of_a_list_over_an_empty_group_is_empty()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var rows = db.Set<Cust>()
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total).ToList() })
+            .AsEnumerable().Select(z => z.Id + ":" + string.Join(",", z.Ts)).OrderBy(s => s).ToList();
+
+        Assert.Equal(["A1:10,20,600", "A2:700", "B1:30", "C0:"], rows);
+    }
+
+    [Fact]
+    public void A_tracked_root_beside_a_scalar_selector_list_keeps_its_identity()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+        var customer = db.Set<Cust>().Single(c => c.Id == "A1");
+
+        var row = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { Customer = c, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total).ToList() })
+            .Single();
+
+        Assert.Same(customer, row.Customer);
+        Assert.Equal([10, 20, 600], row.Ts);
+        Assert.Equal(999, tracked.Total);
+    }
+
+    // A scalar selector the streaming fusion declines (int.ToString() is not one MongoElementSelectorRewriter accepts) still only reads scalar
+    // members of the element, so the elements are built outside the change tracker and it reads the stored value too.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void A_scalar_selector_the_fusion_declines_reads_the_stored_value_and_tracks_nothing(MongoQueryProvider mode)
+    {
+        var names = Seed();
+        using var db = Create(names, mode, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+        var trackedBefore = db.ChangeTracker.Entries<Ord>().Count();
+
+        var totals = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Ts = c.Orders.OrderBy(o => o.Id).Select(o => o.Total.ToString()).ToList() }).Single().Ts;
+
+        Assert.Equal(["10", "20", "600"], totals);
+        Assert.Equal(999, tracked.Total);
+        Assert.Equal(trackedBefore, db.ChangeTracker.Entries<Ord>().Count());
+    }
+
+    // The leaf is the element itself: a tracking query returns the tracked instance, with its unsaved change (EF Core's identity resolution).
+    [Fact]
+    public void A_list_of_entities_is_resolved_against_the_change_tracker()
+    {
+        var names = Seed();
+        using var db = Create(names, MongoQueryProvider.NativeOnly, withNavigation: true);
+
+        var tracked = db.Set<Ord>().Single(o => o.Id == 2);
+        tracked.Total = 999;
+
+        var orders = db.Set<Cust>().Where(c => c.Id == "A1")
+            .Select(c => new { c.Id, Os = c.Orders.OrderBy(o => o.Id).ToList() }).Single().Os;
+
+        Assert.Same(tracked, orders.Single(o => o.Id == 2));
+        Assert.Equal(999, orders.Single(o => o.Id == 2).Total);
+    }
+
+    private Ctx Create(string[] names, MongoQueryProvider mode, bool withNavigation)
     {
         var options = new DbContextOptionsBuilder<Ctx>()
-            .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, o => o.UseQueryMode(mode))
+            .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, o => o.UseQueryProvider(mode))
             .ReplaceService<IModelCacheKeyFactory, UniqueModelCacheKeyFactory>()
             .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
             .Options;

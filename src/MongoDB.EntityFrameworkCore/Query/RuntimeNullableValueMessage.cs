@@ -22,7 +22,7 @@ namespace MongoDB.EntityFrameworkCore.Query;
 /// throws it where driver-LINQ (via the compiled <c>.Value</c>) did, so the two answer with the same message. It was
 /// "Nullable object must have a value." up to .NET 10 and is worded differently from .NET 11, so take it from the runtime.
 /// </summary>
-internal static class NullableValueMessage
+internal static class RuntimeNullableValueMessage
 {
     public static string Text { get; } = Create();
 

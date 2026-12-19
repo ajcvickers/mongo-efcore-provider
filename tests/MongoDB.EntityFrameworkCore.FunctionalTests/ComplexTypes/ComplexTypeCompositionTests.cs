@@ -35,7 +35,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 [XUnitCollection("QueryTests")]
 public class ComplexTypeCompositionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
-    private Func<MongoQueryMode, List<string>> Clients(
+    private Func<MongoQueryProvider, List<string>> Clients(
         Func<ShopContext, IEnumerable<string>> query, Filter filter = Filter.None,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {

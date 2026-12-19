@@ -170,7 +170,7 @@ internal static class ComplexTypeRefusals
            + "contains a null element (and a missing or null array of a required collection, which reads as empty), so the "
            + "fallback would return wrong rows. To test for a null or empty collection use '!c.Collection.Any()' or "
            + "'c.Collection.Count == 0', which are translated natively; to tell null from empty, project the collection "
-           + "and test it on the client, or use MongoQueryMode.DriverLinq to opt in to the driver-LINQ execution of this "
+           + "and test it on the client, or use MongoQueryProvider.DriverLinq to opt in to the driver-LINQ execution of this "
            + "query.";
 
     internal static string NullElementOnDriverLinq(string shape, string collection)
@@ -178,7 +178,7 @@ internal static class ComplexTypeRefusals
            + $"element of the complex collection '{collection}' incorrectly when the element is null (the members of "
            + "a null element are missing, which the server orders below every value and does not equate with null), so "
            + "the fallback would return wrong rows. Rewrite the element predicate to a natively translatable form, "
-           + "project the values you need and evaluate the condition on the client, or use MongoQueryMode.DriverLinq to "
+           + "project the values you need and evaluate the condition on the client, or use MongoQueryProvider.DriverLinq to "
            + "opt in to the driver-LINQ execution of this query.";
 
     // Bulk allow-list.
@@ -190,7 +190,7 @@ internal static class ComplexTypeRefusals
            + "return. No document was modified. Inside a complex collection's element predicate a bulk operation supports "
            + "'==' and '!=' between a member and a non-null value, a bool member and its negation, a non-nullable local "
            + "list's Contains of a member, and '&&', '||' and '!' over those; select the keys with a query and update or "
-           + "delete by key, or use MongoQueryMode.DriverLinq to opt in to the driver-LINQ evaluation.";
+           + "delete by key, or use MongoQueryProvider.DriverLinq to opt in to the driver-LINQ evaluation.";
 
     // The "shape" fragments the bulk allow-list scan reports (spliced into BulkMisreadsNullElements).
     internal static string BulkUnboundElementLambdaShape(string printedLambda)

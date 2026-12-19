@@ -6,26 +6,41 @@ In order to evolve the provider as we introduce new features, we will be using t
 
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
+The default `MongoQueryProvider` is `DriverLinq`, the driver's LINQ provider that earlier releases use. The entries below are changes from the latest release that apply by default. Each says which query providers it affects; where it says "every query provider" or "default and `DriverLinq`", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.
+
+Differences that appear only if you opt in to the `Native` or `NativeOnly` query provider are not changes from earlier releases. They are listed in [Opting in to the native query provider](#opting-in-to-the-native-query-provider) below.
+
 ### `EnsureCreated` and `EnsureCreatedAsync` now run the `UseSeeding` and `UseAsyncSeeding` delegates (EF9 and later)
+### Commands that write to the database throw `NotSupportedException` when an ambient `System.Transactions` transaction exists
 
 #### Old behavior
 
-A delegate configured with `UseSeeding` or `UseAsyncSeeding` was silently ignored by `Database.EnsureCreated()` and `Database.EnsureCreatedAsync()`: the provider only wrote the model's `HasData` rows, and only when the database did not exist.
+Inside a `TransactionScope` (or any other ambient `Transaction.Current`) the provider ignored the scope:
+
+- `SaveChanges` and `SaveChangesAsync` wrote in the provider's own implicit MongoDB transaction, or with no transaction (or in the explicit transaction, if one had been started with `Database.BeginTransaction()` before the scope).
+- `ExecuteUpdate` and `ExecuteDelete` (and their async versions) that run as a single command wrote outside the scope, in the explicit transaction if one was open.
+- `EnsureCreated` and `EnsureCreatedAsync` created the collections, indexes and seed data.
+- `EnsureDeleted`, `EnsureDeletedAsync`, `CreateIndex`, `CreateMissingIndexes`, `CreateMissingVectorIndexes`, `CreateMissingSearchIndexes` and their async versions ran outside the scope.
+
+Disposing the scope without calling `Complete()` did not undo any of it. `ExecuteUpdate` and `ExecuteDelete` queries that need two phases (for example with `Take`) already threw `InvalidOperationException` ("An ambient transaction has been detected...") when they had to start their own transaction. With `AutoTransactionBehavior.Never` they threw a different `InvalidOperationException`, and when an explicit transaction was already open they joined it and ran.
 
 #### New behavior
 
-- After the collections, indexes and `HasData` rows exist, `EnsureCreated` runs the `UseSeeding` delegate and `EnsureCreatedAsync` runs the `UseAsyncSeeding` delegate, as EF Core's relational providers do. The delegate runs on every call, including when nothing was created, so a delegate that is not idempotent now seeds the same data again on every start-up. Its `bool` argument is `true` when the database did not exist before the call, which is the value `EnsureCreated` returns (it is `false` when the database existed but some collections had to be created).
-- If only the other kind of delegate is configured (`UseAsyncSeeding` alone with `EnsureCreated`, or `UseSeeding` alone with `EnsureCreatedAsync`), the call throws `InvalidOperationException` (EF Core's `MissingSeeder` error, which asks for the matching delegate to be set; its text speaks of a "synchronous" operation even for `EnsureCreatedAsync`), as it does for relational providers. It used to succeed, ignoring the delegate.
-- Unlike relational providers, the delegate is not wrapped in a transaction. Its own `SaveChanges` is transactional as usual (so it needs a replica set or sharded cluster only if it writes several root entities) and works with `EnableRetryOnFailure`.
-- A class derived from `MongoDatabaseCreator` that still calls the original five-argument constructor compiles and behaves as before, and so runs no seeding delegates. Use the new constructor, which also takes `IDbContextOptions` and `ICurrentDbContext`, to get them.
+`SaveChanges`, `SaveChangesAsync`, `ExecuteUpdate`, `ExecuteDelete`, `EnsureCreated`, `EnsureDeleted`, `IMongoDatabaseCreator.CreateIndex`, `IMongoDatabaseCreator.CreateMissingIndexes`, `IMongoDatabaseCreator.CreateMissingVectorIndexes`, `IMongoDatabaseCreator.CreateMissingSearchIndexes` and their async versions throw `NotSupportedException` ("The MongoDB EF Core Provider does not support ambient transactions...") when `Transaction.Current` is set, before anything is written or created, whatever the `AutoTransactionBehavior` and even if an explicit transaction is open. The async methods report this through the returned `Task`. `EnsureCreated` throws even when the database already exists and there is nothing to create. This includes the two-phase `ExecuteUpdate` and `ExecuteDelete`, which now throw `NotSupportedException` instead of `InvalidOperationException`.
+
+Not changed:
+
+- `Database.BeginTransaction()` under a scope still throws `InvalidOperationException`.
+- A `SaveChanges` with nothing to save does not reach the provider, so it still succeeds under a scope.
+- `WaitForVectorIndexes` and `WaitForSearchIndexes` (and their async versions) only poll the server and are not guarded.
 
 #### Why
 
-`UseSeeding` and `UseAsyncSeeding` are EF Core's supported way to seed data and are documented to run from `EnsureCreated`; ignoring them meant data seeded that way was never written.
+The MongoDB driver has no `System.Transactions` integration, so the scope can neither commit nor roll back the writes. Code that relied on the scope for atomicity got neither, and no error.
 
 #### Mitigations
 
-Make a seeding delegate safe to run repeatedly, for example by checking whether the data exists first or by using the `bool` argument to run only when the database was just created. Configure both `UseSeeding` and `UseAsyncSeeding` with the same logic, as EF Core recommends. If you called `EnsureCreated` and then seeded by hand to work around the old behavior, remove one of the two, or the data is written twice.
+Use an explicit transaction (`context.Database.BeginTransaction()`) or the implicit transaction that `SaveChanges` creates, and remove the `TransactionScope`. If a scope has to stay in place for other resources, run the MongoDB calls inside `new TransactionScope(TransactionScopeOption.Suppress)`, accepting that they are not part of the scope. Call `EnsureCreated` outside any scope.
 
 ### A `byte[]` row version is now generated and stored as `_version`; a row version of any other unsupported type is rejected
 
@@ -98,7 +113,7 @@ These calls now return `null` for a null or missing operand, as other EF Core pr
 
 Calls inside predicate lambdas (`Where`, `Any`, `All`, `Count`, `First`/`Single`/`Last` with a predicate, ...) are not rewritten: the empty string cannot surface as data there, and rewriting would defeat the index-friendly forms the driver renders for comparisons such as `ToUpper() == "X"`.
 
-One consequence is visible through a predicate: the native query translator treats a null or missing string as not equal to `""` (as SQL does), so `Where(x => x.S.Substring(0, 0) == "")` no longer keeps rows whose `S` is null or missing, where `MongoQueryMode.DriverLinq` still does.
+One consequence is visible through a predicate if you select `MongoQueryProvider.Native`: the native query translator treats a null or missing string as not equal to `""` (as SQL does), so `Where(x => x.S.Substring(0, 0) == "")` no longer keeps rows whose `S` is null or missing, where `MongoQueryProvider.DriverLinq` still does.
 
 #### Why
 
@@ -116,7 +131,7 @@ A subquery such as `db.Orders.Where(o => o.CustomerId == c.Code).Count()` (or th
 
 #### New behavior
 
-Only a subquery whose predicate is exactly the navigation's foreign-key correlation (either operand order, with EF's null guard on the key) binds to the navigation. Any other shape throws `InvalidOperationException` ("The LINQ expression 'DbSet<...>()' could not be translated") in every query mode.
+Only a subquery whose predicate is exactly the navigation's foreign-key correlation (either operand order, with EF's null guard on the key) binds to the navigation. Any other shape throws `InvalidOperationException` ("The LINQ expression 'DbSet<...>()' could not be translated") in every query provider.
 
 #### Why
 
@@ -134,17 +149,37 @@ In a table-per-hierarchy mapping, `db.Set<Dog>()` (or a join onto it) did not fi
 
 #### New behavior
 
-`Set<Dog>()` is treated as `Set<Animal>().OfType<Dog>()`: only documents of `Dog` and its subtypes are returned, in every query mode, as a root, a join side or a subquery.
+`Set<Dog>()` is treated as `Set<Animal>().OfType<Dog>()`: only documents of `Dog` and its subtypes are returned, in every query provider, as a root, a join side or a subquery.
 
 #### Why
 
 Querying a derived type returning only that type is what EF Core means by it, and what `OfType<Dog>()` already did.
 
+The same scoping applies to `ExecuteUpdate` and `ExecuteDelete` on a derived `DbSet` (see the bulk operations entry below). `VectorSearch` cannot be scoped this way, because `$vectorSearch` must be the first stage and cannot filter on the discriminator, so `Set<Dog>().VectorSearch(...)` now throws `InvalidOperationException`; use `Set<Animal>().VectorSearch(...).OfType<Dog>()`.
+
 #### Mitigations
 
 A query that relied on reading sibling documents through the derived set must query the base type (`Set<Animal>()`) instead.
 
-### A filtered join inner side is now honored, and `MongoQueryMode.DriverLinq` refuses it
+### `EndsWith` with a constant no longer matches a value that ends in a newline
+
+#### Old behavior
+
+`Where(x => x.Text.EndsWith(".pdf"))` matched a document whose `Text` was `"a.pdf\n"`, a value that ends in a newline after the term, as well as `"a.pdf"`. The query was rendered by the driver's LINQ provider as an end-anchored regular expression whose anchor also matches before a final newline.
+
+#### New behavior
+
+The term is matched as an exact suffix, so only values that really end with it match: `"a.pdf\n"` no longer does. Overloads that threw before now work: `EndsWith(term, StringComparison.Ordinal)` and `EndsWith(term, StringComparison.OrdinalIgnoreCase)` previously threw `ExpressionNotSupportedException`, and a term containing a NUL character previously threw `ArgumentException`.
+
+#### Why
+
+A suffix test that also matches a value with extra trailing characters answered a different question from the one the query asked.
+
+#### Mitigations
+
+If stored values can carry a trailing newline and the old match was intended, normalize them, or match the newline explicitly: `x.Text.EndsWith(".pdf") || x.Text.EndsWith(".pdf\n")`.
+
+### A join with a filtered inner side now throws instead of returning unfiltered rows
 
 #### Old behavior
 
@@ -160,17 +195,19 @@ returned every order of each matching customer, including those with `OrderID >=
 
 #### New behavior
 
-The filter on the inner source is applied inside the join's `$lookup`, so only the filtered rows are joined, with or without an `Include`. Left joins keep the outer row with a `null` inner when no inner row passes the filter. A parameter in the filter is read on each execution.
+The default query provider, `MongoQueryProvider.DriverLinq`, cannot honor a filter on a join's inner source, so it now throws an exception whose message names the unsupported query shape instead of returning unfiltered rows. The same applies to a `Native`-mode query that falls back to driver-LINQ after the native translator declines for a different reason.
 
-`MongoQueryMode.DriverLinq` cannot honor such a filter, so it now throws an exception whose message names the unsupported query shape for these queries instead of returning unfiltered rows. The same applies to a `Native`-mode query that falls back to driver-LINQ after the native translator declines for a different reason.
+With the opt-in `Native` or `NativeOnly` query provider the filter is honored: it is applied inside the join's `$lookup`, so only the filtered rows are joined, with or without an `Include`. Left joins keep the outer row with a `null` inner when no inner row passes the filter, and a parameter in the filter is read on each execution.
+
+The same applies when the filtered entity is reached by following two or more reference navigations (for example `r.Mid.Secret.Canary`, or `Include(r => r.Mid).ThenInclude(m => m.Secret)`) and the joined entity has a `HasQueryFilter` (such as a tenant or soft-delete filter). The default provider previously dropped those filters and returned the other tenants' or deleted rows; it now throws, and `Native`/`NativeOnly` apply the filters.
 
 #### Why
 
-The previous result was wrong: the query returned rows that its own `Where` excluded. Returning the filtered rows is what the LINQ query means, and what EF Core's in-memory provider returns.
+The previous result was wrong: the query returned rows that its own `Where` excluded. Throwing is safer than returning them, and the native translator returns what the LINQ query means, which is also what EF Core's in-memory provider returns.
 
 #### Mitigations
 
-If your application depended on the unfiltered result, remove the `Where` from the join's inner source and filter after the join, or apply the filter you actually want explicitly. Queries that already filtered the inner source correctly (for example by filtering after the join) are unaffected.
+If your application depended on the unfiltered result, remove the `Where` from the join's inner source and filter after the join, or apply the filter you actually want explicitly. Queries that already filtered the inner source correctly (for example by filtering after the join) are unaffected. To have the filter honored, select `MongoQueryProvider.Native`.
 
 ### A `null` or missing value for a required property of a composite-key entity now throws
 
@@ -306,7 +343,7 @@ answers:
   stored the document).
 
 (b) restores the released driver-LINQ answer; (e) follows EF's null semantics and the native path's existing guard policy
-(`MongoQueryMode.DriverLinq` still returns those null-operand rows, as it already did for the shapes the guard covered
+(`MongoQueryProvider.DriverLinq` still returns those null-operand rows, as it already did for the shapes the guard covered
 before).
 
 ### A missing or `null` embedded array now materializes as an empty collection, not `null`
@@ -325,7 +362,7 @@ The distinction between "the stored array was absent or `null`" and "the stored 
 
 Nullable primitive collection *properties* (for example `List<string>? Tags`) are unaffected and still read back as `null`, because they map through a property serializer with its own nullability semantics rather than as a collection navigation.
 
-**This can change stored documents, through a read-modify-write cycle.** The write path itself is unchanged: assigning `null` to a collection navigation and saving still persists `null`. But if you load an entity, change anything about it, and call `SaveChanges`, what gets written back for the collection navigation is now the empty collection that materialization produced, where it used to be the `null` that materialization produced. Measured, for a tracked load of one document, an edit to an unrelated scalar property, and `SaveChanges` — identical in both query modes:
+**This can change stored documents, through a read-modify-write cycle.** The write path itself is unchanged: assigning `null` to a collection navigation and saving still persists `null`. But if you load an entity, change anything about it, and call `SaveChanges`, what gets written back for the collection navigation is now the empty collection that materialization produced, where it used to be the `null` that materialization produced. Measured, for a tracked load of one document, an edit to an unrelated scalar property, and `SaveChanges` — identical in both query providers:
 
 | Stored `Posts` before the cycle | Written back, previous versions | Written back, this version |
 |---|---|---|
@@ -463,7 +500,7 @@ If you call `Set<T>()` for a type that is embedded, register it with `modelBuild
 
 #### New behavior
 
-`LogFragment` no longer includes the connection string at all; it now reports only `MongoClient`, `ClientSettings`, and `DatabaseName`.
+`LogFragment` no longer includes the connection string at all; it now reports only `MongoClient`, `ClientSettings`, and `DatabaseName` (and `QueryProvider` when it is not the default).
 
 #### Why
 
@@ -473,61 +510,6 @@ A password-only redaction still discloses the account and deployment topology, a
 
 Use `DatabaseName` to distinguish contexts, or log non-sensitive parts of the connection string yourself if you need it. `PopulateDebugInfo`'s connection-string hash (`Mongo:ConnectionString`) is unchanged.
 
-### Query results can differ for a numeric cast in a `Where` clause
-
-#### Old behavior
-
-A numeric cast applied to a mapped property inside a `Where` clause — `(int)x.D`, `(double)x.Weight` — was translated by the MongoDB C# driver's LINQ provider, which for many shapes **silently dropped the cast** and filtered on the raw stored value instead:
-
-```c#
-context.Blogs.Where(x => (int)x.Score > 0);   // ran as though it were: x.Score > 0
-```
-
-#### New behavior
-
-The provider's own MQL translator now renders the cast explicitly, as `$toInt` / `$toLong` / `$toDouble` / `$toDecimal`, instead of handing the query to the driver's LINQ provider. Two observable consequences for a query that ran successfully in the latest released `10.0.x` / `9.1.x` / `8.4.x`:
-
-* **A narrowing cast compared against a constant now returns the C#-correct rows.** `Where(x => (int)x.D > 0)` over a document with `D = 0.5` previously matched (the cast was dropped, so `0.5 > 0` was evaluated); it no longer does, because `(int)0.5` is `0`. This is a deliberate correctness fix — the new result is the one C# itself produces for the same expression.
-
-* **A value outside the target type's range now raises a server error** where rows were previously returned. `Where(x => (int)x.D > 0)` over a document storing `D = 1e30` fails with `MongoDB.Driver.MongoCommandException: … Conversion would overflow target type in $convert with no onError value: 1e+30`. **The failure aborts the whole query, not just the offending document** — the conversion is evaluated for every document the query scans, including documents that would never have matched the predicate — so no rows are returned at all. Unchecked C# would instead have produced an unspecified truncated value for that document.
-
-#### Why
-
-Dropping a cast answers a different question from the one the query asked, and does so silently. Rendering it explicitly makes a filtered query agree with what the same expression means in C#.
-
-The overflow case is a deliberate choice between three answers that all differ: the previous behavior (rows, from a comparison the query did not ask for), unchecked C# (an unspecified value), and suppressing the error (a converted-to-`null` operand, which then participates in a BSON-ordering comparison and quietly moves the document into or out of the result depending on the operator). A loud failure is the only one of the three that cannot be mistaken for an answer, and a value that does not fit the cast's target type indicates a defect in the query or in the stored data.
-
-#### Mitigations
-
-In preference order:
-
-1. **Fix the expression or the data.** If the cast was incidental, remove it (`Where(x => x.D > 0)`) — that is the query the old behavior actually ran. If a stored value genuinely cannot fit the cast's target type, either widen the target (`(long)`, `(double)`) or correct the document.
-
-2. **Restore the previous behavior for the whole context** by opting out of the native translator:
-
-    ```c#
-    optionsBuilder.UseMongoDB(connectionString, databaseName)
-        .UseQueryMode(MongoQueryMode.DriverLinq);
-    ```
-
-    This routes every query through the driver's LINQ provider, as in earlier versions, and restores the old result for both consequences above.
-
-Queries with no numeric cast in their filter are unaffected, as are casts whose stored values all fit the target type and whose truncation does not change the comparison's outcome. A relational comparison (`<`, `<=`, `>`, `>=`) whose cast is applied to a **nullable** property is also unaffected: that shape still routes through the driver's LINQ provider, so it keeps the old behavior described above rather than either new consequence.
-
-### A document missing a field now compares equal to `null` in a projection or ordering
-
-#### Old behavior
-
-A null comparison used as a projected value or an ordering key — `Select(x => x.Text == null)`, `Select(x => x.NullableInt == null)`, `Select(x => string.IsNullOrEmpty(x.Text))`, `OrderBy(x => x.Text == null)` — answered `false` (and sorted as non-null) for a document with no element for that property at all, because the driver's aggregation `$eq` distinguishes a missing element from `null`.
-
-#### New behavior
-
-A missing element is treated as `null`: those expressions answer `true` and sort as null for such documents. This matches LINQ-to-objects over the materialized entities, and the same comparison in a `Where`, which already matched missing elements.
-
-#### Mitigations
-
-`UseQueryMode(MongoQueryMode.DriverLinq)` restores the old behavior.
-
 ### `ToUpper`/`ToLower` in a projection are applied client-side
 
 #### Old behavior
@@ -536,27 +518,11 @@ A missing element is treated as `null`: those expressions answer `true` and sort
 
 #### New behavior
 
-The raw string is projected and the case mapping is applied client-side, in **every** query mode, including `DriverLinq`: `null` yields `null`, and non-ASCII characters map as in .NET (`"é"` → `"É"`). A value-reading operator after such a projection (for example `.Distinct()`) routes through the driver's LINQ provider and keeps the old server-side mapping (`null` → `""`, ASCII-only).
+The raw string is projected and the case mapping is applied client-side, in **every** query provider, including `DriverLinq`: `null` yields `null`, and non-ASCII characters map as in .NET (`"é"` → `"É"`). A value-reading operator after such a projection (for example `.Distinct()`) routes through the driver's LINQ provider and keeps the old server-side mapping (`null` → `""`, ASCII-only).
 
 #### Mitigations
 
-`UseQueryMode(MongoQueryMode.DriverLinq)` does **not** restore the old behavior. To keep the old `null` → `""` result, coalesce explicitly: `x.Text == null ? "" : x.Text.ToUpper()`.
-
-### `Equals(…, StringComparison.OrdinalIgnoreCase)` in a `Where` is Unicode-aware
-
-#### Old behavior
-
-`Where(x => x.Text.Equals("seattle", StringComparison.OrdinalIgnoreCase))` (and the static `string.Equals` form) ran as `$strcasecmp`, which folds ASCII characters only, so `"ÉCOLE"` did not match `"école"`.
-
-`Where(x => x.Text.ToLower() == "seattle")` / `ToUpper() == "SEATTLE"` already ran as an anchored case-insensitive regex (`/^seattle$/is`), which also matched a value with a trailing newline (`"seattle\n"`).
-
-#### New behavior
-
-A case-insensitive comparison against a constant is an anchored case-insensitive regex that folds non-ASCII characters too, so `"ÉCOLE"` now matches `"école"`. The regex is anchored with `\z`, so neither form matches a trailing newline any more: `"seattle\n"` no longer matches `ToLower() == "seattle"`.
-
-#### Mitigations
-
-`UseQueryMode(MongoQueryMode.DriverLinq)` restores the old behavior.
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` does **not** restore the old behavior. To keep the old `null` → `""` result, coalesce explicitly: `x.Text == null ? "" : x.Text.ToUpper()`.
 
 ### Server-side date parts and calendar adds over a `HasDateTimeKind(DateTimeKind.Local)` property now throw
 
@@ -573,7 +539,7 @@ The entity materializes as local time, so the server-computed value matched the 
 
 #### New behavior
 
-These queries throw `InvalidOperationException` (default and `DriverLinq` query modes; `NativeOnly` also throws, with a message naming the property) naming the property. `AddHours`/`AddMinutes`/`AddSeconds`/`AddMilliseconds`, comparisons, and all of the above on `Utc`-kind or unconfigured `DateTime` properties are unchanged.
+These queries throw `InvalidOperationException` (default and `DriverLinq` query providers; `NativeOnly` also throws, with a message naming the property) naming the property. `AddHours`/`AddMinutes`/`AddSeconds`/`AddMilliseconds`, comparisons, and all of the above on `Utc`-kind or unconfigured `DateTime` properties are unchanged.
 
 #### Mitigations
 
@@ -597,7 +563,7 @@ The same applied wherever such a comparison, key or aggregate appeared: inside a
 
 #### New behavior
 
-These queries throw `NotSupportedException` naming the property (default and `DriverLinq` query modes; `NativeOnly` also throws, with a message naming the property). This includes computed shapes over the property (a member or method computed from its stored value, such as `p.Name.Length`, `p.When.Year` or `p.Price.ToString()`; a converted `bool` used for its truth in a key, such as `OrderBy(p => !p.Flag)`), and a key or operand the provider cannot trace back to its properties when such a property flows into it. Filters, equality comparisons and projections elsewhere in the query don't count, and a default-stored primitive collection (`p.Scores.Any(s => s > 5)`) is unaffected. It applies to **every custom value converter** not declared order-preserving (see Mitigations), whether or not it happens to preserve order, so the following now throw for comparisons, sorting and aggregates:
+These queries throw `NotSupportedException` naming the property (default and `DriverLinq` query providers; `NativeOnly` also throws, with a message naming the property). This includes computed shapes over the property (a member or method computed from its stored value, such as `p.Name.Length`, `p.When.Year` or `p.Price.ToString()`; a converted `bool` used for its truth in a key, such as `OrderBy(p => !p.Flag)`), and a key or operand the provider cannot trace back to its properties when such a property flows into it. Filters, equality comparisons and projections elsewhere in the query don't count, and a default-stored primitive collection (`p.Scores.Any(s => s > 5)`) is unaffected. It applies to **every custom value converter** not declared order-preserving (see Mitigations), whether or not it happens to preserve order, so the following now throw for comparisons, sorting and aggregates:
 
 * strongly-typed ID value objects stored through a converter (`OrderBy(x => x.Id)` over `HasConversion(id => id.Value, v => new OrderId(v))`);
 * enums stored as their names (`HasConversion<string>()` or `HasBsonRepresentation(BsonType.String)`);
@@ -608,7 +574,7 @@ These queries throw `NotSupportedException` naming the property (default and `Dr
 
 Unchanged:
 
-* An `int`, `long`, `double` or `decimal` property stored as a string (`HasBsonRepresentation(BsonType.String)`, `HasConversion<string>()`, or a numeric cast with a string representation). The server converts the stored string to the number, so comparisons, sorting and aggregates return numerically correct results (see the entry on numeric properties stored as strings). `MongoQueryMode.NativeOnly` still refuses these shapes, because the native translator does not convert.
+* An `int`, `long`, `double` or `decimal` property stored as a string (`HasBsonRepresentation(BsonType.String)`, `HasConversion<string>()`, or a numeric cast with a string representation). The server converts the stored string to the number, so comparisons, sorting and aggregates return numerically correct results (see the entry on numeric properties stored as strings). `MongoQueryProvider.NativeOnly` still refuses these shapes, because the native translator does not convert.
 * Equality (`==`, `!=`, `Contains`) over any such property.
 * A property the model declares order-preserving (see Mitigations), and EF Core's stateless `DateTimeToTicksConverter`, `TimeSpanToTicksConverter` and `BoolToZeroOneConverter`, whose stored order is the .NET order.
 * Properties whose stored value is exactly the .NET value in a BSON type the server orders the same way:
@@ -652,7 +618,7 @@ context.Items.Where(x => x.Num % 2 == 1);             // matched no row
 
 #### New behavior
 
-These queries throw `NotSupportedException` naming the property (default and `DriverLinq` query modes; `NativeOnly` also throws, with a message naming the property). It covers a string method (`Contains`, `StartsWith`, `EndsWith`, `ToUpper`, `Substring`, `IndexOf`, ...), a member of a value (`Length`, a date part, `TotalMinutes`), arithmetic (`+`, `%`, unary `-`, ...) and `Math` functions computed from the property, including through a projected member or `g.Key`.
+These queries throw `NotSupportedException` naming the property (default and `DriverLinq` query providers; `NativeOnly` also throws, with a message naming the property). It covers a string method (`Contains`, `StartsWith`, `EndsWith`, `ToUpper`, `Substring`, `IndexOf`, ...), a member of a value (`Length`, a date part, `TotalMinutes`), arithmetic (`+`, `%`, unary `-`, ...) and `Math` functions computed from the property, including through a projected member or `g.Key`.
 
 Unchanged:
 
@@ -682,7 +648,7 @@ context.Items.Count(x => (x.Flag ? 1 : 0) == 1);            // counted every row
 
 #### New behavior
 
-These queries throw `NotSupportedException` naming the property (default and `DriverLinq` query modes; `NativeOnly` also throws, with a message naming the property). Unchanged: `Where(x => x.Flag)`, `Where(x => !x.Flag)`, `Where(x => x.Flag == false)`, and conditionals over a default-stored `bool`.
+These queries throw `NotSupportedException` naming the property (default and `DriverLinq` query providers; `NativeOnly` also throws, with a message naming the property). Unchanged: `Where(x => x.Flag)`, `Where(x => !x.Flag)`, `Where(x => x.Flag == false)`, and conditionals over a default-stored `bool`.
 
 #### Mitigations
 
@@ -744,7 +710,7 @@ Some such queries happened to return the right answer because a per-row evaluati
 
 #### New behavior
 
-These queries throw `InvalidOperationException` in the default and `DriverLinq` query modes (`NativeOnly` may instead throw a different exception type) with the message:
+These queries throw `InvalidOperationException` in the default and `DriverLinq` query providers (`NativeOnly` may instead throw a different exception type) with the message:
 
 > The LINQ expression contains a call to 'Random.Next', which cannot be evaluated once per row on the server. Evaluate it before the query and pass the result in as a variable, or apply it client-side after AsEnumerable().
 
@@ -821,7 +787,9 @@ For a value that differs per document, load the entities and set the property in
   document only. `Skip`/`Take` and `OfType<TDerived>()` still use the two-phase operation, which writes in batches of up to 50,000 ids inside
   one transaction.
 - A setter on the primary key or the discriminator is rejected before anything is written (`InvalidOperationException`).
-- `OfType<TDerived>()` and a derived-type `DbSet` are supported and scoped by the discriminator.
+- `OfType<TDerived>()` is supported and scoped by the discriminator. A bulk operation on a derived-type `DbSet` is treated as the same
+  operation on the root type narrowed with `OfType<TDerived>()`, so it affects only documents of the derived type and its subtypes (it uses
+  the two-phase operation, like `OfType<TDerived>()`). A setter on a property declared only on the derived type is valid.
 - The event data types gained `Strategy`, `Phase`, `Command` (redacted to `?` unless sensitive-data logging is on), `LogSensitiveData` and, for
   updates, `MatchedCount`. The `Executing` log message now reads `Strategy=..., Phase=..., Targets=..., Command=...` and the `Executed` message
   `Phase=..., Targets=..., Deleted=...` (`Matched=..., Modified=...` for an update). The old event data constructors are kept.
@@ -852,7 +820,7 @@ standalone deployments. Writing the primary key or discriminator corrupted docum
 
 #### Mitigations
 
-If you depended on ordering or `Distinct` running in a transaction, open an explicit transaction around the call. If you subscribe to the
+If you depended on ordering or `Distinct` running in a transaction, open an explicit transaction around the call. A bulk operation on a derived-type `DbSet` now affects only that type; to affect the whole hierarchy, run it on the root type. If you subscribe to the
 events, expect more than one `Executing`/`Executed` pair for a two-phase operation (one for `ReadTargets`, one per `WriteTargets` batch), filter
 on `Phase`, and sum the counts of the `WriteTargets` `Executed` events for the totals. Subscribe to `BulkDeleteFailed`/`BulkUpdateFailed` to
 see an operation that throws.
@@ -878,9 +846,9 @@ do, and throw the same exception when no row has a parent; `Min` used to answer 
 those rows too and is `0` when none has a parent. A grouped `Min`/`Max`/`Average` over such a leaf stays native and is read
 strictly: a group with a parent answers its value, and a group in which no row has a parent throws the same exception instead
 of reading `0`. Where that strict read is not possible (the aggregate is compared, used as a sort key or nested in a
-construction) it is not translated natively (it falls back to the driver, or is refused under `MongoQueryMode.NativeOnly`). A leaf read only where a test proves the parent present (`c.Address != null ? c.Address.Location.Lat : -1`) is unaffected.
+construction) it is not translated natively (it falls back to the driver, or is refused under `MongoQueryProvider.NativeOnly`). A leaf read only where a test proves the parent present (`c.Address != null ? c.Address.Location.Lat : -1`) is unaffected.
 
-This applies to the native translator. Explicit `MongoQueryMode.DriverLinq`, and a query the native translator declines, still
+This applies to the native translator. Explicit `MongoQueryProvider.DriverLinq`, and a query the native translator declines, still
 read `default` because the driver deserializes the projection.
 
 Optional complex properties and their query support are not in the latest release (`v10.0.5.0`), so this changes only
@@ -910,7 +878,7 @@ a missing document, and the conversion to `Nullable<AddressStruct>` kept it.
 The row reads `null`. A row whose navigation is present is unaffected, and a non-nullable struct projection through an optional
 navigation (`Select(g => g.OptionalCustomer.ShippingAddress)`) is unchanged.
 
-This applies to the native translator. Explicit `MongoQueryMode.DriverLinq` and a query the native translator declines are
+This applies to the native translator. Explicit `MongoQueryProvider.DriverLinq` and a query the native translator declines are
 served by the driver, which returned different rows for this query.
 
 Optional complex properties and their query support are not in the latest release (`v10.0.5.0`), so this changes only
@@ -941,7 +909,7 @@ The filter also tests the discriminator: the property is null when its element o
 `{ "$or" : [{ "Prop" : null }, { "Prop.Discriminator" : null }] }`. The rows a `Prop == null` filter returns are the rows whose
 `Prop` materializes as null, and `Prop != null` returns the others. A property without a discriminator is unchanged.
 
-This applies to the native translator. Explicit `MongoQueryMode.DriverLinq` still tests only the stored element.
+This applies to the native translator. Explicit `MongoQueryProvider.DriverLinq` still tests only the stored element.
 
 Optional complex properties and their query support are not in the latest release (`v10.0.5.0`), so this changes only
 behavior of the unreleased complex type support.
@@ -1033,6 +1001,81 @@ also have returned 0.
 
 Code that relied on a return value of 0 to tell that nothing changed should compare the entity's values, or check for modified
 properties, before saving.
+
+## Opting in to the native query provider
+
+`MongoQueryProvider.Native` and `NativeOnly` use the provider's own query translator. They are opt-in, so the following are not breaking changes. They describe where the native translator answers a query differently from the driver's LINQ provider (the default).
+
+### Query results can differ for a numeric cast in a `Where` clause
+
+#### With the driver's LINQ provider (the default)
+
+A numeric cast applied to a mapped property inside a `Where` clause — `(int)x.D`, `(double)x.Weight` — was translated by the MongoDB C# driver's LINQ provider, which for many shapes **silently dropped the cast** and filtered on the raw stored value instead:
+
+```c#
+context.Blogs.Where(x => (int)x.Score > 0);   // ran as though it were: x.Score > 0
+```
+
+#### With the `Native` query provider
+
+The provider's own MQL translator now renders the cast explicitly, as `$toInt` / `$toLong` / `$toDouble` / `$toDecimal`, instead of handing the query to the driver's LINQ provider. Two observable consequences, compared with the driver's LINQ provider, for a query that ran successfully in the latest released `10.0.x` / `9.1.x` / `8.4.x`:
+
+* **A narrowing cast compared against a constant now returns the C#-correct rows.** `Where(x => (int)x.D > 0)` over a document with `D = 0.5` previously matched (the cast was dropped, so `0.5 > 0` was evaluated); it no longer does, because `(int)0.5` is `0`. This is a deliberate correctness fix — the new result is the one C# itself produces for the same expression.
+
+* **A value outside the target type's range now raises a server error** where rows were previously returned. `Where(x => (int)x.D > 0)` over a document storing `D = 1e30` fails with `MongoDB.Driver.MongoCommandException: … Conversion would overflow target type in $convert with no onError value: 1e+30`. **The failure aborts the whole query, not just the offending document** — the conversion is evaluated for every document the query scans, including documents that would never have matched the predicate — so no rows are returned at all. Unchecked C# would instead have produced an unspecified truncated value for that document.
+
+#### Why
+
+Dropping a cast answers a different question from the one the query asked, and does so silently. Rendering it explicitly makes a filtered query agree with what the same expression means in C#.
+
+The overflow case is a deliberate choice between three answers that all differ: the previous behavior (rows, from a comparison the query did not ask for), unchecked C# (an unspecified value), and suppressing the error (a converted-to-`null` operand, which then participates in a BSON-ordering comparison and quietly moves the document into or out of the result depending on the operator). A loud failure is the only one of the three that cannot be mistaken for an answer, and a value that does not fit the cast's target type indicates a defect in the query or in the stored data.
+
+#### Choosing
+
+In preference order:
+
+1. **Fix the expression or the data.** If the cast was incidental, remove it (`Where(x => x.D > 0)`) — that is the query the old behavior actually ran. If a stored value genuinely cannot fit the cast's target type, either widen the target (`(long)`, `(double)`) or correct the document.
+
+2. **Use the driver's LINQ provider for the whole context**, which is the default and gives the previous behavior:
+
+    ```c#
+    optionsBuilder.UseMongoDB(connectionString, databaseName)
+        .UseQueryProvider(MongoQueryProvider.DriverLinq);
+    ```
+
+    This routes every query through the driver's LINQ provider, as in earlier versions, and gives the old result for both consequences above.
+
+Queries with no numeric cast in their filter are unaffected, as are casts whose stored values all fit the target type and whose truncation does not change the comparison's outcome. A relational comparison (`<`, `<=`, `>`, `>=`) whose cast is applied to a **nullable** property is also unaffected: that shape still routes through the driver's LINQ provider, so it keeps the old behavior described above rather than either new consequence.
+
+### A document missing a field now compares equal to `null` in a projection or ordering
+
+#### With the driver's LINQ provider (the default)
+
+A null comparison used as a projected value or an ordering key — `Select(x => x.Text == null)`, `Select(x => x.NullableInt == null)`, `Select(x => string.IsNullOrEmpty(x.Text))`, `OrderBy(x => x.Text == null)` — answered `false` (and sorted as non-null) for a document with no element for that property at all, because the driver's aggregation `$eq` distinguishes a missing element from `null`.
+
+#### With the `Native` query provider
+
+A missing element is treated as `null`: those expressions answer `true` and sort as null for such documents. This matches LINQ-to-objects over the materialized entities, and the same comparison in a `Where`, which already matched missing elements.
+
+#### Choosing
+
+The default, `UseQueryProvider(MongoQueryProvider.DriverLinq)`, keeps the driver's behavior.
+
+### `Equals(…, StringComparison.OrdinalIgnoreCase)` in a `Where` is Unicode-aware
+
+#### With the driver's LINQ provider (the default)
+
+`Where(x => x.Text.Equals("seattle", StringComparison.OrdinalIgnoreCase))` (and the static `string.Equals` form) ran as `$strcasecmp`, which folds ASCII characters only, so `"ÉCOLE"` did not match `"école"`.
+
+`Where(x => x.Text.ToLower() == "seattle")` / `ToUpper() == "SEATTLE"` already ran as an anchored case-insensitive regex (`/^seattle$/is`), which also matched a value with a trailing newline (`"seattle\n"`).
+
+#### With the `Native` query provider
+
+A case-insensitive comparison against a constant is an anchored case-insensitive regex that folds non-ASCII characters too, so `"ÉCOLE"` now matches `"école"`. The regex is anchored with `\z`, so neither form matches a trailing newline any more: `"seattle\n"` no longer matches `ToLower() == "seattle"`.
+
+#### Choosing
+
+The default, `UseQueryProvider(MongoQueryProvider.DriverLinq)`, keeps the driver's behavior.
 
 ## Breaking changes in 8.4.0 / 9.1.0 / 10.0.0
 

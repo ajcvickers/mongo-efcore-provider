@@ -7,7 +7,8 @@ The MongoDB database provider for [Entity Framework Core](https://github.com/dot
 
 - **Multi-EF-version targeting via build *configurations*, not target frameworks:** `Debug|Release EF8`, `EF9`,
   `EF10`, `EF11` (EF8/EF9 build `net8.0`, EF10 `net10.0`, EF11 `net11.0`), selected by the `EF8`/`EF9`/`EF10`/`EF11` define constant (see the
-  `.csproj`). EF and driver versions are pinned in `Versions.props`; `DRIVER_VERSION` overrides the driver.
+  `.csproj`). The test projects target `net11.0` for every EF version, so they run the shipped `net8.0`/`net10.0` assemblies on a
+  .NET 11 runtime. EF and driver versions are pinned in `Versions.props`; `DRIVER_VERSION` overrides the driver.
 - `src/` is `<Nullable>enable</Nullable>`. `EF1001` is suppressed: the provider intentionally uses EF internals.
 - xUnit with **plain `Assert.*`** (no FluentAssertions). `UnitTests` and `FunctionalTests` use xUnit v3
   (`xunit.v3`); `SpecificationTests` uses xUnit v2 for EF8-EF10 and xUnit v3 for EF11 (`#if EF11`; EF11's
@@ -20,7 +21,8 @@ The MongoDB database provider for [Entity Framework Core](https://github.com/dot
 
 - **Preserve file BOMs.** Annotate new `src/` types for nullability.
 - **Warnings fail the build** in every project and configuration (`TreatWarningsAsErrors` in the root `Directory.Build.props`).
-  `CS1591` (missing XML comment) and the NuGet audit warnings `NU1901`-`NU1904` are exempt. Fix a new warning rather than
+  `CS1591` (missing XML comment) and the NuGet audit warnings `NU1901`-`NU1904` are exempt.
+  `CS0618` (obsolete API) is also exempt when `DRIVER_VERSION` overrides the pinned driver. Fix a new warning rather than
   suppressing it; add a `NoWarn` only with a comment saying why.
 - Version-conditional code uses `#if EF8 || EF9` (legacy), `#if !EF8` (EF9+) and `#if EF10 || EF11` (EF10+); see
   `Storage/MongoTypeMappingSource.cs`, `Query/QueryingEnumerable.cs`.
@@ -34,13 +36,15 @@ dotnet test  MongoDB.EFCoreProvider.sln -c "Debug EF10" --no-build
 dotnet test  MongoDB.EFCoreProvider.sln -c "Debug EF10" --no-build --filter "FullyQualifiedName~ClassName"
 ```
 
-For all four versions, run `test-all.cmd` (Windows) or `./test-all.sh` from a command prompt, or invoke the `/test-all` skill,
-which only wraps that script. By default it runs 8 runs in parallel: EF8, EF9, EF10, EF11 × Default and NativeOnly, each test
-process in its own Docker container (`--help` lists the options; results are read from TRX files into `bin/test-all/<timestamp>/`).
-EF11 needs the .NET 11 SDK.
-Every suite must also pass with `MONGODB_EF_QUERY_MODE=NativeOnly` (no driver-LINQ fallback), which is why the script's default
+For all four EF versions in both query providers, run `./test-all.sh` (or `test-all.cmd`), or invoke the `/test-all` skill,
+which just runs it. Parallelism is chosen from the memory Docker reports, counted in Atlas containers (`--parallel N`
+overrides); it pulls the latest Atlas Local image first (`--no-pull` skips).
+Every EF version needs the .NET 11 SDK and runtime to build and run the tests.
+Every suite must also pass with `MONGODB_EF_QUERY_PROVIDER=NativeOnly` (no driver-LINQ fallback), which is why the script's default
 includes it (`--mode default` skips it); CI runs it (GitHub Actions `native-only` job for EF10 and EF11, Evergreen for EF10). A
-test whose expected outcome differs by mode branches on `MongoSpecTestHelpers.IsNativeOnly`.
+test whose expected outcome differs by mode branches on `MongoSpecTestHelpers.IsNativeOnly`. "Default" is the product default,
+the driver-LINQ provider (`MongoQueryProvider.DriverLinq`), and the spec MQL baselines are its; the NativeOnly runs set
+`MONGODB_EF_SKIP_MQL_ASSERTIONS=1` because a native pipeline legitimately differs from them.
 
 **EF11 SpecificationTests run through their own executable, not `dotnet test`.** They use xUnit v3 4.x (EF11's
 Specification.Tests package requires it), which only supports Microsoft.Testing.Platform, and `dotnet test` on SDK 10+ rejects that
@@ -81,7 +85,7 @@ registers BSON serializers at load.
 | Driver-version override | `DRIVER_VERSION` |
 
 See `tests/MongoDB.EntityFrameworkCore.SpecificationTests/AGENTS.md` for baseline regeneration,
-`MONGODB_EF_QUERY_MODE` (query mode for all test suites; `MONGODB_EF_NATIVE_ONLY=1` is an alias for `NativeOnly`)
+`MONGODB_EF_QUERY_PROVIDER` (query provider for all test suites; `MONGODB_EF_NATIVE_ONLY=1` is an alias for `NativeOnly`)
 and fixture patterns.
 
 ## Versioning & breaking changes
@@ -116,9 +120,10 @@ surface, even though users are warned not to implement these); default-value cha
   mapping, a guard rejecting something the provider doesn't support). Only the exception type of a *supported*
   operation is contract.
 - **Which internal path a supported LINQ query takes** (native MQL translator vs. driver-LINQ) and **the exact
-  MQL emitted**. In particular, the native translator being the **default** is not a break: results are
-  unchanged, unsupported shapes fall back automatically, and `UseQueryMode(MongoQueryMode.DriverLinq)` restores
-  the previous path.
+  MQL emitted**. The **default** is the driver-LINQ path (`MongoQueryProvider.DriverLinq`), which is what released
+  versions run, so it is not a break; the native translator is opt-in (`UseQueryProvider(MongoQueryProvider.Native)`).
+  Making the native translator the default would be a **major** change to a significant default and needs its own
+  assessment against the latest release.
 
 ## Several checkouts at once
 

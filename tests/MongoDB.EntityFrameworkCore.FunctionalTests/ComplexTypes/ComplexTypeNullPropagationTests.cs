@@ -107,7 +107,7 @@ public class ComplexTypeNullPropagationTests(TemporaryDatabaseFixture database) 
     /// n4: Nick MISSING, Main {M, R4, 4}, Opt MISSING, [$Name(Street s, Floor 4, Units [c]), null], Posts [{s}], Owned
     /// MISSING.
     /// </summary>
-    private Func<MongoQueryMode, List<string>> People(Func<IQueryable<Person>, IQueryable<Person>> filter,
+    private Func<MongoQueryProvider, List<string>> People(Func<IQueryable<Person>, IQueryable<Person>> filter,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = Seed(name);
@@ -147,14 +147,14 @@ public class ComplexTypeNullPropagationTests(TemporaryDatabaseFixture database) 
         return collection;
     }
 
-    private List<string> Run(string collection, MongoQueryMode mode, Func<PeopleContext, List<string>> query, IMongoClient? client = null)
+    private List<string> Run(string collection, MongoQueryProvider mode, Func<PeopleContext, List<string>> query, IMongoClient? client = null)
     {
         var builder = new DbContextOptionsBuilder<PeopleContext>()
             .UseMongoDB(client ?? database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         using var db = new PeopleContext(builder.Options, collection);
         return query(db);
     }
@@ -165,13 +165,13 @@ public class ComplexTypeNullPropagationTests(TemporaryDatabaseFixture database) 
         var collection = Seed(name + "_mql");
         using var capture = new CommandCapture(database);
         capture.Clear();
-        Run(collection, MongoQueryMode.NativeOnly, db => [.. filter(db.People).Select(p => p.Name)],
+        Run(collection, MongoQueryProvider.NativeOnly, db => [.. filter(db.People).Select(p => p.Name)],
             capture.Collection(database.MongoDatabase.GetCollection<BsonDocument>(collection)).Database.Client);
         return Assert.Single(capture.Named("aggregate"))["pipeline"].ToJson();
     }
 
-    private static void Serves(Func<MongoQueryMode, List<string>> run, string[] expected, string[] driverRows)
-        => PerMode(mode => mode == MongoQueryMode.DriverLinq && !driverRows.SequenceEqual(expected)
+    private static void Serves(Func<MongoQueryProvider, List<string>> run, string[] expected, string[] driverRows)
+        => PerMode(mode => mode == MongoQueryProvider.DriverLinq && !driverRows.SequenceEqual(expected)
                 ? run(mode).SequenceEqual(driverRows) ? [.. expected] : run(mode)
                 : run(mode),
             expected, CompositionAssert.Serves, CompositionAssert.Serves, CompositionAssert.Serves);

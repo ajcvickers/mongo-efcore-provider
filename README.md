@@ -2,7 +2,7 @@
 
 [![MongoDB.EntityFrameworkCore](https://img.shields.io/nuget/v/MongoDB.EntityFrameworkCore.svg)](https://www.nuget.org/packages/MongoDB.EntityFrameworkCore/)
 
-The MongoDB EF Core Provider enables MongoDB interaction with Entity Framework Core 8 or 9 on .NET 8.0 or later, and Entity Framework Core 10 on .NET 10.0 or later.
+The MongoDB EF Core Provider enables MongoDB interaction with Entity Framework Core 8 or 9 on .NET 8.0 or later, Entity Framework Core 10 on .NET 10.0 or later, and Entity Framework Core 11 on .NET 11.0 or later.
 
 It supports MongoDB database server 5.0 or later, preferably in a transaction-enabled configuration.
 
@@ -72,22 +72,19 @@ Later on, simply inject `PlanetDbContext` where it's needed and continue as you 
 
 ## Supported Features
 
-Entity Framework Core and MongoDB have a wide variety of features. This provider supports a subset of the functionality available in both, specifically:
+Entity Framework Core and MongoDB have a wide variety of features. This provider supports the majority of EF Core features and a subset of MongoDB functionality:
 
-- Querying with `Where`, `Find`, `First`, `Single`, `OrderBy`, `ThenBy`, `Skip`, `Take` etc.
 - Vector search with the `VectorSearch` extension method on DbSet and fluent vector index configuration
-- Top-level aggregate `Any`, `Count`, `LongCount`, `Sum`, `Min`, `Max`, `Average`, `All`
 - Mapping properties to BSON elements using `[Column]` or `[BsonElement]` attributes or `HasElementName("name")` method
 - Mapping entities to collections via `[Table("name")]`,  `ToCollection("name")` or by convention from the DbSet property name
 - Single or composite keys of standard types including string, `Guid` and `ObjectId` etc.
-- Properties with typical CLR types (`int`, `string`, `Guid`, `decimal`, `DateOnly` etc.) & MongoDB types (`ObjectId`, `Decimal128`)
 - Properties that are arrays, lists, dictionaries (string keys) of simple CLR types including binary `byte[]`
 - Owned entities (aka value types, sub-documents, embedded documents) both directly and in collection properties
 - `BsonIgnore`, `BsonId`, `BsonDateTimeOptions`, `BsonElement`, `BsonRepresentation` and `BsonRequired` support
 - Storage type configuration through EF ValueConverters or BSON representation attributes and fluent APIs
 - Query and update logging of MQL (sensitive logging must be enabled)
 - `EnsureCreated` & `EnsureDeleted` to ensure collections and the database created at app start-up. From EF9, `EnsureCreated[Async]` also runs the delegates set with `UseSeeding` / `UseAsyncSeeding` after the collections, indexes and `HasData` rows exist. As for relational providers they run on every call, so they must be idempotent; their `bool` argument is `true` when the database did not exist before the call (the value `EnsureCreated` returns, so it is `false` when only some collections were missing); `EnsureCreated` needs `UseSeeding` and `EnsureCreatedAsync` needs `UseAsyncSeeding`. Unlike relational providers, the delegate is not wrapped in a transaction: its own `SaveChanges` is transactional as usual, and works with `EnableRetryOnFailure`
-- Optimistic concurrency support through `IsConcurrencyToken`/`ConcurrencyCheckAttribute` & `IsRowVersion`/`TimestampAttribute`. A row version must be a non-nullable `int`, `uint`, `long` or `ulong`, or a `byte[]` (as used with SQL Server `rowversion`); the provider increments it on every write (a `byte[]` is an 8-byte big-endian counter) and stores it in the `_version` element (unless an element name is configured for the property). Any other row version type is rejected when the model is built. To use a `ulong` in code and bytes in the database, use `IsRowVersion().HasConversion<byte[]>()`
+- Optimistic concurrency support through `IsConcurrencyToken`/`ConcurrencyCheckAttribute` & `IsRowVersion`/`TimestampAttribute`. A row version must be a non-nullable `int`, `uint`, `long` or `ulong`, or a `byte[]` (as used with SQL Server `rowversion`); the provider increments it on every `SaveChanges` write (a `byte[]` is an 8-byte big-endian counter; a bulk `ExecuteUpdate` does not change it) and stores it in the `_version` element (unless an element name is configured for the property). Any other row version type is rejected when the model is built. To use a `ulong` in code and bytes in the database, use `IsRowVersion().HasConversion<byte[]>()`
 - AutoTransactional `SaveChanges` & `SaveChangesAsync` - all changes committed or rolled-back together
 - Sharing a transaction between contexts: `context.Database.UseTransaction(...)` makes a context write and query inside a transaction it did not start, so several contexts (even on different `MongoClient` instances connected to the same cluster, including a sharded cluster) can take part in one transaction. Pass another context's transaction, or an `IClientSessionHandle` that already has a transaction started:
 
@@ -149,9 +146,7 @@ Entity Framework Core and MongoDB have a wide variety of features. This provider
   - Retries of the whole unit of work are logged by EF Core's `CoreEventId.ExecutionStrategyRetrying`. Behavior on a sharded cluster has not been tested
 - `CamelCaseElementNameConvention` for helping map Pascal-cased C# properties to camel-cased BSON elements
 - Type discriminators including `OfType<T>` and `Where(e => e is T)`
-- Support for EF shadow properties and EF.Proxy for navigation traversal
-- MongoDB full text search (Previously known as Atlas Search)
-- MongoDB vector search (Previously known as Atlas Vector Search)
+- MongoDB vector & full text search (Previously known as Atlas Vector Search and Atlas Search)
 - [Client Side Field Level Encryption](https://www.mongodb.com/docs/manual/core/csfle/quick-start/) and [Queryable Encryption](https://www.mongodb.com/docs/manual/core/queryable-encryption/) compatibility
 - Bulk `ExecuteUpdate` and `ExecuteDelete` (EF 9+) on a single collection; supports constant and self-referencing setters; bypasses the change tracker (concurrency tokens are neither checked nor protected: a bulk update may set one explicitly)
   - `Where`-scoped sources, including ones that also use `OrderBy`/`ThenBy`/`Distinct` (they do not change which documents match), execute as a single `deleteMany` / `updateMany` server command. **This is not an atomic multi-document operation:** MongoDB guarantees atomicity per document only, so concurrent readers may observe partial results and a failure part-way leaves the documents already written changed. Open an explicit transaction around the call if you need all-or-nothing semantics
@@ -169,9 +164,7 @@ in the mean-time consider using the existing [MongoDB C# Driver's](https://githu
 
 ### Planned for future releases
 
-- Select projections with client-side operations
 - GroupBy operations
-- Includes/joins
 - Geospatial
 
 ### Not supported, out-of-scope features

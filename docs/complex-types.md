@@ -70,7 +70,7 @@ modelBuilder.Entity<Customer>(e =>
 
 ### Complex collection CLR types (EF10)
 
-Measured end to end (save, read, replace, in-place change, an element predicate in every query mode, `ExecuteUpdate`):
+Measured end to end (save, read, replace, in-place change, an element predicate in every query provider, `ExecuteUpdate`):
 
 | Declared type | Model | Read and save | Queries | `ExecuteUpdate`/`ExecuteDelete` over the elements |
 |---|---|---|---|---|
@@ -161,7 +161,7 @@ the data is migrated.
 
 ## Queries
 
-Complex-type queries run on the provider's native translator. With `MongoQueryMode.NativeOnly` a query that cannot be
+Complex-type queries run on the provider's native translator. With `MongoQueryProvider.NativeOnly` a query that cannot be
 translated natively throws instead of falling back to the driver's LINQ provider.
 
 Supported natively:
@@ -221,13 +221,13 @@ filter, a projection, a ternary or a sort key): the native translator does not t
 `{PastAddresses: null}` also matches an array that contains a `null` element (and, for a required collection, a missing or
 `null` array, which reads as empty). Use `!c.PastAddresses.Any()` or `c.PastAddresses.Count == 0` (translated natively; a
 null, missing or empty array all count as empty), project the collection and test it on the client to tell `null` from
-empty, or use `MongoQueryMode.DriverLinq` for the driver's evaluation. `NativeOnly` throws as for any untranslated query.
+empty, or use `MongoQueryProvider.DriverLinq` for the driver's evaluation. `NativeOnly` throws as for any untranslated query.
 
 This check is best effort. It does not see element predicates reached through a navigation or join
 (`s.Store.Tags.Any(t => t.Rank < 1)`), through an element-member `Select` (`Select(s => s.Verified).Contains(false)`),
 null tests not written as a comparison with a `null` constant (`HasValue`, `== nullVariable`, `string.IsNullOrEmpty`), or an
 element read inside a nested lambda whose result is compared. For those, the default mode returns the driver's rows.
-Explicit `MongoQueryMode.DriverLinq` always runs the driver.
+Explicit `MongoQueryProvider.DriverLinq` always runs the driver.
 
 ## Bulk operations (`ExecuteUpdate` / `ExecuteDelete`, EF9+)
 
@@ -248,7 +248,7 @@ Bulk operations run on the driver-LINQ path.
   required collection typed `List<T>`/`IList<T>`. Anything else is refused before anything is written.
 - Bulk operations bypass concurrency tokens, as for every entity.
 
-> **Warning.** With `MongoQueryMode.DriverLinq` (set on the context or the query), the restriction above on complex
+> **Warning.** With `MongoQueryProvider.DriverLinq` (set on the context or the query), the restriction above on complex
 > collection filters is lifted: the operation runs the driver's evaluation, which treats the members of a `null` element as
 > missing. Such an `ExecuteDelete` can delete rows whose `null` elements the equivalent default-mode query excludes
 > (for example `Where(r => r.Stops.Any(s => s.Floor < 1))` deletes routes that contain a `null` stop). Check the rows with a
@@ -280,7 +280,7 @@ These are pinned in the provider's tests; the native path answers as C# does.
 - The `Native`-mode refusal for `null` complex collection elements is best effort (see the limits above).
 - A positive `Any` over a complex collection is evaluated in an aggregation element scope, so it cannot use an index on
   the array's members (owned collections use `$elemMatch`).
-- `MongoQueryMode.DriverLinq` bulk operations over complex collection elements log no warning; see the warning above.
+- `MongoQueryProvider.DriverLinq` bulk operations over complex collection elements log no warning; see the warning above.
 - `collection == null` / `!= null` is refused in the default mode (the driver fallback gets it wrong for data EF can
   write), so a defensive `Addresses != null && Addresses.Count > 0` guard fails with a message; use `.Any()` or `Count`
   instead. Translating these comparisons natively would remove the refusal.

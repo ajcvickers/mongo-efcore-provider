@@ -325,7 +325,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             case BinaryExpression stringConcat
                 when NativeCaseMapping.TryMatchClientStringConcat(stringConcat, out var concatChain, out var concatConstant, out var concatChainIsLeft):
                 return NullPropagatingStringConcat(
-                    Visit(concatChain)!, concatConstant, concatChainIsLeft, stringConcat.Method);
+                    Visit(concatChain)!, concatConstant, concatChainIsLeft, stringConcat.Method!);
 
             // DateTimeOffset.ToString(...): the driver would render the stored sub-document as BSON JSON (EF-217). Bind
             // the receiver and re-apply the call client-side.
@@ -796,7 +796,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                 }
 
             case MaterializeCollectionNavigationExpression materializeCollectionNavigationExpression:
-                if (TryBindNativeArrayProjection(materializeCollectionNavigationExpression.Navigation as INavigation, out var arrayShaper))
+                if (materializeCollectionNavigationExpression.Navigation is INavigation materializedNavigation
+                    && TryBindNativeArrayProjection(materializedNavigation, out var arrayShaper))
                 {
                     return arrayShaper;
                 }
@@ -816,7 +817,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
 
                     return visited.Type != materializeCollectionNavigationExpression.Type
                         ? Expression.Convert(visited, materializeCollectionNavigationExpression.Type)
-                        : visited;
+                        : visited!; // a declined subquery propagates as null (see VisitMethodCall)
                 }
 
                 return base.VisitExtension(materializeCollectionNavigationExpression);
@@ -960,6 +961,10 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
 
     /// <inheritdoc />
     protected override Expression VisitMethodCall(MethodCallExpression methodCallExpression)
+        // A null result means "not bindable here"; callers (see MatchTypes) substitute a default value.
+        => VisitMethodCallOrNull(methodCallExpression)!;
+
+    private Expression? VisitMethodCallOrNull(MethodCallExpression methodCallExpression)
     {
         // An element leaf the native binder declined: visit it as before, but a failure inside it names the reason. The binding itself is
         // unchanged, so this changes no outcome, only the message of a failure.
@@ -1443,7 +1448,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     protected override Expression VisitMemberInit(MemberInitExpression memberInitExpression)
     {
         _memberInitBindingNames = memberInitExpression.Bindings.Select(b => b.Member.Name).ToHashSet();
-        Expression newExpression;
+        Expression? newExpression;
         try
         {
             newExpression = Visit(memberInitExpression.NewExpression);
@@ -2036,7 +2041,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// <see cref="CollectionShaperExpression"/> through anything else). Read-only: no <see cref="Visit"/> calls, so no
     /// double-registration hazard.
     /// </summary>
-    private static bool IsReachableThroughArithmeticSpine(Expression root, MethodCallExpression target)
+    private static bool IsReachableThroughArithmeticSpine(Expression? root, MethodCallExpression target)
     {
         if (ReferenceEquals(root, target))
         {

@@ -16,10 +16,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Storage;
+using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
 
@@ -97,7 +99,8 @@ public class WriteOrderingTests(TemporaryDatabaseFixture database, ITestOutputHe
         }
     }
 
-    private OrderingContext CreateContext(Action<string>? log = null, IInterceptor? interceptor = null)
+    private OrderingContext CreateContext(
+        Action<string>? log = null, IInterceptor? interceptor = null, ILoggerFactory? loggerFactory = null)
     {
         var builder = new DbContextOptionsBuilder<OrderingContext>()
             .UseMongoDB(database.MongoDatabase.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
@@ -105,6 +108,11 @@ public class WriteOrderingTests(TemporaryDatabaseFixture database, ITestOutputHe
         if (log != null)
         {
             builder.LogTo(log);
+        }
+
+        if (loggerFactory != null)
+        {
+            builder.UseLoggerFactory(loggerFactory);
         }
 
         if (interceptor != null)
@@ -231,6 +239,87 @@ public class WriteOrderingTests(TemporaryDatabaseFixture database, ITestOutputHe
         using var check = CreateContext();
         Assert.Equal(changedId, check.Things.Single(t => t.Code == code).Id);
         Assert.False(check.Things.Any(t => t.Id == removedId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Replacing_a_document_that_takes_a_unique_value_an_update_frees_succeeds(bool async)
+    {
+        // An update moves Thing's value V away and a replace (Remove + Add with the same key) gives the new document that
+        // value: the replace must wait for the update, or the server reports a duplicate key (EF-490).
+        var freedCode = NewCode();
+        var changedCode = NewCode();
+        var replaceCode = NewCode();
+        var xId = Guid.NewGuid();
+        var yId = Guid.NewGuid();
+
+        using (var seed = CreateContext())
+        {
+            seed.Things.AddRange(
+                new Thing { Id = xId, Code = freedCode },
+                new Thing { Id = yId, Code = replaceCode });
+            await Save(seed, async);
+        }
+
+        using (var db = CreateContext())
+        {
+            db.Things.Single(t => t.Id == xId).Code = changedCode;
+            var oldY = db.Things.Single(t => t.Id == yId);
+            var replacement = new Thing { Id = yId, Code = freedCode };
+
+            // The Add must follow the Remove: EF only pairs the entries when the original is already Deleted.
+            db.Remove(oldY);
+            db.Add(replacement);
+
+            await Save(db, async);
+        }
+
+        using var check = CreateContext();
+        Assert.Equal(xId, check.Things.Single(t => t.Code == changedCode).Id);
+        Assert.Equal(yId, check.Things.Single(t => t.Code == freedCode).Id);
+        Assert.False(check.Things.Any(t => t.Code == replaceCode));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Replacing_a_document_that_frees_a_unique_value_an_update_takes_succeeds(bool async)
+    {
+        // A replace (Remove + Add with the same key) gives up the replaced document's unique value and an update gives it to
+        // another document: the replace must run first, which the writes' Added-before-Modified order happens to do, but the
+        // orderer keeps holding even if that order changes.
+        var freedCode = NewCode();
+        var oldXCode = NewCode();
+        var replacementCode = NewCode();
+        var xId = Guid.NewGuid();
+        var yId = Guid.NewGuid();
+
+        using (var seed = CreateContext())
+        {
+            seed.Things.AddRange(
+                new Thing { Id = xId, Code = oldXCode },
+                new Thing { Id = yId, Code = freedCode });
+            await Save(seed, async);
+        }
+
+        using (var db = CreateContext())
+        {
+            db.Things.Single(t => t.Id == xId).Code = freedCode;
+            var oldY = db.Things.Single(t => t.Id == yId);
+            var replacement = new Thing { Id = yId, Code = replacementCode };
+
+            // The Add must follow the Remove: EF only pairs the entries when the original is already Deleted.
+            db.Remove(oldY);
+            db.Add(replacement);
+
+            await Save(db, async);
+        }
+
+        using var check = CreateContext();
+        Assert.Equal(xId, check.Things.Single(t => t.Code == freedCode).Id);
+        Assert.Equal(yId, check.Things.Single(t => t.Code == replacementCode).Id);
+        Assert.False(check.Things.Any(t => t.Code == oldXCode));
     }
 
     [Theory]
@@ -731,5 +820,59 @@ public class WriteOrderingTests(TemporaryDatabaseFixture database, ITestOutputHe
         }
 
         Assert.Single(interceptor.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_writes_concurrency_log_and_intercepted_exception_never_contain_entity_values_or_keys(bool async)
+    {
+        var (loggerFactory, spy) = SpyLoggerProvider.Create();
+        var interceptor = new RecordingInterceptor(suppress: false);
+        var code = NewCode();
+        var oldId = Guid.NewGuid();
+
+        using (var seed = CreateContext())
+        {
+            seed.Things.Add(new Thing { Id = oldId, Code = code });
+            await Save(seed, async);
+        }
+
+        using var db = CreateContext(interceptor: interceptor, loggerFactory: loggerFactory);
+        var old = db.Things.Single(t => t.Id == oldId);
+
+        using (var other = CreateContext())
+        {
+            other.Things.Single(t => t.Id == oldId).Version = 1;
+            await Save(other, async);
+        }
+
+        db.Remove(old);
+        db.Add(new Thing { Id = Guid.NewGuid(), Code = code });
+
+        var exception = async
+            ? await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync())
+            : Assert.Throws<DbUpdateConcurrencyException>(() => db.SaveChanges());
+
+        // The driver exception, which the thrown one keeps as its inner, does hold the duplicate key's value — which is
+        // why the logged and intercepted text must not be that exception.
+        Assert.IsAssignableFrom<MongoBulkWriteException>(exception.InnerException);
+        Assert.Contains(code, exception.InnerException!.Message);
+        Assert.DoesNotContain(oldId.ToString(), exception.InnerException.Message);
+
+        var logged = Assert.Single(
+            spy.Loggers.Values.SelectMany(l => l.Records), r => r.EventId == CoreEventId.OptimisticConcurrencyException);
+        var call = Assert.Single(interceptor.Calls);
+        foreach (var text in new[]
+                 {
+                     logged.Message, logged.Exception?.ToString() ?? "", call.Exception.Message,
+                     call.Exception.InnerException?.ToString() ?? "", exception.Message
+                 })
+        {
+            Assert.DoesNotContain(code, text);
+            Assert.DoesNotContain(oldId.ToString(), text);
+        }
+
+        Assert.Single(call.Entries);
     }
 }

@@ -86,11 +86,9 @@ public static class QueryableEncryptionSchemaGenerator
 
         foreach (var navigation in entityType.GetNavigations())
         {
-            // The inverse navigation of an owned type points back at its owner, which can itself be owned; following it recurses forever.
-            if (navigation.IsOnDependent && navigation.ForeignKey.IsOwnership)
-            {
-                continue;
-            }
+            // Only walk owner-to-dependent navigations. An owned type's dependent-to-principal
+            // (WithOwner) navigation targets an owned owner when nested, which would recurse forever.
+            if (navigation.IsOnDependent) continue;
 
             var targetEntityType = navigation.TargetEntityType;
             if (targetEntityType.IsOwned())

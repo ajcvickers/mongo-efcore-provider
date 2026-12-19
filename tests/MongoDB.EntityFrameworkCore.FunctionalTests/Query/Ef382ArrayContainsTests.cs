@@ -54,7 +54,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     {
         var collection = Seed(nameof(Array_field_contains_constant_goes_native_and_returns_correct_rows));
 
-        using var native = CreateContext(collection, MongoQueryMode.Native);
+        using var native = CreateContext(collection, MongoQueryProvider.Native);
         var nativeLabels = native.Entities
             .Where(e => e.Tags.Contains("keep"))
             .OrderBy(e => e.Label)
@@ -62,7 +62,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
             .ToList();
         Assert.Equal(["A", "C"], nativeLabels);
 
-        using var nativeOnly = CreateContext(collection, MongoQueryMode.NativeOnly);
+        using var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly);
         var nativeOnlyLabels = nativeOnly.Entities
             .Where(e => e.Tags.Contains("keep"))
             .OrderBy(e => e.Label)
@@ -78,7 +78,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     {
         var collection = Seed(nameof(Negated_array_field_contains_constant_goes_native_and_returns_correct_rows));
 
-        using var nativeOnly = CreateContext(collection, MongoQueryMode.NativeOnly);
+        using var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly);
         var labels = nativeOnly.Entities
             .Where(e => !e.Tags.Contains("keep"))
             .OrderBy(e => e.Label)
@@ -96,7 +96,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     {
         var collection = Seed(nameof(Array_field_of_guids_contains_constant_goes_native_and_returns_correct_rows));
 
-        using var nativeOnly = CreateContext(collection, MongoQueryMode.NativeOnly);
+        using var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly);
         var labels = nativeOnly.Entities
             .Where(e => e.Codes.Contains(CodeA))
             .OrderBy(e => e.Label)
@@ -116,7 +116,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
         var code = Guid.Parse("11111111-1111-1111-1111-111111111111");
         var other = CodeB;
 
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.NativeOnly })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly })
         {
             using var db = CreateContext(collection, mode);
             Assert.Equal(["A", "C"], db.Entities.Where(e => e.Codes.Contains(code)).OrderBy(e => e.Label).Select(e => e.Label).ToList());
@@ -131,12 +131,12 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
         var collection = Seed(nameof(Array_field_contains_a_captured_string_still_falls_back));
         var tag = "keep";
 
-        using (var native = CreateContext(collection, MongoQueryMode.Native))
+        using (var native = CreateContext(collection, MongoQueryProvider.Native))
         {
             Assert.Equal(["A", "C"], native.Entities.Where(e => e.Tags.Contains(tag)).OrderBy(e => e.Label).Select(e => e.Label).ToList());
         }
 
-        using var nativeOnly = CreateContext(collection, MongoQueryMode.NativeOnly);
+        using var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly);
         Assert.Throws<NativeTranslationNotSupportedException>(
             () => nativeOnly.Entities.Where(e => e.Tags.Contains(tag)).Select(e => e.Label).ToList());
     }
@@ -147,7 +147,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
         var collection = Seed(nameof(Values_contains_field_is_unaffected_and_still_goes_native_as_in));
         var labelsToMatch = new[] { "A", "B" };
 
-        using var nativeOnly = CreateContext(collection, MongoQueryMode.NativeOnly);
+        using var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly);
         var labels = nativeOnly.Entities
             .Where(e => labelsToMatch.Contains(e.Label))
             .OrderBy(e => e.Label)
@@ -198,7 +198,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(MongoQueryMode.NativeOnly);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
             });
 
         var names = nativeOnly.Entities
@@ -243,7 +243,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(MongoQueryMode.NativeOnly);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
             });
 
         Assert.Throws<NativeTranslationNotSupportedException>(
@@ -320,7 +320,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
                    optionsBuilderAction: b =>
                    {
                        b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                       new MongoDbContextOptionsBuilder(b).UseQueryMode(MongoQueryMode.Native);
+                       new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.Native);
                    }))
         {
             expected = db.Entities.AsNoTracking().ToList()
@@ -333,7 +333,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
                    optionsBuilderAction: b =>
                    {
                        b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                       new MongoDbContextOptionsBuilder(b).UseQueryMode(MongoQueryMode.NativeOnly);
+                       new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
                    }))
         {
             actual = db.Entities.AsNoTracking().Where(predicate).ToList()
@@ -353,7 +353,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     {
         var collection = Seed(nameof(Array_contains_as_a_computed_sort_key_is_native));
 
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.NativeOnly })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly })
         {
             using var db = CreateContext(collection, mode);
             Assert.Equal(
@@ -385,7 +385,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
             }
         ]);
 
-        foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.NativeOnly })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly })
         {
             using var db = CreateQuantifierContext(mongoCollection, mode);
             var counts = db.Entities
@@ -441,7 +441,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
 
         foreach (var wanted in new[] { 5, 7, 99 })
         {
-            foreach (var mode in new[] { MongoQueryMode.Native, MongoQueryMode.NativeOnly })
+            foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly })
             {
                 using var db = CreateQuantifierContext(mongoCollection, mode);
                 Assert.Equal(
@@ -459,19 +459,19 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
             }
         }
 
-        using var constants = CreateQuantifierContext(mongoCollection, MongoQueryMode.NativeOnly);
+        using var constants = CreateQuantifierContext(mongoCollection, MongoQueryProvider.NativeOnly);
         Assert.Equal(["a"], constants.Entities.Where(o => o.Posts.Any(p => p.Scores.Contains(5))).OrderBy(o => o.Title).Select(o => o.Title).ToList());
     }
 
     private static SingleEntityDbContext<QuantifierOwner> CreateQuantifierContext(
-        IMongoCollection<QuantifierOwner> collection, MongoQueryMode mode)
+        IMongoCollection<QuantifierOwner> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             QuantifierModel,
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
     // #40: outside a complex element scope the query dialect's `{f: null}` also matches a MISSING array, so an item that can be null
@@ -508,7 +508,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(MongoQueryMode.NativeOnly);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
             });
 
         Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.Maybe.Contains(null)).Select(e => e.Label).ToList());
@@ -534,12 +534,12 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryMode mode)
+    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 }

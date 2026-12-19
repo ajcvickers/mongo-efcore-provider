@@ -28,7 +28,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 /// <c>GroupBy(k).Select(g =&gt; g.First())</c> and its ordered form (<c>g.OrderBy(..).First()</c>, which is also what EF11 rewrites
 /// <c>MinBy</c>/<c>MaxBy</c> to) run natively as <c>$group</c> + <c>$first: "$$ROOT"</c> + <c>$replaceRoot</c>, with the ordering as a
 /// <c>$sort</c> ahead of the <c>$group</c>. Shapes that cannot be answered that way must not run natively: under
-/// <see cref="MongoQueryMode.NativeOnly"/> they throw rather than return a wrong document.
+/// <see cref="MongoQueryProvider.NativeOnly"/> they throw rather than return a wrong document.
 /// </summary>
 public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
@@ -53,7 +53,7 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
         new() { Id = 6, Category = "C", Key = 1, Amount = 55 },
     ];
 
-    private SingleEntityDbContext<Item> CreateContext(MongoQueryMode mode, string name)
+    private SingleEntityDbContext<Item> CreateContext(MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var collection = database.MongoDatabase.GetCollection<Item>(collectionName);
@@ -65,7 +65,7 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
     }
 
@@ -74,7 +74,7 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
     [Fact]
     public void Ordered_First_takes_the_first_document_in_each_group_by_the_ordering()
     {
-        using var db = CreateContext(MongoQueryMode.NativeOnly, nameof(Ordered_First_takes_the_first_document_in_each_group_by_the_ordering));
+        using var db = CreateContext(MongoQueryProvider.NativeOnly, nameof(Ordered_First_takes_the_first_document_in_each_group_by_the_ordering));
 
         var result = db.Entities.GroupBy(e => e.Category).Select(g => g.OrderByDescending(e => e.Amount).ThenBy(e => e.Id).First()).ToList();
 
@@ -86,7 +86,7 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
     public void Ordered_First_with_a_repeated_field_keeps_the_first_direction()
     {
         // OrderBy(a).ThenByDescending(a) must not put "Amount" in the $sort document twice (a server/BSON error); the first direction wins.
-        using var db = CreateContext(MongoQueryMode.NativeOnly, nameof(Ordered_First_with_a_repeated_field_keeps_the_first_direction));
+        using var db = CreateContext(MongoQueryProvider.NativeOnly, nameof(Ordered_First_with_a_repeated_field_keeps_the_first_direction));
 
         var result = db.Entities.GroupBy(e => e.Category).Select(g => g.OrderBy(e => e.Amount).ThenByDescending(e => e.Amount).First()).ToList();
 
@@ -98,7 +98,7 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
     public void Ordered_First_by_the_grouping_key_is_not_answered_natively()
     {
         // g.Key is the group's constant key, not the entity's Key property: sorting by the entity's property would pick the wrong document.
-        using var db = CreateContext(MongoQueryMode.NativeOnly, nameof(Ordered_First_by_the_grouping_key_is_not_answered_natively));
+        using var db = CreateContext(MongoQueryProvider.NativeOnly, nameof(Ordered_First_by_the_grouping_key_is_not_answered_natively));
 
         Assert.ThrowsAny<Exception>(() => db.Entities.GroupBy(e => e.Category)
             .Select(g => g.OrderBy(e => g.Key).ThenBy(e => e.Id).First()).ToList());
@@ -108,7 +108,7 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
     public void Whole_entity_First_beside_another_member_is_not_answered_natively()
     {
         // Beside Count() the entity would be read through a generic alias serializer, not the EF materializer.
-        using var db = CreateContext(MongoQueryMode.NativeOnly, nameof(Whole_entity_First_beside_another_member_is_not_answered_natively));
+        using var db = CreateContext(MongoQueryProvider.NativeOnly, nameof(Whole_entity_First_beside_another_member_is_not_answered_natively));
 
         Assert.ThrowsAny<Exception>(() => db.Entities.GroupBy(e => e.Category)
             .Select(g => new { Entity = g.First(), N = g.Count() }).ToList());
@@ -117,7 +117,7 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
     [Fact]
     public void A_custom_reducer_named_like_First_is_not_replaced_with_first()
     {
-        using var db = CreateContext(MongoQueryMode.NativeOnly, nameof(A_custom_reducer_named_like_First_is_not_replaced_with_first));
+        using var db = CreateContext(MongoQueryProvider.NativeOnly, nameof(A_custom_reducer_named_like_First_is_not_replaced_with_first));
 
         Assert.ThrowsAny<Exception>(() => db.Entities.GroupBy(e => e.Category)
             .Select(g => CustomReducers.First(g)).ToList());

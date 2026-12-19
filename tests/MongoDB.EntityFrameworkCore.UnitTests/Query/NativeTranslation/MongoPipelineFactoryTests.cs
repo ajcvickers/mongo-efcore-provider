@@ -88,8 +88,8 @@ public class MongoPipelineFactoryTests
         var first = factory.Build(new Dictionary<string, object?> { ["args_0"] = new[] { "ALFKI", "ANATR" } });
         var second = factory.Build(new Dictionary<string, object?> { ["args_0"] = new[] { "OTHER", "ANATR" } });
 
-        Assert.Equal(BsonDocument.Parse("{ $match: { Name: \"ALFKI\" } }"), first[0]);
-        Assert.Equal(BsonDocument.Parse("{ $match: { Name: \"OTHER\" } }"), second[0]);
+        Assert.Equal(BsonDocument.Parse("{ $match: { Name: { $eq: \"ALFKI\" } } }"), first[0]);
+        Assert.Equal(BsonDocument.Parse("{ $match: { Name: { $eq: \"OTHER\" } } }"), second[0]);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class MongoPipelineFactoryTests
 
         var result = factory.Build(new Dictionary<string, object?> { ["args_0"] = new[] { "ALFKI", "ANATR" } });
 
-        Assert.Equal(BsonDocument.Parse("{ $match: { Name: \"ANATR\" } }"), result[0]);
+        Assert.Equal(BsonDocument.Parse("{ $match: { Name: { $eq: \"ANATR\" } } }"), result[0]);
     }
 
     // Constant value baked into template — Build with empty dict works
@@ -426,7 +426,7 @@ public class MongoPipelineFactoryTests
 
         var innerPipeline = pipeline[0]["$unionWith"]["pipeline"].AsBsonArray;
         Assert.True(innerPipeline[0].AsBsonDocument.Contains("$match"));
-        Assert.Equal(BsonDocument.Parse("{ $match: { Age: 21 } }"), innerPipeline[0].AsBsonDocument);
+        Assert.Equal(BsonDocument.Parse("{ $match: { Age: { $eq: 21 } } }"), innerPipeline[0].AsBsonDocument);
     }
 
     [Fact]
@@ -821,7 +821,7 @@ public class MongoPipelineFactoryTests
         var result = factory.Build(new Dictionary<string, object?> { ["term"] = "A.b" });
 
         Assert.Equal(
-            BsonDocument.Parse("{ $match: { Name: { $regularExpression: { pattern: 'A\\\\.b$', options: 's' } } } }"),
+            BsonDocument.Parse("{ $match: { Name: { $regularExpression: { pattern: 'A\\\\.b\\\\z', options: 's' } } } }"),
             result[0]);
     }
 
@@ -860,6 +860,52 @@ public class MongoPipelineFactoryTests
             BsonDocument.Parse(
                 "{ $match: { Name: { $not: { $regularExpression: { pattern: '^A', options: 's' } } } } }"),
             result[0]);
+    }
+
+    // Regex.IsMatch(field, parameter) keeps the query dialect ({ path: /re/ }, which can use an index) rather than
+    // $expr/$regexMatch (which can't): the live pattern is substituted per execution, unescaped, with its own options.
+    [Fact]
+    public void Parameterized_pattern_binds_verbatim_with_its_options_across_executions()
+    {
+        var nameProperty = GetProperty<Customer>("Name");
+        var field = new MongoFieldExpression(nameProperty, "Name");
+        var regex = new MongoRegexExpression(
+            field, MongoRegexKind.Pattern, new MongoParameterExpression("pattern", forSerialization: null), negated: false,
+            patternOptions: "im");
+
+        var stages = new List<MongoPipelineStage> { new MongoMatchStage(regex) };
+        var factory = MongoPipelineFactory.Create(stages, new MongoQueryLanguageRenderer());
+
+        var first = factory.Build(new Dictionary<string, object?> { ["pattern"] = "^a.b" });
+        var second = factory.Build(new Dictionary<string, object?> { ["pattern"] = "x$" });
+
+        Assert.Equal(
+            BsonDocument.Parse("{ $match: { Name: { $regularExpression: { pattern: '^a.b', options: 'im' } } } }"),
+            first[0]);
+        Assert.Equal(
+            BsonDocument.Parse("{ $match: { Name: { $regularExpression: { pattern: 'x$', options: 'im' } } } }"),
+            second[0]);
+    }
+
+    // A null pattern matches nothing (.NET would throw), as $regexMatch with a null regex does; "(?!)" can never match,
+    // so its $not-negation matches every document, again like $not of $regexMatch.
+    [Theory]
+    [InlineData(false, "{ $match: { Name: { $regularExpression: { pattern: '(?!)', options: '' } } } }")]
+    [InlineData(true, "{ $match: { Name: { $not: { $regularExpression: { pattern: '(?!)', options: '' } } } } }")]
+    public void Parameterized_null_pattern_binds_a_never_matching_regex(bool negated, string expected)
+    {
+        var nameProperty = GetProperty<Customer>("Name");
+        var field = new MongoFieldExpression(nameProperty, "Name");
+        var regex = new MongoRegexExpression(
+            field, MongoRegexKind.Pattern, new MongoParameterExpression("pattern", forSerialization: null), negated,
+            patternOptions: "i");
+
+        var stages = new List<MongoPipelineStage> { new MongoMatchStage(regex) };
+        var factory = MongoPipelineFactory.Create(stages, new MongoQueryLanguageRenderer());
+
+        var result = factory.Build(new Dictionary<string, object?> { ["pattern"] = null });
+
+        Assert.Equal(BsonDocument.Parse(expected), result[0]);
     }
 
     [Fact]
@@ -981,5 +1027,57 @@ public class MongoPipelineFactoryTests
         var idDoc = result[0]["$group"]["_id"].AsBsonDocument;
         Assert.Equal(new BsonDocument("$literal", "$Country"), idDoc["A"]);
         Assert.Equal(new BsonDocument("$literal", "$Region"), idDoc["B"]);
+    }
+
+    // The substituted parameter is a value under $eq, so an operator-shaped document can't become a filter.
+    [Fact]
+    public void Equality_parameter_substituted_with_operator_shaped_document_stays_a_value()
+    {
+        var name = GetProperty<Customer>("Name");
+        var pred = new MongoBinaryExpression(
+            MongoBinaryOperator.Equal,
+            new MongoFieldExpression(name, "Name"),
+            new MongoParameterExpression("p0", forSerialization: null));
+        var factory = MongoPipelineFactory.Create([new MongoMatchStage(pred)], new MongoQueryLanguageRenderer());
+
+        var result = factory.Build(new Dictionary<string, object?> { ["p0"] = new BsonDocument("$ne", "x") });
+
+        Assert.Equal(BsonDocument.Parse("{ $match: { Name: { $eq: { $ne: 'x' } } } }"), result[0]);
+    }
+
+    // Max(x => probe) with probe = "$Name": unwrapped, the server reads the operand as a field path and returns the
+    // stored maximum of Name.
+    [Theory]
+    [InlineData("$max", false)]
+    [InlineData("$min", false)]
+    [InlineData("$max", true)]
+    public void Terminal_accumulator_parameter_that_looks_like_a_field_path_is_literal_wrapped(string accumulator, bool wrapsOperand)
+    {
+        var stages = new List<MongoPipelineStage>
+        {
+            new MongoGroupAccumulatorStage(
+                accumulator, new MongoParameterExpression("p0", forSerialization: null), "_v", wrapsOperand)
+        };
+        var factory = MongoPipelineFactory.Create(stages, new MongoQueryLanguageRenderer());
+
+        var result = factory.Build(new Dictionary<string, object?> { ["p0"] = "$Name" });
+
+        var literal = new BsonDocument("$literal", "$Name");
+        var operand = result[0]["$group"]["_v"][accumulator];
+        Assert.Equal(wrapsOperand ? new BsonDocument(NativeAggregateReadBack.WrappedValueField, literal) : literal, operand);
+    }
+
+    [Fact]
+    public void Terminal_accumulator_numeric_constant_stays_bare()
+    {
+        var stages = new List<MongoPipelineStage>
+        {
+            new MongoGroupAccumulatorStage("$sum", new MongoConstantExpression(1, forSerialization: null), "_v")
+        };
+        var factory = MongoPipelineFactory.Create(stages, new MongoQueryLanguageRenderer());
+
+        var result = factory.Build(new Dictionary<string, object?>());
+
+        Assert.Equal(BsonDocument.Parse("{ $group: { _id: null, _v: { $sum: 1 } } }"), result[0]);
     }
 }

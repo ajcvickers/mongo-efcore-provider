@@ -1,5 +1,5 @@
 #!/bin/bash
-# Normal + harvest runs of a few classes on Linux (TZ=UTC), default query mode, for EF8, EF9, EF10 and EF11.
+# Normal + harvest runs of a few classes on Linux (TZ=UTC), default query provider, for EF8, EF9, EF10 and EF11.
 # usage: BRANCH=<branch> bash rebaseline_linux.sh <outdir name under $OUT_ROOT> "<dotnet filter>" "<ns.Class>,<ns.Class>..."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +14,7 @@ git log --oneline -1
 P=tests/MongoDB.EntityFrameworkCore.SpecificationTests/MongoDB.EntityFrameworkCore.SpecificationTests.csproj
 SF=tests/MongoDB.EntityFrameworkCore.SpecificationTests/Utilities/SpecFails.cs
 export TZ=UTC MONGODB_URI="mongodb://localhost:27099/?directConnection=true" ATLAS_URI=Disabled
-unset MONGODB_EF_QUERY_MODE
+unset MONGODB_EF_QUERY_PROVIDER
 
 run_dotnet() { # <ver> <phase normal|harvest>
   export DOTNET_ROOT=$HOME/dotnet10 PATH=$HOME/dotnet10:$PATH

@@ -31,7 +31,7 @@ public class ComplexValueElementOperatorTests(TemporaryDatabaseFixture database)
 {
     private const string Refusal = "A projected whole complex value cannot be the operand of '";
 
-    private Func<MongoQueryMode, List<string>> Run(Func<Composition.ShopContext, IEnumerable<string>> query,
+    private Func<MongoQueryProvider, List<string>> Run(Func<Composition.ShopContext, IEnumerable<string>> query,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collections = Composition.Seed(database, name);

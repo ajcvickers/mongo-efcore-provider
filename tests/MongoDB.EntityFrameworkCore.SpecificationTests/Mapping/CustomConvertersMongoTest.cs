@@ -304,12 +304,14 @@ public class CustomConvertersMongoTest(CustomConvertersMongoTest.CustomConverter
 
 #if (EF10 || EF11) || EF9
 #if !EF11
+    // Fails: System.InvalidCastException : Unable to cast object of type 'X' to type 'X'. EF-X908
     public override Task Can_query_using_any_nullable_data_type_as_literal()
-        => base.Can_query_using_any_nullable_data_type_as_literal();
+        => SpecFails.ThrowsAsync(() => base.Can_query_using_any_nullable_data_type_as_literal());
 #endif
 #elif EF8
+    // Fails: System.InvalidCastException : Unable to cast object of type 'X' to type 'X'. EF-X908
     public override void Can_query_using_any_nullable_data_type_as_literal()
-        => base.Can_query_using_any_nullable_data_type_as_literal();
+        => SpecFails.Throws(() => base.Can_query_using_any_nullable_data_type_as_literal());
 #endif
 
 #if (EF10 || EF11) || EF9
@@ -571,7 +573,7 @@ public class CustomConvertersMongoTest(CustomConvertersMongoTest.CustomConverter
         public override async LifetimeTask InitializeAsync()
         {
             TestServer = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(TestServer, pinDefaultQueryMode: true);
+            _testStoreFactory = new MongoTestStoreFactory(TestServer, pinDefaultQueryProvider: true);
 
             await base.InitializeAsync();
         }

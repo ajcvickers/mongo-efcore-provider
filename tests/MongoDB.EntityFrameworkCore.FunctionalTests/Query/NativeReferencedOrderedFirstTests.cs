@@ -115,7 +115,7 @@ public class NativeReferencedOrderedFirstTests(TemporaryDatabaseFixture database
         var names = Seed();
         var expected = oracle(Oracle().Where(c => c.Id != "C0"));
 
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Create(names, mode);
             Assert.Equal(expected, query(db));
@@ -157,7 +157,7 @@ public class NativeReferencedOrderedFirstTests(TemporaryDatabaseFixture database
     public void The_value_of_an_empty_group_is_null()
     {
         var names = Seed();
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Create(names, mode);
             Assert.Equal(
@@ -174,7 +174,7 @@ public class NativeReferencedOrderedFirstTests(TemporaryDatabaseFixture database
     {
         // D1's orders 20 and 30 tie on the key: the key of D1 is 20, so D1 sorts before E1 (25). Were 30 chosen, E1 would come first.
         var names = Seed();
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Create(names, mode);
             var ids = db.Set<Cust>().Where(c => c.Id == "D1" || c.Id == "E1")
@@ -188,7 +188,7 @@ public class NativeReferencedOrderedFirstTests(TemporaryDatabaseFixture database
     {
         // The same ordering key as a root MinBy/MaxBy, which is what the conformance suite asks.
         var names = Seed();
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Create(names, mode);
             var min = WithOrders(db).OrderBy(c => c.Id).Take(3).OrderBy(c => c.Orders.OrderBy(o => 5 + o.Lines.Sum(l => l.Qty)).Select(o => (int?)o.Id).FirstOrDefault()).First();
@@ -203,9 +203,9 @@ public class NativeReferencedOrderedFirstTests(TemporaryDatabaseFixture database
         => WithOrders(db).OrderBy(c => c.Orders.OrderBy(o => o.Lines.Sum(l => l.Qty) * sign).Select(o => (int?)o.Id).FirstOrDefault()).ThenBy(c => c.Id).Select(c => c.Id).ToList();
 
     [Theory]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    [InlineData(MongoQueryMode.Native)]
-    public void A_parameter_in_the_key_is_read_per_execution(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void A_parameter_in_the_key_is_read_per_execution(MongoQueryProvider mode)
     {
         var names = Seed();
         using var db = Create(names, mode);
@@ -218,10 +218,10 @@ public class NativeReferencedOrderedFirstTests(TemporaryDatabaseFixture database
         NativeModeAssert.TwiceWithDifferentValues(v => OrderedBySign(db, (int)v!), 1, Expected(1), -1, Expected(-1));
     }
 
-    private Ctx Create(string[] names, MongoQueryMode mode)
+    private Ctx Create(string[] names, MongoQueryProvider mode)
     {
         var options = new DbContextOptionsBuilder<Ctx>()
-            .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, o => o.UseQueryMode(mode))
+            .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, o => o.UseQueryProvider(mode))
             .ReplaceService<IModelCacheKeyFactory, UniqueModelCacheKeyFactory>()
             .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
             .Options;

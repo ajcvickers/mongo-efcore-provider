@@ -19,6 +19,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -46,9 +47,12 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
     // keeps working where converting it would not (the driver cannot render decimal.MinValue/MaxValue constants).
     private readonly HashSet<Expression> _storedFormOperands = new(ReferenceEqualityComparer.Instance);
 
-    private static readonly MethodInfo MqlFieldMethodInfo =
-        typeof(Mql).GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .Single(m => m.Name == nameof(Mql.Field) && m.GetParameters().Length == 3);
+    private static readonly MethodInfo MqlFieldMethodInfo = GetMqlFieldMethodDefinition();
+
+    private static MethodInfo GetMqlFieldMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<object, string, IBsonSerializer<object>, object>>)
+            ((document, fieldName, serializer) => Mql.Field(document, fieldName, serializer))).Body)
+            .Method.GetGenericMethodDefinition();
 
     /// <summary>
     /// <c>Mql.Field&lt;TSource, TField&gt;(source, elementName, serializer)</c>: reads <paramref name="elementName"/> off
@@ -148,7 +152,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             throw new NativeTranslation.NativeTranslationNotSupportedException(
                 $"The join onto '{filteredJoinLookup.TargetEntityType.DisplayName()}' filters its inner side, which the "
                 + "driver-LINQ translation would silently drop, returning unfiltered rows. Only the native translator "
-                + "honors it; use MongoQueryMode.Native or NativeOnly, or filter after the join.");
+                + "honors it; use MongoQueryProvider.Native or NativeOnly, or filter after the join.");
         }
 
         // The sort, skip or limit of an element stage belongs to a projected list or first element (`c.Orders.OrderBy(..).ToList()`), which
@@ -159,7 +163,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             throw new NativeTranslation.NativeTranslationNotSupportedException(
                 $"The projected collection of '{nativeOnlyArray.TargetEntityType.DisplayName()}' entities is only supported by the "
                 + "native translator; the driver-LINQ translation would return an empty or unfiltered list. "
-                + "Use MongoQueryMode.Native or NativeOnly.");
+                + "Use MongoQueryProvider.Native or NativeOnly.");
         }
 
         // An element leaf's array is copied to the member's projection alias in the whole document the shaper reads; an alias that is also a
@@ -180,7 +184,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                     {
                         throw new NativeTranslation.NativeTranslationNotSupportedException(
                             $"The projected collection '{alias}' has the same name as a stored field of '{rootEntityType.DisplayName()}', "
-                            + "which the driver-LINQ translation would overwrite. Rename the projection member, or use MongoQueryMode.Native or NativeOnly.");
+                            + "which the driver-LINQ translation would overwrite. Rename the projection member, or use MongoQueryProvider.Native or NativeOnly.");
                     }
                 }
             }
@@ -995,6 +999,12 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             }
         }
 
+        var endsWithRewrite = TryRewriteEndsWith(node);
+        if (endsWithRewrite != null)
+        {
+            return endsWithRewrite;
+        }
+
         var nullSafeStringRewrite = TryRewriteNullPropagatingStringCall(node);
         if (nullSafeStringRewrite != null)
         {
@@ -1043,6 +1053,60 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             isNullOrMissing,
             Expression.Constant(null, typeof(string)),
             call);
+    }
+
+    private static readonly MethodInfo RegexIsMatchWithOptionsMethod =
+        typeof(Regex).GetMethod(nameof(Regex.IsMatch), [typeof(string), typeof(string), typeof(RegexOptions)])!;
+
+    /// <summary>
+    /// Rewrites <c>s.EndsWith(term)</c> (and the <c>char</c> and Ordinal/OrdinalIgnoreCase overloads) with a constant
+    /// or parameterized term into <c>Regex.IsMatch(s, "&lt;escaped term&gt;\z")</c>. The driver renders
+    /// <c>EndsWith</c> as a regex anchored with <c>$</c>, which also matches just before a trailing <c>\n</c> (so
+    /// <c>"a.pdf\n"</c> ends with <c>".pdf"</c>) and rejects a NUL in the term, and it has no
+    /// <c>OrdinalIgnoreCase</c> form in a bulk filter. The pattern is built by
+    /// <see cref="NativeTranslation.MongoRegexPatternBuilder"/>, as for the native translation, so both paths agree. A term that is
+    /// another field, or null, is left to the driver.
+    /// </summary>
+    private Expression? TryRewriteEndsWith(MethodCallExpression node)
+    {
+        if (node.Object is null
+            || node.Method.DeclaringType != typeof(string)
+            || node.Method.Name != nameof(string.EndsWith)
+            || node.Arguments.Count is < 1 or > 2)
+        {
+            return null;
+        }
+
+        var ignoreCase = false;
+        if (node.Arguments.Count == 2)
+        {
+            if (node.Arguments[1].Type != typeof(StringComparison)
+                || TryEvaluateToConstant(node.Arguments[1]) is not StringComparison comparison
+                || comparison is not (StringComparison.Ordinal or StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            ignoreCase = comparison == StringComparison.OrdinalIgnoreCase;
+        }
+
+        var term = TryEvaluateToConstant(node.Arguments[0]) switch
+        {
+            string text => text,
+            char character => character.ToString(),
+            _ => null
+        };
+
+        if (term is null)
+        {
+            return null;
+        }
+
+        return Expression.Call(
+            RegexIsMatchWithOptionsMethod,
+            Visit(node.Object)!,
+            Expression.Constant(NativeTranslation.MongoRegexPatternBuilder.BuildPattern(term, MongoRegexKind.EndsWith)),
+            Expression.Constant(ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None));
     }
 
     private Expression BuildUnguardedChain(MethodCallExpression node, out Expression root)
@@ -1431,6 +1495,20 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
         return true;
     }
 
+    private static readonly MethodInfo QueryableAnyWithPredicateMethod = GetQueryableAnyWithPredicateMethodDefinition();
+
+    private static MethodInfo GetQueryableAnyWithPredicateMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<IQueryable<object>, Expression<Func<object, bool>>, bool>>)
+            ((source, predicate) => source.Any(predicate))).Body)
+            .Method.GetGenericMethodDefinition();
+
+    private static readonly MethodInfo EnumerableAnyWithPredicateMethod = GetEnumerableAnyWithPredicateMethodDefinition();
+
+    private static MethodInfo GetEnumerableAnyWithPredicateMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<IEnumerable<object>, Func<object, bool>, bool>>)
+            ((source, predicate) => source.Any(predicate))).Body)
+            .Method.GetGenericMethodDefinition();
+
     /// <summary>
     /// Find the outer-entity reference in an FK-equality predicate body — the sub-expression rooted at a
     /// parameter other than the inner Where lambda parameter (e.g. <c>c</c> in
@@ -1536,9 +1614,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             Expression.Equal(selector.Body, item, liftToNull: false, method: null),
             selector.Parameters[0]);
 
-        var anySource = isQueryable ? typeof(Queryable) : typeof(Enumerable);
-        var anyMethod = anySource.GetMethods()
-            .First(m => m.Name == nameof(Enumerable.Any) && m.GetParameters().Length == 2)
+        var anyMethod = (isQueryable ? QueryableAnyWithPredicateMethod : EnumerableAnyWithPredicateMethod)
             .MakeGenericMethod(elementType);
 
         return Expression.Call(null, anyMethod, selectCall.Arguments[0],
@@ -1768,9 +1844,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
 
             var isQueryable = collection.Type.IsGenericType
                               && collection.Type.GetGenericTypeDefinition() == typeof(IQueryable<>);
-            var anySource = isQueryable ? typeof(Queryable) : typeof(Enumerable);
-            var anyMethod = anySource.GetMethods()
-                .First(m => m.Name == nameof(Enumerable.Any) && m.GetParameters().Length == 2)
+            var anyMethod = (isQueryable ? QueryableAnyWithPredicateMethod : EnumerableAnyWithPredicateMethod)
                 .MakeGenericMethod(elementType);
 
             return Expression.Call(null, anyMethod, collection,
@@ -1875,7 +1949,10 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
         return Expression.Constant(value, property.ClrType);
     }
 
-    private static readonly MethodInfo AsMethodInfo = typeof(MongoQueryable)
-        .GetMethods()
-        .First(mi => mi is { Name: nameof(MongoQueryable.As), IsPublic: true, IsStatic: true } && mi.GetParameters().Length == 2);
+    private static readonly MethodInfo AsMethodInfo = GetAsMethodDefinition();
+
+    private static MethodInfo GetAsMethodDefinition()
+        => ((MethodCallExpression)((Expression<Func<IQueryable<object>, IBsonSerializer<object>, IQueryable<object>>>)
+            ((source, serializer) => MongoQueryable.As(source, serializer))).Body)
+            .Method.GetGenericMethodDefinition();
 }

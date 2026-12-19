@@ -30,10 +30,10 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
 {
 #if EF10
-    // On EF10 the class is pinned to the default query mode (see the test store factory below), so the NativeOnly expectations never apply.
-    private static bool QueryModeIsNativeOnly => false;
+    // On EF10 the class is pinned to the default query provider (see the test store factory below), so the NativeOnly expectations never apply.
+    private static bool QueryProviderIsNativeOnly => false;
 #else
-    private static bool QueryModeIsNativeOnly => MongoSpecTestHelpers.IsNativeOnly;
+    private static bool QueryProviderIsNativeOnly => MongoSpecTestHelpers.IsNativeOnly;
 #endif
 
 #if EF10 || EF11
@@ -172,6 +172,13 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
             """);
     }
 
+#if EF10
+    public override async Task Project_top_level_json_entity_with_missing_scalars(bool async)
+    {
+        // Fails: No support for nested JSON EF-X008
+        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Project_top_level_json_entity_with_missing_scalars(async), "Document element is missing for required non-nullable property");
+    }
+#else
     public override async Task Project_top_level_json_entity_with_missing_scalars(bool async)
     {
         // Fails: No support for nested JSON EF-X008
@@ -179,9 +186,10 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
 
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }, { "$project" : { "Id" : "$_id", "OptionalReference" : "$OptionalReference", "RequiredReference" : "$RequiredReference", "Collection" : "$Collection", "_id" : "$_id" } }
-            """);
+Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }
+""");
     }
+#endif
 
     public override async Task Project_nested_json_entity_with_missing_scalars(bool async)
     {
@@ -200,10 +208,17 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
     {
         await base.Project_top_level_entity_with_null_value_required_scalars(async);
 
+#if EF9
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : 4 } }, { "$project" : { "Id" : "$_id", "RequiredReference" : "$RequiredReference", "_id" : "$_id" } }
-            """);
+Entities.{ "$match" : { "_id" : 4 } }
+""");
+#else
+        AssertMql(
+            """
+Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id", "RequiredReference" : "$RequiredReference", "_id" : "$_id" } }
+""");
+#endif
     }
 
     public override async Task Project_root_entity_with_missing_required_navigation(bool async)
@@ -215,17 +230,24 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
             base.Project_root_entity_with_missing_required_navigation(async))).Message;
         Assert.Matches("Field '(Nested)?RequiredReference' required but not present", message);
 
+#if EF9
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : 5 } }
-            """);
+Entities.{ "$match" : { "_id" : 5 } }
+""");
+#else
+        AssertMql(
+            """
+Entities.{ "$match" : { "_id" : { "$eq" : 5 } } }
+""");
+#endif
     }
 
     public override async Task Project_missing_required_navigation(bool async)
     {
         // Fails: Entity id=5 has no RequiredReference field EF-X005
         // A bare owned-reference leaf is not a native projection (main threw here too): NativeOnly refuses it.
-        if (QueryModeIsNativeOnly)
+        if (QueryProviderIsNativeOnly)
         {
             await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(() => base.Project_missing_required_navigation(async));
             AssertMql();
@@ -244,6 +266,13 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
             """);
     }
 
+#if EF10
+    public override async Task Project_root_entity_with_null_required_navigation(bool async)
+    {
+        // Fails: Projections issue EF-164
+        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Project_root_entity_with_null_required_navigation(async), "required but not present in BsonDocument for a");
+    }
+#else
     public override async Task Project_root_entity_with_null_required_navigation(bool async)
     {
         // Fails: Projections issue EF-164
@@ -251,15 +280,16 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
 
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : 6 } }
-            """);
+Entities.{ "$match" : { "_id" : 6 } }
+""");
     }
+#endif
 
     public override async Task Project_null_required_navigation(bool async)
     {
         // Fails: NestedRequiredReference is null in BsonDocument for entity id=6 EF-X005
         // A bare owned-reference leaf is not a native projection (main threw here too): NativeOnly refuses it.
-        if (QueryModeIsNativeOnly)
+        if (QueryProviderIsNativeOnly)
         {
             await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(() => base.Project_null_required_navigation(async));
             AssertMql();
@@ -278,20 +308,34 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
     {
         await base.Project_missing_required_scalar(async);
 
+#if EF9
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : 2 } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
-            """);
+Entities.{ "$match" : { "_id" : 2 } }, { "$project" : { "_id" : "$_id", "Number" : "$RequiredReference.Number" } }
+""");
+#else
+        AssertMql(
+            """
+Entities.{ "$match" : { "_id" : { "$eq" : 2 } } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
+""");
+#endif
     }
 
     public override async Task Project_null_required_scalar(bool async)
     {
         await base.Project_null_required_scalar(async);
 
+#if EF9
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : 4 } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
-            """);
+Entities.{ "$match" : { "_id" : 4 } }, { "$project" : { "_id" : "$_id", "Number" : "$RequiredReference.Number" } }
+""");
+#else
+        AssertMql(
+            """
+Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
+""");
+#endif
     }
 
     protected override void OnModelCreating21006(ModelBuilder modelBuilder)
@@ -881,8 +925,8 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
     {
         var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
 #if EF10
-        // The EF10 overrides of this class were added by the spec port and are baselined in the default query mode only.
-        _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryMode: true);
+        // The EF10 overrides of this class were added by the spec port and are baselined in the default query provider only.
+        _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
 #else
         _testStoreFactory = new MongoTestStoreFactory(server);
 #endif

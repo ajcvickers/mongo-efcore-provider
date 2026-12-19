@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - release
+      - dev
       - release/*
 
 permissions: {}
@@ -20,7 +21,9 @@ jobs:
       - name: Setup
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Restore
         run: dotnet restore
@@ -31,7 +34,7 @@ jobs:
       - name: Test
         run: dotnet test
 
-  # The native translator with no driver-LINQ fallback (MongoQueryMode.NativeOnly) must pass every suite too.
+  # The native translator with no driver-LINQ fallback (MongoQueryProvider.NativeOnly) must pass every suite too.
   # See MongoSpecTestHelpers.IsNativeOnly for tests whose expectation depends on the mode.
   native-only:
     runs-on: ubuntu-latest
@@ -40,7 +43,9 @@ jobs:
       matrix:
         configuration: ["Debug EF10", "Debug EF11"]
     env:
-      MONGODB_EF_QUERY_MODE: NativeOnly
+      MONGODB_EF_QUERY_PROVIDER: NativeOnly
+      # The spec MQL baselines are the default (driver-LINQ) provider's; a native pipeline legitimately differs from them.
+      MONGODB_EF_SKIP_MQL_ASSERTIONS: "1"
       BUILD_CONFIGURATION: ${{ matrix.configuration }}
 
     steps:
@@ -50,14 +55,9 @@ jobs:
       - name: Setup
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
-
-      # EF11 builds for net11.0.
-      - name: Setup .NET 11
-        if: matrix.configuration == 'Debug EF11'
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 11.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Build
         run: dotnet build MongoDB.EFCoreProvider.sln -c "$BUILD_CONFIGURATION"

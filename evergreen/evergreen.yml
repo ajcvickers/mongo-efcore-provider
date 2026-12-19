@@ -157,6 +157,7 @@ functions:
       params:
         file: mo-expansion.yml
 
+  # Runs the tests for one EF version; the task passes BUILD_CONFIGURATION (e.g. "Debug EF10") via vars
   run-tests:
     - command: shell.exec
       type: test
@@ -170,67 +171,7 @@ functions:
           ATLAS_URI="${ATLAS_URI}" \
           MONGODB_VERSION="${VERSION}" \
           CRYPT_SHARED_LIB_PATH=${CRYPT_SHARED_LIB_PATH} \
-          BUILD_CONFIGURATION="Debug EF8" \
-            ./evergreen/run-tests.sh
-    - command: shell.exec
-      type: test
-      params:
-        working_dir: mongo-efcore-provider
-        script: |
-          ${PREPARE_SHELL}
-          DRIVER_VERSION=${DRIVER_VERSION} \
-          OS=${OS} \
-          MONGODB_URI="${MONGODB_URI}" \
-          ATLAS_URI="${ATLAS_URI}" \
-          MONGODB_VERSION="${VERSION}" \
-          CRYPT_SHARED_LIB_PATH=${CRYPT_SHARED_LIB_PATH} \
-          BUILD_CONFIGURATION="Debug EF9" \
-            ./evergreen/run-tests.sh
-    - command: shell.exec
-      type: test
-      params:
-        working_dir: mongo-efcore-provider
-        script: |
-          ${PREPARE_SHELL}
-          DRIVER_VERSION=${DRIVER_VERSION} \
-          OS=${OS} \
-          MONGODB_URI="${MONGODB_URI}" \
-          ATLAS_URI="${ATLAS_URI}" \
-          MONGODB_VERSION="${VERSION}" \
-          CRYPT_SHARED_LIB_PATH=${CRYPT_SHARED_LIB_PATH} \
-          BUILD_CONFIGURATION="Debug EF10" \
-            ./evergreen/run-tests.sh
-    # The native translator without the driver-LINQ fallback must also be failure-free.
-    - command: shell.exec
-      type: test
-      params:
-        working_dir: mongo-efcore-provider
-        script: |
-          ${PREPARE_SHELL}
-          DRIVER_VERSION=${DRIVER_VERSION} \
-          OS=${OS} \
-          MONGODB_URI="${MONGODB_URI}" \
-          ATLAS_URI="${ATLAS_URI}" \
-          MONGODB_VERSION="${VERSION}" \
-          CRYPT_SHARED_LIB_PATH=${CRYPT_SHARED_LIB_PATH} \
-          MONGODB_EF_QUERY_MODE=NativeOnly \
-          BUILD_CONFIGURATION="Debug EF10" \
-            ./evergreen/run-tests.sh
-
-  run-tests-macos:
-    - command: shell.exec
-      type: test
-      params:
-        working_dir: mongo-efcore-provider
-        script: |
-          ${PREPARE_SHELL}
-          DRIVER_VERSION=${DRIVER_VERSION} \
-          OS=${OS} \
-          MONGODB_URI="${MONGODB_URI}" \
-          ATLAS_URI="${ATLAS_URI}" \
-          MONGODB_VERSION="${VERSION}" \
-          CRYPT_SHARED_LIB_PATH=${CRYPT_SHARED_LIB_PATH} \
-          BUILD_CONFIGURATION="Debug EF10" \
+          BUILD_CONFIGURATION="${BUILD_CONFIGURATION}" \
             ./evergreen/run-tests.sh
 
   cleanup:
@@ -483,15 +424,35 @@ post:
   - func: cleanup
 
 tasks:
-  - name: main-tests
+  # One task per EF version so that each gets its own host and replica set, rather than the
+  # versions running one after another on a single host (EF-488).
+  - name: main-tests-ef8
     commands:
       - func: bootstrap-mongo-orchestration
       - func: run-tests
+        vars:
+          BUILD_CONFIGURATION: "Debug EF8"
 
-  - name: main-tests-macos
+  - name: main-tests-ef9
     commands:
       - func: bootstrap-mongo-orchestration
-      - func: run-tests-macos
+      - func: run-tests
+        vars:
+          BUILD_CONFIGURATION: "Debug EF9"
+
+  - name: main-tests-ef10
+    commands:
+      - func: bootstrap-mongo-orchestration
+      - func: run-tests
+        vars:
+          BUILD_CONFIGURATION: "Debug EF10"
+
+  - name: main-tests-ef11
+    commands:
+      - func: bootstrap-mongo-orchestration
+      - func: run-tests
+        vars:
+          BUILD_CONFIGURATION: "Debug EF11"
 
   - name: pack-packages
     commands:
@@ -615,11 +576,16 @@ axes:
         variables:
           OS: "ubuntu-2204"
         run_on: ubuntu2204-small
-      - id: "macos-14"
-        display_name: "macOS 14"
+      - id: "macos-15-amd64"
+        display_name: "macOS 15 amd64"
         variables:
-          OS: "macos-14"
-        run_on: macos-14
+          OS: "macos-15-amd64"
+        run_on: macos-15-amd64
+      - id: "macos-15-arm64"
+        display_name: "macOS 15 arm64"
+        variables:
+          OS: "macos-15-arm64"
+        run_on: macos-15-arm64
 
 buildvariants:
 - matrix_name: main-tests
@@ -630,7 +596,10 @@ buildvariants:
   display_name: "${version} ${topology} Server on ${os}"
   tags: ["tests-variant"]
   tasks:
-    - name: main-tests
+    - name: main-tests-ef8
+    - name: main-tests-ef9
+    - name: main-tests-ef10
+    - name: main-tests-ef11
 
 # 8.0 server builds are not published for Ubuntu 20.04
 - matrix_name: main-tests-8
@@ -641,7 +610,10 @@ buildvariants:
   display_name: "${version} ${topology} Server on ${os}"
   tags: ["tests-variant"]
   tasks:
-    - name: main-tests
+    - name: main-tests-ef8
+    - name: main-tests-ef9
+    - name: main-tests-ef10
+    - name: main-tests-ef11
 
 # "latest" server builds are not published for Ubuntu 20.04
 - matrix_name: main-tests-latest
@@ -652,17 +624,35 @@ buildvariants:
   display_name: "${version} ${topology} Server on ${os}"
   tags: ["tests-variant"]
   tasks:
-    - name: main-tests
+    - name: main-tests-ef8
+    - name: main-tests-ef9
+    - name: main-tests-ef10
+    - name: main-tests-ef11
 
-- matrix_name: main-tests-macos
+# MongoDB 5.0 has no macOS arm64 server build, so it runs on amd64; 6.0 and newer run on arm64.
+- matrix_name: main-tests-macos-amd64
   matrix_spec:
-    version: ["5.0", "6.0", "7.0", "8.0", "latest"]
-    os: "macos-14"
+    version: ["5.0"]
+    os: "macos-15-amd64"
     topology: "replicaset"
   display_name: "${version} ${topology} Server on ${os}"
   tags: ["tests-variant"]
+  # macOS runs only the EF versions that build for .NET 10 and later.
   tasks:
-    - name: main-tests-macos
+    - name: main-tests-ef10
+    - name: main-tests-ef11
+
+- matrix_name: main-tests-macos
+  matrix_spec:
+    version: ["6.0", "7.0", "8.0", "latest"]
+    os: "macos-15-arm64"
+    topology: "replicaset"
+  display_name: "${version} ${topology} Server on ${os}"
+  tags: ["tests-variant"]
+  # macOS runs only the EF versions that build for .NET 10 and later.
+  tasks:
+    - name: main-tests-ef10
+    - name: main-tests-ef11
 
 - matrix_name: validate-apidocs
   matrix_spec:
@@ -683,7 +673,7 @@ buildvariants:
 - matrix_name: test-packages
   matrix_spec:
     version: "latest"
-    os: ["windows-64", "ubuntu-2204", "macos-14"]
+    os: ["windows-64", "ubuntu-2204", "macos-15-arm64"]
     topology: "replicaset"
   display_name: "Smoke tests on ${os}"
   tags: ["package-tests", "release_tag"]

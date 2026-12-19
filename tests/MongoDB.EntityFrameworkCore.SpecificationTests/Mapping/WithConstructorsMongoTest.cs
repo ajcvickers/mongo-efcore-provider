@@ -185,7 +185,7 @@ public class WithConstructorsMongoTest(WithConstructorsMongoTest.WithConstructor
         public override async LifetimeTask InitializeAsync()
         {
             TestServer = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(TestServer, pinDefaultQueryMode: true);
+            _testStoreFactory = new MongoTestStoreFactory(TestServer, pinDefaultQueryProvider: true);
 
             await base.InitializeAsync();
         }

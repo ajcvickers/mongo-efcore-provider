@@ -87,8 +87,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    NullableBasicTypesEntities.{ "$match" : { "Enum" : 0 } }
-    """);
+NullableBasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
+""");
     }
 
     public override async Task Equality_nullable_enum_to_null_constant()
@@ -97,8 +97,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    NullableBasicTypesEntities.{ "$match" : { "Enum" : null } }
-    """);
+NullableBasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : null } } }
+""");
     }
 
     public override async Task Equality_nullable_enum_to_null_parameter()
@@ -107,8 +107,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    NullableBasicTypesEntities.{ "$match" : { "Enum" : null } }
-    """);
+NullableBasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : null } } }
+""");
     }
 
     public override async Task Equality_nullable_enum_to_nullable_parameter()
@@ -117,8 +117,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    NullableBasicTypesEntities.{ "$match" : { "Enum" : 0 } }
-    """);
+NullableBasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
+""");
     }
 
     public override async Task Equality_nullable_enum_to_parameter()
@@ -127,8 +127,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    NullableBasicTypesEntities.{ "$match" : { "Enum" : 0 } }
-    """);
+NullableBasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
+""");
     }
 
     public override async Task Equality_to_constant()
@@ -137,8 +137,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$match" : { "Enum" : 0 } }
-    """);
+BasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
+""");
     }
 
     public override async Task Equality_to_parameter()
@@ -147,8 +147,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$match" : { "Enum" : 0 } }
-    """);
+BasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
+""");
     }
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321

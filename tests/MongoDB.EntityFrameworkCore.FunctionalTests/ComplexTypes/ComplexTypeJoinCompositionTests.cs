@@ -40,7 +40,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 [XUnitCollection("QueryTests")]
 public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
-    private Func<MongoQueryMode, List<string>> Shop(
+    private Func<MongoQueryProvider, List<string>> Shop(
         Func<ShopContext, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collections = Seed(database, name + Guid.NewGuid().ToString("N")[..4]);
@@ -300,7 +300,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
         }
     }
 
-    private Func<MongoQueryMode, List<string>> Parcels(
+    private Func<MongoQueryProvider, List<string>> Parcels(
         Func<ParcelContext, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -333,7 +333,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
                 .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
             using var db = new ParcelContext(builder.Options, clients, parcels, couriers);
             return query(db).ToList();
         };
@@ -436,7 +436,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
 
     // Ann (_id A) points at B in every hop (Ref.Id, Ref.Inner.Id, Tag.Id) and Bob (_id B) at A. t1 references A, t2 B,
     // t3 nothing. Joining a hop key on the navigation's `_id` instead swaps the names.
-    private Func<MongoQueryMode, List<string>> Tickets(
+    private Func<MongoQueryProvider, List<string>> Tickets(
         Func<TicketContext, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -461,7 +461,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
                 .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
             using var db = new TicketContext(builder.Options, accounts, tickets);
             return query(db).ToList();
         };

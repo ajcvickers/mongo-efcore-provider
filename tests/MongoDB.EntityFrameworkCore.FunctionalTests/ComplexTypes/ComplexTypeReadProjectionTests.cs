@@ -33,7 +33,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 [XUnitCollection("QueryTests")]
 public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
-    private static readonly MongoQueryMode[] AllModes = [MongoQueryMode.NativeOnly, MongoQueryMode.Native, MongoQueryMode.DriverLinq];
+    private static readonly MongoQueryProvider[] AllModes = [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq];
 
     public class RStop
     {
@@ -80,14 +80,14 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
         }
     }
 
-    private static DbContextOptions Options(TemporaryDatabaseFixture database, MongoQueryMode mode, QueryTrackingBehavior tracking)
+    private static DbContextOptions Options(TemporaryDatabaseFixture database, MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         var builder = new DbContextOptionsBuilder<RContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .UseQueryTrackingBehavior(tracking)
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return builder.Options;
     }
 
@@ -129,7 +129,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
     private static string Show(List<RStop>? stops) => stops is null ? "null" : stops.Count.ToString();
 
     /// <summary>NativeOnly returns the answer or declines cleanly; Native and DriverLinq return the answer.</summary>
-    private static void AssertRows(Func<MongoQueryMode, QueryTrackingBehavior, List<string>> run, params string[] expected)
+    private static void AssertRows(Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> run, params string[] expected)
     {
         foreach (var mode in AllModes)
         {
@@ -140,7 +140,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
                 {
                     rows = run(mode, tracking);
                 }
-                catch (NativeTranslationNotSupportedException) when (mode == MongoQueryMode.NativeOnly)
+                catch (NativeTranslationNotSupportedException) when (mode == MongoQueryProvider.NativeOnly)
                 {
                     continue;
                 }
@@ -153,7 +153,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
     }
 
     /// <summary>Every mode refuses: the fallback cannot read the chosen value back either, so there are no rows to compare.</summary>
-    private static void AssertConditionalRefused(Func<MongoQueryMode, QueryTrackingBehavior, List<string>> run)
+    private static void AssertConditionalRefused(Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> run)
     {
         foreach (var mode in AllModes)
         {
@@ -269,7 +269,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
                 b.UseQueryTrackingBehavior(tracking);
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
             return [.. db.Entities.OrderBy(a => a.Name).Select(a => a is TDog ? ((TDog)a).Kennel : a.Base).ToList().Select(i => i.N.ToString())];
         });

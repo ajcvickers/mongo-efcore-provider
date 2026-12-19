@@ -28,8 +28,8 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 
 /// <summary>
 /// Native predicates, ordering, scalar projection, grouping and aggregates over complex-property leaves
-/// (<c>c.Address.City</c>, <c>c.Address.Location.Lat</c>). Every shape runs under <see cref="MongoQueryMode.NativeOnly"/>
-/// (proves it goes native) and is compared with the <see cref="MongoQueryMode.DriverLinq"/> oracle.
+/// (<c>c.Address.City</c>, <c>c.Address.Location.Lat</c>). Every shape runs under <see cref="MongoQueryProvider.NativeOnly"/>
+/// (proves it goes native) and is compared with the <see cref="MongoQueryProvider.DriverLinq"/> oracle.
 /// </summary>
 /// <remarks>
 /// Every query here projects scalars, anonymous types of scalars or aggregates; materializing entities and whole complex
@@ -131,7 +131,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
 
     private List<T> Run<TEntity, T>(
         IMongoCollection<TEntity> collection,
-        MongoQueryMode mode,
+        MongoQueryProvider mode,
         Func<IQueryable<TEntity>, IEnumerable<T>> query,
         Action<ModelBuilder> configure,
         Action<ModelConfigurationBuilder>? conventions = null)
@@ -140,12 +140,12 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         using var db = SingleEntityDbContext.Create(collection, configure, conventions, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
         return query(db.Entities.AsNoTracking()).ToList();
     }
 
-    private List<T> Rich<T>(IMongoCollection<RichCustomer> collection, MongoQueryMode mode,
+    private List<T> Rich<T>(IMongoCollection<RichCustomer> collection, MongoQueryProvider mode,
         Func<IQueryable<RichCustomer>, IEnumerable<T>> query)
         => Run(collection, mode, query, ConfigureRich);
 
@@ -168,7 +168,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
                {
                    b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
                    b.EnableSensitiveDataLogging();
-                   new MongoDbContextOptionsBuilder(b).UseQueryMode(MongoQueryMode.NativeOnly);
+                   new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
                }))
         {
             _ = query(db.Entities.AsNoTracking()).ToList();
@@ -176,6 +176,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
 
         return spy.GetLogMessageByEventId(MongoEventId.ExecutedMqlQuery);
     }
+
+    // The native translator renders an equality filter as { "$eq" : value }.
+    private static string EqFilter(string path, string json) => $"\"{path}\" : {{ \"$eq\" : {json} }}";
 
     // ── Predicates ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -297,9 +300,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         // and the `_v` push-down runs on driver-LINQ through the same shaper.
         var collection = SeedRich();
         var prefix = "Par";
-        Assert.Equal([1.5, 2.5], Rich(collection, MongoQueryMode.Native,
+        Assert.Equal([1.5, 2.5], Rich(collection, MongoQueryProvider.Native,
             q => q.Where(c => c.Address.City.StartsWith(prefix)).OrderBy(c => c.Name).Select(c => c.Address.Location.Lat)));
-        Assert.Equal([1.5, 2.5], Rich(collection, MongoQueryMode.DriverLinq,
+        Assert.Equal([1.5, 2.5], Rich(collection, MongoQueryProvider.DriverLinq,
             q => q.Where(c => c.Address.City.StartsWith(prefix)).OrderBy(c => c.Name).Select(c => c.Address.Location.Lat)));
     }
 
@@ -552,7 +555,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     {
         var collection = SeedRich();
 
-        Assert.Contains("\"Address.City\" : \"Paris\"", LoggedMql(collection, q => q.Where(c => c.Address.City == "Paris").Select(c => c.Name), ConfigureRich));
+        Assert.Contains(EqFilter("Address.City", "\"Paris\""), LoggedMql(collection, q => q.Where(c => c.Address.City == "Paris").Select(c => c.Name), ConfigureRich));
         Assert.Contains("\"Address.Location.Lat\" : { \"$gt\" : 1", LoggedMql(collection, q => q.Where(c => c.Address.Location.Lat > 1).Select(c => c.Name), ConfigureRich));
         Assert.Contains("\"Address.Location.Lat\" : -1", LoggedMql(collection, q => q.OrderByDescending(c => c.Address.Location.Lat).Select(c => c.Name), ConfigureRich));
         Assert.Contains("\"$Address.Location.Lon\"", LoggedMql(collection, q => q.Select(c => new { c.Name, c.Address.Location.Lon }), ConfigureRich));
@@ -608,8 +611,8 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         Assert.Equal(["x", "y", "z"], Both(q => q.OrderBy(c => c.Name).Select(c => c.Box.Label)));
 
         var mql = LoggedMql(collection, q => q.Where(c => c.Box.Count == 3 && c.Box.Code == 2).Select(c => c.Name), ConfigureConverted);
-        Assert.Contains("\"Box.Count\" : \"3\"", mql);
-        Assert.Contains("\"Box.Code\" : \"2\"", mql);
+        Assert.Contains(EqFilter("Box.Count", "\"3\""), mql);
+        Assert.Contains(EqFilter("Box.Code", "\"2\""), mql);
     }
 
     [Fact]
@@ -633,10 +636,10 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
                  })
         {
             Assert.Throws<NativeTranslationNotSupportedException>(
-                () => Run(collection, MongoQueryMode.NativeOnly, query, ConfigureConverted));
-            var driver = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryMode.DriverLinq, query, ConfigureConverted));
+                () => Run(collection, MongoQueryProvider.NativeOnly, query, ConfigureConverted));
+            var driver = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryProvider.DriverLinq, query, ConfigureConverted));
             Assert.Contains("stored through a value converter or a BsonRepresentation", driver.ToString());
-            var native = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryMode.Native, query, ConfigureConverted));
+            var native = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryProvider.Native, query, ConfigureConverted));
             Assert.Contains("stored through a value converter or a BsonRepresentation", native.ToString());
         }
     }
@@ -685,7 +688,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         return collection;
     }
 
-    private List<T> Optional<T>(IMongoCollection<CustomerWithOptionalAddress> collection, MongoQueryMode mode,
+    private List<T> Optional<T>(IMongoCollection<CustomerWithOptionalAddress> collection, MongoQueryProvider mode,
         Func<IQueryable<CustomerWithOptionalAddress>, IEnumerable<T>> query)
         => Run(collection, mode, query, ConfigureOptional);
 
@@ -758,9 +761,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     // Rows with a parent still read, and a nullable read of the same leaf is null. Explicit DriverLinq is unchanged: the driver
     // deserializes the pushed-down projection and reads the absent leaf as default (see the characterization below).
     [Theory]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    public void Optional_parent_value_type_leaf_throws_for_a_missing_or_null_parent(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    public void Optional_parent_value_type_leaf_throws_for_a_missing_or_null_parent(MongoQueryProvider mode)
     {
         var collection = SeedOptional(nameof(Optional_parent_value_type_leaf_throws_for_a_missing_or_null_parent) + mode);
 
@@ -776,7 +779,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in shapes)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
 
         Assert.Equal([1.0, 3.0], Optional(collection, mode,
@@ -789,9 +792,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     // under null, which must not read back as 0 (EF throws "Nullable object must have a value." for that group's key). A nullable
     // spelling keeps the null group, and rows that all have a parent group normally.
     [Theory]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    public void Optional_parent_value_type_group_key_throws_for_a_missing_or_null_parent(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    public void Optional_parent_value_type_group_key_throws_for_a_missing_or_null_parent(MongoQueryProvider mode)
     {
         var collection = SeedOptional(nameof(Optional_parent_value_type_group_key_throws_for_a_missing_or_null_parent) + mode);
 
@@ -806,7 +809,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in shapes)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
 
         Assert.Equal(["1:1", "3:1"], Optional(collection, mode,
@@ -821,9 +824,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     // has a parent a non-nullable Min/Max/Average throws (LINQ over an empty sequence) and Sum is 0. A missing parent must not read as the
     // smallest value, 0 (Min was answered from the `{_v: ...}` document the reduction compares).
     [Theory]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    public void Optional_parent_value_type_aggregates_skip_a_missing_or_null_parent(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    public void Optional_parent_value_type_aggregates_skip_a_missing_or_null_parent(MongoQueryProvider mode)
     {
         var collection = SeedOptional(nameof(Optional_parent_value_type_aggregates_skip_a_missing_or_null_parent) + mode);
 
@@ -843,7 +846,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in shapes)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
     }
 
@@ -851,9 +854,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     // missing parent, so it needs neither the throwing read nor the decline: the aggregate stays native (it was declined once the plain
     // leaf was treated as possibly null wherever it is read).
     [Theory]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    public void Optional_parent_leaf_guarded_by_a_parent_test_stays_native(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    public void Optional_parent_leaf_guarded_by_a_parent_test_stays_native(MongoQueryProvider mode)
     {
         var collection = SeedOptional(nameof(Optional_parent_leaf_guarded_by_a_parent_test_stays_native) + mode);
 
@@ -868,9 +871,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     // value answers it (a missing parent among others is skipped, as in the terminal aggregates) and an all-null group throws. Sum skips
     // a missing value like SQL's SUM, so its 0 for such a group is right.
     [Theory]
-    [InlineData(MongoQueryMode.Native)]
-    [InlineData(MongoQueryMode.NativeOnly)]
-    public void Optional_parent_value_type_group_accumulators_read_strictly(MongoQueryMode mode)
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    public void Optional_parent_value_type_group_accumulators_read_strictly(MongoQueryProvider mode)
     {
         var collection = SeedOptional(nameof(Optional_parent_value_type_group_accumulators_read_strictly) + mode);
 
@@ -888,7 +891,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         foreach (var (shape, query) in allGroups)
         {
             var exception = Assert.Throws<InvalidOperationException>(() => Optional(collection, mode, query));
-            Assert.True(NullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
+            Assert.True(RuntimeNullableValueMessage.Text == exception.Message, shape + ": " + exception.Message);
         }
 
         // Groups that all have a parent answer their value.
@@ -933,7 +936,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void Optional_parent_value_type_group_accumulators_that_cannot_read_strictly_are_refused()
     {
-        const MongoQueryMode mode = MongoQueryMode.NativeOnly;
+        const MongoQueryProvider mode = MongoQueryProvider.NativeOnly;
         var collection = SeedOptional(nameof(Optional_parent_value_type_group_accumulators_that_cannot_read_strictly_are_refused));
 
         var shapes = new Dictionary<string, Func<IQueryable<CustomerWithOptionalAddress>, IEnumerable<string>>>
@@ -959,11 +962,11 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     {
         var collection = SeedOptional(nameof(Optional_parent_value_type_leaf_reads_default_under_explicit_DriverLinq));
 
-        Assert.Equal([1.0, 3.0, 0.0, 0.0], Optional(collection, MongoQueryMode.DriverLinq,
+        Assert.Equal([1.0, 3.0, 0.0, 0.0], Optional(collection, MongoQueryProvider.DriverLinq,
             q => q.OrderBy(c => c.Name).Select(c => c.Address!.Location.Lat)));
 
         // The same for Min: explicit DriverLinq answers 0 for the smallest, where the native modes answer 1 (the smallest present value).
-        Assert.Equal([0.0], Optional(collection, MongoQueryMode.DriverLinq, q => new[] { q.Min(c => c.Address!.Location.Lat) }));
+        Assert.Equal([0.0], Optional(collection, MongoQueryProvider.DriverLinq, q => new[] { q.Min(c => c.Address!.Location.Lat) }));
     }
 #endif
 

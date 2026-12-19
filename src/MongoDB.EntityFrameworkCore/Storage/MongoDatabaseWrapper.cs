@@ -38,6 +38,10 @@ namespace MongoDB.EntityFrameworkCore.Storage;
 /// </summary>
 public class MongoDatabaseWrapper : Database
 {
+    // TryCreateConcurrencyExceptionForFailedWrite relies on the result of a failed write covering only the writes before the
+    // first failed one, which only holds for an ordered bulk write. The driver's default, but it is pinned here.
+    private static readonly BulkWriteOptions OrderedBulkWrite = new() { IsOrdered = true };
+
     private readonly ICurrentDbContext _currentDbContext;
     private readonly IMongoClientWrapper _mongoClient;
     private readonly IDbContextTransactionManager _transactionManager;
@@ -77,6 +81,8 @@ public class MongoDatabaseWrapper : Database
     /// <returns>Number of documents affected during saving changes.</returns>
     public override int SaveChanges(IList<IUpdateEntry> entries)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var rootEntries = GetAllChangedRootEntries(entries);
         var updates = MongoUpdate.CreateAll(rootEntries).ToList();
         AddEntriesPromotedDuringSave(entries);
@@ -122,6 +128,8 @@ public class MongoDatabaseWrapper : Database
     /// <returns>Task that when resolved contains the number of documents affected during saving changes.</returns>
     public override async Task<int> SaveChangesAsync(IList<IUpdateEntry> entries, CancellationToken cancellationToken = default)
     {
+        MongoTransactionEnlistmentManager.EnsureNoAmbientTransaction();
+
         var rootEntries = GetAllChangedRootEntries(entries);
         var updates = MongoUpdate.CreateAll(rootEntries).ToList();
         AddEntriesPromotedDuringSave(entries);
@@ -173,7 +181,7 @@ public class MongoDatabaseWrapper : Database
             BulkWriteResult<BsonDocument> result;
             try
             {
-                result = collection.BulkWrite(session, batch.Updates.Select(u => u.Model));
+                result = collection.BulkWrite(session, batch.Updates.Select(u => u.Model), OrderedBulkWrite);
             }
             catch (MongoBulkWriteException<BsonDocument> exception)
             {
@@ -218,7 +226,7 @@ public class MongoDatabaseWrapper : Database
             try
             {
                 result = await collection
-                    .BulkWriteAsync(session, batch.Updates.Select(u => u.Model), cancellationToken: cancellationToken)
+                    .BulkWriteAsync(session, batch.Updates.Select(u => u.Model), OrderedBulkWrite, cancellationToken)
                     .ConfigureAwait(false);
             }
             catch (MongoBulkWriteException<BsonDocument> exception)

@@ -77,7 +77,7 @@ public class NativeRootNullPropagatingOperandGuardTests(TemporaryDatabaseFixture
     /// Score 7, A null, B 7, Label "abcdefgh". n: Flag, every nullable BSON null. f: as n but Flag false. m: Flag, every nullable
     /// MISSING. Rank is 2 and Date is May on every row.
     /// </summary>
-    private Func<MongoQueryMode, List<string>> Readings(Expression<Func<Reading, bool>> predicate, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
+    private Func<MongoQueryProvider, List<string>> Readings(Expression<Func<Reading, bool>> predicate, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<Reading>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertMany(
@@ -93,7 +93,7 @@ public class NativeRootNullPropagatingOperandGuardTests(TemporaryDatabaseFixture
             using var db = SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
             return db.Entities.AsNoTracking().Where(predicate).Select(x => x.Name).ToList().Order(StringComparer.Ordinal).ToList();
         };
@@ -105,17 +105,17 @@ public class NativeRootNullPropagatingOperandGuardTests(TemporaryDatabaseFixture
     /// b4ddcf95, before the structural rule (a comment-level record made assertable: it must differ from <paramref name="expected"/> exactly by
     /// null-operand rows).
     /// </summary>
-    private static void Guarded(Func<MongoQueryMode, List<string>> run, string[] expected, string[] driverRows, string[] baseRows)
+    private static void Guarded(Func<MongoQueryProvider, List<string>> run, string[] expected, string[] driverRows, string[] baseRows)
     {
         Assert.True(expected.All(baseRows.Contains), "the guard can only remove rows");
         Assert.True(baseRows.Except(expected).All(r => r is "n" or "f" or "m"), "only null-operand rows may be removed");
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             var rows = run(mode);
             Assert.True(expected.SequenceEqual(rows), $"{mode}: expected [{string.Join("; ", expected)}], got [{string.Join("; ", rows)}]");
         }
 
-        var driver = run(MongoQueryMode.DriverLinq);
+        var driver = run(MongoQueryProvider.DriverLinq);
         Assert.True(driverRows.SequenceEqual(driver), $"DriverLinq: expected [{string.Join("; ", driverRows)}], got [{string.Join("; ", driver)}]");
     }
 

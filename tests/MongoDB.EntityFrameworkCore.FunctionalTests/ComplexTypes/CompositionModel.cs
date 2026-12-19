@@ -180,7 +180,7 @@ public static class Composition
     }
 
     public static ShopContext Create(
-        TemporaryDatabaseFixture database, (string Clients, string Orders) collections, MongoQueryMode mode,
+        TemporaryDatabaseFixture database, (string Clients, string Orders) collections, MongoQueryProvider mode,
         Filter filter = Filter.None, QueryTrackingBehavior tracking = QueryTrackingBehavior.NoTracking)
     {
         var builder = new DbContextOptionsBuilder<ShopContext>()
@@ -188,7 +188,7 @@ public static class Composition
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .UseQueryTrackingBehavior(tracking)
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-        new MongoDbContextOptionsBuilder(builder).UseQueryMode(mode);
+        new MongoDbContextOptionsBuilder(builder).UseQueryProvider(mode);
         return new ShopContext(builder.Options, collections.Clients, collections.Orders, filter);
     }
 
@@ -263,10 +263,10 @@ internal static class CompositionAssert
     /// <param name="native">The Native outcome.</param>
     /// <param name="driverLinq">The DriverLinq outcome.</param>
     public static void PerMode(
-        Func<MongoQueryMode, List<string>> run, string[] expected, Outcome nativeOnly, Outcome native, Outcome driverLinq)
+        Func<MongoQueryProvider, List<string>> run, string[] expected, Outcome nativeOnly, Outcome native, Outcome driverLinq)
     {
         var failures = new List<string>();
-        foreach (var (mode, want) in new[] { (MongoQueryMode.NativeOnly, nativeOnly), (MongoQueryMode.Native, native), (MongoQueryMode.DriverLinq, driverLinq) })
+        foreach (var (mode, want) in new[] { (MongoQueryProvider.NativeOnly, nativeOnly), (MongoQueryProvider.Native, native), (MongoQueryProvider.DriverLinq, driverLinq) })
         {
             List<string>? rows = null;
             Exception? error = null;
@@ -293,11 +293,11 @@ internal static class CompositionAssert
     }
 
     /// <summary>Native in every mode (NativeOnly proves it goes native), all three against the hand-written answer.</summary>
-    public static void Native(Func<MongoQueryMode, List<string>> run, params string[] expected)
+    public static void Native(Func<MongoQueryProvider, List<string>> run, params string[] expected)
         => PerMode(run, expected, Serves, Serves, Serves);
 
     /// <summary>A clean decline: NativeOnly refuses, Native falls back and, like DriverLinq, serves the hand-written answer.</summary>
-    public static void Declines(Func<MongoQueryMode, List<string>> run, params string[] expected)
+    public static void Declines(Func<MongoQueryProvider, List<string>> run, params string[] expected)
         => PerMode(run, expected, NotNative, Serves, Serves);
 
     /// <summary>
@@ -305,16 +305,16 @@ internal static class CompositionAssert
     /// whose message contains every one of <paramref name="nativeMessageFragments"/> (instead of falling back to wrong rows),
     /// and explicit DriverLinq runs the driver, pinned to its measured <paramref name="driverRows"/>.
     /// </summary>
-    public static void Refused(Func<MongoQueryMode, List<string>> run, string[] driverRows, params string[] nativeMessageFragments)
+    public static void Refused(Func<MongoQueryProvider, List<string>> run, string[] driverRows, params string[] nativeMessageFragments)
     {
-        Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => run(MongoQueryMode.NativeOnly)));
-        var native = Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => run(MongoQueryMode.Native)));
+        Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => run(MongoQueryProvider.NativeOnly)));
+        var native = Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => run(MongoQueryProvider.Native)));
         foreach (var fragment in nativeMessageFragments)
         {
             Assert.Contains(fragment, native.Message);
         }
 
-        var driver = run(MongoQueryMode.DriverLinq);
+        var driver = run(MongoQueryProvider.DriverLinq);
         Assert.True(driverRows.SequenceEqual(driver), $"DriverLinq: expected [{string.Join("; ", driverRows)}], got [{string.Join("; ", driver)}]");
     }
 }

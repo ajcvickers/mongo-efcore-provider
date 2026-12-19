@@ -143,8 +143,8 @@ public class DateTimeOffsetTranslationsMongoTest : DateTimeOffsetTranslationsTes
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$match" : { "DateTimeOffset" : { "DateTime" : { "$date" : { "$numberLong" : "-2145799799876" } }, "Ticks" : 599898024001234567, "Offset" : 90 } } }, { "$count" : "v" }
-    """);
+BasicTypesEntities.{ "$match" : { "DateTimeOffset" : { "$eq" : { "DateTime" : { "$date" : { "$numberLong" : "-2145799799876" } }, "Ticks" : 599898024001234567, "Offset" : 90 } } } }, { "$count" : "v" }
+""");
     }
 
     public override async Task Minute()

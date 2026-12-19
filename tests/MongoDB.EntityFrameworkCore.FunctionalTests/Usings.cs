@@ -15,5 +15,5 @@
 
 global using Xunit;
 global using XUnitCollection = Xunit.CollectionAttribute;
-global using NullableValueMessage = MongoDB.EntityFrameworkCore.Query.NullableValueMessage;
+global using RuntimeNullableValueMessage = MongoDB.EntityFrameworkCore.Query.RuntimeNullableValueMessage;
 global using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;

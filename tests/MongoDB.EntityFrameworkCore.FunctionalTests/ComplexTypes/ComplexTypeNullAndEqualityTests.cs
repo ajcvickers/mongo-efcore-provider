@@ -129,7 +129,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
 
     private static readonly EqAddress BobAddress = new() { City = "London", Zip = null, Geo = new GeoPoint { Lat = 3, Lon = 4 }, Grade = Grade.Low };
 
-    private Func<MongoQueryMode, List<string>> Eq(
+    private Func<MongoQueryProvider, List<string>> Eq(
         Func<IQueryable<EqCustomer>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = SeedEq(name + Guid.NewGuid().ToString("N")[..4]);
@@ -174,16 +174,16 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         // server. Pinned as known wrong so the test breaks if the driver path changes.
         var other = AnnAddress;
         var run = Eq(q => q.OrderBy(c => c.Name).Select(c => new { c.Name, Same = c.Home == other }).ToList().Select(x => x.Name + ":" + x.Same));
-        Assert.Equal(["ann:True", "bob:False", "cid:False", "dee:False"], run(MongoQueryMode.NativeOnly));
-        Assert.Equal(["ann:True", "bob:False", "cid:False", "dee:False"], run(MongoQueryMode.Native));
-        Assert.Equal(["ann:False", "bob:False", "cid:False", "dee:False"], run(MongoQueryMode.DriverLinq));
+        Assert.Equal(["ann:True", "bob:False", "cid:False", "dee:False"], run(MongoQueryProvider.NativeOnly));
+        Assert.Equal(["ann:True", "bob:False", "cid:False", "dee:False"], run(MongoQueryProvider.Native));
+        Assert.Equal(["ann:False", "bob:False", "cid:False", "dee:False"], run(MongoQueryProvider.DriverLinq));
         // Driver-LINQ materializes both values client-side and compares them by C# reference equality, as for `other`
         // above: always False (known wrong, explicit DriverLinq only). It used to throw "Document element is missing ..."
         // because both operands shared one projection member and Work was read through Home's registration (the same-type shared-member mechanism); each operand now reads its own element.
         var sameRun = Eq(q => q.OrderBy(c => c.Name).Select(c => c.Home == c.Work).ToList().Select(x => x.ToString()));
-        Assert.Equal(["True", "True", "False", "False"], sameRun(MongoQueryMode.NativeOnly));
-        Assert.Equal(["True", "True", "False", "False"], sameRun(MongoQueryMode.Native));
-        Assert.Equal(["False", "False", "False", "False"], sameRun(MongoQueryMode.DriverLinq));
+        Assert.Equal(["True", "True", "False", "False"], sameRun(MongoQueryProvider.NativeOnly));
+        Assert.Equal(["True", "True", "False", "False"], sameRun(MongoQueryProvider.Native));
+        Assert.Equal(["False", "False", "False", "False"], sameRun(MongoQueryProvider.DriverLinq));
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         // One lambda, one context per mode: the second run hits the compiled-query cache, so a member value baked into the
         // plan would answer the first run's rows again. A null captured value takes the per-execution null branch.
         var collection = SeedEq(nameof(Captured_instance_is_read_per_execution));
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Context(collection, mode, ConfigureEq);
             EqAddress? other = null;
@@ -269,7 +269,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
             NativeModeAssert.TwiceWithDifferentValues(RunWith, null, [], AnnAddress, ["ann"]);
         }
 
-        using var driverDb = Context(collection, MongoQueryMode.DriverLinq, ConfigureEq);
+        using var driverDb = Context(collection, MongoQueryProvider.DriverLinq, ConfigureEq);
         var captured = AnnAddress;
         var ex = Assert.Throws<NotSupportedException>(() => Names(driverDb.Entities.AsNoTracking().Where(c => c.Home == captured)).ToList());
         Assert.Contains(WholeValueRefusedMessage, ex.FullMessage());
@@ -321,11 +321,11 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     private static TypedBox BoxY(int code)
         => new() { Tag = TagY, Seen = new DateTime(2025, 6, 7, 8, 9, 10, DateTimeKind.Utc), Price = 2.5m, Code = code, Represented = 60, Grade = Grade.Low };
 
-    private Func<MongoQueryMode, List<string>> Typed(
+    private Func<MongoQueryProvider, List<string>> Typed(
         Func<IQueryable<TypedHolder>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<TypedHolder>(Unique(name));
-        using (var db = Context(collection, MongoQueryMode.NativeOnly, ConfigureTyped))
+        using (var db = Context(collection, MongoQueryProvider.NativeOnly, ConfigureTyped))
         {
             // x: A = B = C. y: B's Code differs from A's.
             db.Entities.AddRange(
@@ -555,7 +555,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         }
     }
 
-    private Func<MongoQueryMode, List<string>> Opt(
+    private Func<MongoQueryProvider, List<string>> Opt(
         Func<IQueryable<OptCustomer>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = SeedOpt(name + Guid.NewGuid().ToString("N")[..4]);
@@ -631,11 +631,11 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
             Throws<InvalidOperationException>("Document element is missing for required non-nullable property 'City'"));
     }
 
-    private static void AssertNativeServesAndDriverDiffers(Func<MongoQueryMode, List<string>> run, string[] expected, string[] driverObserved)
+    private static void AssertNativeServesAndDriverDiffers(Func<MongoQueryProvider, List<string>> run, string[] expected, string[] driverObserved)
     {
-        Assert.Equal(expected, run(MongoQueryMode.NativeOnly));
-        Assert.Equal(expected, run(MongoQueryMode.Native));
-        var driver = run(MongoQueryMode.DriverLinq);
+        Assert.Equal(expected, run(MongoQueryProvider.NativeOnly));
+        Assert.Equal(expected, run(MongoQueryProvider.Native));
+        var driver = run(MongoQueryProvider.DriverLinq);
         Assert.NotEqual(expected, driver);
         Assert.Equal(driverObserved, driver);
     }
@@ -848,7 +848,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     public void Captured_optional_instance_is_read_per_execution()
     {
         var collection = SeedOpt(nameof(Captured_optional_instance_is_read_per_execution));
-        foreach (var mode in new[] { MongoQueryMode.NativeOnly, MongoQueryMode.Native })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
         {
             using var db = Context(collection, mode, ConfigureOpt);
             InnerBits? value = null;
@@ -869,7 +869,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     {
         // Bulk operations run on the driver-LINQ bridge, whose find filter `{ Opt: null }` matches null and missing alike.
         var deleteCollection = SeedOpt(nameof(ExecuteDelete_and_ExecuteUpdate_filtered_on_an_optional_null_check) + "d");
-        using (var db = Context(deleteCollection, MongoQueryMode.Native, ConfigureOpt))
+        using (var db = Context(deleteCollection, MongoQueryProvider.Native, ConfigureOpt))
         {
             Assert.Equal(2, db.Entities.Where(c => c.Opt == null).ExecuteDelete());
         }
@@ -878,7 +878,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
             Raw(deleteCollection).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString).Order(StringComparer.Ordinal));
 
         var updateCollection = SeedOpt(nameof(ExecuteDelete_and_ExecuteUpdate_filtered_on_an_optional_null_check) + "u");
-        using (var db = Context(updateCollection, MongoQueryMode.Native, ConfigureOpt))
+        using (var db = Context(updateCollection, MongoQueryProvider.Native, ConfigureOpt))
         {
             Assert.Equal(5, db.Entities.Where(c => c.Opt != null).ExecuteUpdate(s => s.SetProperty(c => c.Name, c => c.Name + "!")));
         }
@@ -889,7 +889,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         // A NON-null comparand: the bridge can't compare a whole complex value (the serializer refuses); the
         // bulk path reports it as EF's canonical "could not be translated" error, not the raw NotSupportedException.
         var other = ParisAddress;
-        using (var db = Context(updateCollection, MongoQueryMode.Native, ConfigureOpt))
+        using (var db = Context(updateCollection, MongoQueryProvider.Native, ConfigureOpt))
         {
             var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.Where(c => c.Opt == other).ExecuteDelete());
             Assert.Contains("could not be translated", ex.FullMessage());
@@ -936,7 +936,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     /// Owned per row: o-missing (no element), o-null (BSON null), o-empty-note (Note {}), o-value (Note t/1). Other: absent
     /// except on o-empty-note ({} too) and o-value (Note t/2).
     /// </summary>
-    private Func<MongoQueryMode, List<string>> Notes(
+    private Func<MongoQueryProvider, List<string>> Notes(
         Func<IQueryable<NoteHolder>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<NoteHolder>(Unique(name + Guid.NewGuid().ToString("N")[..4]));
@@ -1093,7 +1093,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     /// h-missing: one item whose Pos is MISSING (malformed: Pos is required). h-null: Pos BSON null. h-empty: Pos {} (every
     /// member missing). h-value: Pos 1/"t". Home on every row: Zip 1, Tag "t".
     /// </summary>
-    private Func<MongoQueryMode, List<string>> Items(
+    private Func<MongoQueryProvider, List<string>> Items(
         Func<IQueryable<ItemHolder>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = database.CreateCollection<ItemHolder>(Unique(name + Guid.NewGuid().ToString("N")[..4]));
@@ -1135,9 +1135,9 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         var blank = new Pos();
         // $elemMatch (query dialect). Driver-LINQ misses the element whose Pos is MISSING (pinned observed value).
         var nullCheck = Items(q => Names(q.Where(h => h.Items.Any(i => i.Pos == null))));
-        Assert.Equal(["h-missing", "h-null"], nullCheck(MongoQueryMode.NativeOnly));
-        Assert.Equal(["h-missing", "h-null"], nullCheck(MongoQueryMode.Native));
-        Assert.Equal(["h-null"], nullCheck(MongoQueryMode.DriverLinq));
+        Assert.Equal(["h-missing", "h-null"], nullCheck(MongoQueryProvider.NativeOnly));
+        Assert.Equal(["h-missing", "h-null"], nullCheck(MongoQueryProvider.Native));
+        Assert.Equal(["h-null"], nullCheck(MongoQueryProvider.DriverLinq));
         PerMode(Items(q => Names(q.Where(h => h.Items.Any(i => i.Pos == new Pos { Zip = null, Tag = null })))), ["h-empty", "h-missing", "h-null"],
             Serves, Serves, WholeValueRefused);
         // A captured class comparand carries a per-execution `{ $expr: <is-null parameter> }` branch, which is illegal in
@@ -1146,9 +1146,9 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         // $filter scope (filtered Count).
         // Driver-LINQ's $filter `$eq: ["$$e.Pos", null]` misses the MISSING Pos (pinned observed value).
         var nullCount = Items(q => q.OrderBy(h => h.Name).Select(h => h.Items.Count(i => i.Pos == null)).ToList().Select(x => x.ToString()));
-        Assert.Equal(["0", "1", "1", "0"], nullCount(MongoQueryMode.NativeOnly));
-        Assert.Equal(["0", "1", "1", "0"], nullCount(MongoQueryMode.Native));
-        Assert.Equal(["0", "0", "1", "0"], nullCount(MongoQueryMode.DriverLinq));
+        Assert.Equal(["0", "1", "1", "0"], nullCount(MongoQueryProvider.NativeOnly));
+        Assert.Equal(["0", "1", "1", "0"], nullCount(MongoQueryProvider.Native));
+        Assert.Equal(["0", "0", "1", "0"], nullCount(MongoQueryProvider.DriverLinq));
         PerMode(Items(q => q.OrderBy(h => h.Name).Select(h => h.Items.Count(i => i.Pos == blank)).ToList().Select(x => x.ToString())),
             ["1", "1", "1", "0"], Serves, Serves, WholeValueRefused);
         PerMode(Items(q => q.OrderBy(h => h.Name).Select(h => h.Items.Count(i => i.Pos == new Pos { Zip = null, Tag = null })).ToList()
@@ -1159,9 +1159,9 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         // distinguished in element scopes, pinned by NativeOwnedCollectionFilteredCountTests), so a MISSING Zip is not null
         // there, while C# (and the two complex predicates above) answer [1, 1, 1, 0]. Breaks loudly if that rule changes.
         var leafCount = Items(q => q.OrderBy(h => h.Name).Select(h => h.Items.Count(i => i.Pos.Zip == null)).ToList().Select(x => x.ToString()));
-        Assert.Equal(LeafCountObserved, leafCount(MongoQueryMode.NativeOnly));
-        Assert.Equal(LeafCountObserved, leafCount(MongoQueryMode.Native));
-        Assert.Equal(LeafCountObserved, leafCount(MongoQueryMode.DriverLinq));
+        Assert.Equal(LeafCountObserved, leafCount(MongoQueryProvider.NativeOnly));
+        Assert.Equal(LeafCountObserved, leafCount(MongoQueryProvider.Native));
+        Assert.Equal(LeafCountObserved, leafCount(MongoQueryProvider.DriverLinq));
     }
 
     // The same in every mode (the element-scope leaf rule), so one array.
@@ -1290,7 +1290,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         });
     }
 
-    private Func<MongoQueryMode, List<string>> SymOwned(
+    private Func<MongoQueryProvider, List<string>> SymOwned(
         Func<IQueryable<SymOwnedHolder>, IEnumerable<string>> query, string name)
     {
         var collection = database.CreateCollection<SymOwnedHolder>(Unique(name));
@@ -1364,7 +1364,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     // ── Plumbing ───────────────────────────────────────────────────────────────────────────────────────────────
 
     private static List<string> Run<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryMode mode, Action<ModelBuilder> configure,
+        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         Func<IQueryable<TEntity>, IEnumerable<string>> query)
         where TEntity : class
     {
@@ -1373,12 +1373,12 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     }
 
     private static SingleEntityDbContext<TEntity> Context<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryMode mode, Action<ModelBuilder> configure)
+        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure)
         where TEntity : class
         => SingleEntityDbContext.Create(collection, configure, null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-            new MongoDbContextOptionsBuilder(b).UseQueryMode(mode);
+            new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
     private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
