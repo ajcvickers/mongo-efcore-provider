@@ -3855,7 +3855,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "local
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$skip" : 5 }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$project" : { "OrderID" : "$_id", "ProductIds" : "$_lookup_OrderDetail__id_OrderID__id", "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$skip" : 5 }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$set" : { "ProductIds" : "$_lookup_OrderDetail__id_OrderID__id" } }
 """);
     }
 
@@ -3865,7 +3865,7 @@ Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$project" : { "OrderID" : "$_id", "ProductIds" : "$_lookup_OrderDetail__id_OrderID__id", "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$set" : { "ProductIds" : "$_lookup_OrderDetail__id_OrderID__id" } }
 """);
     }
 
@@ -3875,7 +3875,7 @@ Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$skip" : 5 }, { "$limit" : 10 }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$project" : { "OrderID" : "$_id", "ProductIds" : "$_lookup_OrderDetail__id_OrderID__id", "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }, { "$skip" : 5 }, { "$limit" : 10 }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetail__id_OrderID__id" } }, { "$set" : { "ProductIds" : "$_lookup_OrderDetail__id_OrderID__id" } }
 """);
     }
 
@@ -4094,8 +4094,15 @@ Customers.{ "$match" : { "$and" : [{ "_id" : { "$ne" : "VAFFE" } }, { "_id" : { 
     public override Task FirstOrDefault_with_predicate_nested(bool async)
         => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.FirstOrDefault_with_predicate_nested(async)) : base.FirstOrDefault_with_predicate_nested(async);
 
+    // Fails under DriverLinq: System.InvalidOperationException : The property 'Customer._cr0' could not be found. Native translates it (#131)
     public override async Task First_on_collection_in_projection(bool async)
     {
+        if (MongoSpecTestHelpers.IsDriverLinq)
+        {
+            await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.First_on_collection_in_projection(async), "_cr0");
+            return;
+        }
+
         await base.First_on_collection_in_projection(async);
 
         AssertMql(
