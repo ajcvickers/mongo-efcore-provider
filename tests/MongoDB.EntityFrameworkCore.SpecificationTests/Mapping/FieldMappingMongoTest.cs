@@ -66,45 +66,36 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
         => base.Update_auto_props();
 #endif
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Simple_query_hiding_props(bool tracking)
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Simple_query_hiding_props(tracking), "cannot use element name '_id' because it is already being used");
+        => base.Simple_query_hiding_props(tracking);
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Include_collection_hiding_props(bool tracking)
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Include_collection_hiding_props(tracking), "cannot use element name '_id' because it is already being used");
+        => base.Include_collection_hiding_props(tracking);
 
     public override void Can_define_a_backing_field_for_a_navigation_and_query_and_update_it()
         => base.Can_define_a_backing_field_for_a_navigation_and_query_and_update_it();
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Include_reference_hiding_props(bool tracking)
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Include_reference_hiding_props(tracking), "cannot use element name '_id' because it is already being used");
+        => base.Include_reference_hiding_props(tracking);
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Load_collection_hiding_props()
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Load_collection_hiding_props(), "cannot use element name '_id' because it is already being used");
+        => base.Load_collection_hiding_props();
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Load_reference_hiding_props()
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Load_reference_hiding_props(), "cannot use element name '_id' because it is already being used");
+        => base.Load_reference_hiding_props();
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Query_with_conditional_constant_hiding_props(bool tracking)
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Query_with_conditional_constant_hiding_props(tracking), "cannot use element name '_id' because it is already being used");
+        => base.Query_with_conditional_constant_hiding_props(tracking);
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Query_with_conditional_param_hiding_props(bool tracking)
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Query_with_conditional_param_hiding_props(tracking), "cannot use element name '_id' because it is already being used");
+        => base.Query_with_conditional_param_hiding_props(tracking);
 
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Projection_hiding_props(bool tracking)
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Projection_hiding_props(tracking), "cannot use element name '_id' because it is already being used");
+        => base.Projection_hiding_props(tracking);
 
 #if EF8
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
     public override void Update_hiding_props()
-        => SpecFails.Throws<global::MongoDB.Bson.BsonSerializationException>(() => base.Update_hiding_props(), "cannot use element name '_id' because it is already being used");
+        => base.Update_hiding_props();
 #endif
 
     public override void Simple_query_full_props(bool tracking)
@@ -374,9 +365,8 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
 #endif
 
 #if !EF8
-    // Fails: Property hiding (new Id on derived type) conflicts in BSON class map EF-X203
-    public override async Task Update_hiding_props()
-        => await SpecFails.ThrowsAsync<global::MongoDB.Bson.BsonSerializationException>(() => base.Update_hiding_props(), "cannot use element name '_id' because it is already being used");
+    public override Task Update_hiding_props()
+        => base.Update_hiding_props();
 #endif
 
 #if !EF8
