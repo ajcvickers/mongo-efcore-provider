@@ -90,17 +90,19 @@ internal static class NativeGroupByBinder
             // A MemberInitExpression DTO key: each binding must be a plain MemberAssignment and the ctor must take no arguments (no key-part naming convention otherwise).
             case MemberInitExpression { NewExpression.Arguments.Count: 0 } memberInit:
                 // Parts are named by CLR member (TryGetKeyMemberPath matches g.Key.<Sub> by CLR name), but g.Key is read back through the DTO's class map, which uses element
-                // names: decline unless every element name equals its member name, or readback throws FormatException.
-                var dtoClassMap = global::MongoDB.Bson.Serialization.BsonClassMap.LookupClassMap(memberInit.NewExpression.Type);
+                // names: decline unless every element name equals its member name, or readback throws FormatException. Ask the factory rather than BsonClassMap.LookupClassMap:
+                // that would create and freeze a map in the driver's global registry (a later application RegisterClassMap<T> for the DTO would throw), whereas the factory
+                // builds the independent map the read side uses and honors one the application registered.
+                if (memberInit.Bindings.Any(b => b is not MemberAssignment)
+                    || !Serializers.BsonSerializerFactory.ReadsMembersFromElementsOfTheirOwnNames(
+                        memberInit.NewExpression.Type, memberInit.Bindings.Select(b => b.Member.Name)))
+                {
+                    return false;
+                }
+
                 foreach (var binding in memberInit.Bindings)
                 {
-                    if (binding is not MemberAssignment assignment)
-                        return false;
-
-                    var memberMap = dtoClassMap.GetMemberMap(assignment.Member.Name);
-                    if (memberMap is null || memberMap.ElementName != assignment.Member.Name)
-                        return false;
-
+                    var assignment = (MemberAssignment)binding;
                     if (!TryBindKeyPartValue(assignment.Expression, translator, out var memberPartValue, out var memberThrowsOnNull))
                         return false;
                     parts.Add(new MongoGroupingKeyPart(assignment.Member.Name, memberPartValue, memberThrowsOnNull));

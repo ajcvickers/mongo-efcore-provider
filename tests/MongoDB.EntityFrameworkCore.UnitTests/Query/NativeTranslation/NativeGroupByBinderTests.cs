@@ -21,6 +21,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
@@ -83,6 +84,12 @@ public class NativeGroupByBinderTests
     private class MemberInitKeyDto
     {
         public int Year { get; set; }
+        public string Country { get; set; } = "";
+    }
+
+    // Used only by MemberInit_dto_key_does_not_register_a_class_map: no other test may map this type, so a registered class map can only come from the binder.
+    private class UnregisteredKeyDto
+    {
         public string Country { get; set; } = "";
     }
 
@@ -383,6 +390,19 @@ public class NativeGroupByBinderTests
         Assert.IsType<MongoDatePartExpression>(parts[0].FieldRef);
         Assert.Equal("Country", parts[1].Name);
         Assert.Equal("Country", Assert.IsType<MongoFieldExpression>(parts[1].FieldRef).ElementName);
+    }
+
+    [Fact]
+    public void MemberInit_dto_key_does_not_register_a_class_map()
+    {
+        // Checking the DTO's element names must not create and freeze a map in the driver's global registry: a later
+        // application BsonClassMap.RegisterClassMap<T> for the DTO would throw.
+        var mongoQ = TestQuery();
+        Expression<Func<Order, UnregisteredKeyDto>> key = x => new UnregisteredKeyDto { Country = x.Country };
+
+        Assert.True(NativeGroupByBinder.TryBindGroupKey(mongoQ, key));
+
+        Assert.False(BsonClassMap.IsClassMapRegistered(typeof(UnregisteredKeyDto)));
     }
 
     [Fact]
