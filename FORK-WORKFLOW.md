@@ -34,6 +34,20 @@ Already done on GitHub (listed here for reference if the fork is ever recreated)
 If in doubt, try the upstream-bound route first: write the change on `upstream/main`. If it won't compile or work without fork-only
 code, it is fork-only.
 
+### 1.1 While upstream `main` is not taking changes: `release` first
+
+When nothing can be approved into `main` for a while, every change, including one that does not depend on fork-only code, is built
+the fork-only way (section 2) so that work on `release` is not held up:
+
+- File an issue in the fork first. The branch is `issue-<n>-<short-name>`, cut from `release`.
+- Open an in-fork PR into `release` titled in plain words and ending `(Fixes #<n>)`. Merge it into `release` with `--no-ff` (2.3).
+- A change that has an upstream PR open for it (an `EF-nnnn` number) says so in the issue and the PR. The two copies meet when `main`
+  is merged into `release` (section 4).
+- Everything on `release` is expected to reach `main` eventually, so there is no label for "upstream-bound". The `--no-ff` merge
+  commit is what lets us lift a change out later (section 5).
+- Several commits that must land separately are separate issues and PRs. If one depends on another, say so in the PR and merge
+  them in order.
+
 ---
 
 ## 2. Fork-only change
