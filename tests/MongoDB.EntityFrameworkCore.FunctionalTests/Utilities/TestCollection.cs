@@ -1,0 +1,63 @@
+/* Copyright 2023-present MongoDB Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using MongoDB.Bson;
+using MongoDB.Driver;
+
+namespace MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
+
+/// <summary>
+/// A collection a test seeds and reads as <see cref="BsonDocument"/>, and hands to <see cref="SingleEntityDbContext"/> by name.
+/// </summary>
+/// <remarks>
+/// Tests use this instead of the driver's typed <c>IMongoCollection&lt;T&gt;</c> (and the class maps that make it work):
+/// the driver is dropping its typed-collection fallback, so a test must say what it stores, not have a CLR class say it.
+/// To store through the provider, use a <see cref="SingleEntityDbContext{T}"/> over this collection; to store or read a
+/// specific shape, use <see cref="Insert"/> and <see cref="FindAll"/>.
+/// </remarks>
+public sealed class TestCollection
+{
+    private readonly IMongoCollection<BsonDocument> _collection;
+
+    internal TestCollection(IMongoDatabase database, string name)
+    {
+        Database = database;
+        _collection = database.GetCollection<BsonDocument>(name);
+    }
+
+    public IMongoDatabase Database { get; }
+
+    public CollectionNamespace CollectionNamespace => _collection.CollectionNamespace;
+
+    public string Name => _collection.CollectionNamespace.CollectionName;
+
+    /// <summary>The raw driver collection, for the operations below that do not cover a test's need.</summary>
+    public IMongoCollection<BsonDocument> Raw => _collection;
+
+    public void Insert(params BsonDocument[] documents)
+        => _collection.InsertMany(documents);
+
+    public List<BsonDocument> FindAll()
+        => _collection.Find(FilterDefinition<BsonDocument>.Empty).ToList();
+
+    public BsonDocument Single()
+        => _collection.Find(FilterDefinition<BsonDocument>.Empty).Single();
+
+    public BsonDocument First()
+        => _collection.Find(FilterDefinition<BsonDocument>.Empty).First();
+
+    public long Count()
+        => _collection.CountDocuments(FilterDefinition<BsonDocument>.Empty);
+}

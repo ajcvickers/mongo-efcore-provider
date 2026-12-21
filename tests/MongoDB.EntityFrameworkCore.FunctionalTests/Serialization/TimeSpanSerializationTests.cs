@@ -25,12 +25,12 @@ public class TimeSpanSerializationTests(TemporaryDatabaseFixture database)
     public void TimeSpan_round_trips(long ms)
     {
         var expected = TimeSpan.FromTicks(ms * TimeSpan.TicksPerMillisecond);
-        var collection = Database.CreateCollection<TimeSpanEntity>(values: ms);
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection(values: ms);
+        using var db = SingleEntityDbContext.Create<TimeSpanEntity>(collection);
         db.Entities.Add(new TimeSpanEntity { aTimeSpan = expected });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<TimeSpanEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Equal(expected, result.aTimeSpan);
     }
@@ -38,12 +38,12 @@ public class TimeSpanSerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void TimeSpan_max_value_round_trips()
     {
-        var collection = Database.CreateCollection<TimeSpanEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection();
+        using var db = SingleEntityDbContext.Create<TimeSpanEntity>(collection);
         db.Entities.Add(new TimeSpanEntity { aTimeSpan = TimeSpan.MaxValue });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<TimeSpanEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Equal(TimeSpan.MaxValue, result.aTimeSpan);
     }
@@ -51,12 +51,12 @@ public class TimeSpanSerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_TimeSpan_round_trips_null()
     {
-        var collection = Database.CreateCollection<NullableTimeSpanEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection();
+        using var db = SingleEntityDbContext.Create<NullableTimeSpanEntity>(collection);
         db.Entities.Add(new NullableTimeSpanEntity { aTimeSpan = null });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<NullableTimeSpanEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Null(result.aTimeSpan);
     }

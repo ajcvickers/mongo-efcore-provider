@@ -54,10 +54,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_string_values_read_empty()
     {
-        var collection = database.CreateCollection<DictionaryStringValuesEntity>();
-        collection.InsertOne(new DictionaryStringValuesEntity {_id = ObjectId.GenerateNewId()});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", new BsonDocument()}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<DictionaryStringValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -68,10 +68,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_string_values_read_null()
     {
-        var collection = database.CreateCollection<DictionaryStringValuesEntity>();
-        collection.InsertOne(new DictionaryStringValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = null});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", BsonNull.Value}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<DictionaryStringValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -81,7 +81,7 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_string_values_write_read_with_items()
     {
-        var collection = database.CreateCollection<DictionaryStringValuesEntity>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, string>
         {
             {"Season", "Summer"}, {"Temperature", "35'"}, {"Clouds", "None"}, {"Wind", "Breeze"}
@@ -89,13 +89,13 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
         var item = new DictionaryStringValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = expected};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryStringValuesEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryStringValuesEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);
@@ -105,10 +105,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_int_values_read_empty()
     {
-        var collection = database.CreateCollection<DictionaryIntValuesEntity>();
-        collection.InsertOne(new DictionaryIntValuesEntity {_id = ObjectId.GenerateNewId()});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", new BsonDocument()}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<DictionaryIntValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -119,18 +119,18 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_int_values_write_read_with_items()
     {
-        var collection = database.CreateCollection<DictionaryIntValuesEntity>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, int> {{"Season", 2}, {"Temperature", 35}, {"Clouds", 0}, {"Wind", 11}};
         var item = new DictionaryIntValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = expected};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryIntValuesEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryIntValuesEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);
@@ -140,10 +140,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IDictionary_string_values_read_empty()
     {
-        var collection = database.CreateCollection<IDictionaryStringValuesEntity>();
-        collection.InsertOne(new IDictionaryStringValuesEntity {_id = ObjectId.GenerateNewId()});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", new BsonDocument()}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IDictionaryStringValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -154,10 +154,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IDictionary_string_values_read_null()
     {
-        var collection = database.CreateCollection<IDictionaryStringValuesEntity>();
-        collection.InsertOne(new IDictionaryStringValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = null});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", BsonNull.Value}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IDictionaryStringValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -167,7 +167,7 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IDictionary_string_values_write_read_with_items()
     {
-        var collection = database.CreateCollection<IDictionaryStringValuesEntity>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, string>
         {
             {"Season", "Summer"}, {"Temperature", "35'"}, {"Clouds", "None"}, {"Wind", "Breeze"}
@@ -175,13 +175,13 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
         var item = new IDictionaryStringValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = expected};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IDictionaryStringValuesEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IDictionaryStringValuesEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);
@@ -191,13 +191,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IDictionary_int_values_read_empty()
     {
-        var collection = database.CreateCollection<IDictionaryIntValuesEntity>();
-        collection.InsertOne(new IDictionaryIntValuesEntity
-        {
-            _id = ObjectId.GenerateNewId(), aDictionary = new Dictionary<string, int>()
-        });
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", new BsonDocument()}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IDictionaryIntValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -208,18 +205,18 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IDictionary_int_values_write_read_with_items()
     {
-        var collection = database.CreateCollection<IDictionaryIntValuesEntity>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, int> {{"Season", 2}, {"Temperature", 35}, {"Clouds", 0}, {"Wind", 11}};
         var item = new IDictionaryIntValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = expected};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IDictionaryIntValuesEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IDictionaryIntValuesEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);
@@ -229,7 +226,7 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact(Skip = "Dictionary with collection value types is currently broken")]
     public void Dictionary_string_array_values_write_read_with_items()
     {
-        var collection = database.CreateCollection<DictionaryStringArrayValuesEntity>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, string[]>
         {
             {"Seasons", ["Summer", "Autumn", "Winter", "Spring"]},
@@ -240,13 +237,13 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
         var item = new DictionaryStringArrayValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = expected};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryStringArrayValuesEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryStringArrayValuesEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);
@@ -256,10 +253,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IReadOnlyDictionary_string_values_read_empty()
     {
-        var collection = database.CreateCollection<IReadOnlyDictionaryStringValuesEntity>();
-        collection.InsertOne(new IReadOnlyDictionaryStringValuesEntity {_id = ObjectId.GenerateNewId()});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", new BsonDocument()}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IReadOnlyDictionaryStringValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -270,10 +267,10 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IReadOnlyDictionary_string_values_read_null()
     {
-        var collection = database.CreateCollection<IReadOnlyDictionaryStringValuesEntity>();
-        collection.InsertOne(new IReadOnlyDictionaryStringValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = null});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aDictionary", BsonNull.Value}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IReadOnlyDictionaryStringValuesEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -283,7 +280,7 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IReadOnlyDictionary_string_values_write_read_with_items()
     {
-        var collection = database.CreateCollection<IReadOnlyDictionaryStringValuesEntity>();
+        var collection = database.NewCollection();
         var expected = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>
         {
             {"Season", "Summer"}, {"Temperature", "35'"}, {"Clouds", "None"}, {"Wind", "Breeze"}
@@ -291,13 +288,13 @@ public class DictionarySerializationTests(TemporaryDatabaseFixture database)
         var item = new IReadOnlyDictionaryStringValuesEntity {_id = ObjectId.GenerateNewId(), aDictionary = expected};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IReadOnlyDictionaryStringValuesEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IReadOnlyDictionaryStringValuesEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);

@@ -83,6 +83,21 @@ public abstract class TemporaryDatabaseFixtureBase : IAsyncLifetime
         return MongoDatabase.GetCollection<T>(name);
     }
 
+    /// <summary>
+    /// Creates a collection the test seeds and reads as <see cref="BsonDocument"/> (see <see cref="TestCollection"/>), named as
+    /// <see cref="CreateCollection{T}(string?, object?[])"/> names its collection.
+    /// </summary>
+    public TestCollection NewCollection([CallerMemberName] string? prefix = null, params object?[] values)
+    {
+        var name = TransformNameIfNeeded(CreateCollectionName(prefix, values));
+        MongoDatabase.CreateCollection(name);
+        return new TestCollection(MongoDatabase, name);
+    }
+
+    /// <summary>The collection a test created earlier with <see cref="NewCollection"/>, by name.</summary>
+    public TestCollection OpenCollection(string name)
+        => new(MongoDatabase, name);
+
     public IMongoCollection<T> GetCollection<T>([CallerMemberName] string? name = null)
         => MongoDatabase.GetCollection<T>(TransformNameIfNeeded(name));
 

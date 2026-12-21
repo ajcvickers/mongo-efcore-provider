@@ -14,8 +14,6 @@
  */
 
 using Microsoft.EntityFrameworkCore;
-using MongoDB.Bson.Serialization.Attributes;
-using MongoDB.Driver;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Serialization;
 
@@ -26,19 +24,18 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void DateTime_round_trips_as_utc_with_expected_precision()
     {
         var expected = DateTime.UtcNow;
+        var collection = Database.NewCollection();
 
         {
-            var collection = Database.CreateCollection<DateTimeEntity>();
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DateTimeEntity>(collection);
             db.Entities.Add(new DateTimeEntity {aDateTime = expected});
             db.SaveChanges();
         }
 
         {
-            var collection = Database.GetCollection<UtcDateTimeEntity>();
-            var result = collection.AsQueryable().First();
-            Assert.NotNull(result);
-            Assert.Equal(expected.ToBsonPrecision(), result.aDateTime.ToBsonPrecision());
+            // Read the stored value as a UTC date, as the driver's [BsonDateTimeOptions(Kind = Utc)] read it.
+            var result = collection.Single();
+            Assert.Equal(expected.ToBsonPrecision(), result["aDateTime"].ToUniversalTime().ToBsonPrecision());
         }
     }
 
@@ -46,20 +43,19 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void DateTime_round_trips_as_local()
     {
         var expected = DateTime.Now;
+        var collection = Database.NewCollection();
 
         {
-            var collection = Database.CreateCollection<DateTimeEntity>();
-            using var db = SingleEntityDbContext.Create(collection,
+            using var db = SingleEntityDbContext.Create<DateTimeEntity>(collection,
                 model => model.Entity<DateTimeEntity>().Property(e => e.aDateTime).HasDateTimeKind(DateTimeKind.Local));
             db.Entities.Add(new DateTimeEntity {aDateTime = expected});
             db.SaveChanges();
         }
 
         {
-            var collection = Database.GetCollection<LocalDateTimeEntity>();
-            var result = collection.AsQueryable().First();
-            Assert.NotNull(result);
-            Assert.Equal(expected.ToBsonPrecision(), result.aDateTime.ToBsonPrecision());
+            // Read the stored value as a local date, as the driver's [BsonDateTimeOptions(Kind = Local)] read it.
+            var result = collection.Single();
+            Assert.Equal(expected.ToBsonPrecision(), result["aDateTime"].ToLocalTime().ToBsonPrecision());
         }
     }
 
@@ -67,7 +63,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_DateTime_throws()
     {
         var collection = SetupIdOnlyCollection<DateTimeEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<DateTimeEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -77,32 +73,20 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
         public DateTime aDateTime { get; set; }
     }
 
-    class LocalDateTimeEntity : BaseIdEntity
-    {
-        [BsonDateTimeOptions(Kind = DateTimeKind.Local)]
-        public DateTime aDateTime { get; set; }
-    }
-
-    class UtcDateTimeEntity : BaseIdEntity
-    {
-        [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
-        public DateTime aDateTime { get; set; }
-    }
-
     [Fact]
     public void Nullable_DateTime_round_trips_as_utc_with_expected_precision()
     {
         DateTime? expected = DateTime.UtcNow;
-        var collection = Database.CreateCollection<NullableDateTimeEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeEntity>(collection);
             db.Entities.Add(new NullableDateTimeEntity {aNullableDateTime = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.NotNull(result.aNullableDateTime);
@@ -114,16 +98,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_DateTime_round_trips_as_null()
     {
         DateTime? expected = null;
-        var collection = Database.CreateCollection<NullableDateTimeEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeEntity>(collection);
             db.Entities.Add(new NullableDateTimeEntity {aNullableDateTime = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Null(result.aNullableDateTime);
@@ -134,7 +118,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_DateTime_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableDateTimeEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableDateTimeEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -150,16 +134,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void DateTimeOffset_round_trips()
     {
         var expected = DateTimeOffset.Now;
-        var collection = Database.CreateCollection<DateTimeOffsetEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DateTimeOffsetEntity>(collection);
             db.Entities.Add(new DateTimeOffsetEntity {aDateTimeOffset = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DateTimeOffsetEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aDateTimeOffset);
@@ -170,7 +154,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_DateTimeOffset_throws()
     {
         var collection = SetupIdOnlyCollection<DateTimeOffsetEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<DateTimeOffsetEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -184,16 +168,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_DateTimeOffset_round_trips_as_utc_with_expected_precision()
     {
         DateTimeOffset? expected = DateTimeOffset.Now;
-        var collection = Database.CreateCollection<NullableDateTimeOffsetEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeOffsetEntity>(collection);
             db.Entities.Add(new NullableDateTimeOffsetEntity {aNullableDateTimeOffset = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeOffsetEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.NotNull(result.aNullableDateTimeOffset);
@@ -205,16 +189,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_DateTimeOffset_round_trips_as_null()
     {
         DateTimeOffset? expected = null;
-        var collection = Database.CreateCollection<NullableDateTimeOffsetEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeOffsetEntity>(collection);
             db.Entities.Add(new NullableDateTimeOffsetEntity {aNullableDateTimeOffset = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateTimeOffsetEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Null(result.aNullableDateTimeOffset);
@@ -225,7 +209,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_DateTimeOffset_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableDateTimeOffsetEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableDateTimeOffsetEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -242,16 +226,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void TimeSpan_round_trips()
     {
         var expected = TimeSpan.FromTicks(Random.Shared.NextInt64());
-        var collection = Database.CreateCollection<TimeSpanEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<TimeSpanEntity>(collection);
             db.Entities.Add(new TimeSpanEntity {aTimeSpan = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<TimeSpanEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aTimeSpan);
@@ -262,7 +246,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_TimeSpan_throws()
     {
         var collection = SetupIdOnlyCollection<TimeSpanEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<TimeSpanEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -280,16 +264,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     {
         TimeSpan? expected = expectedTicks == null ? null : TimeSpan.FromTicks(expectedTicks.Value);
 
-        var collection = Database.CreateCollection<NullableTimeSpanEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableTimeSpanEntity>(collection);
             db.Entities.Add(new NullableTimeSpanEntity {aNullableTimeSpan = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableTimeSpanEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableTimeSpan);
@@ -300,7 +284,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_TimeSpan_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableTimeSpanEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableTimeSpanEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -316,16 +300,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void DateOnly_round_trips()
     {
         var expected = new DateOnly(2024, 10, 20);
-        var collection = Database.CreateCollection<DateOnlyEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DateOnlyEntity>(collection);
             db.Entities.Add(new DateOnlyEntity {aDateOnly = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DateOnlyEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aDateOnly);
@@ -337,16 +321,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     {
         var expected = new DateOnly(2024, 10, 20);
 
-        var collection = Database.CreateCollection<NullableDateOnlyEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateOnlyEntity>(collection);
             db.Entities.Add(new NullableDateOnlyEntity { aNullableDateOnly = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDateOnlyEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableDateOnly);
@@ -357,7 +341,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_DateOnly_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableDateOnlyEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableDateOnlyEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -378,16 +362,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void TimeOnly_round_trips()
     {
         var expected = new TimeOnly(12, 10, 20);
-        var collection = Database.CreateCollection<TimeOnlyEntity>();
+        var collection = Database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<TimeOnlyEntity>(collection);
             db.Entities.Add(new TimeOnlyEntity { aTimeOnly = expected });
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<TimeOnlyEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aTimeOnly);
@@ -398,16 +382,16 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_TimeOnly_round_trips()
     {
         var expected = new TimeOnly(12, 10, 20);
-        var collection = Database.CreateCollection<NullableTimeOnlyEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableTimeOnlyEntity>(collection);
             db.Entities.Add(new NullableTimeOnlyEntity { aNullableTimeOnly = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableTimeOnlyEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableTimeOnly);
@@ -418,7 +402,7 @@ public class DateAndTimeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_TimeOnly_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableTimeOnlyEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableTimeOnlyEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

@@ -36,6 +36,15 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   (`evergreen/run-tests.sh`), because overlapping writes cause `Unable to read from a snapshot due to pending
   collection catalog changes` (code 246); don't run the projects concurrently against such a server. Heavy fixtures
   use `[CollectionDefinition]` + `[XUnitCollection]`; encryption and compatibility tests get their own collections.
+- **Functional tests seed and read `BsonDocument`, not the driver's typed collections (#163).** The driver is dropping the typed
+  collection API's class-map fallback (and, with it, driver LINQ), so a test says what it stores. `FunctionalTests` has
+  `TemporaryDatabaseFixtureBase.NewCollection(...)` returning a `TestCollection` (name, database, `Insert(BsonDocument...)`,
+  `FindAll()`/`Single()`/`First()`/`Count()`, and `Raw` for what those don't cover), and `SingleEntityDbContext.Create<TEntity>(testCollection)`
+  takes the entity type explicitly. To store an entity through the provider, seed with a context over the collection (`Add` + `SaveChanges`);
+  to store or read a particular shape, write the document out: `new BsonDocument { { "_id", id }, { "aDictionary", new BsonDocument() } }`.
+  Don't write `CreateCollection<T>`/`GetCollection<T>`/`InsertOne(new T ...)`/`Find(x => ...)`/`AsQueryable()` in a new test. The
+  namespaces converted so far have none of them left (`Serialization`); the rest are converted one namespace per change, each green under
+  every EF version and under `DriverLinq`, `Native` and `NativeOnly`.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
 - With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `DriverLinq`, the product default; the spec MQL baselines
   are therefore driver-shaped. A test the driver's LINQ provider cannot run asserts that failure under

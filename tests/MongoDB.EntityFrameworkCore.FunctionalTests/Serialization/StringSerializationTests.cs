@@ -29,16 +29,16 @@ public class StringSerializationTests(TemporaryDatabaseFixture database)
     public void String_round_trips(string? expected)
     {
         var counter = Interlocked.Increment(ref CollectionCounter);
-        var collection = Database.CreateCollection<StringEntity>(values: counter);
+        var collection = Database.NewCollection(values: counter);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<StringEntity>(collection);
             db.Entities.Add(new StringEntity {aString = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<StringEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aString);
@@ -49,7 +49,7 @@ public class StringSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_string_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<StringEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<StringEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -70,16 +70,16 @@ public class StringSerializationTests(TemporaryDatabaseFixture database)
     [InlineData('\x0169')]
     public void Char_round_trips(char expected)
     {
-        var collection = Database.CreateCollection<CharEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<CharEntity>(collection);
             db.Entities.Add(new CharEntity {aChar = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<CharEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aChar);
@@ -90,7 +90,7 @@ public class StringSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_char_throws()
     {
         var collection = SetupIdOnlyCollection<CharEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<CharEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -111,16 +111,16 @@ public class StringSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_char_round_trips(char? expected)
     {
         var collection =
-            Database.CreateCollection<NullableCharEntity>(values: expected?.ToString().Replace(' ', '_'));
+            Database.NewCollection(values: expected?.ToString().Replace(' ', '_'));
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableCharEntity>(collection);
             db.Entities.Add(new NullableCharEntity {aNullableChar = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableCharEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableChar);
@@ -131,7 +131,7 @@ public class StringSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_char_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableCharEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableCharEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

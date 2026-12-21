@@ -15,7 +15,6 @@
 
 using System.Runtime.CompilerServices;
 using MongoDB.Bson;
-using MongoDB.Driver;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Serialization;
 
@@ -29,10 +28,12 @@ public abstract class BaseSerializationTests(TemporaryDatabaseFixture database)
         public ObjectId id { get; set; }
     }
 
-    protected IMongoCollection<T> SetupIdOnlyCollection<T>([CallerMemberName] string? methodName = null)
+    // A document holding only its _id (the default ObjectId, as a default BaseIdEntity was stored), for the tests that read a document
+    // missing every other member. T is only the entity the caller will read it as.
+    protected TestCollection SetupIdOnlyCollection<T>([CallerMemberName] string? methodName = null)
     {
-        var collection = Database.CreateCollection<BaseIdEntity>(methodName);
-        collection.WriteTestDocs(new[] {new BaseIdEntity()});
-        return Database.GetCollection<T>(collection.CollectionNamespace);
+        var collection = Database.NewCollection(methodName);
+        collection.Insert(new BsonDocument("_id", ObjectId.Empty));
+        return collection;
     }
 }
