@@ -867,7 +867,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void ExecuteDelete_and_ExecuteUpdate_filtered_on_an_optional_null_check()
     {
-        // Bulk operations run on the driver-LINQ bridge, whose find filter `{ Opt: null }` matches null and missing alike.
+        // The find filter `{ Opt: null }` matches null and missing alike, rendered by the native translator or by the driver-LINQ bridge.
         var deleteCollection = SeedOpt(nameof(ExecuteDelete_and_ExecuteUpdate_filtered_on_an_optional_null_check) + "d");
         using (var db = Context(deleteCollection, MongoQueryProvider.Native, ConfigureOpt))
         {
@@ -889,7 +889,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         // A NON-null comparand: the bridge can't compare a whole complex value (the serializer refuses); the
         // bulk path reports it as EF's canonical "could not be translated" error, not the raw NotSupportedException.
         var other = ParisAddress;
-        using (var db = Context(updateCollection, MongoQueryProvider.Native, ConfigureOpt))
+        using (var db = Context(updateCollection, MongoQueryProvider.DriverLinq, ConfigureOpt))
         {
             var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.Where(c => c.Opt == other).ExecuteDelete());
             Assert.Contains("could not be translated", ex.FullMessage());
@@ -898,6 +898,15 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         }
 
         Assert.Equal(7, Raw(updateCollection).CountDocuments(FilterDefinition<BsonDocument>.Empty));
+
+        // The native translator compares a whole complex value member by member, so the same bulk filter is served (as a query is).
+        using (var db = Context(updateCollection, MongoQueryProvider.Native, ConfigureOpt))
+        {
+            Assert.Equal(1, db.Entities.Where(c => c.Opt == other).ExecuteDelete());
+        }
+
+        Assert.Equal(["a-missing", "b-null", "c-empty!", "e-rome!", "f-oslo!", "g-lima!"],
+            Raw(updateCollection).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString).Order(StringComparer.Ordinal));
     }
 #endif
 

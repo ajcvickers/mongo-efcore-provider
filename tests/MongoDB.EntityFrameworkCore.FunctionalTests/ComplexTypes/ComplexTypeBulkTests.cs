@@ -582,11 +582,11 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
     [Fact]
     public void Whole_complex_value_equality_filters_are_refused_and_touch_nothing()
     {
-        // Member-wise complex equality is native-only; the bridge's complex serializer refuses it. The bulk path
+        // Member-wise complex equality is native-only; the bridge's complex serializer refuses it. Under DriverLinq the bulk path
         // surfaces EF's canonical "could not be translated" with the serializer's NotSupportedException inside.
         var store = Seed();
         var other = new BAddr { City = "X", Street = "b-st", Code = 1, Rep = 10, Location = new GeoPoint { Lat = 1.5 } };
-        using (var db = store.Context())
+        using (var db = store.Context(MongoQueryProvider.DriverLinq))
         {
             var captured = Assert.Throws<InvalidOperationException>(() => db.Entities.Where(c => c.Billing == other).ExecuteDelete());
             Assert.Contains("could not be translated", captured.FullMessage());
@@ -601,9 +601,18 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
 
         store.AssertUnchanged();
 
-        // The same query is served natively (member-wise): the refusal is the bulk path's limit, not wrong rows.
+        // The same query is served natively (member-wise): the refusal is the bridge's limit, not wrong rows.
         using var query = store.Context(MongoQueryProvider.NativeOnly);
         Assert.Equal(["a"], query.Entities.AsNoTracking().Where(c => c.Billing == other).Select(c => c.Name).ToList());
+
+        // And so is the bulk operation, now that the native translator renders its filter (Native and NativeOnly).
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly })
+        {
+            var native = Seed();
+            using var db = native.Context(mode);
+            Assert.Equal(1, db.Entities.Where(c => c.Billing == other).ExecuteDelete());
+            Assert.Equal(["b", "c"], db.Entities.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToList());
+        }
     }
 
     [Fact]

@@ -1415,7 +1415,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
     /// Gathers the is-native signals from <paramref name="q"/> and classifies. Vector search presence is read
     /// from the captured chain (the call is lifted out before the Select is built) and paired with the bound slot.
     /// </summary>
-    private static NativeDisposition ClassifyNativeDisposition(MongoQueryExpression q, MongoQueryProvider mode)
+    internal static NativeDisposition ClassifyNativeDisposition(MongoQueryExpression q, MongoQueryProvider mode)
         => ClassifyNativeDisposition(
             q.Select.Route,
             q.Select.IsFallbackWrongData,

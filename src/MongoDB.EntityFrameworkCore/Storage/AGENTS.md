@@ -104,7 +104,9 @@ Only Storage may call the driver client/collection/session types directly.
   stays (a creator built with it runs no delegates) so the public constructor is not a break.
 - **Query → Storage seam is `MongoClientWrapper.Execute(MongoExecutableQuery)`**; the wrapper doesn't translate.
   Bulk `ExecuteUpdate`/`ExecuteDelete` crosses as behavior: `MongoBulkOperationExecutor` runs a `MongoBulkPlan` whose
-  translation delegates are invoked per execution (translation is parameter-value-dependent);
+  translation delegates are invoked per execution (translation is parameter-value-dependent). The filter is a `BsonDocument`, the update a
+  `MongoBulkUpdate` (a `$set` document or an update pipeline; only `ToDefinition()` makes the driver's `UpdateDefinition`, at the call) and the
+  phase-1 query a `MongoBulkTargetQuery` (a native pipeline run with `Aggregate`, or the driver's LINQ query under `DriverLinq`);
   `TranslateBulkOrThrow` maps failures to EF's canonical "could not be translated".
 - **Complex properties are written by `ComplexValueWriter`, beside (not inside) `WriteOwnedEntities`**
   (`WriteEntity` calls both). A change to any member at any depth rewrites the whole TOP-LEVEL complex property in `$set`
