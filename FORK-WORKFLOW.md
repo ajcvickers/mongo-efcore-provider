@@ -1,6 +1,6 @@
 # Fork workflow
 
-How to work with this fork (`ajcvickers/mongo-efcore-provider`). The fork publishes `Prolepsis.MongoDB.EntityFrameworkCore` and is
+How to work with this fork (`prolepsis-dotnet/mongo-efcore-provider`). The fork publishes `Prolepsis.MongoDB.EntityFrameworkCore` and is
 expected to stay well ahead of upstream (`mongodb/mongo-efcore-provider`), because much of the work stacks on EF-322d, which may never
 be merged there. See `FORK.md` for the branch model.
 
@@ -69,7 +69,7 @@ git switch -c EF-nnnn release          # use fork-<name> if there is no JIRA num
 
 ```
 git push -u origin EF-nnnn
-gh pr create --repo ajcvickers/mongo-efcore-provider --base release --head EF-nnnn
+gh pr create --repo prolepsis-dotnet/mongo-efcore-provider --base release --head EF-nnnn
 ```
 
 Use the PR for the record and for CI. Review is optional if it is only you.
@@ -109,7 +109,7 @@ git switch -c EF-nnnn upstream/main
 
 ```
 git push -u origin EF-nnnn
-gh pr create --repo mongodb/mongo-efcore-provider --base main --head ajcvickers:EF-nnnn --title "EF-nnnn: Description"
+gh pr create --repo mongodb/mongo-efcore-provider --base main --head prolepsis-dotnet:EF-nnnn --title "EF-nnnn: Description"
 ```
 
 ### 3.3 Bring it into `release`
@@ -315,7 +315,7 @@ Rules for an agent in any checkout:
    Anything another checkout needs to know goes in a tracked doc (or a GitHub issue), not only in memory. Use the session
    scratchpad for temporary files, never a shared path such as `/tmp`.
 
-New checkout: `git clone https://github.com/ajcvickers/mongo-efcore-provider.git D:\code\providerN`, then
+New checkout: `git clone https://github.com/prolepsis-dotnet/mongo-efcore-provider.git D:\code\providerN`, then
 `git remote add upstream https://github.com/mongodb/mongo-efcore-provider.git` and `git config rerere.enabled true`. The user-level
 `~/.claude/CLAUDE.md` already applies these rules to `D:\code\provider*`, including checkouts that predate this section.
 
@@ -327,7 +327,7 @@ New checkout: `git clone https://github.com/ajcvickers/mongo-efcore-provider.git
 |---|---|
 | Start a fork-only change | `git switch -c EF-nnnn release` |
 | Start an upstream-bound change | `git fetch upstream; git switch -c EF-nnnn upstream/main` |
-| Open an upstream PR | `gh pr create --repo mongodb/mongo-efcore-provider --base main --head ajcvickers:EF-nnnn` |
+| Open an upstream PR | `gh pr create --repo mongodb/mongo-efcore-provider --base main --head prolepsis-dotnet:EF-nnnn` |
 | Land a change in the fork | `git switch release; git merge --no-ff EF-nnnn`; update `FORK.md`; push |
 | Sync with upstream | ff-only `main` from `upstream/main`; `git merge main` on `release` |
 | Find a feature's commits | `git log --oneline <merge>^1..<merge>^2` |

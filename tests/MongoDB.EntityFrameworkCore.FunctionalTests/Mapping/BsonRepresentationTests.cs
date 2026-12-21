@@ -34,7 +34,7 @@ public class BsonTypeTests(TemporaryDatabaseFixture database)
 
     // Fails: .NET 11 made the double -> decimal conversion exact, so the driver's lossless check in
     // RepresentationConverter.ToDouble rejects a decimal that a double cannot hold exactly. .NET 10 saved it.
-    // https://github.com/ajcvickers/mongo-efcore-provider/issues/24
+    // https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/24
     [Fact]
     public void Decimal_with_Double_storage_rejects_a_value_a_double_cannot_hold_exactly()
     {
