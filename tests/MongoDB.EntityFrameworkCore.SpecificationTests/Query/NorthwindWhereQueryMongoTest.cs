@@ -119,7 +119,6 @@ Customers.
 
 #endif
 
-#if !EF8 && !EF9
 
     public override async Task Where_ternary_boolean_condition_negated(bool async)
     {
@@ -151,7 +150,6 @@ Customers.{ "$match" : { "$or" : [{ "_id" : "ANATR" }, { "_id" : "ALFKI" }] } }
 """);
     }
 
-#endif
 
     public override async Task Where_simple(bool async)
     {
@@ -1114,16 +1112,6 @@ Customers.
     {
         await base.Where_bool_closure(async);
 
-#if EF8
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : { "$type" : -1 } } }
-""",
-            //
-            """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
-""");
-#else
         AssertMql(
             """
 Customers.{ "$match" : { "_id" : { "$type" : -1 } } }
@@ -1140,7 +1128,6 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
             """
 Customers.
 """);
-#endif
     }
 
     public override async Task Where_default(bool async)
@@ -1232,17 +1219,6 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
             """);
     }
 
-#if EF9
-    public override async Task Where_ternary_boolean_condition_negated(bool async)
-    {
-        await base.Where_ternary_boolean_condition_negated(async);
-
-        AssertMql(
-            """
-Products.{ "$match" : { "UnitsInStock" : { "$gte" : 20 } } }
-""");
-    }
-#endif
 
     public override async Task Where_compare_constructed_equal(bool async)
     {
@@ -2113,7 +2089,6 @@ Customers.{ "$match" : { "_id" : "ANATR" } }, { "$project" : { "_v" : "$_id", "_
 """);
     }
 
-#if !EF8
 
     public override async Task EF_Constant(bool async)
     {
@@ -2150,46 +2125,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
         AssertMql();
     }
 
-#else
-    public override async Task EF_Constant(bool async)
-    {
-        await base.EF_Constant(async);
 
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
-""");
-    }
-
-    public override async Task EF_Constant_with_subtree(bool async)
-    {
-        await base.EF_Constant_with_subtree(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
-""");
-    }
-
-    public override async Task EF_Constant_does_not_parameterized_as_part_of_bigger_subtree(bool async)
-    {
-        await base.EF_Constant_does_not_parameterized_as_part_of_bigger_subtree(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
-""");
-    }
-
-    public override async Task EF_Constant_with_non_evaluatable_argument_throws(bool async)
-    {
-        await base.EF_Constant_with_non_evaluatable_argument_throws(async);
-
-        AssertMql();
-    }
-#endif
-
-#if !EF8
 
     public override async Task EF_Parameter(bool async)
     {
@@ -2314,461 +2250,8 @@ Employees.{ "$sort" : { "_id" : 1 } }, { "$skip" : 3 }, { "$match" : { "_id" : {
 Customers.{ "$sort" : { "ContactTitle" : 1 } }, { "$limit" : 3 }, { "$project" : { "_v" : "$ContactTitle", "_id" : 0 } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }
 """);
     }
-#endif
 
-#if EF8 || EF9
-    public override async Task Where_bitwise_or(bool async)
-    {
-        await base.Where_bitwise_or(async);
 
-        AssertMql(
-            """
-Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
-""");
-    }
-
-    public override async Task Where_bitwise_and(bool async)
-    {
-        await base.Where_bitwise_and(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
-""");
-    }
-
-    public override async Task Where_bitwise_xor(bool async)
-    {
-        // Fails: MongoDB does not have an xor operator EF-X013
-        await AssertTranslationFailed(() =>
-            base.Where_bitwise_xor(async));
-
-        // A refused query logs no MQL when driver-LINQ is not attempted.
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-            return;
-        }
-
-        AssertMql(
-            """
-            Customers.
-            """);
-    }
-
-#endif
-
-#if EF8 || EF9
-    public override async Task Where_equals_method_string(bool async)
-    {
-        await base.Where_equals_method_string(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "City" : "London" } }
-""");
-    }
-
-    public override async Task Where_equals_method_string_with_ignore_case(bool async)
-    {
-        await base.Where_equals_method_string_with_ignore_case(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$strcasecmp" : ["$City", "London"] }, 0] } } }
-""");
-    }
-
-    public override async Task Where_string_length(bool async)
-    {
-        await base.Where_string_length(async);
-
-#if EF8 || EF9
-        // EF8/EF9: .Length in a Where translates natively to $strLenCP (MongoStringLengthExpression).
-        AssertMql(
-            """
-Customers.{ "$match" : { "City" : { "$regularExpression" : { "pattern" : "^.{6}$", "options" : "s" } } } }
-""");
-#else
-        AssertMql(
-            """
-            Customers.{ "$match" : { "City" : { "$regularExpression" : { "pattern" : "^.{6}\\z", "options" : "s" } } } }
-            """);
-#endif
-    }
-
-    public override async Task Where_string_indexof(bool async)
-    {
-        await base.Where_string_indexof(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$ne" : [{ "$indexOfCP" : ["$City", "Sea"] }, -1] } } }
-""");
-    }
-
-    public override async Task Where_string_replace(bool async)
-    {
-        await base.Where_string_replace(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$replaceAll" : { "input" : "$City", "find" : "Sea", "replacement" : "Rea" } }, "Reattle"] } } }
-""");
-    }
-
-    public override async Task Where_string_substring(bool async)
-    {
-        await base.Where_string_substring(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$substrCP" : ["$City", 1, 2] }, "ea"] } } }
-""");
-    }
-
-    public override async Task Where_datetime_now(bool async)
-    {
-        await base.Where_datetime_now(async);
-
-        AssertMql(
-            """
-Customers.
-""");
-    }
-
-    public override async Task Where_datetime_utcnow(bool async)
-    {
-        await base.Where_datetime_utcnow(async);
-
-        AssertMql(
-            """
-Customers.
-""");
-    }
-
-    public override async Task Where_datetimeoffset_utcnow(bool async)
-    {
-        await base.Where_datetimeoffset_utcnow(async);
-
-        AssertMql(
-            """
-Customers.
-""");
-    }
-
-    public override async Task Where_datetime_today(bool async)
-    {
-        await base.Where_datetime_today(async);
-
-        AssertMql(
-            """
-Employees.
-""");
-    }
-
-    public override async Task Where_datetime_date_component(bool async)
-    {
-        // The EF test expects the dateTime to be UTC, but does not force this, and Mongo treats it as local.
-        var myDatetime = new DateTime(1998, 5, 4, 0, 0, 0, DateTimeKind.Utc);
-
-        await AssertQuery(
-            async,
-            ss => ss.Set<Order>().Where(o => o.OrderDate!.Value.Date == myDatetime));
-
-        AssertMql(
-            """
-Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$dateTrunc" : { "date" : "$OrderDate", "unit" : "day" } }, { "$date" : "1998-05-04T00:00:00Z" }] } } }
-""");
-    }
-
-    public override async Task Where_date_add_year_constant_component(bool async)
-    {
-        await base.Where_date_add_year_constant_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$year" : { "$dateAdd" : { "startDate" : "$OrderDate", "unit" : "year", "amount" : -1 } } }, 1997] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_year_component(bool async)
-    {
-        await base.Where_datetime_year_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$year" : "$OrderDate" }, 1998] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_month_component(bool async)
-    {
-        await base.Where_datetime_month_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$month" : "$OrderDate" }, 4] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_dayOfYear_component(bool async)
-    {
-        await base.Where_datetime_dayOfYear_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$dayOfYear" : "$OrderDate" }, 68] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_day_component(bool async)
-    {
-        await base.Where_datetime_day_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$dayOfMonth" : "$OrderDate" }, 4] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_hour_component(bool async)
-    {
-        await base.Where_datetime_hour_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$hour" : "$OrderDate" }, 0] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_minute_component(bool async)
-    {
-        await base.Where_datetime_minute_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$minute" : "$OrderDate" }, 0] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_second_component(bool async)
-    {
-        await base.Where_datetime_second_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$second" : "$OrderDate" }, 0] } } }
-            """);
-    }
-
-    public override async Task Where_datetime_millisecond_component(bool async)
-    {
-        await base.Where_datetime_millisecond_component(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : "$OrderDate" }, 0] } } }
-            """);
-    }
-
-    public override async Task Where_datetimeoffset_now_component(bool async)
-    {
-        // Fails: DateTimeOffset issue CSHARP-5296
-        await AssertTranslationFailed(() =>
-            base.Where_datetimeoffset_now_component(async));
-
-        AssertMqlLoggedByFallback(
-            """
-            Orders.
-            """);
-    }
-
-    public override async Task Where_datetimeoffset_utcnow_component(bool async)
-    {
-        // Fails: DateTimeOffset issue CSHARP-5296
-        await AssertTranslationFailed(() =>
-            base.Where_datetimeoffset_utcnow_component(async));
-
-        AssertMqlLoggedByFallback(
-            """
-            Orders.
-            """);
-    }
-
-    public override async Task Where_concat_string_int_comparison1(bool async)
-    {
-        await base.Where_concat_string_int_comparison1(async);
-
-#if EF8 || EF9
-        // EF8/EF9 pass the captured ints as parameters (always $literal-wrapped); EF10 inlines them as constants.
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["$_id", "10"] }, "$CompanyName"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-#else
-        AssertMql(
-"""
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : ["$_id", ""] }, { "$ifNull" : [{ "$toString" : 10 }, ""] }] }, "$CompanyName"] } } }, { "$project" : { "_id" : "$_id" } }
-""");
-#endif
-    }
-
-    public override async Task Where_concat_string_int_comparison2(bool async)
-    {
-        await base.Where_concat_string_int_comparison2(async);
-
-#if EF8 || EF9
-        // EF8/EF9 pass the captured ints as parameters (always $literal-wrapped); EF10 inlines them as constants.
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["10", "$_id"] }, "$CompanyName"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-#else
-        AssertMql(
-"""
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$toString" : 10 }, ""] }, { "$ifNull" : ["$_id", ""] }] }, "$CompanyName"] } } }, { "$project" : { "_id" : "$_id" } }
-""");
-#endif
-    }
-
-    public override async Task Where_concat_string_int_comparison3(bool async)
-    {
-        await base.Where_concat_string_int_comparison3(async);
-
-#if EF8 || EF9
-        // EF8/EF9 pass the captured ints as parameters (always $literal-wrapped); EF10 inlines them as constants.
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["30", "$_id", "21", "42"] }, "$CompanyName"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-#else
-        AssertMql(
-"""
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$toString" : 30 }, ""] }, { "$ifNull" : ["$_id", ""] }, { "$ifNull" : [{ "$toString" : 21 }, ""] }, { "$toString" : 42 }] }, "$CompanyName"] } } }, { "$project" : { "_id" : "$_id" } }
-""");
-#endif
-    }
-
-    public override async Task Where_concat_string_int_comparison4(bool async)
-    {
-        await base.Where_concat_string_int_comparison4(async);
-
-        AssertMql(
-            """
-Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$toString" : "$_id" }, "$CustomerID"] }, "$CustomerID"] } } }, { "$project" : { "_v" : "$CustomerID", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Where_concat_string_string_comparison(bool async)
-    {
-        await base.Where_concat_string_string_comparison(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "$_id"] }, "AALFKI"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Where_string_concat_method_comparison(bool async)
-    {
-        await base.Where_string_concat_method_comparison(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "$_id"] }, "AAROUT"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Where_string_concat_method_comparison_2(bool async)
-    {
-        await base.Where_string_concat_method_comparison_2(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "B", "$_id"] }, "ABANATR"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Where_string_concat_method_comparison_3(bool async)
-    {
-        await base.Where_string_concat_method_comparison_3(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "B", "C", "$_id"] }, "ABCANTON"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Time_of_day_datetime(bool async)
-    {
-        await base.Time_of_day_datetime(async);
-
-        AssertMql(
-            """
-            Orders.{ "$project" : { "_v" : { "$dateDiff" : { "startDate" : { "$dateTrunc" : { "date" : "$OrderDate", "unit" : "day" } }, "endDate" : "$OrderDate", "unit" : "millisecond" } }, "_id" : 0 } }
-            """);
-    }
-
-    public override async Task Like_with_non_string_column_using_ToString(bool async)
-    {
-        // Fails: translation of Like issue EF-222
-        await AssertTranslationFailed(() =>
-            base.Like_with_non_string_column_using_ToString(async));
-
-        AssertMqlLoggedByFallback(
-            """
-            Orders.
-            """);
-    }
-
-    public override async Task Like_with_non_string_column_using_double_cast(bool async)
-    {
-        // Fails: translation of Like issue EF-222
-        await AssertTranslationFailed(() =>
-            base.Like_with_non_string_column_using_double_cast(async));
-
-        AssertMqlLoggedByFallback(
-            """
-            Orders.
-            """);
-    }
-
-    public override async Task Where_Like_and_comparison(bool async)
-    {
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: translation of Like issue EF-222
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Where_Like_and_comparison(async));
-            return;
-        }
-
-        await base.Where_Like_and_comparison(async);
-
-        AssertMql(
-            """
-            Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F.*\\z", "options" : "is" } }, "City" : { "$eq" : "Seattle" } } }
-            """);
-    }
-
-    public override async Task Where_Like_or_comparison(bool async)
-    {
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: translation of Like issue EF-222
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Where_Like_or_comparison(async));
-            return;
-        }
-
-        await base.Where_Like_or_comparison(async);
-
-        AssertMql(
-            """
-            Customers.{ "$match" : { "$or" : [{ "_id" : { "$regularExpression" : { "pattern" : "^F.*\\z", "options" : "is" } } }, { "City" : { "$eq" : "Seattle" } }] } }
-            """);
-    }
-
-#endif
 
     // A translation refusal logs MQL only when the driver-LINQ fallback attempts the query first; NativeOnly refuses before that.
     private void AssertMqlLoggedByFallback(params string[] expected)

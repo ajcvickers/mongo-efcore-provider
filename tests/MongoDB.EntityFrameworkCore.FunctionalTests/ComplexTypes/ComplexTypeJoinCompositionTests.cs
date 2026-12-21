@@ -196,14 +196,12 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
                 .ToList().Select(x => $"{x.Rank}|{x.Name}")]),
             "1|Cid", "1|Hid", "2|<none>", "3|Bob", "4|<none>", "5|Ann");
 
-#if !EF8 && !EF9
     [Fact]
     public void LeftJoin_operator_on_complex_leaf_keys()
         => Declines(Shop(db => [.. db.Orders.LeftJoin(db.Clients, o => o.Ship.City, c => c.Billing.City, (o, c) => new { o.Rank, N = c == null ? "<none>" : c.Name })
                 .OrderBy(x => x.Rank).ThenBy(x => x.N).ToList().Select(x => $"{x.Rank}|{x.N}")]),
             // Ship cities: o1 Rome->Bob, o2 Paris->Ann, o3 Oslo->Cid, o4 Paris->Ann, o5 Hidden->Hid.
             "1|Bob", "2|Ann", "3|Ann", "4|Hid", "5|Cid");
-#endif
 
     [Fact]
     public void GroupJoin_on_complex_leaf_keys_with_a_projected_count_is_refused_not_miscounted_M35()
@@ -365,7 +363,6 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
                 .Select(x => new { x.c, x.k.Home.City }).ToList().Select(x => x.c.Name + "#" + x.City).Order()]),
             "Ann#Lima", "Bob#Rome");
 
-#if !EF8 && !EF9
     [Fact]
     public void Whole_entity_LeftJoin_keyed_through_a_complex_hop_does_not_join_on_a_same_named_root_property()
         // Parcel has a root City AND Delivery.City. A whole-entity LeftJoin takes the bridge's own left-join $lookup builder,
@@ -374,7 +371,6 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
                 .ToList().Select(x => x.p.Label + "|" + (x.k == null ? "-" : x.k.City)).Order()]),
             // p1 Delivery.City Oslo -> k2 (Oslo); p2 Delivery.City Paris -> none. Root cities would give p1 Paris -> none, p2 Oslo -> k2.
             "p1|Oslo", "p2|-");
-#endif
 
     // ── Inner-side hop key on a NAVIGATION-backed join ─────────────────────────────────────────
 
@@ -501,11 +497,9 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
                 .ToList().Select(x => x.Label + "|" + x.N).Order()]),
             ["t1|1", "t2|1", "t3|0"], Throws<InvalidOperationException>("could not be translated"), Throws<InvalidOperationException>("could not be translated"), Throws<InvalidOperationException>("could not be translated"));
 
-#if !EF8 && !EF9
     [Fact]
     public void Inner_hop_key_LeftJoin_operator_does_not_use_the_navigation()
         => Declines(Tickets(db => [.. db.Tickets.LeftJoin(db.Accounts, t => t.AccountId, a => (ObjectId?)a.Ref.Id, (t, a) => t.Label + "|" + (a == null ? "-" : a.Name))
                 .ToList().Order()]),
             "t1|Bob", "t2|Ann", "t3|-");
-#endif
 }

@@ -63,7 +63,7 @@ git switch -c EF-nnnn release          # use fork-<name> if there is no JIRA num
 - Keep the branch **linear and focused on one feature**, with meaningful commits. You may want to extract those commits later
   (section 5).
 - If `release` moves while you work, `git rebase release` is fine on this branch, because it is private to you and the fork.
-- Build and test: `dotnet build MongoDB.EFCoreProvider.sln -c "Debug EF10"`, or run `test-all.cmd` / `./test-all.sh` (or `/test-all`) for EF8, EF9, EF10 and EF11 in both query providers.
+- Build and test: `dotnet build MongoDB.EFCoreProvider.sln -c "Debug EF10"`, or run `test-all.cmd` / `./test-all.sh` (or `/test-all`) for EF10 and EF11 in both query providers (on `prolepsis`; `release` still has EF8 and EF9).
 
 ### 2.2 In-fork PR
 
@@ -267,7 +267,7 @@ If EF-322d itself lands upstream: sync (4.1–4.3), then take the pending fork-o
    ```
    With upstream at `v10.0.5`, `v9.1.5` and `v8.4.5`, the first fork builds are `v10.0.5.1`, `v9.1.5.1` and `v8.4.5.1`. The next build
    on the same base is `.2`. When upstream releases a new base such as `v10.0.6`, restart at `v10.0.6.1`.
-3. Tag and push one tag per EF line to ship (the first number selects `Release EF8|9|10|11`):
+3. Tag and push one tag per EF line to ship (the first number selects `Release EF10|11` on `prolepsis`; `release` also has 8 and 9):
    ```
    git tag v10.0.5.1 release
    git push origin v10.0.5.1

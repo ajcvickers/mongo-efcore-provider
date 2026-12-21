@@ -288,15 +288,9 @@ public class MongoExpressionTranslatorTests
         var cParam = Expression.Parameter(typeof(Customer), "c");
         var ageMember = Expression.MakeMemberAccess(cParam, typeof(Customer).GetProperty(nameof(Customer.Age))!);
 
-#if EF8 || EF9
-        // EF8/EF9: query parameters are plain ParameterExpressions whose names start with the EF prefix.
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "minAge_0";
-        Expression efParam = Expression.Parameter(typeof(int), paramName);
-#else
         // EF10: query parameters are QueryParameterExpression nodes.
         const string paramName = "__minAge_0";
         Expression efParam = new Microsoft.EntityFrameworkCore.Query.QueryParameterExpression(paramName, typeof(int));
-#endif
         var body = Expression.GreaterThan(ageMember, efParam);
 
         var translator = NewTranslator(entityType);
@@ -320,13 +314,8 @@ public class MongoExpressionTranslatorTests
     {
         var entityType = GetEntityType<Customer>();
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "Contains_0";
-        Expression body = Expression.Parameter(typeof(bool), paramName);
-#else
         const string paramName = "__Contains_0";
         Expression body = new Microsoft.EntityFrameworkCore.Query.QueryParameterExpression(paramName, typeof(bool));
-#endif
 
         var translator = NewTranslator(entityType);
         var translated = translator.TryTranslate(body, out var result);
@@ -698,13 +687,8 @@ public class MongoExpressionTranslatorTests
         var cParam = Expression.Parameter(typeof(Customer), "c");
         var ageMember = Expression.MakeMemberAccess(cParam, typeof(Customer).GetProperty(nameof(Customer.Age))!);
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "ages_0";
-        Expression efParam = Expression.Parameter(typeof(int[]), paramName);
-#else
         const string paramName = "__ages_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(int[]));
-#endif
         var containsMethod = typeof(Enumerable).GetMethods()
             .First(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2)
             .MakeGenericMethod(typeof(int));
@@ -729,13 +713,8 @@ public class MongoExpressionTranslatorTests
         var cParam = Expression.Parameter(typeof(Customer), "c");
         var ageMember = Expression.MakeMemberAccess(cParam, typeof(Customer).GetProperty(nameof(Customer.Age))!);
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "args_0";
-        Expression efParam = Expression.Parameter(typeof(int[]), paramName);
-#else
         const string paramName = "__args_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(int[]));
-#endif
         var elementAtMethod = typeof(Enumerable).GetMethods()
             .First(m => m.Name == nameof(Enumerable.ElementAt) && m.GetParameters().Length == 2
                         && m.GetParameters()[1].ParameterType == typeof(int))
@@ -762,13 +741,8 @@ public class MongoExpressionTranslatorTests
         var cParam = Expression.Parameter(typeof(Customer), "c");
         var ageMember = Expression.MakeMemberAccess(cParam, typeof(Customer).GetProperty(nameof(Customer.Age))!);
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "args_0";
-        Expression efParam = Expression.Parameter(typeof(int[]), paramName);
-#else
         const string paramName = "__args_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(int[]));
-#endif
         var arrayIndex = Expression.ArrayIndex(efParam, Expression.Constant(1));
         var body = Expression.Equal(ageMember, arrayIndex);
 
@@ -789,13 +763,8 @@ public class MongoExpressionTranslatorTests
         var cParam = Expression.Parameter(typeof(Customer), "c");
         var ageMember = Expression.MakeMemberAccess(cParam, typeof(Customer).GetProperty(nameof(Customer.Age))!);
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "args_0";
-        Expression efParam = Expression.Parameter(typeof(int[]), paramName);
-#else
         const string paramName = "__args_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(int[]));
-#endif
         var elementAtMethod = typeof(Enumerable).GetMethods()
             .First(m => m.Name == nameof(Enumerable.ElementAt) && m.GetParameters().Length == 2
                         && m.GetParameters()[1].ParameterType == typeof(int))
@@ -844,13 +813,8 @@ public class MongoExpressionTranslatorTests
         var entityType = GetEntityType<Customer>();
         var cParam = Expression.Parameter(typeof(Customer), "c");
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "customers_0";
-        Expression efParam = Expression.Parameter(typeof(List<Customer>), paramName);
-#else
         const string paramName = "__customers_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(List<Customer>));
-#endif
         var containsMethod = typeof(List<Customer>).GetMethod(nameof(List<Customer>.Contains), [typeof(Customer)])!;
         var body = Expression.Call(efParam, containsMethod, cParam);
 
@@ -938,17 +902,10 @@ public class MongoExpressionTranslatorTests
         var cParam = Expression.Parameter(typeof(Customer), "c");
         var ageMember = Expression.MakeMemberAccess(cParam, typeof(Customer).GetProperty(nameof(Customer.Age))!);
 
-#if EF8 || EF9
-        const string paramName0 = QueryCompilationContext.QueryParameterPrefix + "prm1_0";
-        const string paramName1 = QueryCompilationContext.QueryParameterPrefix + "prm2_0";
-        Expression efParam0 = Expression.Parameter(typeof(int), paramName0);
-        Expression efParam1 = Expression.Parameter(typeof(int), paramName1);
-#else
         const string paramName0 = "__prm1_0";
         const string paramName1 = "__prm2_0";
         Expression efParam0 = new QueryParameterExpression(paramName0, typeof(int));
         Expression efParam1 = new QueryParameterExpression(paramName1, typeof(int));
-#endif
         var arrayExpr = Expression.NewArrayInit(typeof(int), efParam0, efParam1);
         var containsMethod = typeof(Enumerable).GetMethods()
             .First(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2)
@@ -1157,13 +1114,8 @@ public class MongoExpressionTranslatorTests
         var cParam = Expression.Parameter(typeof(Customer), "c");
         var nameMember = Expression.MakeMemberAccess(cParam, typeof(Customer).GetProperty(nameof(Customer.Name))!);
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "term_0";
-        Expression efParam = Expression.Parameter(typeof(string), paramName);
-#else
         const string paramName = "__term_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(string));
-#endif
         var startsWithMethod = typeof(string).GetMethod(nameof(string.StartsWith), [typeof(string)])!;
         var body = Expression.Call(nameMember, startsWithMethod, efParam);
 
@@ -3039,13 +2991,8 @@ public class MongoExpressionTranslatorTests
             .MakeGenericMethod(typeof(string), typeof(string));
         var leftTuple = Expression.Call(tupleCreate, nameMember, nicknameMember);
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "tuple_0";
-        Expression efParam = Expression.Parameter(typeof(Tuple<string, string>), paramName);
-#else
         const string paramName = "__tuple_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(Tuple<string, string>));
-#endif
 
         var body = Expression.Equal(leftTuple, efParam);
 

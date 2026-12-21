@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System;
 using System.Collections.Generic;
@@ -779,4 +778,3 @@ internal static class MongoBulkOperationExecutor
         => ((MongoQueryContext)queryContext).UpdateLogger;
 }
 
-#endif

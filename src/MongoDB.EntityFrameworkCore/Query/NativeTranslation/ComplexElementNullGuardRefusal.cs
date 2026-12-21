@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -853,4 +852,3 @@ internal static class ComplexElementNullGuardRefusal
         }
     }
 }
-#endif

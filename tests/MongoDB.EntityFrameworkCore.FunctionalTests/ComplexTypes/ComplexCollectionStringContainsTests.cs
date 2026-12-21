@@ -14,7 +14,6 @@
  */
 
 // Complex collections exist on EF10 only.
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
@@ -147,4 +146,3 @@ public class ComplexCollectionStringContainsTests(TemporaryDatabaseFixture datab
             CompositionAssert.Throws<MongoDB.Driver.MongoCommandException>("$indexOfCP requires a string as the second argument"));
     }
 }
-#endif

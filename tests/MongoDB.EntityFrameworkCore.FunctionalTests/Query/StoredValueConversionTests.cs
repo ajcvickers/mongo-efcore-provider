@@ -254,7 +254,6 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
         Assert.Equal([1, 2, 3], db.Entities.OrderBy(e => e.Price).Select(e => e.Seq).ToList());
     }
 
-#if !EF8
     [Theory, MemberData(nameof(Storages))]
     public void ExecuteUpdate_with_computed_value_fails_rather_than_corrupt_the_stored_form(Storage s)
     {
@@ -286,5 +285,4 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
         Assert.Equal(1, db.Entities.Where(e => e.Price > 50).ExecuteDelete());
         Assert.Equal(2, db.Entities.Count());
     }
-#endif
 }

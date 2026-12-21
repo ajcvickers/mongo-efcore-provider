@@ -202,7 +202,6 @@ public class RequiredNavigationUnwindTests(TemporaryDatabaseFixture database)
         Assert.Equal("O1", pairs.Single(p => p.LineName == "L1").Order!.OrderName);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void User_authored_LeftJoin_is_left_outer()
     {
@@ -218,7 +217,6 @@ public class RequiredNavigationUnwindTests(TemporaryDatabaseFixture database)
         Assert.Null(pairs.Single(p => p.LineName == "L4").OrderName);
         Assert.Equal("O1", pairs.Single(p => p.LineName == "L1").OrderName);
     }
-#endif
 
     [Fact]
     public void Collection_Include_beside_a_required_reference_Include_preserves_childless_principals()

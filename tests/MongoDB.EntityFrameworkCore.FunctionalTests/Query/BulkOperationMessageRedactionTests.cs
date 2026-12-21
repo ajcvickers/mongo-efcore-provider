@@ -14,7 +14,6 @@
  */
 
 // Bulk ExecuteUpdate/ExecuteDelete exist from EF9.
-#if !EF8
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
@@ -122,4 +121,3 @@ public class BulkOperationMessageRedactionTests(TemporaryDatabaseFixture databas
             "is not supported in a bulk delete or update");
     }
 }
-#endif

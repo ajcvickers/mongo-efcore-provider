@@ -161,7 +161,6 @@ public class NativeCollectionJoinStreamingTests(TemporaryDatabaseFixture databas
         AssertStreams(streaming.Categories.Join(streaming.Articles, c => c.Id, a => a.CategoryId, (c, a) => c));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void A_left_join_pair_has_a_null_inner_for_an_unmatched_outer()
     {
@@ -180,5 +179,4 @@ public class NativeCollectionJoinStreamingTests(TemporaryDatabaseFixture databas
         using var streaming = Db(MongoQueryProvider.NativeOnly, suffix);
         AssertStreams(streaming.Categories.LeftJoin(streaming.Articles, c => c.Id, a => a.CategoryId, (c, a) => new { c, a }));
     }
-#endif
 }

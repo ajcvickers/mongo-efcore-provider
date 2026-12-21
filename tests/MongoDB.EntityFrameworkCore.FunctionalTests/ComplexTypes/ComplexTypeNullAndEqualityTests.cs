@@ -393,42 +393,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
             [], NotNative, WholeValueRefused, WholeValueRefused);
     }
 
-#if EF8 || EF9
-    public class ShadowAddress
-    {
-        public string City { get; set; } = null!;
-    }
 
-    public class ShadowHolder
-    {
-        public ObjectId Id { get; set; }
-        public string Name { get; set; } = null!;
-        public ShadowAddress Address { get; set; } = null!;
-    }
-
-    [Fact]
-    public void Shadow_leaf_declines_against_an_instance_but_not_against_null()
-    {
-        // EF8/EF9 allow a shadow leaf on a complex type (EF10 rejects it). A captured instance has no value for it, so a
-        // member-wise comparison can't be built: it declines and the fallback refuses. Against null no leaf is read.
-        var collection = database.CreateCollection<ShadowHolder>(Unique(nameof(Shadow_leaf_declines_against_an_instance_but_not_against_null)));
-        Raw(collection).InsertOne(new BsonDocument
-        {
-            { "_id", ObjectId.GenerateNewId() }, { "Name", "s" }, { "Address", new BsonDocument { { "City", "c" }, { "Hidden", "h" } } }
-        });
-
-        static void Configure(ModelBuilder mb)
-            => mb.Entity<ShadowHolder>().ComplexProperty(h => h.Address, a => a.Property<string>("Hidden"));
-
-        var other = new ShadowAddress { City = "c" };
-        PerMode(mode => Run(collection, mode, Configure, q => q.Where(h => h.Address == other).Select(h => h.Name)),
-            [], NotNative, WholeValueRefused, WholeValueRefused);
-        PerMode(mode => Run(collection, mode, Configure, q => q.Where(h => h.Address != null).Select(h => h.Name)),
-            ["s"], Serves, Serves, Serves);
-    }
-#endif
-
-#if !EF8 && !EF9
     // ── EF10: optional complex properties ─────────────────────────────────────────────────────────────────────
 
     public class InnerBits
@@ -899,7 +864,6 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
 
         Assert.Equal(7, Raw(updateCollection).CountDocuments(FilterDefinition<BsonDocument>.Empty));
     }
-#endif
 
     // ── Optional ancestors, symmetric stored pairs, element scope, misc ───────────────────────────────
 

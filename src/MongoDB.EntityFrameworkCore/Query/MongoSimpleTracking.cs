@@ -17,11 +17,7 @@ using System;
 using System.Linq;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
-#if EF8
-using Microsoft.EntityFrameworkCore.Storage;
-#else
 using Microsoft.EntityFrameworkCore.ChangeTracking.Internal;
-#endif
 
 namespace MongoDB.EntityFrameworkCore.Query;
 

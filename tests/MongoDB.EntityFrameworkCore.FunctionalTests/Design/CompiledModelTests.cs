@@ -222,12 +222,8 @@ public partial class CompiledModelTests(TemporaryDatabaseFixture database)
 
 #if EF11
         const string efVersion = "EF11";
-#elif EF10
+#else
         const string efVersion = "EF10";
-#elif EF9
-        const string efVersion  = "EF9";
-#elif EF8
-        const string efVersion  = "EF8";
 #endif
 
         // Stabilize ModelId so it's not a new Guid every time causing commit/diff churn.

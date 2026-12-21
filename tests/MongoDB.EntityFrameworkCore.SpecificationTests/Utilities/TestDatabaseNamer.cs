@@ -18,16 +18,10 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 public static class TestDatabaseNamer
 {
     // Distinct per assembly and EF version so concurrent test processes sharing a server never collide or clean up each other's databases.
-#if EF8
-    public const string TestDatabasePrefix = "EF8-SpecTest-";
-#elif EF9
-    public const string TestDatabasePrefix = "EF9-SpecTest-";
-#elif EF10
+#if EF10
     public const string TestDatabasePrefix = "EF10-SpecTest-";
-#elif EF11
-    public const string TestDatabasePrefix = "EF11-SpecTest-";
 #else
-    public const string TestDatabasePrefix = "EF-SpecTest-";
+    public const string TestDatabasePrefix = "EF11-SpecTest-";
 #endif
 
     private static readonly string TimeStamp = DateTime.Now.ToString("s").Replace(':', '-');

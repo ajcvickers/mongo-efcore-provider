@@ -661,7 +661,6 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
             [("PARIS", 1.5), ("LONDON", 0.5), ("PARIS", 2.5), ("BERLIN", 3.5), ("AMSTERDAM", 1.0)]);
     }
 
-#if !EF8 && !EF9
     // ── R-a: optional complex property whose parent element is MISSING or BSON null (EF10) ───────────────────────
 
     private static void ConfigureOptional(ModelBuilder mb)
@@ -968,7 +967,6 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         // The same for Min: explicit DriverLinq answers 0 for the smallest, where the native modes answer 1 (the smallest present value).
         Assert.Equal([0.0], Optional(collection, MongoQueryProvider.DriverLinq, q => new[] { q.Min(c => c.Address!.Location.Lat) }));
     }
-#endif
 
     [Fact]
     public void Entity_beside_an_EF_Property_complex_leaf()

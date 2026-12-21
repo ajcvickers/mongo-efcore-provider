@@ -291,13 +291,8 @@ public class NativeGroupByBinderTests
         // post-extraction node, as MongoExpressionTranslatorTests does.
         var mongoQ = TestQuery();
         var xParam = Expression.Parameter(typeof(Order), "x");
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "a_0";
-        Expression efParam = Expression.Parameter(typeof(int), paramName);
-#else
         const string paramName = "__a_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(int));
-#endif
         var key = Expression.Lambda<Func<Order, int>>(efParam, xParam);
 
         Assert.True(NativeGroupByBinder.TryBindGroupKey(mongoQ, key));
@@ -333,13 +328,8 @@ public class NativeGroupByBinderTests
         var mongoQ = TestQuery();
         var xParam = Expression.Parameter(typeof(Order), "x");
         var regionMember = Expression.Property(xParam, nameof(Order.Region));
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "a_0";
-        Expression efParam = Expression.Parameter(typeof(int), paramName);
-#else
         const string paramName = "__a_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(int));
-#endif
         var ctor = typeof(ParamAndRegionKey).GetConstructor([typeof(int), typeof(string)])!;
         var members = new[]
         {
@@ -475,13 +465,8 @@ public class NativeGroupByBinderTests
         // NativeSlotPopulator.TryProbeBareValueRenders for sort keys.
         var mongoQ = TestQuery();
         var xParam = Expression.Parameter(typeof(Order), "x");
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "g_0";
-        Expression efParam = Expression.Parameter(typeof(Guid), paramName);
-#else
         const string paramName = "__g_0";
         Expression efParam = new QueryParameterExpression(paramName, typeof(Guid));
-#endif
         var key = Expression.Lambda<Func<Order, Guid>>(efParam, xParam);
 
         Assert.False(NativeGroupByBinder.TryBindGroupKey(mongoQ, key));

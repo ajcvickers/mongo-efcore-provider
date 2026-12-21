@@ -37,7 +37,6 @@ public class CustomerWithAddress
     public ComplexAddress Address { get; set; } = null!;
 }
 
-#if !EF8 && !EF9
 public class CustomerWithOptionalAddress
 {
     public ObjectId Id { get; set; }
@@ -51,4 +50,3 @@ public class CustomerWithAddressList
     public string Name { get; set; } = null!;
     public List<ComplexAddress> Addresses { get; set; } = [];
 }
-#endif

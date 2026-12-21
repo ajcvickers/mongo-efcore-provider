@@ -17,7 +17,6 @@
 // DateTime handling matches inserts and SaveChanges. Round-tripping through EF only proves self-consistency, so the representation test
 // writes one document through each path and compares the RAW stored BSON.
 
-#if !EF8
 
 using System;
 using System.Linq;
@@ -125,4 +124,3 @@ public class ExecuteUpdateSetterShapeTests(TemporaryDatabaseFixture database)
     }
 }
 
-#endif

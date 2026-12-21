@@ -384,36 +384,6 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
         Assert.Equal(Status.Active, activeCustomer1.Status);
     }
 
-#if EF8 // TPC/TPT methods were moved to relational in EF9
-    [Fact]
-    public void TablePerType_throws_NotSupportedException()
-    {
-        var collection = database.CreateCollection<BaseEntity>();
-
-        using var db = SingleEntityDbContext.Create(collection, mb =>
-        {
-            RealPropertyConfiguredModel(mb);
-            mb.Entity<BaseEntity>().UseTptMappingStrategy();
-        });
-
-        Assert.Throws<NotSupportedException>(() => SetupTestData(db));
-    }
-
-    [Fact]
-    public void TablePerConcrete_throws_NotSupportedException()
-    {
-        var collection = database.CreateCollection<BaseEntity>();
-
-        using var db = SingleEntityDbContext.Create(collection, mb =>
-        {
-            RealPropertyConfiguredModel(mb);
-            mb.Entity<BaseEntity>().UseTpcMappingStrategy();
-        });
-
-        Assert.Throws<NotSupportedException>(() => SetupTestData(db));
-    }
-
-#endif
 
     public enum MappingMode
     {

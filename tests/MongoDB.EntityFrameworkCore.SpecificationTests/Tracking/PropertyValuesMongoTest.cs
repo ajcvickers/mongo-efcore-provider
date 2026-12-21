@@ -60,33 +60,19 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
         }
     }
 
-#if (EF10 || EF11)
     public override Task Complex_collection_current_values_can_be_accessed_as_a_property_dictionary()
         => base.Complex_collection_current_values_can_be_accessed_as_a_property_dictionary();
-#endif
 
-#if (EF10 || EF11)
     public override Task Complex_collection_original_values_can_be_accessed_as_a_property_dictionary()
         => base.Complex_collection_original_values_can_be_accessed_as_a_property_dictionary();
-#endif
 
-#if EF8 || EF9
-    public override Task Complex_current_values_can_be_accessed_as_a_property_dictionary_using_IProperty()
-        => base.Complex_current_values_can_be_accessed_as_a_property_dictionary_using_IProperty();
-#else
     // Fails: InvalidOperationException from query execution or materialization EF-X604
     public override Task Complex_current_values_can_be_accessed_as_a_property_dictionary_using_IProperty()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Complex_current_values_can_be_accessed_as_a_property_dictionary_using_IProperty());
-#endif
 
-#if EF8 || EF9
-    public override Task Complex_original_values_can_be_accessed_as_a_property_dictionary_using_IProperty()
-        => base.Complex_original_values_can_be_accessed_as_a_property_dictionary_using_IProperty();
-#else
     // Fails: InvalidOperationException from query execution or materialization EF-X604
     public override Task Complex_original_values_can_be_accessed_as_a_property_dictionary_using_IProperty()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Complex_original_values_can_be_accessed_as_a_property_dictionary_using_IProperty());
-#endif
 
     // Fails: Serialization/format error while translating or materializing EF-X602
     public override Task Complex_store_values_can_be_accessed_as_a_property_dictionary_using_IProperty()
@@ -96,10 +82,8 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override Task Complex_store_values_can_be_accessed_asynchronously_as_a_property_dictionary_using_IProperty()
         => SpecFails.ThrowsAsync<global::System.FormatException>(() => base.Complex_store_values_can_be_accessed_asynchronously_as_a_property_dictionary_using_IProperty());
 
-#if (EF10 || EF11)
     public override void Current_values_can_be_cloned()
         => base.Current_values_can_be_cloned();
-#endif
 
     public override Task Current_values_can_be_copied_from_a_non_generic_property_dictionary_into_an_object()
         => base.Current_values_can_be_copied_from_a_non_generic_property_dictionary_into_an_object();
@@ -113,10 +97,8 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override Task Current_values_can_be_copied_into_an_object()
         => base.Current_values_can_be_copied_into_an_object();
 
-#if (EF10 || EF11)
     public override void Current_values_can_be_copied_to_object_using_ToObject()
         => base.Current_values_can_be_copied_to_object_using_ToObject();
-#endif
 
     public override Task Current_values_can_be_read_and_set_for_an_object_in_the_Added_state()
         => base.Current_values_can_be_read_and_set_for_an_object_in_the_Added_state();
@@ -221,15 +203,11 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override void Non_nullable_shadow_property_in_original_values_cannot_be_set_to_null_in_property_dictionary()
         => base.Non_nullable_shadow_property_in_original_values_cannot_be_set_to_null_in_property_dictionary();
 
-#if (EF10 || EF11)
     public override void Nullable_complex_property_with_null_value_returns_null_when_using_ToObject()
         => base.Nullable_complex_property_with_null_value_returns_null_when_using_ToObject();
-#endif
 
-#if (EF10 || EF11)
     public override void Original_values_can_be_cloned()
         => base.Original_values_can_be_cloned();
-#endif
 
     public override Task Original_values_can_be_copied_into_a_cloned_dictionary()
         => base.Original_values_can_be_copied_into_a_cloned_dictionary();
@@ -243,10 +221,8 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override Task Original_values_can_be_copied_non_generic_property_dictionary_into_an_object()
         => base.Original_values_can_be_copied_non_generic_property_dictionary_into_an_object();
 
-#if (EF10 || EF11)
     public override void Original_values_can_be_copied_to_object_using_ToObject()
         => base.Original_values_can_be_copied_to_object_using_ToObject();
-#endif
 
     public override Task Original_values_can_be_read_and_set_for_an_object_in_the_Deleted_state()
         => base.Original_values_can_be_read_and_set_for_an_object_in_the_Deleted_state();
@@ -318,32 +294,17 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override void Primary_key_in_original_values_cannot_be_changed_in_property_dictionary()
         => base.Primary_key_in_original_values_cannot_be_changed_in_property_dictionary();
 
-#if EF8 || EF9
-    public override Task Properties_for_cloned_dictionary_returns_properties()
-        => base.Properties_for_cloned_dictionary_returns_properties();
-#else
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override Task Properties_for_cloned_dictionary_returns_properties()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Properties_for_cloned_dictionary_returns_properties());
-#endif
 
-#if EF8 || EF9
-    public override Task Properties_for_current_values_returns_properties()
-        => base.Properties_for_current_values_returns_properties();
-#else
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override Task Properties_for_current_values_returns_properties()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Properties_for_current_values_returns_properties());
-#endif
 
-#if EF8 || EF9
-    public override Task Properties_for_original_values_returns_properties()
-        => base.Properties_for_original_values_returns_properties();
-#else
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override Task Properties_for_original_values_returns_properties()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Properties_for_original_values_returns_properties());
-#endif
 
     // Fails: Serialization/format error while translating or materializing EF-X602
     public override Task Properties_for_store_values_returns_properties()
@@ -469,75 +430,47 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override Task Scalar_store_values_of_a_derived_object_can_be_accessed_asynchronously_as_a_property_dictionary()
         => base.Scalar_store_values_of_a_derived_object_can_be_accessed_asynchronously_as_a_property_dictionary();
 
-#if (EF10 || EF11)
     public override void SetValues_throws_for_complex_collection_with_non_dictionary_item()
         => base.SetValues_throws_for_complex_collection_with_non_dictionary_item();
-#endif
 
-#if (EF10 || EF11)
     public override void SetValues_throws_for_complex_collection_with_non_list_value()
         => base.SetValues_throws_for_complex_collection_with_non_list_value();
-#endif
 
-#if (EF10 || EF11)
     public override void SetValues_throws_for_complex_property_with_non_dictionary_value()
         => base.SetValues_throws_for_complex_property_with_non_dictionary_value();
-#endif
 
-#if (EF10 || EF11)
     public override void SetValues_throws_for_nested_complex_collection_with_non_dictionary_item()
         => base.SetValues_throws_for_nested_complex_collection_with_non_dictionary_item();
-#endif
 
-#if (EF10 || EF11)
     public override void SetValues_throws_for_nested_complex_collection_with_non_list_value()
         => base.SetValues_throws_for_nested_complex_collection_with_non_list_value();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_current_values_from_DTO_with_complex_metadata_access_works()
         => base.Setting_complex_collection_current_values_from_DTO_with_complex_metadata_access_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_current_values_from_dictionary_with_nulls_works()
         => base.Setting_complex_collection_current_values_from_dictionary_with_nulls_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_current_values_from_dictionary_works()
         => base.Setting_complex_collection_current_values_from_dictionary_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_current_values_from_object_with_nulls_works()
         => base.Setting_complex_collection_current_values_from_object_with_nulls_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_original_values_from_dictionary_with_nulls_works()
         => base.Setting_complex_collection_original_values_from_dictionary_with_nulls_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_original_values_from_object_with_nulls_works()
         => base.Setting_complex_collection_original_values_from_object_with_nulls_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_values_from_DTO_with_nulls_works()
         => base.Setting_complex_collection_values_from_DTO_with_nulls_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_complex_collection_values_from_object_works()
         => base.Setting_complex_collection_values_from_object_works();
-#endif
 
-#if (EF10 || EF11)
     public override void Setting_current_values_from_cloned_values_sets_nullable_complex_property_to_null()
         => base.Setting_current_values_from_cloned_values_sets_nullable_complex_property_to_null();
-#endif
 
     // Fails: Serialization/format error while translating or materializing EF-X602
     public override void Setting_store_values_does_not_change_current_or_original_values()
@@ -581,17 +514,13 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override Task Store_values_can_be_copied_non_generic_property_dictionary_into_an_object()
         => SpecFails.ThrowsAsync<global::System.FormatException>(() => base.Store_values_can_be_copied_non_generic_property_dictionary_into_an_object());
 
-#if (EF10 || EF11)
     // Fails: Serialization/format error while translating or materializing EF-X602
     public override Task Store_values_can_be_copied_to_object_using_ToObject()
         => SpecFails.ThrowsAsync<global::System.FormatException>(() => base.Store_values_can_be_copied_to_object_using_ToObject());
-#endif
 
-#if (EF10 || EF11)
     // Fails: Serialization/format error while translating or materializing EF-X602
     public override Task Store_values_can_be_copied_to_object_using_ToObject_asynchronously()
         => SpecFails.ThrowsAsync<global::System.FormatException>(() => base.Store_values_can_be_copied_to_object_using_ToObject_asynchronously());
-#endif
 
     // Fails: Serialization/format error while translating or materializing EF-X602
     public override Task Store_values_can_be_read_and_set_for_an_object_in_the_Deleted_state()
@@ -677,15 +606,11 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
     public override void Using_bad_property_names_throws_derived()
         => base.Using_bad_property_names_throws_derived();
 
-#if (EF10 || EF11)
     public override void Using_complex_property_value_not_list_throws()
         => base.Using_complex_property_value_not_list_throws();
-#endif
 
-#if (EF10 || EF11)
     public override void Using_non_collection_complex_property_throws()
         => base.Using_non_collection_complex_property_throws();
-#endif
 
 #if !EF11
     // Fails: Entities added without a key get Id 0 (no int/long key value generation), so tracking/saving them collides on the same key EF-X101 (upstream test is not virtual, so the failure cannot be asserted; skipped)
@@ -696,11 +621,9 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
 #pragma warning restore xUnit1024, xUnit1003, xUnit1026
 #endif
 
-#if (EF10 || EF11) || EF9
     // Fails: Argument exception while translating or materializing EF-X603
     public override Task Values_can_be_reloaded_from_database_for_entity_in_any_state_with_inheritance(global::Microsoft.EntityFrameworkCore.EntityState state, bool async)
         => SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Values_can_be_reloaded_from_database_for_entity_in_any_state_with_inheritance(state, async));
-#endif
 
     public override void Values_in_cloned_dictionary_can_be_set_with_IProperty()
         => base.Values_in_cloned_dictionary_can_be_set_with_IProperty();

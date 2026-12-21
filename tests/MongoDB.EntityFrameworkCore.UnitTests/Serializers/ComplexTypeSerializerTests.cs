@@ -205,7 +205,6 @@ public static class ComplexTypeSerializerTests
         Assert.Equal("Value", Lookup(extra.Serializer, nameof(OwnedExtra.Value)).ElementName);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public static void Complex_collection_is_array_serializer_over_complex_serializer()
     {
@@ -288,7 +287,6 @@ public static class ComplexTypeSerializerTests
         Assert.IsType<ComplexTypeSerializer<Pt>>(nullable.ChildSerializer);
         Assert.Equal("Lat", Lookup(nullable.ChildSerializer, nameof(Pt.Lat)).ElementName);
     }
-#endif
 
     [Fact]
     public static void Serialize_throws_not_supported_for_whole_value_comparison()
@@ -407,14 +405,12 @@ public static class ComplexTypeSerializerTests
 
     class OwnerHolder { public int Id { get; set; } public OwnedWithComplex Owned { get; set; } = null!; }
 
-#if !EF8 && !EF9
     class CollectionHolder { public int Id { get; set; } public List<Addr> Addresses { get; set; } = null!; }
     class ArrayCollectionHolder { public int Id { get; set; } public Addr[] Addresses { get; set; } = null!; }
     class ObservableCollectionHolder { public int Id { get; set; } public System.Collections.ObjectModel.ObservableCollection<Addr> Addresses { get; set; } = null!; }
     class CachedCollectionHolder { public int Id { get; set; } public List<Addr> Addresses { get; set; } = null!; }
     class OptionalHolder { public int Id { get; set; } public Addr? Address { get; set; } }
     class OptionalStructHolder { public int Id { get; set; } public Pt? Point { get; set; } }
-#endif
 
     // Generic so each test gets its own context type (EF caches the model per context type).
     class TestContext<TEntity>(Action<ModelBuilder> configure, bool camelCase = false) : DbContext where TEntity : class

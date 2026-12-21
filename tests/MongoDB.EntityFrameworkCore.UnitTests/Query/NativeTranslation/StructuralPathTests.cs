@@ -385,7 +385,6 @@ public static class StructuralPathTests
         Assert.Null(leaf.Leaf);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public static void Complex_collection_hop_declines_and_reports_crossing()
     {
@@ -521,7 +520,6 @@ public static class StructuralPathTests
         Assert.True(StructuralPath.TryResolve(root, ["Address", "City"], 1, out var result));
         Assert.Equal(["Address", "City"], result.Segments);
     }
-#endif
 
     // ------------------------------------------------------------------
     // Translator call sites now go through StructuralPath
@@ -760,14 +758,12 @@ public static class StructuralPathTests
     class TranslatorReferenceQuantifierHolder { public int Id { get; set; } public OwnedItems Owned { get; set; } = null!; }
     class TranslatorNullCheckHolder { public int Id { get; set; } public SimpleOwned Owned { get; set; } = null!; public Addr Address { get; set; } = null!; }
 
-#if !EF8 && !EF9
     class ComplexCollectionHolder { public int Id { get; set; } public List<Addr> Addresses { get; set; } = []; }
     class ComplexCollectionLeafHolder { public int Id { get; set; } public List<Addr> Addresses { get; set; } = []; }
     public class TaggedAddr { public string City { get; set; } = null!; public List<Addr> Tags { get; set; } = []; }
     public class CollectionProfile { public string Label { get; set; } = null!; public List<TaggedAddr> Addresses { get; set; } = []; }
     class CollectionInComplexHolder { public int Id { get; set; } public string Name { get; set; } = null!; public CollectionProfile Profile { get; set; } = null!; }
     class OptionalHolder { public int Id { get; set; } public Addr? Address { get; set; } }
-#endif
 
     // Generic so each test gets its own context type (EF caches the model per context type).
     private sealed class NoCacheKeyFactory : Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory

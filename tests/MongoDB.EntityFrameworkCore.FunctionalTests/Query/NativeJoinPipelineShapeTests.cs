@@ -63,7 +63,6 @@ public class NativeJoinPipelineShapeTests(TemporaryDatabaseFixture database) : I
         AssertLookups(spy, 1);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void LeftJoin_keeps_unmatched_owner_with_one_lookup()
     {
@@ -77,7 +76,6 @@ public class NativeJoinPipelineShapeTests(TemporaryDatabaseFixture database) : I
         AssertLookups(spy, 1);
     }
 
-#endif
 
     [Fact]
     public void GroupJoin_SelectMany_DefaultIfEmpty_left_join_is_one_lookup()

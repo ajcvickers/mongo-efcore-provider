@@ -1283,15 +1283,7 @@ public class NativeGroupByOverJoinTests(TemporaryDatabaseFixture database) : ICl
     // EF8/EF9 nav-expand these left joins to a shape that explicit DriverLinq can't translate under a GroupBy (the
     // driver's Join translator throws ExpressionNotSupportedException). With no driver-LINQ oracle there, NativeOnly is checked against the hand-computed expectation alone.
     private static List<T> LeftJoinNativeAndParity<T>(Func<MongoQueryProvider, List<T>> run)
-#if EF8 || EF9
-    {
-        // Pinned, so a driver/EF change that makes DriverLinq work here is noticed and this can use full parity.
-        Assert.ThrowsAny<Exception>(() => run(MongoQueryProvider.DriverLinq));
-        return run(MongoQueryProvider.NativeOnly);
-    }
-#else
         => NativeModeAssert.NativeAndParity(run);
-#endif
 
     private static Seed CreateSeedWithOrderlessOwner()
     {

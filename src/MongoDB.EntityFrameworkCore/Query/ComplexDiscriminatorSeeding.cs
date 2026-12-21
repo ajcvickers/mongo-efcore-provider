@@ -33,7 +33,6 @@ namespace MongoDB.EntityFrameworkCore.Query;
 /// </summary>
 internal static class ComplexDiscriminatorSeeding
 {
-#if !EF8 && !EF9
     private static readonly ConditionalWeakTable<IEntityType, object> Cache = new();
     private static readonly object Yes = new();
     private static readonly object No = new();
@@ -84,7 +83,4 @@ internal static class ComplexDiscriminatorSeeding
             SeedProperty(entry.ComplexProperty(nested.Name), nested);
         }
     }
-#else
-    internal static InternalEntityEntry Seed(InternalEntityEntry entry) => entry;
-#endif
 }

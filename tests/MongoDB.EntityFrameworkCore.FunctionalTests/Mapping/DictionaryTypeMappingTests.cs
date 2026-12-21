@@ -173,7 +173,6 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
     }
 
-#if !EF8 && !EF9 // Broken support for dictionary of lists prior to EF10
     [Fact]
     public void Dictionary_list_strings_write_read_with_items()
     {
@@ -198,7 +197,6 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             Assert.Equal(expected, actual.aNestedDictionary);
         }
     }
-#endif
 
     [Fact]
     public void Dictionary_dictionary_strings_write_read_with_items()

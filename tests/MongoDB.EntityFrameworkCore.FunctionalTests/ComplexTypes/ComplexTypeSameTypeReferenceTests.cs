@@ -53,9 +53,7 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
         public Badge Badge { get; set; } = null!;
         public GeoPoint Desk { get; set; }
         public Owned Card { get; set; } = null!;
-#if !EF8 && !EF9
         public Badge? Spare { get; set; }
-#endif
     }
 
     public class Employee : Person
@@ -87,9 +85,7 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
                 {
                     b.Ignore(p => p.Card);
                 }
-#if !EF8 && !EF9
                 b.ComplexProperty(p => p.Spare);
-#endif
             });
         }
     }
@@ -181,14 +177,12 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
         => Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Desk }).ToList().Select(x => $"{x.Name}|{x.Desk.Lat}")])),
             "Dev|9", "Guest|9");
 
-#if !EF8 && !EF9
     [Fact]
     public void Optional_complex_value_through_a_same_type_reference_navigation()
         // Boss's Spare is S-boss; the outer rows' Spare is null / missing, which a wrong read shows as <null>.
         => Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Spare }).ToList()
                 .Select(x => $"{x.Name}|{x.Spare?.Code ?? "<null>"}")])),
             "Dev|S-boss", "Guest|S-boss");
-#endif
 
     [Fact]
     public void Leaf_through_a_same_type_reference_navigation_was_already_correct()

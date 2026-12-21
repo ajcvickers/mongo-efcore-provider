@@ -393,27 +393,6 @@ Orders.{ "$match" : { "_id" : 10248 } }, { "$group" : { "_id" : null, "_min" : {
 """);
     }
 
-#if EF8 || EF9
-
-    public override async Task Average_after_default_if_empty_does_not_throw(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.Average_after_default_if_empty_does_not_throw(async));
-    }
-
-    public override async Task Max_after_default_if_empty_does_not_throw(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.Max_after_default_if_empty_does_not_throw(async));
-    }
-
-    public override async Task Min_after_default_if_empty_does_not_throw(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.Min_after_default_if_empty_does_not_throw(async));
-    }
-
-#endif
 
     public override async Task Sum_with_no_data_cast_to_nullable(bool async)
     {
@@ -945,7 +924,6 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 """);
     }
 
-#if !EF8
 
     public override async Task Sum_over_subquery(bool async)
     {
@@ -982,28 +960,6 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
         await AssertNoMultiCollectionQuerySupport(() => base.Sum_over_uncorrelated_subquery(async));
     }
 
-#else
-    public override async Task Sum_over_subquery_is_client_eval(bool async)
-    {
-        await base.Sum_over_subquery_is_client_eval(async);
-
-        AssertMql(
-            """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_v" : { "$sum" : { "$sum" : "$_lookup_Orders._id" } } } }, { "$project" : { "_id" : 0 } }
-""");
-    }
-
-    public override async Task Sum_over_nested_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Sum_over_nested_subquery_is_client_eval(async));
-    }
-
-    public override async Task Sum_over_min_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Sum_over_min_subquery_is_client_eval(async));
-    }
-
-#endif
 
     public override async Task Sum_on_float_column(bool async)
     {
@@ -1111,7 +1067,6 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 """);
     }
 
-#if !EF8
 
     public override async Task Average_over_subquery(bool async)
     {
@@ -1133,28 +1088,6 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
         await AssertNoMultiCollectionQuerySupport(() => base.Average_over_max_subquery(async));
     }
 
-#else
-    public override async Task Average_over_subquery_is_client_eval(bool async)
-    {
-        await base.Average_over_subquery_is_client_eval(async);
-
-        AssertMql(
-            """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_v" : { "$avg" : { "$sum" : "$_lookup_Orders._id" } } } }, { "$project" : { "_id" : 0 } }
-""");
-    }
-
-    public override async Task Average_over_nested_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Average_over_nested_subquery_is_client_eval(async));
-    }
-
-    public override async Task Average_over_max_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Average_over_max_subquery_is_client_eval(async));
-    }
-
-#endif
 
     public override async Task Average_on_float_column(bool async)
     {
@@ -1226,7 +1159,6 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 """);
     }
 
-#if !EF8
 
     public override async Task Min_over_subquery(bool async)
     {
@@ -1248,28 +1180,6 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
         await AssertNoMultiCollectionQuerySupport(() => base.Min_over_max_subquery(async));
     }
 
-#else
-    public override async Task Min_over_subquery_is_client_eval(bool async)
-    {
-        await base.Min_over_subquery_is_client_eval(async);
-
-        AssertMql(
-            """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
-""");
-    }
-
-    public override async Task Min_over_nested_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Min_over_nested_subquery_is_client_eval(async));
-    }
-
-    public override async Task Min_over_max_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Min_over_max_subquery_is_client_eval(async));
-    }
-
-#endif
 
     public override async Task Max_with_no_arg(bool async)
     {
@@ -1301,7 +1211,6 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 """);
     }
 
-#if !EF8
 
     public override async Task Max_over_subquery(bool async)
     {
@@ -1323,28 +1232,6 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
         await AssertNoMultiCollectionQuerySupport(() => base.Max_over_sum_subquery(async));
     }
 
-#else
-    public override async Task Max_over_subquery_is_client_eval(bool async)
-    {
-        await base.Max_over_subquery_is_client_eval(async);
-
-        AssertMql(
-            """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
-""");
-    }
-
-    public override async Task Max_over_nested_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Max_over_nested_subquery_is_client_eval(async));
-    }
-
-    public override async Task Max_over_sum_subquery_is_client_eval(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Max_over_sum_subquery_is_client_eval(async));
-    }
-
-#endif
 
     public override async Task Count_with_predicate(bool async)
     {
@@ -2602,14 +2489,6 @@ Customers.{ "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$cond" : 
 """);
     }
 
-#if EF8 || EF9
-    public override async Task DefaultIfEmpty_selects_only_required_columns(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.DefaultIfEmpty_selects_only_required_columns(async));
-    }
-
-#else
     public override async Task Average_after_DefaultIfEmpty_does_not_throw(bool async)
     {
         // Fails: Subquery selection EF-X001
@@ -2637,9 +2516,7 @@ Customers.{ "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$cond" : 
         );
     }
 
-#endif
 
-#if !EF8
 
     public override async Task Return_type_of_singular_operator_is_preserved(bool async)
     {
@@ -2694,7 +2571,6 @@ OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$toDecimal" : "$D
 #endif
     }
 
-#endif
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

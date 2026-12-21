@@ -57,7 +57,6 @@ public static class ComplexTypeFeatureMatrixTests
         Assert.NotNull(inner.ComplexType.FindProperty(nameof(Pt.Lon)));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public static void Optional_complex_property_builds()
     {
@@ -67,20 +66,7 @@ public static class ComplexTypeFeatureMatrixTests
         Assert.NotNull(property);
         Assert.True(property.IsNullable);
     }
-#else
-    [Fact]
-    public static void Optional_complex_property_is_rejected()
-    {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-        {
-            using var db = new MatrixContext<OptionalHolder>(mb => mb.Entity<OptionalHolder>().ComplexProperty(e => e.Address));
-            _ = db.Model;
-        });
-        Assert.Contains("IsRequired", exception.Message);
-    }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public static void Complex_collection_builds()
     {
@@ -90,7 +76,6 @@ public static class ComplexTypeFeatureMatrixTests
         Assert.NotNull(property);
         Assert.True(property.IsCollection);
     }
-#endif
 
     class Addr
     {
@@ -133,13 +118,11 @@ public static class ComplexTypeFeatureMatrixTests
         public Addr? Address { get; set; }
     }
 
-#if !EF8 && !EF9
     class CollectionHolder
     {
         public int Id { get; set; }
         public List<Addr> Addresses { get; set; }
     }
-#endif
 
     // Generic so each test gets its own context type (EF caches the model per context type).
     class MatrixContext<TEntity>(Action<ModelBuilder> configure) : DbContext where TEntity : class

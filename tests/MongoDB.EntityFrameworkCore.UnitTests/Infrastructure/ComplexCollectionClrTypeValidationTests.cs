@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using System.Collections.ObjectModel;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
@@ -145,4 +144,3 @@ public static class ComplexCollectionClrTypeValidationTests
     public class NestedCollectionHolder { public int _id { get; set; } public List<Box> Boxes { get; set; } = []; }
     public class PrimitiveArrayHolder { public int _id { get; set; } public string[] Names { get; set; } = []; }
 }
-#endif

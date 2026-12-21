@@ -18,9 +18,6 @@ using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
-#if EF8
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
-#endif
 using Microsoft.EntityFrameworkCore.Update;
 
 namespace MongoDB.EntityFrameworkCore.Storage;
@@ -305,11 +302,7 @@ internal static class MongoUniqueValueOrderer
     }
 
     private static bool CanHaveOriginalValue(IUpdateEntry entry, IProperty property)
-#if EF8
-        => property.GetOriginalValueIndex() >= 0;
-#else
         => entry.CanHaveOriginalValue(property);
-#endif
 
     private static IProperty? AsProperty(IPropertyBase property)
         => property as IProperty;

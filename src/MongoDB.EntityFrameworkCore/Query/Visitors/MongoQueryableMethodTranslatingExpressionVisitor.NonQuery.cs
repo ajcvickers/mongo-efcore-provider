@@ -35,7 +35,6 @@ namespace MongoDB.EntityFrameworkCore.Query.Visitors;
 // ExecuteDelete/ExecuteUpdate translation into a MongoNonQueryExpression.
 internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 {
-#if !EF8
     protected override Expression TranslateExecuteDelete(ShapedQueryExpression source)
     {
         var mongoQueryExpression = (MongoQueryExpression)source.QueryExpression;
@@ -43,7 +42,6 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         return new MongoNonQueryExpression(mongoQueryExpression, strategy);
     }
 
-#if EF10 || EF11
     protected override Expression TranslateExecuteUpdate(
         ShapedQueryExpression source,
         IReadOnlyList<ExecuteUpdateSetter> setters)
@@ -56,46 +54,6 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         ThrowIfSetterPathsOverlap(mongoQueryExpression, parsed);
         return new MongoNonQueryExpression(mongoQueryExpression, parsed, strategy);
     }
-#else
-    protected override Expression? TranslateExecuteUpdate(
-        ShapedQueryExpression source,
-        LambdaExpression setPropertyCalls)
-    {
-        var mongoQueryExpression = (MongoQueryExpression)source.QueryExpression;
-        var strategy = ClassifyBulkSource(mongoQueryExpression);
-
-        var parsed = new List<MongoNonQueryExpression.Setter>();
-        var body = setPropertyCalls.Body;
-        // Built outer-to-inner: s.SetProperty(a).SetProperty(b) parses as (s.SetProperty(a)).SetProperty(b), so walk Object
-        // inward, inserting at the front to preserve the authored order.
-        // Matched on the declaring type as well as the name, so a user-defined method that happens to be called SetProperty is not
-        // consumed as a setter (it falls through to the "at least one SetProperty" rejection below).
-        while (body is MethodCallExpression { Method: { Name: "SetProperty", DeclaringType: { IsGenericType: true } declaringType } } call
-               && declaringType.GetGenericTypeDefinition() == typeof(SetPropertyCalls<>))
-        {
-            var selector = call.Arguments[0].UnwrapLambdaFromQuote();
-            // For the self-referencing SetProperty overload the value arg is a quoted Func<T,TProp>
-            // lambda; for the constant overload it is the value expression directly.
-            var value = call.Arguments[1];
-            parsed.Insert(0, BuildSetter(mongoQueryExpression, selector, value));
-            body = call.Object!;
-        }
-
-        // EF10 validates "at least one SetProperty" before the provider, but EF9 hands the raw lambda through, so a setter
-        // lambda with no SetProperty call must be rejected here rather than silently running a no-op updateMany.
-        if (parsed.Count == 0)
-        {
-            AddTranslationErrorDetails(
-                "An 'ExecuteUpdate' call must specify at least one 'SetProperty' invocation, "
-                + "to indicate the properties to be updated.");
-            throw MongoBulkPlanBuilder.NonQueryTranslationFailed(
-                ExpressionShapePrinter.PrintQuery(mongoQueryExpression.CapturedExpression), TranslationErrorDetails);
-        }
-
-        ThrowIfSetterPathsOverlap(mongoQueryExpression, parsed);
-        return new MongoNonQueryExpression(mongoQueryExpression, parsed, strategy);
-    }
-#endif
 
     /// <summary>
     /// Refuses two setters where one's stored path is a strict prefix of the other's (<c>SetProperty(c => c.Address, v)</c>
@@ -559,5 +517,4 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         throw MongoBulkPlanBuilder.NonQueryTranslationFailed(
             ExpressionShapePrinter.PrintQuery(mongoQueryExpression.CapturedExpression), TranslationErrorDetails);
     }
-#endif
 }

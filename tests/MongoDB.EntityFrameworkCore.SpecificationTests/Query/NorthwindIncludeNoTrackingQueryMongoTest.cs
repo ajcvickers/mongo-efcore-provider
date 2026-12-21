@@ -32,7 +32,6 @@ public class NorthwindIncludeNoTrackingQueryMongoTest : NorthwindIncludeNoTracki
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-#if !EF8 && !EF9
 
     public override async Task Include_collection_with_right_join_clause_with_filter(bool async)
     {
@@ -41,7 +40,6 @@ public class NorthwindIncludeNoTrackingQueryMongoTest : NorthwindIncludeNoTracki
         AssertMql();
     }
 
-#endif
 
     public override async Task Include_collection_with_last_no_orderby(bool async)
     {

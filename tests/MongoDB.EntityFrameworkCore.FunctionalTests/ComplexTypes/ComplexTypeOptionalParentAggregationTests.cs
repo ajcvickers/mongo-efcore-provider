@@ -23,7 +23,6 @@ using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 
-#if !EF8 && !EF9
 /// <summary>
 /// A NON-NULLABLE leaf under an OPTIONAL complex parent is MISSING whenever the parent is null or absent. The aggregation
 /// dialect orders MISSING below every value, so a relational comparison rendered there (a value-position projection, a
@@ -157,4 +156,3 @@ public class ComplexTypeOptionalParentAggregationTests(TemporaryDatabaseFixture 
             q => q.Where(p => p.Opt!.I == 0).Select(p => p.Name), "c");
     }
 }
-#endif

@@ -17,7 +17,6 @@
 // definition, so overloads that change what is selected or how it compares are not treated as ordering or Distinct no-ops. EF rejects
 // those overloads before provider code runs today, so this pins the guard rather than a reachable behaviour.
 
-#if !EF8
 
 using System.Reflection;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
@@ -109,4 +108,3 @@ public static class AffectedSetNeutralDefinitionsTests
     }
 }
 
-#endif

@@ -222,11 +222,7 @@ public static class ComplexEqualityTranslationTests
     }
 
     private static Expression QueryParameter(string name, Type type)
-#if EF8 || EF9
-        => Expression.Parameter(type, Microsoft.EntityFrameworkCore.Query.QueryCompilationContext.QueryParameterPrefix + name);
-#else
         => new Microsoft.EntityFrameworkCore.Query.QueryParameterExpression(name, type);
-#endif
 
     public class Lookalike
     {
@@ -242,7 +238,6 @@ public static class ComplexEqualityTranslationTests
         Assert.False(translator.TryTranslate(predicate.Body, out _));
     }
 
-#if !EF8 && !EF9
     public class WithLines
     {
         public string City { get; set; } = null!;
@@ -275,7 +270,6 @@ public static class ComplexEqualityTranslationTests
         Expression<Func<LinesHolder, bool>> nullCheck = h => h.Order != null;
         Assert.True(new MongoExpressionTranslator(entityType, nullCheck.Parameters[0]).TryTranslate(nullCheck.Body, out _));
     }
-#endif
 
     [Fact]
     public static void Null_check_node_negates_exactly_and_renders_null_safe_in_the_aggregation_dialect()
@@ -289,7 +283,6 @@ public static class ComplexEqualityTranslationTests
         Assert.Equal("u.Home", Assert.IsType<MongoElementNullCheckExpression>(prefixed).Path);
     }
 
-#if !EF8 && !EF9
     private sealed class LinesContext : DbContext
     {
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -300,7 +293,6 @@ public static class ComplexEqualityTranslationTests
         protected override void OnModelCreating(ModelBuilder modelBuilder)
             => modelBuilder.Entity<LinesHolder>().ComplexProperty(h => h.Order, o => o.ComplexCollection(x => x.Lines));
     }
-#endif
 
     // One model for every test using it (EF caches the model per context type): only Model() may use it.
     private sealed class TestContext(Action<ModelBuilder> configure) : DbContext

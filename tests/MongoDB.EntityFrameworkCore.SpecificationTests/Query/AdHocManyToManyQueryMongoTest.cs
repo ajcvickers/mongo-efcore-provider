@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF11
+#if !EF11
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -25,13 +25,11 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
 public class AdHocManyToManyQueryMongoTest : AdHocManyToManyQueryTestBase
 {
-#if EF10 || EF11
     public AdHocManyToManyQueryMongoTest(NonSharedFixture fixture)
         : base(fixture)
     {
     }
 
-#endif
     [ConditionalFact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());

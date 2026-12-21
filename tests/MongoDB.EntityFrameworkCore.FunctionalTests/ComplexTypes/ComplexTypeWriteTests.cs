@@ -376,7 +376,6 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
         Assert.Equal(new BsonDocument("Value", "x"), owned["Extra"].AsBsonDocument);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Insert_writes_complex_collection_as_array_of_subdocuments_in_order()
     {
@@ -420,5 +419,4 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(new BsonArray(), ReadSingleRaw(collection)["Addresses"]);
     }
-#endif
 }

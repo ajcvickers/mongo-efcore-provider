@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Associations.OwnedNavigations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -80,4 +79,3 @@ public class OwnedNavigationsStructuralEqualityMongoTest(OwnedNavigationsMongoFi
     public override Task Contains_with_nested_and_composed_operators()
         => base.Contains_with_nested_and_composed_operators();
 }
-#endif

@@ -88,7 +88,6 @@ public static class ComplexTypeUnsupportedAttributeValidationTests
         Type leafType, string attribute)
         => AssertMemberRejected(Run(nameof(BuildShared), leafType), leafType, attribute);
 
-#if !EF8 && !EF9
     [Theory]
     [MemberData(nameof(MemberAttributeCases))]
     public static void Unsupported_member_attribute_on_complex_collection_element_is_rejected(Type leafType, string attribute)
@@ -98,7 +97,6 @@ public static class ComplexTypeUnsupportedAttributeValidationTests
     [MemberData(nameof(TypeAttributeCases))]
     public static void Unsupported_type_attribute_on_complex_collection_element_is_rejected(Type type, string attribute, string verb)
         => AssertTypeRejected(Run(nameof(BuildCollection), type), attribute, verb);
-#endif
 
     [Theory]
     [MemberData(nameof(MemberAttributeCases))]
@@ -166,9 +164,7 @@ public static class ComplexTypeUnsupportedAttributeValidationTests
         Assert.Null(Run(nameof(BuildComplex), typeof(LPlain)));
         Assert.Null(Run(nameof(BuildNested), typeof(LPlain)));
         Assert.Null(Run(nameof(BuildShared), typeof(LPlain)));
-#if !EF8 && !EF9
         Assert.Null(Run(nameof(BuildCollection), typeof(LPlain)));
-#endif
     }
 
     static void AssertMemberRejected(NotSupportedException? ex, Type leafType, string attribute)
@@ -231,14 +227,12 @@ public static class ComplexTypeUnsupportedAttributeValidationTests
         _ = db.Model;
     }
 
-#if !EF8 && !EF9
     static void BuildCollection<T>() where T : class, new()
     {
         using var db = SingleEntityDbContext.Create<CollectionHolder<T>>(mb =>
             mb.Entity<CollectionHolder<T>>().ComplexCollection(h => h.Items));
         _ = db.Model;
     }
-#endif
 
     static void BuildPropertyHolder<T>() where T : class, new()
     {

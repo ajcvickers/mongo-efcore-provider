@@ -56,9 +56,7 @@ public class ComplexTypeCompiledModelTests(TemporaryDatabaseFixture database) : 
         public ObjectId Id { get; set; }
         public string Name { get; set; } = null!;
         public Place Home { get; set; } = null!;
-#if !EF8 && !EF9
         public List<Place> Others { get; set; } = [];
-#endif
     }
 
     public class ComplexContext(DbContextOptions options) : DbContext(options)
@@ -75,13 +73,11 @@ public class ComplexTypeCompiledModelTests(TemporaryDatabaseFixture database) : 
                     h.Property(x => x.City).Metadata.SetElementName("c");
                     h.ComplexProperty(x => x.Where).HasPropertyAnnotation(MongoAnnotationNames.ElementName, "w");
                 });
-#if !EF8 && !EF9
                 e.ComplexCollection(s => s.Others, o =>
                 {
                     o.HasPropertyAnnotation(MongoAnnotationNames.ElementName, "o");
                     o.ComplexProperty(x => x.Where);
                 });
-#endif
             });
     }
 
@@ -122,9 +118,7 @@ public class ComplexTypeCompiledModelTests(TemporaryDatabaseFixture database) : 
         Assert.Contains("\"Mongo:ElementName\", \"h\"", code);
         Assert.Contains("\"Mongo:ElementName\", \"c\"", code);
         Assert.Contains("\"Mongo:ElementName\", \"w\"", code);
-#if !EF8 && !EF9
         Assert.Contains("\"Mongo:ElementName\", \"o\"", code);
-#endif
     }
 
     [Fact]
@@ -142,9 +136,7 @@ public class ComplexTypeCompiledModelTests(TemporaryDatabaseFixture database) : 
             writer.Sites.Add(new Site
             {
                 Name = "s1", Home = new Place { City = "Oslo", Where = new Point { X = 1, Y = 2 } },
-#if !EF8 && !EF9
                 Others = [new Place { City = "Rome", Where = new Point { X = 3, Y = 4 } }]
-#endif
             });
             writer.SaveChanges();
         }
@@ -152,9 +144,7 @@ public class ComplexTypeCompiledModelTests(TemporaryDatabaseFixture database) : 
         var raw = database.MongoDatabase.GetCollection<BsonDocument>("sites").Find(Builders<BsonDocument>.Filter.Eq("Name", "s1")).Single();
         Assert.Equal("Oslo", raw["h"]["c"].AsString);
         Assert.Equal(2.0, raw["h"]["w"]["Y"].AsDouble);
-#if !EF8 && !EF9
         Assert.Equal("Rome", raw["o"][0]["City"].AsString);
-#endif
 
         // The runtime-built model reads what the compiled model wrote, and vice versa.
         var (reader, readScope) = Create();

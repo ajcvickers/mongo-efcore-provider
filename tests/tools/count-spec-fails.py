@@ -22,7 +22,7 @@ import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'MongoDB.EntityFrameworkCore.SpecificationTests'))
-VERSIONS = ['EF8', 'EF9', 'EF10', 'EF11']
+VERSIONS = ['EF10', 'EF11']
 TICKET = re.compile(r'(EF-X?\d+|CSHARP-\d+|dotnet/efcore#\d+)')
 FAILS = re.compile(r'//\s*Fails:(.*)')
 METHOD = re.compile(r'\b(?:override|new|virtual)\b[^=;{}]*?\b([A-Za-z_]\w*)\s*(?:<[^>()]*>)?\s*\(')

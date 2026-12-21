@@ -162,7 +162,6 @@ public class NavigationlessJoinChainTests(TemporaryDatabaseFixture database)
         Assert.Equal("A", result.l.Label);
     }
 
-#if !EF8 && !EF9
     // EF8's and EF9's left-join pattern detection doesn't recognize this idiom when the outer
     // sequence comes from a prior bare Join, so it fails to translate on EF8/EF9 (fixed in EF10).
     [Fact]
@@ -184,7 +183,6 @@ public class NavigationlessJoinChainTests(TemporaryDatabaseFixture database)
         Assert.NotNull(result.l);
         Assert.Equal("A", result.l!.Label);
     }
-#endif
 
     private (string rootsName, string midsName, string leavesName) Seed()
     {

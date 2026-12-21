@@ -674,9 +674,7 @@ internal static class NativeProjectionBinder
         void AddMemberNameUnlessScalar(string memberName, Expression value)
         {
             if (value.RemoveConvert() is not (ConstantExpression or ParameterExpression or MemberExpression { Expression: ConstantExpression })
-#if !EF8 && !EF9
                 && value.RemoveConvert() is not QueryParameterExpression
-#endif
                )
                 memberNames.Add(memberName);
         }
@@ -865,15 +863,7 @@ internal static class NativeProjectionBinder
         => leaf switch
         {
             ConstantExpression => true,
-#if EF8 || EF9
-            // EF8/EF9 funcletize a captured value into a ParameterExpression named with the query-parameter prefix.
-            ParameterExpression parameter
-                => !ReferenceEquals(parameter, selectorParameter)
-                   && parameter.Name?.StartsWith(QueryCompilationContext.QueryParameterPrefix, StringComparison.Ordinal)
-                   == true,
-#else
             QueryParameterExpression => true,
-#endif
             NewExpression newExpression => newExpression.Arguments.All(a => IsRowIndependentLeaf(a, selectorParameter)),
             MemberInitExpression memberInit
                 => IsRowIndependentLeaf(memberInit.NewExpression, selectorParameter)

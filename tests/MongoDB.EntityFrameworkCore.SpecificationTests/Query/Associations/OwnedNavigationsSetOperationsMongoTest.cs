@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Associations.OwnedNavigations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -46,4 +45,3 @@ public class OwnedNavigationsSetOperationsMongoTest(OwnedNavigationsMongoFixture
     public override Task Over_different_collection_properties()
         => SpecFails.ThrowsAsync(() => base.Over_different_collection_properties());
 }
-#endif

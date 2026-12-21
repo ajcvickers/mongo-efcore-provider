@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System;
 using System.Linq;
@@ -100,4 +99,3 @@ internal sealed class MongoBulkPlan
     public Func<Exception, QueryContext, InvalidOperationException>? TranslationFailed { get; init; }
 }
 
-#endif

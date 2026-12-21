@@ -14,7 +14,6 @@
  */
 
 // ExecuteUpdate / ExecuteDelete bulk operations are EF9+ only.
-#if !EF8
 
 using System;
 using System.Threading.Tasks;
@@ -79,10 +78,8 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
     public override Task Update_Where_set_constant_TagWith(bool async)
         => base.Update_Where_set_constant_TagWith(async);
 
-#if EF10 || EF11
     public override Task Update_Where_set_constant_via_lambda(bool async)
         => base.Update_Where_set_constant_via_lambda(async);
-#endif
 
     public override Task Update_Where_set_null(bool async)
         => base.Update_Where_set_null(async);
@@ -212,23 +209,17 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
     public override Task Delete_non_entity_projection_3(bool async)
         => AssertTranslationFailed(() => base.Delete_non_entity_projection_3(async));
 
-#if EF10 || EF11
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Delete_with_LeftJoin(bool async)
         => AssertTranslationFailed(() => base.Delete_with_LeftJoin(async));
-#endif
 
-#if EF10 || EF11
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Delete_with_LeftJoin_via_flattened_GroupJoin(bool async)
         => AssertTranslationFailed(() => base.Delete_with_LeftJoin_via_flattened_GroupJoin(async));
-#endif
 
-#if EF10 || EF11
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Delete_with_RightJoin(bool async)
         => AssertTranslationFailed(() => base.Delete_with_RightJoin(async));
-#endif
 
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Delete_with_cross_apply(bool async)
@@ -242,11 +233,6 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
     public override Task Delete_with_join(bool async)
         => AssertTranslationFailed(() => base.Delete_with_join(async));
 
-#if EF9
-    // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
-    public override Task Delete_with_left_join(bool async)
-        => AssertTranslationFailed(() => base.Delete_with_left_join(async));
-#endif
 
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Delete_with_outer_apply(bool async)
@@ -337,10 +323,8 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
     public override Task Update_Where_set_constant_using_ef_property(bool async)
         => base.Update_Where_set_constant_using_ef_property(async);
 
-#if EF10 || EF11
     public override Task Update_Where_set_nullable_int_constant_via_discard_lambda(bool async)
         => base.Update_Where_set_nullable_int_constant_via_discard_lambda(async);
-#endif
 
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; cross-document navigation predicates unsupported EF-X016
     public override Task Update_Where_using_navigation_2_set_constant(bool async)
@@ -357,33 +341,25 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
     public override Task Update_unmapped_property_throws(bool async)
         => AssertTranslationFailed(() => base.Update_unmapped_property_throws(async));
 
-#if EF10 || EF11
     // Fails: cross-collection join (translatable post-EF-117) — the conformance asserter's before/after
     // snapshot reads the filtered-inner join, which the driver's LINQ provider cannot translate, so a
     // non-translation exception surfaces before the bulk path's own rejection, but still throws EF-X002
     public override Task Update_with_LeftJoin(bool async)
         => SpecFails.ThrowsAsync<Exception>(() => base.Update_with_LeftJoin(async));
-#endif
 
-#if EF10 || EF11
     // Fails: cross-collection join (translatable post-EF-117) — the conformance asserter's before/after
     // snapshot reads the filtered-inner join, which the driver's LINQ provider cannot translate, so a
     // non-translation exception surfaces before the bulk path's own rejection, but still throws EF-X002
     public override Task Update_with_LeftJoin_via_flattened_GroupJoin(bool async)
         => SpecFails.ThrowsAsync<Exception>(() => base.Update_with_LeftJoin_via_flattened_GroupJoin(async));
-#endif
 
-#if EF10 || EF11
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Update_with_PK_pushdown_and_join_and_multiple_setters(bool async)
         => AssertTranslationFailed(() => base.Update_with_PK_pushdown_and_join_and_multiple_setters(async));
-#endif
 
-#if EF10 || EF11
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Update_with_RightJoin(bool async)
         => AssertTranslationFailed(() => base.Update_with_RightJoin(async));
-#endif
 
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Update_with_cross_apply_set_constant(bool async)
@@ -408,10 +384,6 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
     public override Task Update_with_invalid_lambda_in_set_property_throws(bool async)
         => AssertTranslationFailed(() => base.Update_with_invalid_lambda_in_set_property_throws(async));
 
-#if EF9
-    public override Task Update_with_invalid_lambda_throws(bool async)
-        => AssertTranslationFailed(() => base.Update_with_invalid_lambda_throws(async));
-#endif
 
     // Fails: cross-collection join (translatable post-EF-117) — the conformance asserter's before/after
     // snapshot reads the filtered-inner join, which the driver's LINQ provider cannot translate, so a
@@ -419,11 +391,6 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
     public override Task Update_with_join_set_constant(bool async)
         => SpecFails.ThrowsAsync<Exception>(() => base.Update_with_join_set_constant(async));
 
-#if EF9
-    // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
-    public override Task Update_with_left_join_set_constant(bool async)
-        => AssertTranslationFailed(() => base.Update_with_left_join_set_constant(async));
-#endif
 
     // Fails: ExecuteUpdate/ExecuteDelete source restricted to a Where predicate; joins / correlated subqueries unsupported EF-X016
     public override Task Update_with_outer_apply_set_constant(bool async)
@@ -448,4 +415,3 @@ public class NorthwindBulkUpdatesMongoTest : NorthwindBulkUpdatesTestBase<Northw
         => MongoSpecTestHelpers.AssertNoMultiCollectionQuerySupportAsync(query);
 }
 
-#endif

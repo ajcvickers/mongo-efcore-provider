@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Associations.Navigations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -50,4 +49,3 @@ public class NavigationsMongoFixture : NavigationsFixtureBase
         await base.InitializeAsync();
     }
 }
-#endif

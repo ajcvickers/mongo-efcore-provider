@@ -14,7 +14,6 @@
  */
 
 // Bulk ExecuteUpdate exists from EF9.
-#if !EF8
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
@@ -212,4 +211,3 @@ public class ExecuteUpdateLiteralSetterTests(TemporaryDatabaseFixture database) 
         AssertStored(collection, seed, bumped: true, d => d["Name"] = BsonNull.Value);
     }
 }
-#endif

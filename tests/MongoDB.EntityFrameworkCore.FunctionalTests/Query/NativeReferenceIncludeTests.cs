@@ -470,7 +470,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
             () => nativeOnly.Tickets.Include(t => t.Owner).ToList());
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Named_query_filter_on_the_included_target_declines()
     {
@@ -488,7 +487,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.Throws<NativeTranslationNotSupportedException>(
             () => nativeOnly.Cards.Include(c => c.Member).ToList());
     }
-#endif
 
     private static (string Root, string Target) FilteredTargetCollections(string name)
     {
@@ -511,7 +509,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         seed.SaveChanges();
     }
 
-#if !EF8 && !EF9
     private void SeedNamedFilterModel(string cardsCollection, string membersCollection)
     {
         using var seed = new NamedFilterDbContext(database, cardsCollection, membersCollection, MongoQueryProvider.DriverLinq);
@@ -523,7 +520,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
             new Card { Id = ObjectId.GenerateNewId(), MemberId = deleted.Id, Code = "dead" });
         seed.SaveChanges();
     }
-#endif
 
     // TPH root declares the filter; VipParty (the Include target) inherits it but GetQueryFilter() returns null.
     private class Party
@@ -587,7 +583,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         }
     }
 
-#if !EF8 && !EF9
     // EF10 named filter: GetQueryFilter() returns null; GetDeclaredQueryFilters() holds it.
     private class Member
     {
@@ -648,7 +643,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
             public object Create(DbContext context, bool designTime) => Interlocked.Increment(ref _count);
         }
     }
-#endif
 
     [Fact]
     public void Composed_Where_stays_ahead_of_the_lookup()

@@ -45,13 +45,7 @@ public class MongoComplianceTest : ComplianceTestBase
         typeof(AdHocComplexTypeQueryTestBase), // Complex types: covered by the separate complex type work.
 #endif
 
-#if EF8
-        // EF8-only test bases.
-        typeof(ManyToManyHeterogeneousQueryTestBase),
-        typeof(SimpleQueryTestBase),
-#endif
 
-#if !EF8
         // Test bases added in EF9+.
         // Bulk ExecuteUpdate/ExecuteDelete ARE supported (EF9+), but only for single-collection,
         // Where-scoped queries with scalar setters. These EF conformance suites target owned-collection,
@@ -69,18 +63,8 @@ public class MongoComplianceTest : ComplianceTestBase
         typeof(Microsoft.EntityFrameworkCore.Scaffolding.CompiledModelTestBase), // Blocked on EF11, EF-X710: the generated compiled model crashes the test host.
 #endif
         typeof(Microsoft.EntityFrameworkCore.ModelBuilding.ModelBuilderTest.ComplexTypeTestBase), // Complex types: covered by the separate complex type work.
-#endif
 
-#if EF9
-        // Test bases that existed only in EF9.
-        // Bulk ExecuteUpdate/ExecuteDelete ARE supported (EF9+), but only for single-collection,
-        // Where-scoped queries with scalar setters. This complex-type conformance suite targets
-        // scenarios outside that supported subset, so it remains ignored here; behavioral coverage
-        // lives in FunctionalTests/Query/ExecuteDeleteTests.cs and ExecuteUpdateTests.cs.
-        typeof(Microsoft.EntityFrameworkCore.BulkUpdates.ComplexTypeBulkUpdatesTestBase<>), // Complex types: covered by the separate complex type work.
-#endif
 
-#if !EF8 && !EF9
         // Test bases added in EF10+.
         typeof(Microsoft.EntityFrameworkCore.ModelBuilding.ModelBuilderTest.ComplexCollectionTestBase), // Complex types: covered by the separate complex type work.
         // Associations (complex properties, navigations, owned navigations) and the remaining Translations bases
@@ -100,7 +84,6 @@ public class MongoComplianceTest : ComplianceTestBase
         typeof(Microsoft.EntityFrameworkCore.Query.Associations.ComplexProperties.ComplexPropertiesProjectionTestBase<>),
         typeof(Microsoft.EntityFrameworkCore.Query.Associations.ComplexProperties.ComplexPropertiesSetOperationsTestBase<>),
         typeof(Microsoft.EntityFrameworkCore.Query.Associations.ComplexProperties.ComplexPropertiesStructuralEqualityTestBase<>),
-#endif
     ];
 
     protected override Assembly TargetAssembly

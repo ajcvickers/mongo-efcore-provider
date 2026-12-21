@@ -85,95 +85,8 @@ public class QueryExpressionInterceptionMongoTest(QueryExpressionInterceptionMon
     }
 }
 
-#if EF8
-public class SingletonInterceptorsMongoTest(SingletonInterceptorsMongoTest.SingletonInterceptorsMongoFixture fixture)
-    : SingletonInterceptorsTestBase<SingletonInterceptorsMongoTest.MongoLibraryContext>(fixture),
-        IClassFixture<SingletonInterceptorsMongoTest.SingletonInterceptorsMongoFixture>
-{
-    public override LibraryContext CreateContext(IEnumerable<ISingletonInterceptor> interceptors, bool inject)
-        => new MongoLibraryContext(Fixture.CreateOptions(interceptors, inject));
-
-    public class MongoLibraryContext(DbContextOptions options) : LibraryContext(options)
-    {
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-            modelBuilder.Entity<TestEntity30244>(b => b.OwnsMany(e => e.Settings));
-        }
-    }
-
-    public class SingletonInterceptorsMongoFixture : SingletonInterceptorsFixtureBase
-    {
-        private ITestStoreFactory? _testStoreFactory;
-
-        protected override string StoreName { get; } = TestDatabaseNamer.GetUniqueDatabaseName("SingletonInterceptors");
-
-        protected override ITestStoreFactory TestStoreFactory
-            => _testStoreFactory!;
-
-        public override async LifetimeTask InitializeAsync()
-        {
-            var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
-            await base.InitializeAsync();
-        }
-
-        protected override IServiceCollection InjectInterceptors(
-            IServiceCollection serviceCollection,
-            IEnumerable<ISingletonInterceptor> injectedInterceptors)
-            => base.InjectInterceptors(serviceCollection.AddEntityFrameworkMongoDB(), injectedInterceptors);
-    }
-}
-
-public class MaterializationInterceptionMongoTest(MaterializationInterceptionMongoTest.MaterializationInterceptionMongoFixture fixture)
-    : MaterializationInterceptionTestBase<MaterializationInterceptionMongoTest.MongoLibraryContext>(fixture),
-        IClassFixture<MaterializationInterceptionMongoTest.MaterializationInterceptionMongoFixture>
-{
-    public override LibraryContext CreateContext(IEnumerable<ISingletonInterceptor> interceptors, bool inject)
-        => new MongoLibraryContext(Fixture.CreateOptions(interceptors, inject));
-
-    public class MongoLibraryContext(DbContextOptions options) : LibraryContext(options)
-    {
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-            modelBuilder.Entity<TestEntity30244>(b => b.OwnsMany(e => e.Settings));
-        }
-    }
-
-    public class MaterializationInterceptionMongoFixture : SingletonInterceptorsFixtureBase
-    {
-        private ITestStoreFactory? _testStoreFactory;
-
-        protected override string StoreName { get; } = TestDatabaseNamer.GetUniqueDatabaseName("MaterializationInterception");
-
-        protected override ITestStoreFactory TestStoreFactory
-            => _testStoreFactory!;
-
-        public override async LifetimeTask InitializeAsync()
-        {
-            var server = await TestServer.GetOrInitializeTestServerAsync(MongoCondition.None);
-            _testStoreFactory = new MongoTestStoreFactory(server, pinDefaultQueryProvider: true);
-            await base.InitializeAsync();
-        }
-
-        protected override IServiceCollection InjectInterceptors(
-            IServiceCollection serviceCollection,
-            IEnumerable<ISingletonInterceptor> injectedInterceptors)
-            => base.InjectInterceptors(serviceCollection.AddEntityFrameworkMongoDB(), injectedInterceptors);
-    }
-
-    // Fails: Projecting an owned collection navigation directly is not translated EF-X402
-    public override async Task Intercept_query_materialization_with_owned_types_projecting_collection(bool async)
-        => await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Intercept_query_materialization_with_owned_types_projecting_collection(async), "could not be translated");
-}
-#else
 public class SingletonInterceptorsMongoTest
-#if EF10 || EF11
     (NonSharedFixture fixture) : SingletonInterceptorsTestBase<SingletonInterceptorsMongoTest.MongoLibraryContext>(fixture)
-#else
-    : SingletonInterceptorsTestBase<SingletonInterceptorsMongoTest.MongoLibraryContext>
-#endif
 {
     private ITestStoreFactory? _testStoreFactory;
 
@@ -213,11 +126,7 @@ public class SingletonInterceptorsMongoTest
 }
 
 public class MaterializationInterceptionMongoTest
-#if EF10 || EF11
     (NonSharedFixture fixture) : MaterializationInterceptionTestBase<MaterializationInterceptionMongoTest.MongoLibraryContext>(fixture)
-#else
-    : MaterializationInterceptionTestBase<MaterializationInterceptionMongoTest.MongoLibraryContext>
-#endif
 {
     private ITestStoreFactory? _testStoreFactory;
 
@@ -259,7 +168,6 @@ public class MaterializationInterceptionMongoTest
         }
     }
 }
-#endif
 
 public class ConcurrencyDetectorEnabledMongoTest(ConcurrencyDetectorEnabledMongoTest.ConcurrencyDetectorMongoFixture fixture)
     : ConcurrencyDetectorEnabledTestBase<ConcurrencyDetectorEnabledMongoTest.ConcurrencyDetectorMongoFixture>(fixture)

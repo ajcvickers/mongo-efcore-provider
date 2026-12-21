@@ -16,7 +16,6 @@
 // Server-free coverage of the public contract of the bulk diagnostics events: the event data constructors that existed before the Phase
 // property was added must keep working (and infer it), and the new event ids must be distinct ids in the Update category.
 
-#if !EF8
 
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
@@ -188,4 +187,3 @@ public static class BulkEventIdTests
     }
 }
 
-#endif

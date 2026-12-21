@@ -40,11 +40,7 @@ internal static class MongoClientOperators
 
     /// <summary>The current value of the query parameter named <paramref name="parameterName"/>.</summary>
     public static T ParameterValue<T>(QueryContext queryContext, string parameterName)
-#if EF8 || EF9
-        => (T)queryContext.ParameterValues[parameterName]!;
-#else
         => (T)queryContext.Parameters[parameterName]!;
-#endif
 }
 
 internal sealed class ClientDistinctEnumerable<T>(IEnumerable<T> source) : IEnumerable<T>, IAsyncEnumerable<T>

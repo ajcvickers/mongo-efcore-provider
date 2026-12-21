@@ -1,5 +1,5 @@
 #!/bin/bash
-# Normal + harvest runs of a few classes on Linux (TZ=UTC), default query provider, for EF8, EF9, EF10 and EF11.
+# Normal + harvest runs of a few classes on Linux (TZ=UTC), default query provider, for EF10 and EF11.
 # usage: BRANCH=<branch> bash rebaseline_linux.sh <outdir name under $OUT_ROOT> "<dotnet filter>" "<ns.Class>,<ns.Class>..."
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

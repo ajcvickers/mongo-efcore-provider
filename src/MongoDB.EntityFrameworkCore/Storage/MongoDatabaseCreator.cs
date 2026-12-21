@@ -251,7 +251,6 @@ public class MongoDatabaseCreator(
     // UseSeeding and the async one UseAsyncSeeding; with only the other set, EF Core's MissingSeeder error is thrown, as for relational.
     private void RunSeeder(bool performedCreate)
     {
-#if !EF8
         if (_contextOptions?.FindExtension<CoreOptionsExtension>() is not { } coreOptions)
         {
             return;
@@ -265,12 +264,10 @@ public class MongoDatabaseCreator(
         {
             throw new InvalidOperationException(CoreStrings.MissingSeeder);
         }
-#endif
     }
 
     private async Task RunSeederAsync(bool performedCreate, CancellationToken cancellationToken)
     {
-#if !EF8
         if (_contextOptions?.FindExtension<CoreOptionsExtension>() is not { } coreOptions)
         {
             return;
@@ -284,9 +281,6 @@ public class MongoDatabaseCreator(
         {
             throw new InvalidOperationException(CoreStrings.MissingSeeder);
         }
-#else
-        await Task.CompletedTask.ConfigureAwait(false);
-#endif
     }
 
     private IUpdateAdapter AddModelData()

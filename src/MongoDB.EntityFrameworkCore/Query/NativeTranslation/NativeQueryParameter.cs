@@ -36,20 +36,11 @@ internal static class NativeQueryParameter
     /// <summary>EF8/EF9 prefixed <see cref="ParameterExpression"/> or EF10 <c>QueryParameterExpression</c>; extracts its name.</summary>
     public static bool TryGetQueryParameterName(Expression expr, [NotNullWhen(true)] out string? name)
     {
-#if EF8 || EF9
-        if (expr is ParameterExpression param
-            && param.Name?.StartsWith(QueryCompilationContext.QueryParameterPrefix, StringComparison.Ordinal) == true)
-        {
-            name = param.Name;
-            return true;
-        }
-#else
         if (expr is QueryParameterExpression queryParam)
         {
             name = queryParam.Name;
             return true;
         }
-#endif
 
         name = null;
         return false;

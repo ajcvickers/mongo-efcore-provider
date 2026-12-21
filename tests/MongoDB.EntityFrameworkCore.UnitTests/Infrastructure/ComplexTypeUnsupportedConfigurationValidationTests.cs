@@ -127,7 +127,6 @@ public static class ComplexTypeUnsupportedConfigurationValidationTests
         AssertMessage(ex, nameof(MarkedAddr.City), nameof(MarkedAddr));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public static void Encryption_annotation_on_leaf_inside_complex_collection_is_rejected()
     {
@@ -155,7 +154,6 @@ public static class ComplexTypeUnsupportedConfigurationValidationTests
 
         AssertMessage(ex, nameof(CollectionCustomer.Homes), nameof(Addr));
     }
-#endif
 
     [Fact]
     public static void Encryption_on_entity_property_beside_a_complex_property_is_still_allowed()
@@ -201,7 +199,6 @@ public static class ComplexTypeUnsupportedConfigurationValidationTests
         Assert.Contains("belongs to a complex type", ex.Message);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public static void Concurrency_token_on_leaf_inside_complex_collection_is_rejected()
     {
@@ -216,7 +213,6 @@ public static class ComplexTypeUnsupportedConfigurationValidationTests
 
         Assert.Contains("'City'", ex.Message);
     }
-#endif
 
     [Fact]
     public static void Concurrency_token_on_the_root_beside_a_complex_property_is_still_allowed()

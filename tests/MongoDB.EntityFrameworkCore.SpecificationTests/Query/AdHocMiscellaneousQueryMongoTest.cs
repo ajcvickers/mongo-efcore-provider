@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -25,13 +24,11 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
 public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
 {
-#if EF10 || EF11
     public AdHocMiscellaneousQueryMongoTest(NonSharedFixture fixture)
         : base(fixture)
     {
     }
 
-#endif
     [ConditionalFact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
@@ -47,12 +44,10 @@ public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
         await base.First_FirstOrDefault_ix_async();
     }
 
-#if (EF10 || EF11)
     public override async Task LeftJoin_with_missing_key_values_on_both_sides(bool async)
     {
         await base.LeftJoin_with_missing_key_values_on_both_sides(async);
     }
-#endif
 
     public override async Task Shadow_property_with_inheritance()
     {
@@ -135,19 +130,11 @@ public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
         await SpecFails.ThrowsAsync(() => base.Parameterless_ctor_on_inner_DTO_gets_called_for_every_row(), "cannot be tracked because another instance");
     }
 
-#if EF9 || (EF10 || EF11)
     public override async Task Union_and_insert_works_correctly_together()
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Union_and_insert_works_correctly_together());
     }
-#else
-    public override async Task Union_and_insert_works_correctly_together()
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await SpecFails.ThrowsAsync(() => base.Union_and_insert_works_correctly_together(), "Unsupported cross-DbSet query");
-    }
-#endif
 
     public override async Task Repeated_parameters_in_generated_query_sql()
     {
@@ -234,33 +221,17 @@ public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
         await SpecFails.ThrowsAsync(() => base.Aggregate_over_subquery_in_group_by_projection(async), "cannot be tracked because another instance");
     }
 
-#if EF9 || (EF10 || EF11)
     public override async Task Aggregate_over_subquery_in_group_by_projection_2(bool async)
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
         await SpecFails.TranslationFailedAsync(() => base.Aggregate_over_subquery_in_group_by_projection_2(async));
     }
-#else
-    public override async Task Aggregate_over_subquery_in_group_by_projection_2(bool async)
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Aggregate_over_subquery_in_group_by_projection_2(async), "could not be translated");
-    }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Group_by_aggregate_in_subquery_projection_after_group_by(bool async)
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
         await SpecFails.TranslationFailedAsync(() => base.Group_by_aggregate_in_subquery_projection_after_group_by(async));
     }
-#else
-    public override async Task Group_by_aggregate_in_subquery_projection_after_group_by(bool async)
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Group_by_aggregate_in_subquery_projection_after_group_by(async), "could not be translated");
-    }
-#endif
 
     public override async Task Subquery_first_member_compared_to_null(bool async)
     {
@@ -280,48 +251,19 @@ public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
         await SpecFails.ThrowsAsync(() => base.Flattened_GroupJoin_on_interface_generic(async), "configured as an owned");
     }
 
-#if EF9
     public override async Task Pushdown_does_not_add_grouping_key_to_projection_when_distinct_is_applied(bool async)
     {
         // Fails: Argument exception while translating or materializing EF-X603
         await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Pushdown_does_not_add_grouping_key_to_projection_when_distinct_is_applied(async));
     }
-#elif (EF10 || EF11)
-    public override async Task Pushdown_does_not_add_grouping_key_to_projection_when_distinct_is_applied(bool async)
-    {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Pushdown_does_not_add_grouping_key_to_projection_when_distinct_is_applied(async));
-    }
-#else
-    public override async Task Pushdown_does_not_add_grouping_key_to_projection_when_distinct_is_applied(bool async)
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Pushdown_does_not_add_grouping_key_to_projection_when_distinct_is_applied(async), "could not be translated");
-    }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Filter_on_nested_DTO_with_interface_gets_simplified_correctly(bool async)
     {
         // Fails: Filter on a nested DTO via an interface: serializer value type mismatch EF-X546
         await SpecFails.ThrowsAsync(() => base.Filter_on_nested_DTO_with_interface_gets_simplified_correctly(async), "Value type of serializer");
     }
-#endif
 
-#if EF9
-    public override async Task Left_join_with_missing_key_values_on_both_sides(bool async)
-    {
-        await base.Left_join_with_missing_key_values_on_both_sides(async);
-    }
-#endif
 
-#if EF9
-    public override async Task Filter_on_nested_DTO_with_interface_gets_simplified_correctly(bool async)
-    {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Filter_on_nested_DTO_with_interface_gets_simplified_correctly(async));
-    }
-#endif
 
     private ITestStoreFactory? _testStoreFactory;
 
@@ -347,4 +289,3 @@ public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
     }
 }
 
-#endif

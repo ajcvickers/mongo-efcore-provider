@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System.Linq.Expressions;
 using System.Reflection;
@@ -84,4 +83,3 @@ public static class MongoNonQueryExpressionUnwrapTests
         => Assert.Null(MongoNonQueryExpression.UnwrapBulkOperator(null));
 }
 
-#endif

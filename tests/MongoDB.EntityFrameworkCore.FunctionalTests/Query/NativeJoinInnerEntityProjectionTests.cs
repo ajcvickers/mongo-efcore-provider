@@ -150,7 +150,6 @@ public class NativeJoinInnerEntityProjectionTests(TemporaryDatabaseFixture datab
         AssertStreams(streaming.Articles.Join(streaming.Categories, a => a.CategoryId, c => c.Id, (a, c) => new { a, c }));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Left_join_pair_has_a_null_inner_for_an_unmatched_row()
     {
@@ -165,7 +164,6 @@ public class NativeJoinInnerEntityProjectionTests(TemporaryDatabaseFixture datab
 
         Assert.Equal(["1:c1", "2:c2", "3:-", "4:c1"], results);
     }
-#endif
 
     [Fact]
     public void Join_scalar_beside_the_inner_entity_and_a_later_where_match_driver_linq()
@@ -213,7 +211,6 @@ public class NativeJoinInnerEntityProjectionTests(TemporaryDatabaseFixture datab
         AssertStreams(streaming.Articles.Join(streaming.Categories, a => a.CategoryId, c => c.Id, (a, c) => c));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Bare_inner_entity_of_a_left_join_is_null_when_unmatched()
     {
@@ -228,5 +225,4 @@ public class NativeJoinInnerEntityProjectionTests(TemporaryDatabaseFixture datab
 
         Assert.Equal(["c1", "c2", "-", "c1"], results);
     }
-#endif
 }

@@ -43,9 +43,5 @@ internal static class MongoStructuralMemberExtensions
     /// on EF8/EF9 they are rejected by the model, so this is always false.
     /// </summary>
     internal static bool IsOptional(this IReadOnlyComplexProperty property)
-#if !EF8 && !EF9
         => property.IsNullable;
-#else
-        => false;
-#endif
 }

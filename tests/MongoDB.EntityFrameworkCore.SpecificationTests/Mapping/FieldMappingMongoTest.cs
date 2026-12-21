@@ -61,10 +61,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_auto_props(bool tracking)
         => base.Projection_auto_props(tracking);
 
-#if EF8
-    public override void Update_auto_props()
-        => base.Update_auto_props();
-#endif
 
     public override void Simple_query_hiding_props(bool tracking)
         => base.Simple_query_hiding_props(tracking);
@@ -93,10 +89,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_hiding_props(bool tracking)
         => base.Projection_hiding_props(tracking);
 
-#if EF8
-    public override void Update_hiding_props()
-        => base.Update_hiding_props();
-#endif
 
     public override void Simple_query_full_props(bool tracking)
         => base.Simple_query_full_props(tracking);
@@ -122,10 +114,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_full_props(bool tracking)
         => base.Projection_full_props(tracking);
 
-#if EF8
-    public override void Update_full_props()
-        => base.Update_full_props();
-#endif
 
     public override void Simple_query_full_props_with_named_fields(bool tracking)
         => base.Simple_query_full_props_with_named_fields(tracking);
@@ -151,10 +139,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_full_props_with_named_fields(bool tracking)
         => base.Projection_full_props_with_named_fields(tracking);
 
-#if EF8
-    public override void Update_full_props_with_named_fields()
-        => base.Update_full_props_with_named_fields();
-#endif
 
     public override void Simple_query_read_only_props(bool tracking)
         => base.Simple_query_read_only_props(tracking);
@@ -180,10 +164,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_read_only_props(bool tracking)
         => base.Projection_read_only_props(tracking);
 
-#if EF8
-    public override void Update_read_only_props()
-        => base.Update_read_only_props();
-#endif
 
     public override void Simple_query_props_with_IReadOnlyCollection(bool tracking)
         => base.Simple_query_props_with_IReadOnlyCollection(tracking);
@@ -209,10 +189,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_props_with_IReadOnlyCollection(bool tracking)
         => base.Projection_props_with_IReadOnlyCollection(tracking);
 
-#if EF8
-    public override void Update_props_with_IReadOnlyCollection()
-        => base.Update_props_with_IReadOnlyCollection();
-#endif
 
     public override void Simple_query_read_only_props_with_named_fields(bool tracking)
         => base.Simple_query_read_only_props_with_named_fields(tracking);
@@ -238,10 +214,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_read_only_props_with_named_fields(bool tracking)
         => base.Projection_read_only_props_with_named_fields(tracking);
 
-#if EF8
-    public override void Update_read_only_props_with_named_fields()
-        => base.Update_read_only_props_with_named_fields();
-#endif
 
     public override void Simple_query_write_only_props(bool tracking)
         => base.Simple_query_write_only_props(tracking);
@@ -267,10 +239,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_write_only_props(bool tracking)
         => base.Projection_write_only_props(tracking);
 
-#if EF8
-    public override void Update_write_only_props()
-        => base.Update_write_only_props();
-#endif
 
     public override void Simple_query_write_only_props_with_named_fields(bool tracking)
         => base.Simple_query_write_only_props_with_named_fields(tracking);
@@ -296,10 +264,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_write_only_props_with_named_fields(bool tracking)
         => base.Projection_write_only_props_with_named_fields(tracking);
 
-#if EF8
-    public override void Update_write_only_props_with_named_fields()
-        => base.Update_write_only_props_with_named_fields();
-#endif
 
     public override void Simple_query_fields_only(bool tracking)
         => base.Simple_query_fields_only(tracking);
@@ -325,10 +289,6 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_fields_only(bool tracking)
         => base.Projection_fields_only(tracking);
 
-#if EF8
-    public override void Update_fields_only()
-        => base.Update_fields_only();
-#endif
 
     public override void Simple_query_fields_only_for_navs_too(bool tracking)
         => base.Simple_query_fields_only_for_navs_too(tracking);
@@ -354,65 +314,39 @@ public class FieldMappingMongoTest(FieldMappingMongoTest.FieldMappingMongoFixtur
     public override void Projection_fields_only_only_for_navs_too(bool tracking)
         => base.Projection_fields_only_only_for_navs_too(tracking);
 
-#if EF8
-    public override void Update_fields_only_only_for_navs_too()
-        => base.Update_fields_only_only_for_navs_too();
-#endif
 
-#if !EF8
     public override Task Update_auto_props()
         => base.Update_auto_props();
-#endif
 
-#if !EF8
     public override Task Update_hiding_props()
         => base.Update_hiding_props();
-#endif
 
-#if !EF8
     public override Task Update_full_props()
         => base.Update_full_props();
-#endif
 
-#if !EF8
     public override Task Update_full_props_with_named_fields()
         => base.Update_full_props_with_named_fields();
-#endif
 
-#if !EF8
     public override Task Update_read_only_props()
         => base.Update_read_only_props();
-#endif
 
-#if !EF8
     public override Task Update_props_with_IReadOnlyCollection()
         => base.Update_props_with_IReadOnlyCollection();
-#endif
 
-#if !EF8
     public override Task Update_read_only_props_with_named_fields()
         => base.Update_read_only_props_with_named_fields();
-#endif
 
-#if !EF8
     public override Task Update_write_only_props()
         => base.Update_write_only_props();
-#endif
 
-#if !EF8
     public override Task Update_write_only_props_with_named_fields()
         => base.Update_write_only_props_with_named_fields();
-#endif
 
-#if !EF8
     public override Task Update_fields_only()
         => base.Update_fields_only();
-#endif
 
-#if !EF8
     public override Task Update_fields_only_only_for_navs_too()
         => base.Update_fields_only_only_for_navs_too();
-#endif
 
     public class FieldMappingMongoFixture : FieldMappingFixtureBase
     {

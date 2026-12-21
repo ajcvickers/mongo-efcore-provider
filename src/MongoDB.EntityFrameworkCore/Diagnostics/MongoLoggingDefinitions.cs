@@ -27,7 +27,6 @@ internal class MongoLoggingDefinitions : LoggingDefinitions
     public EventDefinitionBase? LogExecutingBulkWrite;
     public EventDefinitionBase? LogExecutedBulkWrite;
 
-#if !EF8
     public EventDefinitionBase? LogExecutingBulkDelete;
     public EventDefinitionBase? LogExecutedBulkDelete;
 
@@ -36,7 +35,6 @@ internal class MongoLoggingDefinitions : LoggingDefinitions
 
     public EventDefinitionBase? LogBulkDeleteFailed;
     public EventDefinitionBase? LogBulkUpdateFailed;
-#endif
 
     public EventDefinitionBase? LogBeginningTransaction;
     public EventDefinitionBase? LogBeganTransaction;

@@ -30,7 +30,6 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class Ef369MultiJoinComposedTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
-#if !EF8 && !EF9
     [Fact]
     public void ThenInclude_with_composed_nav_Where()
     {
@@ -155,7 +154,6 @@ public class Ef369MultiJoinComposedTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(2, count);
     }
-#endif
 
     [Fact]
     public void Explicit_Join_still_works()

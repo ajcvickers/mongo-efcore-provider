@@ -129,29 +129,6 @@ Customers.
         }
     }
 
-#if EF8 || EF9
-
-    public override async Task Random_return_less_than_1(bool async)
-    {
-        // EF-255: EF.Functions.Random() has no per-row server-side translation; refuse rather than evaluate it once.
-        Assert.Contains(
-            "Random",
-            (await SpecFails.CaptureAsync<InvalidOperationException>(() => base.Random_return_less_than_1(async))).Message);
-
-        AssertMql();
-    }
-
-    public override async Task Random_return_greater_than_0(bool async)
-    {
-        // EF-255: EF.Functions.Random() has no per-row server-side translation; refuse rather than evaluate it once.
-        Assert.Contains(
-            "Random",
-            (await SpecFails.CaptureAsync<InvalidOperationException>(() => base.Random_return_greater_than_0(async))).Message);
-
-        AssertMql();
-    }
-
-#endif
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

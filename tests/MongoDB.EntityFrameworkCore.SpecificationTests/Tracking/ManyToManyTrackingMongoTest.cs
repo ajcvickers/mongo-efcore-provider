@@ -67,7 +67,6 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_Attach_or_Update_a_many_to_many_with_mixed_set_and_unset_keys(useUpdate, async));
 #endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
@@ -77,13 +76,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship_composite_additional_pk_with_navs(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
@@ -93,13 +86,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship_composite_additional_pk_with_navs(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_composite_additional_pk_with_navs(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship_composite_additional_pk_with_navs(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_composite_additional_pk_with_navs(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship_composite_with_navs(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
@@ -109,13 +96,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship_composite_with_navs(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_composite_with_navs(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship_composite_with_navs(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_composite_with_navs(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship_self(bool modifyLeft, bool modifyRight, bool useJoin)
@@ -125,13 +106,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship_self(bool modifyLeft, bool modifyRight, bool useJoin)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_self(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship_self(bool modifyLeft, bool modifyRight, bool useJoin)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_self(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship_shared(bool modifyLeft, bool modifyRight, bool useJoin)
@@ -141,13 +116,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship_shared(bool modifyLeft, bool modifyRight, bool useJoin)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_shared(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship_shared(bool modifyLeft, bool modifyRight, bool useJoin)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_shared(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship_shared_with_payload(bool modifyLeft, bool modifyRight, bool useJoin)
@@ -157,13 +126,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship_shared_with_payload(bool modifyLeft, bool modifyRight, bool useJoin)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_shared_with_payload(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship_shared_with_payload(bool modifyLeft, bool modifyRight, bool useJoin)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_shared_with_payload(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship_with_inheritance(bool modifyLeft, bool modifyRight, bool useJoin)
@@ -173,13 +136,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship_with_inheritance(bool modifyLeft, bool modifyRight, bool useJoin)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_with_inheritance(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship_with_inheritance(bool modifyLeft, bool modifyRight, bool useJoin)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_with_inheritance(modifyLeft, modifyRight, useJoin), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Cross-document navigation access issue EF-216 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_add_and_remove_a_new_relationship_with_payload(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
@@ -189,13 +146,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_add_and_remove_a_new_relationship_with_payload(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_with_payload(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
 #endif
-#elif EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override void Can_add_and_remove_a_new_relationship_with_payload(bool modifyLeft, bool modifyRight, bool useJoin, bool useNavs)
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_add_and_remove_a_new_relationship_with_payload(modifyLeft, modifyRight, useJoin, useNavs), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.TestModels.ManyToMany");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_delete_with_many_to_many()
@@ -205,13 +156,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_delete_with_many_to_many()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_delete_with_many_to_many()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_delete_with_many_to_many_composite_additional_pk_with_navs()
@@ -221,13 +166,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_delete_with_many_to_many_composite_additional_pk_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_additional_pk_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_delete_with_many_to_many_composite_additional_pk_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_additional_pk_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_delete_with_many_to_many_composite_additional_pk_with_navs_unidirectional()
@@ -237,13 +176,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_delete_with_many_to_many_composite_additional_pk_with_navs_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_additional_pk_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_delete_with_many_to_many_composite_additional_pk_with_navs_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_additional_pk_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_delete_with_many_to_many_composite_shared_with_navs()
@@ -253,13 +186,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_delete_with_many_to_many_composite_shared_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_shared_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_delete_with_many_to_many_composite_shared_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_shared_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_delete_with_many_to_many_composite_with_navs()
@@ -269,13 +196,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_delete_with_many_to_many_composite_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_delete_with_many_to_many_composite_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_delete_with_many_to_many_composite_with_navs_unidirectional()
@@ -285,13 +206,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_delete_with_many_to_many_composite_with_navs_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_delete_with_many_to_many_composite_with_navs_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_composite_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_delete_with_many_to_many_with_navs()
@@ -300,11 +215,6 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
     public override Task Can_delete_with_many_to_many_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_delete_with_many_to_many_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_delete_with_many_to_many_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
 
 #if EF11
@@ -584,7 +494,6 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_insert_many_to_many_with_suspected_dangling_join_unidirectional(async, useTrackGraph, useDetectChanges));
 #endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Indexer (shared-type entity) property access is not translated by the driver EF-X113 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_insert_update_delete_proxyable_shared_type_entity_type()
@@ -594,13 +503,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_insert_update_delete_proxyable_shared_type_entity_type()
         => SpecFails.ThrowsAsync<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Can_insert_update_delete_proxyable_shared_type_entity_type(), "Expression not supported: p.get_Item(\"Id\").");
 #endif
-#elif EF8
-    // Fails: Indexer (shared-type entity) property access is not translated by the driver EF-X113
-    public override void Can_insert_update_delete_proxyable_shared_type_entity_type()
-        => SpecFails.Throws<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Can_insert_update_delete_proxyable_shared_type_entity_type(), "Expression not supported: p.get_Item(\"Id\").");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_insert_update_delete_proxyable_shared_type_entity_type_unidirectional()
@@ -610,13 +513,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_insert_update_delete_proxyable_shared_type_entity_type_unidirectional()
         => SpecFails.TranslationFailedAsync(() => base.Can_insert_update_delete_proxyable_shared_type_entity_type_unidirectional());
 #endif
-#elif EF8
-    // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105
-    public override void Can_insert_update_delete_proxyable_shared_type_entity_type_unidirectional()
-        => SpecFails.TranslationFailed(() => base.Can_insert_update_delete_proxyable_shared_type_entity_type_unidirectional());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Indexer (shared-type entity) property access is not translated by the driver EF-X113 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_insert_update_delete_shared_type_entity_type()
@@ -625,11 +522,6 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     // Fails: Indexer (shared-type entity) property access is not translated by the driver EF-X113
     public override Task Can_insert_update_delete_shared_type_entity_type()
         => SpecFails.ThrowsAsync<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Can_insert_update_delete_shared_type_entity_type(), "Expression not supported: j.get_Item(\"OneId\") because dictionary serializer class MongoDB.");
-#endif
-#elif EF8
-    // Fails: Indexer (shared-type entity) property access is not translated by the driver EF-X113
-    public override void Can_insert_update_delete_shared_type_entity_type()
-        => SpecFails.Throws<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Can_insert_update_delete_shared_type_entity_type(), "Expression not supported: j.get_Item(\"OneId\") because dictionary serializer class MongoDB.");
 #endif
 
 #if EF11
@@ -657,7 +549,6 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_replace_dependent_with_many_to_many(createNewCollection, async));
 #endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many()
@@ -667,13 +558,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_composite_additional_pk_with_navs()
@@ -683,13 +568,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_composite_additional_pk_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_additional_pk_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_composite_additional_pk_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_additional_pk_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_composite_additional_pk_with_navs_unidirectional()
@@ -699,13 +578,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_composite_additional_pk_with_navs_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_additional_pk_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_composite_additional_pk_with_navs_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_additional_pk_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_composite_shared_with_navs()
@@ -715,13 +588,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_composite_shared_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_shared_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_composite_shared_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_shared_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_composite_with_navs()
@@ -731,13 +598,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_composite_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_composite_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_composite_with_navs_unidirectional()
@@ -747,13 +608,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_composite_with_navs_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_composite_with_navs_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_composite_with_navs_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_self()
@@ -763,13 +618,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_self()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_self()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_self_unidirectional()
@@ -779,13 +628,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_self_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_self_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_self_with_payload()
@@ -795,13 +638,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_self_with_payload()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self_with_payload(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_self_with_payload()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self_with_payload(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_self_with_payload_unidirectional()
@@ -811,13 +648,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_self_with_payload_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self_with_payload_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_self_with_payload_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_self_with_payload_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_shared()
@@ -827,13 +658,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_shared()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_shared()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_shared_unidirectional()
@@ -843,13 +668,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_shared_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_shared_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_shared_with_payload()
@@ -859,13 +678,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_shared_with_payload()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared_with_payload(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_shared_with_payload()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared_with_payload(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_shared_with_payload_unidirectional()
@@ -875,13 +688,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_shared_with_payload_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared_with_payload_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_shared_with_payload_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_shared_with_payload_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_with_inheritance()
@@ -891,13 +698,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_with_inheritance()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_inheritance(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_with_inheritance()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_inheritance(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_with_inheritance_unidirectional()
@@ -907,13 +708,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_with_inheritance_unidirectional()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_inheritance_unidirectional(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_with_inheritance_unidirectional()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_inheritance_unidirectional(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_with_navs()
@@ -923,13 +718,7 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     public override Task Can_update_many_to_many_with_navs()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_navs(), "Including navigation 'Navigation' is not supported.");
 #endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_with_navs()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_navs(), "Including navigation 'Navigation' is not supported.");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_update_many_to_many_with_payload()
@@ -938,11 +727,6 @@ public class ManyToManyTrackingMongoTest(ManyToManyTrackingMongoTest.ManyToManyT
     // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
     public override Task Can_update_many_to_many_with_payload()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_payload(), "Including navigation 'Navigation' is not supported.");
-#endif
-#elif EF8
-    // Fails: Include of a skip (many-to-many) navigation is not supported EF-X110
-    public override void Can_update_many_to_many_with_payload()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Can_update_many_to_many_with_payload(), "Including navigation 'Navigation' is not supported.");
 #endif
 
 #if EF11

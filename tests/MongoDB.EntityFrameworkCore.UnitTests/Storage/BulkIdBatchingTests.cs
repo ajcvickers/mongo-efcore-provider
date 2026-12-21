@@ -15,7 +15,6 @@
 
 // Server-free coverage of the slicing that bounds phase 2's _id $in filter: the functional tests cannot reach the real 50,000 ceiling.
 
-#if !EF8
 
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Storage;
@@ -65,4 +64,3 @@ public static class BulkIdBatchingTests
         => Assert.Throws<ArgumentOutOfRangeException>(() => MongoBulkOperationExecutor.OverrideMaxIdsPerBulkCommand(0));
 }
 
-#endif

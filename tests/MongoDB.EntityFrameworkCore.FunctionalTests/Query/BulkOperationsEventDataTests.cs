@@ -22,7 +22,6 @@
 // "ReadTargets") and one per batch of ids written (Phase "WriteTargets"). Executing carries the (redaction-gated) command; Executed the
 // counts and no command.
 
-#if !EF8
 
 using System;
 using System.Collections.Generic;
@@ -948,4 +947,3 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
     }
 }
 
-#endif

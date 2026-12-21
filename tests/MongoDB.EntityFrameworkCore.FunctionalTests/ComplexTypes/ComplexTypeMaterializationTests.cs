@@ -1343,7 +1343,6 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         Assert.Equal(["Bob", "Cid"], Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString).Order());
     }
 
-#if !EF8 && !EF9
     // ── EF10: optional complex properties and complex collections ───────────────────────────────────────────────
 
     public class Bits
@@ -1523,7 +1522,6 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         }
     }
 
-#if !EF8 && !EF9
     public class OptInner
     {
         public string Label { get; set; } = null!;
@@ -1574,7 +1572,6 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
                     .Select(l => l == null ? "<null>" : string.Join(",", l.Select(x => x.Label))), ConfigureOptParent));
         }
     }
-#endif
 
     public class Line
     {
@@ -1696,56 +1693,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         Assert.Equal([1, 20], stored.Select(l => l["Qty"].AsInt32));
         Assert.Equal(["s1", "s2"], stored.Select(l => l["Sku"].AsString));
     }
-#endif
 
-#if EF8 || EF9
-    // ── EF8/EF9: shadow leaves on complex types (EF10 rejects them at model building) ─────────────────────────
-
-    public class ShadowDetails
-    {
-        public string Value { get; set; } = null!;
-    }
-
-    public class ShadowHolder
-    {
-        public ObjectId Id { get; set; }
-        public ShadowDetails Details { get; set; } = null!;
-    }
-
-    [Fact]
-    public void Shadow_leaf_on_a_complex_type()
-    {
-        // EF8/EF9 accept a shadow property on a complex type (EF10 rejects it at model building). Measured: EF itself can't
-        // track such an entity from a query, in every mode including DriverLinq: EF9 throws ArgumentOutOfRangeException
-        // while building the shadow-values snapshot (ShadowValuesFactoryFactory, at query compile), EF8
-        // IndexOutOfRangeException in InternalEntityEntry's constructor (StateManager.StartTrackingFromQuery). Both come
-        // from EF's shadow-value indexing, not the provider. A no-tracking query materializes the CLR leaves; the shadow
-        // leaf has no CLR member and is not read.
-        var collection = database.CreateCollection<ShadowHolder>(Unique(nameof(Shadow_leaf_on_a_complex_type)));
-        Raw(collection).InsertOne(new BsonDocument
-        {
-            { "_id", ObjectId.GenerateNewId() }, { "Details", new BsonDocument { { "Hidden", "h" }, { "Value", "v" } } }
-        });
-
-        static void Configure(ModelBuilder mb)
-            => mb.Entity<ShadowHolder>().ComplexProperty(e => e.Details, d => d.Property<string>("Hidden"));
-
-        NativeModeAssert.NativeAndExpected(
-            m => Run(collection, m, q => q.ToList().Select(h => h.Details.Value), Configure), ["v"]);
-        NativeModeAssert.NativeAndExpected(
-            m => Run(collection, m, q => q.Select(h => h.Details).ToList().Select(d => d.Value), Configure), ["v"]);
-
-        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
-        {
-            foreach (var tracking in new[] { QueryTrackingBehavior.TrackAll, QueryTrackingBehavior.NoTrackingWithIdentityResolution })
-            {
-                var ex = Assert.ThrowsAny<SystemException>(
-                    () => Run(collection, mode, q => q.ToList().Select(h => h.Details.Value), Configure, tracking));
-                Assert.True(ex is IndexOutOfRangeException or ArgumentOutOfRangeException, ex.ToString());
-            }
-        }
-    }
-#endif
 
     private IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);

@@ -39,13 +39,8 @@ internal sealed class MongoPendingTracking
         _entities.Add(_open);
     }
 
-#if EF8
-    /// <summary>EF materialized the entity it just looked up and started tracking it.</summary>
-    public void Complete(IEntityType entityType, object instance, ValueBuffer snapshot)
-#else
     /// <summary>EF materialized the entity it just looked up and started tracking it.</summary>
     public void Complete(IEntityType entityType, object instance, ISnapshot snapshot)
-#endif
     {
         var entity = _open ?? throw new InvalidOperationException(
             "Internal error - the materializer started tracking an entity it had not looked up.");
@@ -156,11 +151,7 @@ internal sealed class MongoPendingTracking
         public bool ThrowOnNullKey { get; } = throwOnNullKey;
         public IEntityType? EntityType { get; set; }
         public object? Instance { get; set; }
-#if EF8
-        public ValueBuffer Snapshot { get; set; }
-#else
         public ISnapshot Snapshot { get; set; } = null!;
-#endif
         public InternalEntityEntry? Entry { get; set; }
     }
 }

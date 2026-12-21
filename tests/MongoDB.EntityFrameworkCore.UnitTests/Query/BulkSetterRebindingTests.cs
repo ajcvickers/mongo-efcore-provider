@@ -17,7 +17,6 @@
 // while the value body has exactly one parameter of the entity type. This pins the guard: two distinct entity-typed parameters must be
 // rejected, not silently merged.
 
-#if !EF8
 
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
@@ -104,4 +103,3 @@ public static class BulkSetterRebindingTests
     }
 }
 
-#endif

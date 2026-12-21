@@ -844,13 +844,8 @@ public abstract class VectorSearchMongoTestBase
                     .IsVectorIndex(VectorSimilarity.Cosine, 2);
             });
 
-#if !EF8
         protected override Task SeedAsync(PoolableDbContext context)
             => TrackSeedEntities(context).SaveChangesAsync();
-#else
-        protected override void Seed(PoolableDbContext context)
-            => TrackSeedEntities(context).SaveChanges();
-#endif
 
         private static PoolableDbContext TrackSeedEntities(PoolableDbContext context)
         {

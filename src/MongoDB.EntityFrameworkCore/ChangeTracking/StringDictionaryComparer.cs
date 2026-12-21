@@ -3,7 +3,6 @@
 
 // Originally from EFCore.Cosmos StringDictionaryComparer.cs in EF10
 
-#if !EF8 && !EF9
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -177,4 +176,3 @@ public sealed class StringDictionaryComparer<TDictionary, TElement> : ValueCompa
         return snapshot;
     }
 }
-#endif

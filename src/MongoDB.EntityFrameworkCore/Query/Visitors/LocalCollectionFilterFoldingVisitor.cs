@@ -143,11 +143,7 @@ internal sealed class LocalCollectionFilterFoldingVisitor(QueryCompilationContex
     }
 
     private static Expression ParameterValues(ParameterExpression queryContext)
-#if EF8 || EF9
-        => Expression.Property(queryContext, nameof(QueryContext.ParameterValues));
-#else
         => Expression.Property(queryContext, nameof(QueryContext.Parameters));
-#endif
 
     private sealed class FreeVariableFinder(IReadOnlyCollection<ParameterExpression> bound) : ExpressionVisitor
     {

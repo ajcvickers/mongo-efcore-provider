@@ -151,15 +151,9 @@ public class LazyLoadProxyMongoTest(LazyLoadProxyMongoTest.LazyLoadProxyMongoFix
     public override void Lazy_load_collection_already_loaded(EntityState state, CascadeTiming cascadeDeleteTiming)
         => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Lazy_load_collection_already_loaded(state, cascadeDeleteTiming), string.Empty);
 
-#if EF8
-    // Fails: Query translates natively but returns different data than the expected result EF-X600
-    public override void Lazy_load_collection_already_partially_loaded(EntityState state)
-        => SpecFails.Throws<global::Xunit.Sdk.EqualException>(() => base.Lazy_load_collection_already_partially_loaded(state));
-#else
     // Fails: Other unexpected exception from query execution EF-X605
     public override void Lazy_load_collection_already_partially_loaded(EntityState state)
         => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Lazy_load_collection_already_partially_loaded(state), string.Empty);
-#endif
 
     public override void Lazy_load_collection_already_partially_loaded_no_tracking(QueryTrackingBehavior queryTrackingBehavior)
         => base.Lazy_load_collection_already_partially_loaded_no_tracking(queryTrackingBehavior);
@@ -270,12 +264,7 @@ public class LazyLoadProxyMongoTest(LazyLoadProxyMongoTest.LazyLoadProxyMongoFix
         await SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Load_collection(state, async), string.Empty);
     }
 
-#if EF8
-    [ConditionalFact(Skip = "The EF8 test base calls Xunit.Assert.Equal(string, string, bool, bool, bool), missing from xunit 2.9 (MissingMethodException)")]
-    public override void Can_serialize_proxies_to_JSON()
-        => base.Can_serialize_proxies_to_JSON();
-#else
-#if EF9 || EF10
+#if EF10
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override void Can_serialize_proxies_to_JSON()
         => SpecFails.Throws<global::Xunit.Sdk.EqualException>(() => base.Can_serialize_proxies_to_JSON());
@@ -283,7 +272,6 @@ public class LazyLoadProxyMongoTest(LazyLoadProxyMongoTest.LazyLoadProxyMongoFix
     // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override void Can_serialize_proxies_to_JSON()
         => SpecFails.Throws<global::Xunit.Sdk.EqualException>(() => base.Can_serialize_proxies_to_JSON());
-#endif
 #endif
 
     public override void Lazy_loading_finds_correct_entity_type_with_already_loaded_owned_types()
@@ -299,15 +287,6 @@ public class LazyLoadProxyMongoTest(LazyLoadProxyMongoTest.LazyLoadProxyMongoFix
         => base.Lazy_loading_finds_correct_entity_type_with_multiple_queries_using_Count();
 
 #if !EF11
-#if !(EF10 || EF11)
-#if !(EF10 || EF11)
-    public override void Lazy_loading_shares_service__property_on_derived_types()
-        => base.Lazy_loading_shares_service__property_on_derived_types();
-#else
-    public override void Lazy_loading_shares_service__property_on_derived_types()
-        => base.Lazy_loading_shares_service__property_on_derived_types();
-#endif
-#endif
 #endif
 
     // Fails: an Unspecified DateTime is treated as local time, so the value is shifted outside UTC (EF-X006) (depends on the time zone: passes in UTC) EF-X720
@@ -325,10 +304,8 @@ public class LazyLoadProxyMongoTest(LazyLoadProxyMongoTest.LazyLoadProxyMongoFix
         await base.Entity_equality_with_proxy_parameter(async);
     }
 
-#if (EF10 || EF11)
     public override void Lazy_loading_shares_service_property_on_derived_types()
         => base.Lazy_loading_shares_service_property_on_derived_types();
-#endif
 
     public class LazyLoadProxyMongoFixture : LoadFixtureBase
     {

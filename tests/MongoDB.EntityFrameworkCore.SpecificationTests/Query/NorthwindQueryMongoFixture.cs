@@ -27,11 +27,7 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
 public class NorthwindQueryMongoFixture<TModelCustomizer> : NorthwindQueryFixtureBase<TModelCustomizer>
     where TModelCustomizer :
-#if !EF8
     ITestModelCustomizer,
-#else
-    IModelCustomizer,
-#endif
     new()
 {
     // Static (so per model customizer) rather than per fixture instance: like the relational providers, the Northwind
@@ -65,14 +61,6 @@ public class NorthwindQueryMongoFixture<TModelCustomizer> : NorthwindQueryFixtur
     protected override bool ShouldLogCategory(string logCategory)
         => logCategory == DbLoggerCategory.Query.Name;
 
-#if EF8
-    protected override void Seed(NorthwindContext context)
-    {
-        AddEntities(context);
-
-        context.SaveChanges();
-    }
-#endif
 
     protected override Task SeedAsync(NorthwindContext context)
     {

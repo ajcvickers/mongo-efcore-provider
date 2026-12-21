@@ -66,7 +66,6 @@ public class NorthwindJoinQueryMongoTest : NorthwindJoinQueryTestBase<NorthwindQ
 
 #endif
 
-#if !EF8 && !EF9
 
     public override async Task LeftJoin(bool async)
     {
@@ -132,7 +131,6 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
         );
     }
 
-#endif
 
     public override async Task Join_customers_orders_projection(bool async)
     {
@@ -638,12 +636,6 @@ Customers.
         await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(
             () => base.Left_join_with_tautology_predicate_doesnt_convert_to_cross_join(async));
 
-#if EF8 || EF9
-        AssertMqlLoggedByFallback(
-    """
-            Customers.
-            """);
-#else
         if (MongoSpecTestHelpers.IsNativeOnly)
         {
             AssertMql();
@@ -655,7 +647,6 @@ Customers.
             Customers.
             """);
         }
-#endif
     }
 
     public override async Task SelectMany_with_client_eval(bool async)
@@ -878,18 +869,6 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "o
         );
     }
 
-#if EF9
-    public override async Task GroupJoin_on_true_equal_true(bool async)
-    {
-        // Fails: same unflattened-GroupJoin projection gap as Unflattened_GroupJoin_composed above
-        // (the raw group `g` is projected without a SelectMany/DefaultIfEmpty flatten or an aggregate). EF-X023
-        await AssertTranslationFailed(() => base.GroupJoin_on_true_equal_true(async));
-
-        AssertMql(
-        );
-    }
-
-#endif
 
     // A translation refusal logs MQL only when the driver-LINQ fallback attempts the query first; NativeOnly refuses before that.
     private void AssertMqlLoggedByFallback(params string[] expected)

@@ -14,7 +14,6 @@
  */
 
 // ExecuteUpdate / ExecuteDelete bulk operations are EF9+ only.
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.BulkUpdates;
@@ -28,13 +27,11 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
 public class NonSharedModelBulkUpdatesMongoTest : NonSharedModelBulkUpdatesTestBase
 {
-#if EF10 || EF11
     public NonSharedModelBulkUpdatesMongoTest(NonSharedFixture fixture)
         : base(fixture)
     {
     }
 
-#endif
     [ConditionalFact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
@@ -106,4 +103,3 @@ public class NonSharedModelBulkUpdatesMongoTest : NonSharedModelBulkUpdatesTestB
     }
 }
 
-#endif

@@ -231,7 +231,6 @@ public class NativeDictionaryTests(TemporaryDatabaseFixture database) : IClassFi
             ["red", ""]);
     }
 
-#if !EF8
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
@@ -253,7 +252,6 @@ public class NativeDictionaryTests(TemporaryDatabaseFixture database) : IClassFi
         Assert.Equal(5, raw.CountDocuments(FilterDefinition<BsonDocument>.Empty));
         Assert.Equal(0, raw.CountDocuments(new BsonDocument("Name", "updated")));
     }
-#endif
 
     private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(

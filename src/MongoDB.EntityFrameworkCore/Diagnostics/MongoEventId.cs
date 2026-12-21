@@ -288,7 +288,6 @@ public static class MongoEventId
     /// </remarks>
     public static readonly EventId WaitingForSearchIndex = MakeDatabaseId(Id.WaitingForSearchIndex);
 
-#if !EF8
     /// <summary>
     /// A bulk delete (server-side <c>ExecuteDelete</c>) is being executed.
     /// </summary>
@@ -356,5 +355,4 @@ public static class MongoEventId
     /// </para>
     /// </remarks>
     public static readonly EventId BulkUpdateFailed = MakeUpdateId(Id.BulkUpdateFailed);
-#endif
 }

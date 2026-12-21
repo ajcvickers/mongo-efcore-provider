@@ -461,7 +461,6 @@ public static class ComplexPropertyConventionTests
         Assert.Contains(owned.GetProperties(), p => p.IsShadowProperty() && p.GetElementName() == "");
     }
 
-#if !EF8 && !EF9
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
@@ -492,7 +491,6 @@ public static class ComplexPropertyConventionTests
         Assert.Contains("Complex property 'Geo'", ex.Message);
         Assert.Contains("empty or whitespace element name", ex.Message);
     }
-#endif
 
     static void AssertMessage(InvalidOperationException ex, string first, string second, string element, string typeName)
     {

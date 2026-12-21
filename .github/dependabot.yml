@@ -16,7 +16,7 @@ updates:
     commit-message:
       prefix: "Deps"
     groups:
-      # EF Core 8, 9, 10 and 11 ship in parallel (one property per major in Versions.props), so keep each package
+      # EF Core 10 and 11 ship in parallel (one property per major in Versions.props), so keep each package
       # on its own major line. Within a line, take patch and minor updates together.
       ef-core:
         patterns:
@@ -34,7 +34,7 @@ updates:
           - "JunitXml.TestLogger"
           - "Testcontainers*"
     ignore:
-      # Never jump an EF Core line to the next major: EF8Version, EF9Version, EF10Version and EF11Version are separate
+      # Never jump an EF Core line to the next major: EF10Version and EF11Version are separate
       # supported targets, and the next EF Core major is a deliberate port, not a dependency bump.
       - dependency-name: "Microsoft.EntityFrameworkCore*"
         update-types: ["version-update:semver-major"]

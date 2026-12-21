@@ -60,7 +60,6 @@ public class MongoTestStore : TestStore
                     ? o => o.UseQueryProvider(TestQueryProvider.Current)
                     : null);
 
-#if !EF8
     protected override async Task InitializeAsync(Func<DbContext> createContext, Func<DbContext, Task>? seed,
         Func<DbContext, Task>? clean)
     {
@@ -74,25 +73,6 @@ public class MongoTestStore : TestStore
             await ((MongoDatabaseCreator)databaseCreator).SeedFromModelAsync().ConfigureAwait(false);
         }
     }
-#else
-    protected override void Initialize(Func<DbContext> createContext, Action<DbContext>? seed, Action<DbContext>? clean)
-    {
-        base.Initialize(createContext, seed, clean);
-
-        using var context = createContext();
-        var databaseCreator = context.GetService<IDatabaseCreator>();
-        if (!databaseCreator.EnsureCreated()) // Create or update indexes
-        {
-            // Seed for tests even if we didn't create the database.
-            ((MongoDatabaseCreator)databaseCreator).SeedFromModel();
-        }
-    }
-
-    // EF resets the store before each seed; the non-shared tests of a class all use one database (<fixture>_NonShared) and rely
-    // on this, so documents left by one test must not be seen by the next (order-dependent "more than one element" failures).
-    public override void Clean(DbContext context)
-        => TestServer.Client.DropDatabase(Name);
-#endif
 
 #if EF11
     public override Task CleanAsync(DbContext context, bool createTables = true)

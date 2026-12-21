@@ -345,13 +345,7 @@ internal static class NativeSlotPopulator
         }
         else if (methodDefinition == QueryableMethods.Join
                  || methodDefinition == QueryableMethods.GroupJoin
-#if !EF8 && !EF9
                  || methodDefinition == QueryableMethods.LeftJoin
-#else
-                 // EF8/EF9 lower GroupJoin+DefaultIfEmpty (incl. an optional reference Include) onto this shim instead of a public LeftJoin (Ef8Ef9LeftJoinMethod);
-                 // without this every EF8/EF9 optional reference Include would be non-native.
-                 || MongoQueryableMethodTranslatingExpressionVisitor.IsEf8Ef9LeftJoinShim(call.Method)
-#endif
                 )
         {
             // Might be nav-expansion of a single-level reference Include: record a candidate rather than marking non-native; TranslateSelect confirms it when the

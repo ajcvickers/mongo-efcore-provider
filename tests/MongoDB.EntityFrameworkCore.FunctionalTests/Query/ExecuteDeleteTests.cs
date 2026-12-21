@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System;
 using System.Linq;
@@ -771,4 +770,3 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     }
 }
 
-#endif

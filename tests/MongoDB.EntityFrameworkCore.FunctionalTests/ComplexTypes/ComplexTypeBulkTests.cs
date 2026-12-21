@@ -15,7 +15,6 @@
 
 // Bulk ExecuteUpdate/ExecuteDelete exist from EF9 (EF8: BulkOperationsUnsupportedOnEf8Tests pins the unsupported boundary,
 // including complex shapes). Optional complex properties are EF10 only.
-#if !EF8
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
@@ -386,7 +385,6 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         store.AssertStored(null, ("b", d => d["Pin"] = Geo(-4, 4)));
     }
 
-#if !EF9
     [Fact]
     public void Update_of_a_projected_complex_value_with_OrderBy_and_Skip_changes_exactly_the_rows_after_the_skip()
     {
@@ -406,7 +404,6 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         Assert.All(ordered.Skip(1), name => Assert.Equal("upd", streets[name]));
     }
 
-#endif
 
     [Fact]
     public void SetProperty_on_a_leaf_with_an_empty_element_name_is_refused_and_writes_nothing()
@@ -713,7 +710,6 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         store.AssertUnchanged();
     }
 
-#if !EF8 && !EF9
     // ── Optional complex property (EF10) ────────────────────────────────────────────────────────────────────────────
 
     public class OAddr
@@ -888,6 +884,4 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
             delete.Seed.Select(d => d["Name"].AsString).Except(expected).Order(StringComparer.Ordinal),
             delete.Raw.Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString).Order(StringComparer.Ordinal));
     }
-#endif
 }
-#endif

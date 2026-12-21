@@ -61,7 +61,6 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
         }
     }
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Other unexpected exception from query execution EF-X605 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task After_save_ignore_ignores_value_even_if_modified(string propertyName, string? expectedValue)
@@ -71,13 +70,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task After_save_ignore_ignores_value_even_if_modified(string propertyName, string? expectedValue)
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.After_save_ignore_ignores_value_even_if_modified(propertyName, expectedValue));
 #endif
-#elif EF8
-    // Fails: Query translates natively but returns different data than the expected result EF-X600
-    public override void After_save_ignore_ignores_value_even_if_modified(string propertyName, string? expectedValue)
-        => SpecFails.Throws<global::Xunit.Sdk.EqualException>(() => base.After_save_ignore_ignores_value_even_if_modified(propertyName, expectedValue));
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task After_save_ignore_ignores_value_if_not_modified(string propertyName, string? expectedValue)
@@ -87,13 +80,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task After_save_ignore_ignores_value_if_not_modified(string propertyName, string? expectedValue)
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.After_save_ignore_ignores_value_if_not_modified(propertyName, expectedValue), string.Empty);
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void After_save_ignore_ignores_value_if_not_modified(string propertyName, string? expectedValue)
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.After_save_ignore_ignores_value_if_not_modified(propertyName, expectedValue), string.Empty);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task After_save_throw_ignores_value_if_not_modified(string propertyName, string? expectedValue)
@@ -103,13 +90,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task After_save_throw_ignores_value_if_not_modified(string propertyName, string? expectedValue)
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.After_save_throw_ignores_value_if_not_modified(propertyName, expectedValue), string.Empty);
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void After_save_throw_ignores_value_if_not_modified(string propertyName, string? expectedValue)
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.After_save_throw_ignores_value_if_not_modified(propertyName, expectedValue), string.Empty);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task After_save_use_ignores_value_if_not_modified(string propertyName, string? expectedValue)
@@ -119,13 +100,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task After_save_use_ignores_value_if_not_modified(string propertyName, string? expectedValue)
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.After_save_use_ignores_value_if_not_modified(propertyName, expectedValue), string.Empty);
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void After_save_use_ignores_value_if_not_modified(string propertyName, string? expectedValue)
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.After_save_use_ignores_value_if_not_modified(propertyName, expectedValue), string.Empty);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task After_save_use_uses_value_if_modified(string propertyName, string expectedValue)
@@ -134,12 +109,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task After_save_use_uses_value_if_modified(string propertyName, string expectedValue)
         => base.After_save_use_uses_value_if_modified(propertyName, expectedValue);
 #endif
-#elif EF8
-    public override void After_save_use_uses_value_if_modified(string propertyName, string expectedValue)
-        => base.After_save_use_uses_value_if_modified(propertyName, expectedValue);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_computed_property_on_Added_entity_with_default_value_gets_value_from_store()
@@ -149,13 +119,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_computed_property_on_Added_entity_with_default_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Always_computed_property_on_Added_entity_with_default_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_computed_property_on_Added_entity_with_default_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Always_computed_property_on_Added_entity_with_default_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
@@ -165,13 +129,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Always_computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Always_computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_computed_property_on_Added_entity_with_temporary_value_gets_value_from_store()
@@ -181,13 +139,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_computed_property_on_Added_entity_with_temporary_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Always_computed_property_on_Added_entity_with_temporary_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_computed_property_on_Added_entity_with_temporary_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Always_computed_property_on_Added_entity_with_temporary_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_computed_property_on_Modified_entity_is_read_from_store_when_not_modified()
@@ -197,13 +149,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_computed_property_on_Modified_entity_is_read_from_store_when_not_modified()
         => SpecFails.ThrowsAsync(() => base.Always_computed_property_on_Modified_entity_is_read_from_store_when_not_modified());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_computed_property_on_Modified_entity_is_read_from_store_when_not_modified()
-        => SpecFails.Throws(() => base.Always_computed_property_on_Modified_entity_is_read_from_store_when_not_modified());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
@@ -213,13 +159,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
         => SpecFails.ThrowsAsync(() => base.Always_computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
-        => SpecFails.Throws(() => base.Always_computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_identity_property_on_Added_entity_with_default_value_gets_value_from_store()
@@ -229,13 +169,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_identity_property_on_Added_entity_with_default_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Always_identity_property_on_Added_entity_with_default_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_identity_property_on_Added_entity_with_default_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Always_identity_property_on_Added_entity_with_default_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
@@ -245,13 +179,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Always_identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Always_identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_identity_property_on_Added_entity_with_temporary_value_gets_value_from_store()
@@ -261,13 +189,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_identity_property_on_Added_entity_with_temporary_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Always_identity_property_on_Added_entity_with_temporary_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_identity_property_on_Added_entity_with_temporary_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Always_identity_property_on_Added_entity_with_temporary_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_identity_property_on_Modified_entity_is_not_included_in_the_update_when_not_modified()
@@ -277,13 +199,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_identity_property_on_Modified_entity_is_not_included_in_the_update_when_not_modified()
         => SpecFails.ThrowsAsync(() => base.Always_identity_property_on_Modified_entity_is_not_included_in_the_update_when_not_modified());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_identity_property_on_Modified_entity_is_not_included_in_the_update_when_not_modified()
-        => SpecFails.Throws(() => base.Always_identity_property_on_Modified_entity_is_not_included_in_the_update_when_not_modified());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Always_identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
@@ -293,13 +209,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Always_identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
         => SpecFails.ThrowsAsync(() => base.Always_identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Always_identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
-        => SpecFails.Throws(() => base.Always_identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Before_save_ignore_ignores_value_even_if_set(string propertyName, string? expectedValue)
@@ -309,13 +219,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Before_save_ignore_ignores_value_even_if_set(string propertyName, string? expectedValue)
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Before_save_ignore_ignores_value_even_if_set(propertyName, expectedValue));
 #endif
-#elif EF8
-    // Fails: Query translates natively but returns different data than the expected result EF-X600
-    public override void Before_save_ignore_ignores_value_even_if_set(string propertyName, string expectedValue)
-        => SpecFails.Throws<global::Xunit.Sdk.EqualException>(() => base.Before_save_ignore_ignores_value_even_if_set(propertyName, expectedValue));
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Before_save_ignore_ignores_value_if_not_set(string propertyName, string? expectedValue)
@@ -325,13 +229,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Before_save_ignore_ignores_value_if_not_set(string propertyName, string? expectedValue)
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Before_save_ignore_ignores_value_if_not_set(propertyName, expectedValue), string.Empty);
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Before_save_ignore_ignores_value_if_not_set(string propertyName, string expectedValue)
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Before_save_ignore_ignores_value_if_not_set(propertyName, expectedValue), string.Empty);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Before_save_throw_ignores_value_if_not_set(string propertyName, string? expectedValue)
@@ -341,13 +239,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Before_save_throw_ignores_value_if_not_set(string propertyName, string? expectedValue)
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Before_save_throw_ignores_value_if_not_set(propertyName, expectedValue), string.Empty);
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Before_save_throw_ignores_value_if_not_set(string propertyName, string expectedValue)
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Before_save_throw_ignores_value_if_not_set(propertyName, expectedValue), string.Empty);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Before_save_use_always_uses_value_if_set(string propertyName)
@@ -356,12 +248,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Before_save_use_always_uses_value_if_set(string propertyName)
         => base.Before_save_use_always_uses_value_if_set(propertyName);
 #endif
-#elif EF8
-    public override void Before_save_use_always_uses_value_if_set(string propertyName)
-        => base.Before_save_use_always_uses_value_if_set(propertyName);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
 #if EF11
     // Fails: Other unexpected exception from query execution EF-X605
@@ -377,13 +264,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Before_save_use_ignores_value_if_not_set(string propertyName, string? expectedValue)
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Before_save_use_ignores_value_if_not_set(propertyName, expectedValue), string.Empty);
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Before_save_use_ignores_value_if_not_set(string propertyName, string? expectedValue)
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Before_save_use_ignores_value_if_not_set(propertyName, expectedValue), string.Empty);
-#endif
 
-#if (EF10 || EF11) || EF9
 #if !EF11
     // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108 (upstream test is not virtual, so the failure cannot be asserted; skipped)
 #pragma warning disable xUnit1024, xUnit1003, xUnit1026
@@ -392,18 +273,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
         => Task.CompletedTask;
 #pragma warning restore xUnit1024, xUnit1003, xUnit1026
 #endif
-#elif EF8
-#if !EF11
-    // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108 (upstream test is not virtual, so the failure cannot be asserted; skipped)
-#pragma warning disable xUnit1024, xUnit1003, xUnit1026
-    [ConditionalTheory(Skip = "Upstream test is not virtual so the known failure cannot be asserted. EF-X108")]
-    public new void Change_state_of_entity_with_temp_non_key_does_not_throw(global::Microsoft.EntityFrameworkCore.EntityState targetState)
-    { }
-#pragma warning restore xUnit1024, xUnit1003, xUnit1026
-#endif
-#endif
 
-#if (EF10 || EF11) || EF9
 #if !EF11
     // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108 (upstream test is not virtual, so the failure cannot be asserted; skipped)
 #pragma warning disable xUnit1024, xUnit1003, xUnit1026
@@ -412,18 +282,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
         => Task.CompletedTask;
 #pragma warning restore xUnit1024, xUnit1003, xUnit1026
 #endif
-#elif EF8
-#if !EF11
-    // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108 (upstream test is not virtual, so the failure cannot be asserted; skipped)
-#pragma warning disable xUnit1024, xUnit1003, xUnit1026
-    [ConditionalFact(Skip = "Upstream test is not virtual so the known failure cannot be asserted. EF-X108")]
-    public new void Clearing_optional_FK_does_not_leave_temporary_value()
-    { }
-#pragma warning restore xUnit1024, xUnit1003, xUnit1026
-#endif
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Computed_property_on_Added_entity_can_have_value_set_explicitly()
@@ -433,13 +292,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Computed_property_on_Added_entity_can_have_value_set_explicitly()
         => SpecFails.AsyncSomeRows<global::System.InvalidOperationException>(() => base.Computed_property_on_Added_entity_can_have_value_set_explicitly(), "is defined as read-only before it has been saved, but its value has been set to something");
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Computed_property_on_Added_entity_can_have_value_set_explicitly()
-        => SpecFails.SyncSomeRows<global::System.InvalidOperationException>(() => base.Computed_property_on_Added_entity_can_have_value_set_explicitly(), "is defined as read-only before it has been saved, but its value has been set to something");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Computed_property_on_Added_entity_with_default_value_gets_value_from_store()
@@ -449,13 +302,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Computed_property_on_Added_entity_with_default_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Computed_property_on_Added_entity_with_default_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Computed_property_on_Added_entity_with_default_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Computed_property_on_Added_entity_with_default_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
@@ -465,13 +312,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Computed_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Computed_property_on_Added_entity_with_temporary_value_gets_value_from_store()
@@ -481,13 +322,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Computed_property_on_Added_entity_with_temporary_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Computed_property_on_Added_entity_with_temporary_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Computed_property_on_Added_entity_with_temporary_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Computed_property_on_Added_entity_with_temporary_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Computed_property_on_Modified_entity_is_included_in_update_when_modified()
@@ -497,13 +332,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Computed_property_on_Modified_entity_is_included_in_update_when_modified()
         => SpecFails.ThrowsAsync(() => base.Computed_property_on_Modified_entity_is_included_in_update_when_modified());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Computed_property_on_Modified_entity_is_included_in_update_when_modified()
-        => SpecFails.Throws(() => base.Computed_property_on_Modified_entity_is_included_in_update_when_modified());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Computed_property_on_Modified_entity_is_read_from_store_when_not_modified()
@@ -513,13 +342,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Computed_property_on_Modified_entity_is_read_from_store_when_not_modified()
         => SpecFails.ThrowsAsync(() => base.Computed_property_on_Modified_entity_is_read_from_store_when_not_modified());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Computed_property_on_Modified_entity_is_read_from_store_when_not_modified()
-        => SpecFails.Throws(() => base.Computed_property_on_Modified_entity_is_read_from_store_when_not_modified());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
@@ -529,13 +352,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
         => SpecFails.ThrowsAsync(() => base.Computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
-        => SpecFails.Throws(() => base.Computed_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Fields_used_correctly_for_store_generated_values()
@@ -545,13 +362,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Fields_used_correctly_for_store_generated_values()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.Fields_used_correctly_for_store_generated_values(), "Assert.Equal() Failure: Values differ");
 #endif
-#elif EF8
-    // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108
-    public override void Fields_used_correctly_for_store_generated_values()
-        => SpecFails.Throws<global::Xunit.Sdk.XunitException>(() => base.Fields_used_correctly_for_store_generated_values(), "Assert.Equal() Failure: Values differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_key_with_read_only_before_save_throws_if_explicit_values_set()
@@ -560,9 +371,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_key_with_read_only_before_save_throws_if_explicit_values_set()
         => base.Identity_key_with_read_only_before_save_throws_if_explicit_values_set();
 #endif
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Added_entity_can_have_value_set_explicitly()
@@ -572,13 +381,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Added_entity_can_have_value_set_explicitly()
         => SpecFails.AsyncSomeRows<global::System.InvalidOperationException>(() => base.Identity_property_on_Added_entity_can_have_value_set_explicitly(), "is defined as read-only before it has been saved, but its value has been set to something");
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Added_entity_can_have_value_set_explicitly()
-        => SpecFails.SyncSomeRows<global::System.InvalidOperationException>(() => base.Identity_property_on_Added_entity_can_have_value_set_explicitly(), "is defined as read-only before it has been saved, but its value has been set to something");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Added_entity_with_default_value_gets_value_from_store()
@@ -588,13 +391,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Added_entity_with_default_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Identity_property_on_Added_entity_with_default_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Added_entity_with_default_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Identity_property_on_Added_entity_with_default_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
@@ -604,13 +401,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set()
-        => SpecFails.SyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.Identity_property_on_Added_entity_with_read_only_before_save_throws_if_explicit_values_set(), "Assert.Equal() Failure: Strings differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store()
@@ -620,13 +411,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store()
         => SpecFails.ThrowsAsync(() => base.Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store()
-        => SpecFails.Throws(() => base.Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store_even_if_same()
@@ -636,13 +421,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store_even_if_same()
         => SpecFails.AsyncSomeRows<global::System.InvalidOperationException>(() => base.Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store_even_if_same(), "is defined as read-only before it has been saved, but its value has been set to something");
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store_even_if_same()
-        => SpecFails.SyncSomeRows<global::System.InvalidOperationException>(() => base.Identity_property_on_Added_entity_with_temporary_value_gets_value_from_store_even_if_same(), "is defined as read-only before it has been saved, but its value has been set to something");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Modified_entity_is_included_in_update_when_modified()
@@ -652,13 +431,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Modified_entity_is_included_in_update_when_modified()
         => SpecFails.ThrowsAsync(() => base.Identity_property_on_Modified_entity_is_included_in_update_when_modified());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Modified_entity_is_included_in_update_when_modified()
-        => SpecFails.Throws(() => base.Identity_property_on_Modified_entity_is_included_in_update_when_modified());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Modified_entity_is_not_included_in_update_when_not_modified()
@@ -668,13 +441,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Modified_entity_is_not_included_in_update_when_not_modified()
         => SpecFails.ThrowsAsync(() => base.Identity_property_on_Modified_entity_is_not_included_in_update_when_not_modified());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Modified_entity_is_not_included_in_update_when_not_modified()
-        => SpecFails.Throws(() => base.Identity_property_on_Modified_entity_is_not_included_in_update_when_not_modified());
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
@@ -684,29 +451,9 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
         => SpecFails.ThrowsAsync(() => base.Identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
 #endif
-#elif EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override void Identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state()
-        => SpecFails.Throws(() => base.Identity_property_on_Modified_entity_with_read_only_after_save_throws_if_value_is_in_modified_state());
-#endif
 
-#if EF9
-    public override Task Insert_update_and_delete_with_GuidAsString_key()
-        => base.Insert_update_and_delete_with_GuidAsString_key();
-#elif EF8
-    public override void Insert_update_and_delete_with_GuidAsString_key()
-        => base.Insert_update_and_delete_with_GuidAsString_key();
-#endif
 
-#if EF9
-    public override Task Insert_update_and_delete_with_StringAsGuid_key()
-        => base.Insert_update_and_delete_with_StringAsGuid_key();
-#elif EF8
-    public override void Insert_update_and_delete_with_StringAsGuid_key()
-        => base.Insert_update_and_delete_with_StringAsGuid_key();
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Principal key not generated so dependent key is null EF-X104 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Insert_update_and_delete_with_Uri_key()
@@ -716,13 +463,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Insert_update_and_delete_with_Uri_key()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_Uri_key(), "Unable to track an entity of type 'UriDependentOptional' because its primary key property ");
 #endif
-#elif EF8
-    // Fails: Principal key not generated so dependent key is null EF-X104
-    public override void Insert_update_and_delete_with_Uri_key()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_Uri_key(), "Unable to track an entity of type 'UriDependentOptional' because its primary key property ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Insert_update_and_delete_with_enum_key()
@@ -732,13 +473,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Insert_update_and_delete_with_enum_key()
         => SpecFails.ThrowsAsync<global::System.NotSupportedException>(() => base.Insert_update_and_delete_with_enum_key(), "The property 'EnumPrincipal.Id' does not have a value set and no value generator is availa");
 #endif
-#elif EF8
-    // Fails: No value generator for int/long/enum/converted keys EF-X103
-    public override void Insert_update_and_delete_with_enum_key()
-        => SpecFails.Throws<global::System.NotSupportedException>(() => base.Insert_update_and_delete_with_enum_key(), "The property 'EnumPrincipal.Id' does not have a value set and no value generator is availa");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Insert_update_and_delete_with_long_to_int_conversion()
@@ -748,13 +483,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Insert_update_and_delete_with_long_to_int_conversion()
         => SpecFails.ThrowsAsync<global::System.NotSupportedException>(() => base.Insert_update_and_delete_with_long_to_int_conversion(), "The property 'LongToIntPrincipal.Id' does not have a value set and no value generator is a");
 #endif
-#elif EF8
-    // Fails: No value generator for int/long/enum/converted keys EF-X103
-    public override void Insert_update_and_delete_with_long_to_int_conversion()
-        => SpecFails.Throws<global::System.NotSupportedException>(() => base.Insert_update_and_delete_with_long_to_int_conversion(), "The property 'LongToIntPrincipal.Id' does not have a value set and no value generator is a");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Principal key not generated so dependent key is null EF-X104 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Insert_update_and_delete_with_wrapped_Guid_key()
@@ -764,13 +493,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Insert_update_and_delete_with_wrapped_Guid_key()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_wrapped_Guid_key(), "Unable to track an entity of type 'WrappedGuidClassDependentOptional' because its primary ");
 #endif
-#elif EF8
-    // Fails: Principal key not generated so dependent key is null EF-X104
-    public override void Insert_update_and_delete_with_wrapped_Guid_key()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_wrapped_Guid_key(), "Unable to track an entity of type 'WrappedGuidClassDependentOptional' because its primary ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Principal key not generated so dependent key is null EF-X104 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Insert_update_and_delete_with_wrapped_Uri_key()
@@ -780,13 +503,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Insert_update_and_delete_with_wrapped_Uri_key()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_wrapped_Uri_key(), "Unable to track an entity of type 'WrappedUriClassDependentOptional' because its primary k");
 #endif
-#elif EF8
-    // Fails: Principal key not generated so dependent key is null EF-X104
-    public override void Insert_update_and_delete_with_wrapped_Uri_key()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_wrapped_Uri_key(), "Unable to track an entity of type 'WrappedUriClassDependentOptional' because its primary k");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Insert_update_and_delete_with_wrapped_int_key()
@@ -796,13 +513,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Insert_update_and_delete_with_wrapped_int_key()
         => SpecFails.ThrowsAsync<global::System.NotSupportedException>(() => base.Insert_update_and_delete_with_wrapped_int_key(), "The property 'WrappedIntClassPrincipal.Id' does not have a value set and no value generato");
 #endif
-#elif EF8
-    // Fails: No value generator for int/long/enum/converted keys EF-X103
-    public override void Insert_update_and_delete_with_wrapped_int_key()
-        => SpecFails.Throws<global::System.NotSupportedException>(() => base.Insert_update_and_delete_with_wrapped_int_key(), "The property 'WrappedIntClassPrincipal.Id' does not have a value set and no value generato");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Principal key not generated so dependent key is null EF-X104 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Insert_update_and_delete_with_wrapped_string_key()
@@ -812,13 +523,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Insert_update_and_delete_with_wrapped_string_key()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_wrapped_string_key(), "Unable to track an entity of type 'WrappedStringClassDependentOptional' because its primar");
 #endif
-#elif EF8
-    // Fails: Principal key not generated so dependent key is null EF-X104
-    public override void Insert_update_and_delete_with_wrapped_string_key()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Insert_update_and_delete_with_wrapped_string_key(), "Unable to track an entity of type 'WrappedStringClassDependentOptional' because its primar");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Nullable_fields_get_defaults_when_not_set()
@@ -828,13 +533,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Nullable_fields_get_defaults_when_not_set()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Nullable_fields_get_defaults_when_not_set(), "The entity type 'WithNullableBackingFields' was not found. Ensure that the entity type has");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Nullable_fields_get_defaults_when_not_set()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Nullable_fields_get_defaults_when_not_set(), "The entity type 'WithNullableBackingFields' was not found. Ensure that the entity type has");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Nullable_fields_store_any_value_when_set()
@@ -844,13 +543,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Nullable_fields_store_any_value_when_set()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Nullable_fields_store_any_value_when_set(), "The entity type 'WithNullableBackingFields' was not found. Ensure that the entity type has");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Nullable_fields_store_any_value_when_set()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Nullable_fields_store_any_value_when_set(), "The entity type 'WithNullableBackingFields' was not found. Ensure that the entity type has");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Nullable_fields_store_non_defaults_when_set()
@@ -860,13 +553,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Nullable_fields_store_non_defaults_when_set()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Nullable_fields_store_non_defaults_when_set(), "The entity type 'WithNullableBackingFields' was not found. Ensure that the entity type has");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Nullable_fields_store_non_defaults_when_set()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Nullable_fields_store_non_defaults_when_set(), "The entity type 'WithNullableBackingFields' was not found. Ensure that the entity type has");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Object_fields_get_defaults_when_not_set()
@@ -876,13 +563,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Object_fields_get_defaults_when_not_set()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Object_fields_get_defaults_when_not_set(), "The entity type 'WithObjectBackingFields' was not found. Ensure that the entity type has b");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Object_fields_get_defaults_when_not_set()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Object_fields_get_defaults_when_not_set(), "The entity type 'WithObjectBackingFields' was not found. Ensure that the entity type has b");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Object_fields_store_any_value_when_set()
@@ -892,13 +573,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Object_fields_store_any_value_when_set()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Object_fields_store_any_value_when_set(), "The entity type 'WithObjectBackingFields' was not found. Ensure that the entity type has b");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Object_fields_store_any_value_when_set()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Object_fields_store_any_value_when_set(), "The entity type 'WithObjectBackingFields' was not found. Ensure that the entity type has b");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Object_fields_store_non_defaults_when_set()
@@ -908,13 +583,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Object_fields_store_non_defaults_when_set()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Object_fields_store_non_defaults_when_set(), "The entity type 'WithObjectBackingFields' was not found. Ensure that the entity type has b");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Object_fields_store_non_defaults_when_set()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Object_fields_store_non_defaults_when_set(), "The entity type 'WithObjectBackingFields' was not found. Ensure that the entity type has b");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Properties_get_database_defaults_when_set_to_sentinel_values()
@@ -924,13 +593,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Properties_get_database_defaults_when_set_to_sentinel_values()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Properties_get_database_defaults_when_set_to_sentinel_values(), "The entity type 'WithNoBackingFields' was not found. Ensure that the entity type has been ");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Properties_get_database_defaults_when_set_to_sentinel_values()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Properties_get_database_defaults_when_set_to_sentinel_values(), "The entity type 'WithNoBackingFields' was not found. Ensure that the entity type has been ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Entity type used by the test is missing from the model EF-X107 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Properties_get_set_values_when_not_set_to_sentinel_values()
@@ -940,23 +603,13 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
     public override Task Properties_get_set_values_when_not_set_to_sentinel_values()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Properties_get_set_values_when_not_set_to_sentinel_values(), "The entity type 'WithNoBackingFields' was not found. Ensure that the entity type has been ");
 #endif
-#elif EF8
-    // Fails: Entity type used by the test is missing from the model EF-X107
-    public override void Properties_get_set_values_when_not_set_to_sentinel_values()
-        => SpecFails.Throws<global::System.InvalidOperationException>(() => base.Properties_get_set_values_when_not_set_to_sentinel_values(), "The entity type 'WithNoBackingFields' was not found. Ensure that the entity type has been ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: No value generator for int/long/enum/converted keys EF-X103 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Store_generated_values_are_propagated_with_composite_key_cycles()
         => SpecFails.AnyOutcomeAsync(() => base.Store_generated_values_are_propagated_with_composite_key_cycles(), "The property 'CompositePrincipal.Id' does not have a value set and no value generator is a");
 #else
     public override Task Store_generated_values_are_propagated_with_composite_key_cycles()
-        => base.Store_generated_values_are_propagated_with_composite_key_cycles();
-#endif
-#elif EF8
-    public override void Store_generated_values_are_propagated_with_composite_key_cycles()
         => base.Store_generated_values_are_propagated_with_composite_key_cycles();
 #endif
 }

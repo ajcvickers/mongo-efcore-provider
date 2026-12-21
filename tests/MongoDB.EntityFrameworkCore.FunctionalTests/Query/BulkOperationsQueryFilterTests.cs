@@ -16,7 +16,6 @@
 // Global query filters are how soft-delete and multi-tenancy are expressed in this provider. A bulk operation that ignored one would
 // delete or overwrite documents the application believes are invisible, so this is covered on both execution strategies.
 
-#if !EF8
 
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
@@ -132,4 +131,3 @@ public class BulkOperationsQueryFilterTests(TemporaryDatabaseFixture database)
     }
 }
 
-#endif

@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 
@@ -35,4 +34,3 @@ public class MongoPinnedBasicTypesQueryFixture : MongoBasicTypesQueryFixture
         => true;
 }
 
-#endif

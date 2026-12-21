@@ -422,15 +422,10 @@ NestedCollections.{ "$lookup" : { "from" : "BaseReferencesOnBase", "localField" 
 """);
     }
 
-#if EF8
-    // Fails: EF8 materialization throws NullReferenceException for the nested include over the hierarchy (the later EF versions report no matching discriminator, EF-X519) EF-X600
-    public override Task Nested_include_with_inheritance_collection_reference(bool async)
-        => SpecFails.ThrowsAsync(() => base.Nested_include_with_inheritance_collection_reference(async), "NullReferenceException");
-#else
     // Fails: hierarchy materialization fails: no discriminator matches the stored value EF-X519
     public override Task Nested_include_with_inheritance_collection_reference(bool async)
         => SpecFails.ThrowsAsync(() => base.Nested_include_with_inheritance_collection_reference(async), "No discriminators matched");
-#endif
+
 
     public override async Task Nested_include_with_inheritance_collection_reference_reverse(bool async)
     {
