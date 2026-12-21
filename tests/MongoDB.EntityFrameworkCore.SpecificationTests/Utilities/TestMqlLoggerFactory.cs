@@ -153,8 +153,7 @@ public class TestMqlLoggerFactory : ListLoggerFactory
             {
                 if (message != null)
                 {
-                    var structure = (IReadOnlyList<KeyValuePair<string, object>>?)state
-                                    ?? throw new InvalidOperationException("Expected a structured log state.");
+                    var structure = (IReadOnlyList<KeyValuePair<string, object>>)state!;
                     var collectionName = structure.Where(i => i.Key == "collectionNamespace")
                         .Select(i => (CollectionNamespace)i.Value).First().CollectionName;
 

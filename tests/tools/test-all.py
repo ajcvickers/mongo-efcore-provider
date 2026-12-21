@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and test the provider on EF8, EF9, EF10 and EF11, in both query providers, all runs in parallel.
+"""Build and test the provider on EF8, EF9, EF10 and EF11, in both query providers, as many runs in parallel as the machine can take.
 
 By default this is EIGHT runs: {EF8, EF9, EF10, EF11} x {Default, NativeOnly}. Each run executes UnitTests, FunctionalTests
 and SpecificationTests one after the other, and every test process starts its own MongoDB Atlas Local Docker container
@@ -54,6 +54,14 @@ PROJECTS = {
 PROJECT_ORDER = ['unit', 'functional', 'spec']
 MODE_LABEL = {'default': 'Default', 'native': 'NativeOnly'}
 MODE_ORDER = ['default', 'native']
+ATLAS_IMAGE = 'mongodb/mongodb-atlas-local:latest'  # the image MongoDbAtlasBuilder starts (both copies)
+# Rough per-container memory budget used to pick the default parallelism. An Atlas Local container runs mongod + mongot
+# with its data on tmpfs. CPUs are deliberately not considered. This is a heuristic, not a measurement; --parallel
+# overrides it.
+GB_PER_CONTAINER = 4
+# TestServer starts one container for the default server and another for the Atlas server, per test process. UnitTests
+# start none, so a run that includes FunctionalTests or SpecificationTests needs this many at a time.
+CONTAINERS_PER_RUN = 2
 ENCRYPTION_SKIP_TEXT = 'tests are being skipped'  # the TestServer warning when CRYPT_SHARED_LIB_PATH is unset
 
 
@@ -210,6 +218,49 @@ def preflight(versions: List[str], shared_db: bool, dotnet: str) -> None:
         fail('pre-flight failed:\n  - ' + '\n  - '.join(problems))
 
 
+def containers_per_run(projects: List[str]) -> int:
+    return CONTAINERS_PER_RUN if 'functional' in projects or 'spec' in projects else 1
+
+
+def default_parallelism(n_runs: int, per_run: int, docker_mem_bytes: int) -> Tuple[int, str]:
+    """Runs to execute at once, from how many Atlas containers fit in the memory Docker has (on Docker Desktop, less
+    than the host has)."""
+    mem_gb = docker_mem_bytes / 2 ** 30
+    max_containers = int(mem_gb // GB_PER_CONTAINER)
+    runs = max(1, min(n_runs, max_containers // per_run))
+    return runs, (f'{runs * per_run} container(s) = {runs} run(s) x {per_run}; Docker has {mem_gb:.1f} GiB, room for '
+                  f'{max_containers} container(s) at {GB_PER_CONTAINER} GiB each')
+
+
+def choose_parallelism(args: argparse.Namespace, n_runs: int, per_run: int) -> Tuple[int, str]:
+    if args.shared_db:
+        return 1, '--shared-db'
+    if args.parallel:
+        return args.parallel, f'--parallel; up to {args.parallel * per_run} container(s)'
+    docker = shutil.which('docker')
+    rc, out = capture([docker, 'info', '--format', '{{.MemTotal}}']) if docker else (-1, '')
+    try:
+        mem = int(out.strip())
+    except ValueError:
+        return 1, 'could not read memory from `docker info`; use --parallel to override'
+    return default_parallelism(n_runs, per_run, mem)
+
+
+def pull_atlas_image(docker: str) -> str:
+    """Refresh the Atlas Local image (Docker never re-pulls a tag it already has) and return a description with its digest."""
+    rc, out = capture([docker, 'pull', ATLAS_IMAGE], timeout=1800)
+    pulled = rc == 0
+    rc, out = capture([docker, 'image', 'inspect', '--format', '{{.Id}} {{join .RepoDigests ","}}', ATLAS_IMAGE])
+    if rc != 0:
+        fail(f'could not pull {ATLAS_IMAGE} and no cached copy exists: connect to the network, or use --shared-db.')
+    image_id, _, repo_digests = out.strip().partition(' ')
+    digest = repo_digests.split(',')[0] or image_id
+    if not pulled:
+        say(f'WARNING: `docker pull {ATLAS_IMAGE}` failed; testing against the cached image (it may be old).')
+        return f'{digest} (cached; pull failed)'
+    return digest
+
+
 def find_bash() -> Optional[str]:
     if os.name != 'nt':
         return shutil.which('bash')
@@ -363,6 +414,7 @@ class Context:
         self.timeout_s = args.timeout_minutes * 60
         self.running: Dict[Tuple[str, str, str], float] = {}
         self.running_lock = threading.Lock()
+        self.image_info = ''
 
     def child_env(self, mode: Optional[str]) -> Dict[str, str]:
         env = os.environ.copy()
@@ -568,6 +620,7 @@ def build_report(ctx: Context, builds: Dict[str, BuildResult], results: Dict[Tup
     lines.append(f'# test-all results ({n_runs} runs, {fmt_secs(elapsed)})')
     lines.append('')
     lines.append(f'Output: {ctx.out}')
+    lines.append(f'Atlas Local image: {ctx.image_info}')
     if ctx.filter:
         lines.append(f'Filter: {ctx.filter}')
     lines.append('')
@@ -686,7 +739,7 @@ def main() -> int:
 
     ap = argparse.ArgumentParser(
         prog='test-all', formatter_class=argparse.RawDescriptionHelpFormatter,
-        description='Build and test EF8-EF11 in Default and NativeOnly query providers, all runs in parallel, each test '
+        description='Build and test EF8-EF11 in Default and NativeOnly query providers, as many runs in parallel as the machine can take, each test '
                     'process with its own Docker container.',
         epilog='Examples:\n'
                '  test-all                                  all 8 runs (4 EF versions x 2 modes)\n'
@@ -700,7 +753,9 @@ def main() -> int:
     ap.add_argument('--projects', default='unit,functional,spec', help='unit, functional, spec (default: all three)')
     ap.add_argument('--filter', help='bare text = fully qualified name contains it; or a VSTest filter expression')
     ap.add_argument('--parallel', type=int, default=0, metavar='N',
-                    help='max runs at once (default: all of them; lower it on a small machine)')
+                    help='max runs at once (default: chosen from the memory available to Docker; 1 with --shared-db)')
+    ap.add_argument('--no-pull', action='store_true',
+                    help=f'do not `docker pull {ATLAS_IMAGE}` first (tests use whatever image is cached)')
     ap.add_argument('--no-build', action='store_true', help='test the binaries already built for each version')
     ap.add_argument('--shared-db', action='store_true',
                     help='use MONGODB_URI/ATLAS_URI instead of per-process containers; runs are then serialised')
@@ -726,16 +781,25 @@ def main() -> int:
 
     out = Path(args.out).resolve() if args.out else REPO / 'bin' / 'test-all' / dt.datetime.now().strftime('%Y%m%d-%H%M%S')
     n_runs = len(versions) * len(modes)
-    parallel = 1 if args.shared_db else (args.parallel or n_runs)
+    parallel, parallel_basis = (1, '--shared-db') if args.dry_run else \
+        choose_parallelism(args, n_runs, containers_per_run(projects))
 
     if not args.dry_run:
         preflight(versions, args.shared_db, dotnet)
         enc_env, enc_status = resolve_encryption(args.no_encryption, args.refresh_encryption)
+        if args.shared_db:
+            image_info = 'not used (--shared-db)'
+        elif args.no_pull:
+            image_info = 'not pulled (--no-pull)'
+        else:
+            say(f'Pulling {ATLAS_IMAGE} ...')
+            image_info = pull_atlas_image(shutil.which('docker'))
     else:
-        enc_env, enc_status = {}, 'not resolved (dry run)'
+        enc_env, enc_status, image_info = {}, 'not resolved (dry run)', 'not pulled (dry run)'
     if not args.dry_run:
         out.mkdir(parents=True, exist_ok=True)
     ctx = Context(args, versions, modes, projects, out, dotnet, enc_env)
+    ctx.image_info = image_info
 
     if args.dry_run:
         for v in versions:
@@ -756,7 +820,10 @@ def main() -> int:
         ignored = [n for n in ('MONGODB_URI', 'ATLAS_URI') if real_external_db(n)]
         if ignored:
             say(f'Ignoring {" and ".join(ignored)}: every test process gets its own container (use --shared-db to override).')
-        say(f'Up to {parallel} run(s) at once; every test process starts its own Docker container.')
+        say(f'Up to {parallel} run(s) at once ({parallel_basis}).')
+        say(f'Each FunctionalTests/SpecificationTests process starts {CONTAINERS_PER_RUN} Atlas Local containers '
+            f'(default server + Atlas server).')
+        say(f'Atlas Local image: {image_info}')
     if os.environ.get('DRIVER_VERSION'):
         say(f'DRIVER_VERSION={os.environ["DRIVER_VERSION"]} is set and applies to the builds.')
     say(f'Output: {out}')
@@ -794,6 +861,7 @@ def main() -> int:
         'elapsedSeconds': round(time.time() - started, 1),
         'filter': ctx.filter,
         'encryption': enc_status,
+        'atlasImage': ctx.image_info,
         'builds': {v: asdict(b) for v, b in builds.items()},
         'runs': [{**asdict(r), 'total': r.total} for rs in results.values() for r in rs],
     }

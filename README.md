@@ -2,7 +2,7 @@
 
 [![MongoDB.EntityFrameworkCore](https://img.shields.io/nuget/v/MongoDB.EntityFrameworkCore.svg)](https://www.nuget.org/packages/MongoDB.EntityFrameworkCore/)
 
-The MongoDB EF Core Provider enables MongoDB interaction with Entity Framework Core 8 or 9 on .NET 8.0 or later, and Entity Framework Core 10 on .NET 10.0 or later.
+The MongoDB EF Core Provider enables MongoDB interaction with Entity Framework Core 8 or 9 on .NET 8.0 or later, Entity Framework Core 10 on .NET 10.0 or later, and Entity Framework Core 11 on .NET 11.0 or later.
 
 It supports MongoDB database server 5.0 or later, preferably in a transaction-enabled configuration.
 
@@ -72,15 +72,12 @@ Later on, simply inject `PlanetDbContext` where it's needed and continue as you 
 
 ## Supported Features
 
-Entity Framework Core and MongoDB have a wide variety of features. This provider supports a subset of the functionality available in both, specifically:
+Entity Framework Core and MongoDB have a wide variety of features. This provider supports the majority of EF Core features and a subset of MongoDB functionality:
 
-- Querying with `Where`, `Find`, `First`, `Single`, `OrderBy`, `ThenBy`, `Skip`, `Take` etc.
 - Vector search with the `VectorSearch` extension method on DbSet and fluent vector index configuration
-- Top-level aggregate `Any`, `Count`, `LongCount`, `Sum`, `Min`, `Max`, `Average`, `All`
 - Mapping properties to BSON elements using `[Column]` or `[BsonElement]` attributes or `HasElementName("name")` method
 - Mapping entities to collections via `[Table("name")]`,  `ToCollection("name")` or by convention from the DbSet property name
 - Single or composite keys of standard types including string, `Guid` and `ObjectId` etc.
-- Properties with typical CLR types (`int`, `string`, `Guid`, `decimal`, `DateOnly` etc.) & MongoDB types (`ObjectId`, `Decimal128`)
 - Properties that are arrays, lists, dictionaries (string keys) of simple CLR types including binary `byte[]`
 - Owned entities (aka value types, sub-documents, embedded documents) both directly and in collection properties
 - `BsonIgnore`, `BsonId`, `BsonDateTimeOptions`, `BsonElement`, `BsonRepresentation` and `BsonRequired` support
@@ -149,9 +146,7 @@ Entity Framework Core and MongoDB have a wide variety of features. This provider
   - Retries of the whole unit of work are logged by EF Core's `CoreEventId.ExecutionStrategyRetrying`. Behavior on a sharded cluster has not been tested
 - `CamelCaseElementNameConvention` for helping map Pascal-cased C# properties to camel-cased BSON elements
 - Type discriminators including `OfType<T>` and `Where(e => e is T)`
-- Support for EF shadow properties and EF.Proxy for navigation traversal
-- MongoDB full text search (Previously known as Atlas Search)
-- MongoDB vector search (Previously known as Atlas Vector Search)
+- MongoDB vector & full text search (Previously known as Atlas Vector Search and Atlas Search)
 - [Client Side Field Level Encryption](https://www.mongodb.com/docs/manual/core/csfle/quick-start/) and [Queryable Encryption](https://www.mongodb.com/docs/manual/core/queryable-encryption/) compatibility
 - Bulk `ExecuteUpdate` and `ExecuteDelete` (EF 9+) on a single collection; supports constant and self-referencing setters; bypasses the change tracker (concurrency tokens are neither checked nor protected: a bulk update may set one explicitly)
   - `Where`-scoped sources, including ones that also use `OrderBy`/`ThenBy`/`Distinct` (they do not change which documents match), execute as a single `deleteMany` / `updateMany` server command. **This is not an atomic multi-document operation:** MongoDB guarantees atomicity per document only, so concurrent readers may observe partial results and a failure part-way leaves the documents already written changed. Open an explicit transaction around the call if you need all-or-nothing semantics
@@ -169,9 +164,7 @@ in the mean-time consider using the existing [MongoDB C# Driver's](https://githu
 
 ### Planned for future releases
 
-- Select projections with client-side operations
 - GroupBy operations
-- Includes/joins
 - Geospatial
 
 ### Not supported, out-of-scope features

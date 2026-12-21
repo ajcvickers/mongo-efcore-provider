@@ -782,6 +782,29 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         Assert.True(data[3].Elapsed < ceiling, $"Executed: {data[3].Elapsed} (stalled {stalled})");
     }
 
+    // A bulk operation rejected before its first round trip (here a setter on the primary key, found while building the update) has no
+    // round trip to report: no Executing event and no failure event are raised, for the single-command and the two-phase strategy alike.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Update_rejected_before_the_first_round_trip_raises_no_events(bool twoPhase, bool async)
+    {
+        var collection = Seed(nameof(Update_rejected_before_the_first_round_trip_raises_no_events) + twoPhase + async);
+        using var collector = BulkEventCollector.Start(collection.CollectionNamespace);
+        using var db = SingleEntityDbContext.Create(collection);
+        var source = twoPhase ? db.Entities.OrderBy(o => o.Quantity).Take(1) : db.Entities.Where(o => o.Quantity > 0);
+        var newId = ObjectId.GenerateNewId();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => async
+                ? source.ExecuteUpdateAsync(s => s.SetProperty(o => o._id, newId))
+                : Task.FromResult(source.ExecuteUpdate(s => s.SetProperty(o => o._id, newId))));
+
+        Assert.Empty(collector.Events);
+    }
+
     [Fact]
     public void Failed_update_reports_LogSensitiveData_when_sensitive_logging_is_on()
     {
