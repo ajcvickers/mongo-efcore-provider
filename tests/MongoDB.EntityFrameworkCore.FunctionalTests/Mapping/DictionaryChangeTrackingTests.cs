@@ -35,9 +35,9 @@ public class DictionaryChangeTrackingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void String_dictionary_change_detection_and_update()
     {
-        var collection = database.CreateCollection<EntityWithStringDictionary>();
+        var collection = database.NewCollection();
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithStringDictionary>(collection))
         {
             db.Entities.Add(new EntityWithStringDictionary
             {
@@ -46,7 +46,7 @@ public class DictionaryChangeTrackingTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithStringDictionary>(collection))
         {
             var entity = db.Entities.First();
             entity.tags["color"] = "blue";
@@ -54,7 +54,7 @@ public class DictionaryChangeTrackingTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithStringDictionary>(collection))
         {
             var entity = db.Entities.First();
             Assert.Equal("blue", entity.tags["color"]);
@@ -66,9 +66,9 @@ public class DictionaryChangeTrackingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Int_dictionary_change_detection_and_update()
     {
-        var collection = database.CreateCollection<EntityWithIntDictionary>();
+        var collection = database.NewCollection();
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithIntDictionary>(collection))
         {
             db.Entities.Add(new EntityWithIntDictionary
             {
@@ -77,14 +77,14 @@ public class DictionaryChangeTrackingTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithIntDictionary>(collection))
         {
             var entity = db.Entities.First();
             entity.scores["math"] = 95;
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithIntDictionary>(collection))
         {
             var entity = db.Entities.First();
             Assert.Equal(95, entity.scores["math"]);
@@ -95,9 +95,9 @@ public class DictionaryChangeTrackingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_with_no_changes_does_not_trigger_update()
     {
-        var collection = database.CreateCollection<EntityWithStringDictionary>();
+        var collection = database.NewCollection();
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithStringDictionary>(collection))
         {
             db.Entities.Add(new EntityWithStringDictionary
             {
@@ -106,7 +106,7 @@ public class DictionaryChangeTrackingTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<EntityWithStringDictionary>(collection))
         {
             var entity = db.Entities.First();
             // Read but don't modify

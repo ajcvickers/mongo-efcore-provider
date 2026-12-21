@@ -28,12 +28,6 @@ public class ElementNameTests(TemporaryDatabaseFixture database)
         public string Name { get; set; }
     }
 
-    class StoredKeyElement
-    {
-        public ObjectId _id { get; set; }
-        public string Name { get; set; }
-    }
-
     class RenamedNonKeyElements
     {
         public ObjectId _id { get; set; }
@@ -42,18 +36,10 @@ public class ElementNameTests(TemporaryDatabaseFixture database)
         public string LastName { get; set; }
     }
 
-    class StoredNonKeyElements
-    {
-        public ObjectId _id { get; set; }
-
-        public string forename { get; set; }
-        public string surname { get; set; }
-    }
-
     [Fact]
     public void ElementName_on_primary_key_round_trips()
     {
-        var collection = database.CreateCollection<RenamedKeyElement>();
+        var collection = database.NewCollection();
 
         var id = ObjectId.GenerateNewId();
         var expectedName = Guid.NewGuid().ToString();
@@ -65,21 +51,21 @@ public class ElementNameTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var dbContext = SingleEntityDbContext.Create(collection, modelBuilder);
+            using var dbContext = SingleEntityDbContext.Create<RenamedKeyElement>(collection, modelBuilder);
             dbContext.Entities.Add(new RenamedKeyElement {PrimaryKey = id, Name = expectedName});
             dbContext.SaveChanges();
         }
 
         {
-            // Find with CSharpDriver
-            var actual = collection.Database.GetCollection<StoredKeyElement>(collection.CollectionNamespace.CollectionName);
-            var found = actual.Find(f => f._id == id).Single();
-            Assert.Equal(expectedName, found.Name);
+            // Read the stored document
+            var found = collection.Single();
+            Assert.Equal(id, found["_id"].AsObjectId);
+            Assert.Equal(expectedName, found["Name"].AsString);
         }
 
         {
             // Find with EF
-            using var dbContext = SingleEntityDbContext.Create(collection, modelBuilder);
+            using var dbContext = SingleEntityDbContext.Create<RenamedKeyElement>(collection, modelBuilder);
             var found = dbContext.Entities.Single(f => f.PrimaryKey == id);
             Assert.Equal(expectedName, found.Name);
         }
@@ -88,7 +74,7 @@ public class ElementNameTests(TemporaryDatabaseFixture database)
     [Fact]
     public void ElementName_on_non_primary_key_round_trips()
     {
-        var collection = database.CreateCollection<RenamedNonKeyElements>();
+        var collection = database.NewCollection();
 
         var id = ObjectId.GenerateNewId();
         var expectedFirstName = Guid.NewGuid().ToString();
@@ -101,23 +87,23 @@ public class ElementNameTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var dbContext = SingleEntityDbContext.Create(collection, modelBuilder);
+            using var dbContext = SingleEntityDbContext.Create<RenamedNonKeyElements>(collection, modelBuilder);
             dbContext.Entities.Add(
                 new RenamedNonKeyElements {_id = id, FirstName = expectedFirstName, LastName = expectedLastName});
             dbContext.SaveChanges();
         }
 
         {
-            // Find with CSharpDriver
-            var actual = collection.Database.GetCollection<StoredNonKeyElements>(collection.CollectionNamespace.CollectionName);
-            var found = actual.Find(f => f._id == id).Single();
-            Assert.Equal(expectedFirstName, found.forename);
-            Assert.Equal(expectedLastName, found.surname);
+            // Read the stored document
+            var found = collection.Single();
+            Assert.Equal(id, found["_id"].AsObjectId);
+            Assert.Equal(expectedFirstName, found["forename"].AsString);
+            Assert.Equal(expectedLastName, found["surname"].AsString);
         }
 
         {
             // Find with EF
-            using var dbContext = SingleEntityDbContext.Create(collection, modelBuilder);
+            using var dbContext = SingleEntityDbContext.Create<RenamedNonKeyElements>(collection, modelBuilder);
             var found = dbContext.Entities.Single(f => f._id == id);
             Assert.Equal(expectedFirstName, found.FirstName);
             Assert.Equal(expectedLastName, found.LastName);

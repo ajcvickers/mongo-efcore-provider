@@ -38,9 +38,9 @@ public class EncryptionBuilderExtensionTests(TemporaryDatabaseFixture database)
     public void IsEncrypted_on_OwnershipBuilder_sets_encryption_metadata()
     {
         var dataKeyId = Guid.NewGuid();
-        var collection = database.CreateCollection<Patient>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        using var db = SingleEntityDbContext.Create<Patient>(collection, mb =>
         {
             mb.Entity<Patient>()
                 .OwnsOne(p => p.carePlan)
