@@ -16,7 +16,6 @@
 using System.Collections.ObjectModel;
 using System.Reflection;
 using MongoDB.Bson;
-using MongoDB.Driver;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
 
@@ -69,8 +68,8 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Add_simple_entity_with_generated_ObjectId()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = database.NewCollection();
+        using var db = SingleEntityDbContext.Create<SimpleEntity>(collection);
 
         var expected = new SimpleEntity {_id = ObjectId.GenerateNewId(), name = "Generated"};
         db.Entities.Add(expected);
@@ -79,16 +78,16 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
         Assert.Same(expected, db.Entities.First());
 
         // Check with C# Driver for second opinion
-        var directFound = collection.Find(f => f._id == expected._id).Single();
-        Assert.Equal(expected._id, directFound._id);
-        Assert.Equal(expected.name, directFound.name);
+        var directFound = collection.Single();
+        Assert.Equal(expected._id, directFound["_id"].AsObjectId);
+        Assert.Equal(expected.name, directFound["name"].AsString);
     }
 
     [Fact]
     public void Add_simple_entity_with_unset_ObjectId()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = database.NewCollection();
+        using var db = SingleEntityDbContext.Create<SimpleEntity>(collection);
 
         var expected = new SimpleEntity {name = "Not Set"};
         db.Entities.Add(expected);
@@ -97,18 +96,19 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
         Assert.Same(expected, db.Entities.First());
 
         // Check with C# Driver for second opinion
-        var directFound = collection.Find(f => f._id == expected._id).Single();
-        Assert.NotEqual(ObjectId.Empty, directFound._id);
-        Assert.NotEqual(default, directFound._id);
-        Assert.Equal(expected._id, directFound._id);
-        Assert.Equal(expected.name, directFound.name);
+        var directFound = collection.Single();
+        var directId = directFound["_id"].AsObjectId;
+        Assert.NotEqual(ObjectId.Empty, directId);
+        Assert.NotEqual(default, directId);
+        Assert.Equal(expected._id, directId);
+        Assert.Equal(expected.name, directFound["name"].AsString);
     }
 
     [Fact]
     public void Add_simple_entity_with_empty_ObjectId()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = database.NewCollection();
+        using var db = SingleEntityDbContext.Create<SimpleEntity>(collection);
 
         var expected = new SimpleEntity {_id = ObjectId.Empty, name = "Empty"};
         db.Entities.Add(expected);
@@ -117,17 +117,18 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
         Assert.Same(expected, db.Entities.First());
 
         // Check with C# Driver for second opinion
-        var directFound = collection.Find(f => f._id == expected._id).Single();
-        Assert.NotEqual(ObjectId.Empty, directFound._id);
-        Assert.NotEqual(default, directFound._id);
-        Assert.Equal(expected._id, directFound._id);
-        Assert.Equal(expected.name, directFound.name);
+        var directFound = collection.Single();
+        var directId = directFound["_id"].AsObjectId;
+        Assert.NotEqual(ObjectId.Empty, directId);
+        Assert.NotEqual(default, directId);
+        Assert.Equal(expected._id, directId);
+        Assert.Equal(expected.name, directFound["name"].AsString);
     }
 
     [Fact]
     public void Add_numeric_types_entity()
     {
-        var collection = database.CreateCollection<NumericTypesEntity>();
+        var collection = database.NewCollection();
 
         var expected = new NumericTypesEntity
         {
@@ -142,13 +143,13 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NumericTypesEntity>(collection);
             db.Entities.Add(expected);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NumericTypesEntity>(collection);
             var foundEntity = db.Entities.Single();
             Assert.Equal(expected._id, foundEntity._id);
             Assert.Equal(expected.aDecimal, foundEntity.aDecimal);
@@ -164,7 +165,7 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Add_clr_types_entity()
     {
-        var collection = database.CreateCollection<OtherClrTypeEntity>();
+        var collection = database.NewCollection();
 
         var expected = new OtherClrTypeEntity
         {
@@ -178,13 +179,13 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<OtherClrTypeEntity>(collection);
             db.Entities.Add(expected);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<OtherClrTypeEntity>(collection);
             var foundEntity = db.Entities.Single();
             Assert.Equal(expected._id, foundEntity._id);
             Assert.Equal(expected.aString, foundEntity.aString);
@@ -199,7 +200,7 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Add_mongo_types_entity()
     {
-        var collection = database.CreateCollection<MongoSpecificTypeEntity>();
+        var collection = database.NewCollection();
 
         var expected = new MongoSpecificTypeEntity
         {
@@ -207,13 +208,13 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<MongoSpecificTypeEntity>(collection);
             db.Entities.Add(expected);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<MongoSpecificTypeEntity>(collection);
             var foundEntity = db.Entities.Single();
             Assert.Equal(expected._id, foundEntity._id);
             Assert.Equal(expected.aDecimal128, foundEntity.aDecimal128);
@@ -259,16 +260,16 @@ public class AddEntityTests(TemporaryDatabaseFixture database)
 
     private void EntityAddTestImpl<TValue>(TValue value)
     {
-        var collection = database.CreateCollection<Entity<TValue>>("EntityAddTestImpl", typeof(TValue), value!);
+        var collection = database.NewCollection("EntityAddTestImpl", typeof(TValue), value!);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<Entity<TValue>>(collection);
             db.Entities.Add(new Entity<TValue> {_id = ObjectId.GenerateNewId(), Value = value});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<Entity<TValue>>(collection);
             var foundEntity = db.Entities.Single();
             Assert.Equal(value, foundEntity.Value);
         }

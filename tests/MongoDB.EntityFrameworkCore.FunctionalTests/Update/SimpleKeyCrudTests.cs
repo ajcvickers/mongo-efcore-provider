@@ -17,7 +17,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.ValueGeneration;
 using MongoDB.Bson;
-using MongoDB.Driver;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
 
@@ -27,21 +26,18 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_insert_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         var entity = new Entity { Id = "key", Data = "some text" };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id)));
             db.Entities.Add(entity);
             db.SaveChanges();
         }
 
         {
-            var actual = collection
-                .Find(Builders<Entity>.Filter.Empty)
-                .Project(Builders<Entity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 'key', Data: 'some text' }");
             Assert.Equal(expected, actual);
@@ -51,18 +47,18 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_read_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         var entity = new Entity { Id = "key", Data = "some text" };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id)));
             db.Entities.Add(entity);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id)));
 
             var actual = db.Entities.Single();
@@ -75,11 +71,11 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         var entity = new Entity { Id = "key", Data = "some text" };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id)));
             db.Entities.Add(entity);
             db.SaveChanges();
@@ -89,10 +85,7 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<Entity>.Filter.Empty)
-                .Project(Builders<Entity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 'key', Data: 'updated text' }");
             Assert.Equal(expected, actual);
@@ -102,9 +95,9 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_delete_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id)));
             var entity = new Entity { Id = "key", Data = "some text" };
             db.Entities.Add(entity);
@@ -115,7 +108,7 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actualCount = collection.CountDocuments(Builders<Entity>.Filter.Empty);
+            var actualCount = collection.Count();
             Assert.Equal(0, actualCount);
         }
     }
@@ -123,10 +116,10 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_readonly_key_entity()
     {
-        var collection = database.CreateCollection<ReadOnlyKeyEntity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection, b => b.Entity<ReadOnlyKeyEntity>().HasKey(f => f.Id));
+            using var db = SingleEntityDbContext.Create<ReadOnlyKeyEntity>(collection, b => b.Entity<ReadOnlyKeyEntity>().HasKey(f => f.Id));
             var entity = new ReadOnlyKeyEntity { Data = "some text" };
             db.Entities.Add(entity);
             db.SaveChanges();
@@ -135,7 +128,7 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, b => b.Entity<ReadOnlyKeyEntity>().HasKey(f => f.Id));
+            using var db = SingleEntityDbContext.Create<ReadOnlyKeyEntity>(collection, b => b.Entity<ReadOnlyKeyEntity>().HasKey(f => f.Id));
             var entity = db.Entities.First();
             Assert.NotEqual(ObjectId.Empty, entity.Id);
         }
@@ -146,16 +139,16 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
     [InlineData(typeof(ObjectId))]
     public void Should_insert_shadow_key_entity(Type keyType)
     {
-        var collection = database.CreateCollection<ShadowKeyEntity>(values: keyType);
+        var collection = database.NewCollection(values: keyType);
 
         {
-            using var db = SingleEntityDbContext.Create(collection, SetupModel());
+            using var db = SingleEntityDbContext.Create<ShadowKeyEntity>(collection, SetupModel());
             db.Entities.Add(new ShadowKeyEntity { Data = "Hello" });
             db.Entities.Add(new ShadowKeyEntity { Data = "There" });
             db.SaveChanges();
         }
         {
-            using var db = SingleEntityDbContext.Create(collection, SetupModel());
+            using var db = SingleEntityDbContext.Create<ShadowKeyEntity>(collection, SetupModel());
             var actual = db.Entities.ToList();
             Assert.Single(actual, a => a.Data == "Hello");
             Assert.Single(actual, a => a.Data == "There");
@@ -173,16 +166,16 @@ public class SimpleKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_insert_shadow_key_int_entity()
     {
-        var collection = database.CreateCollection<ShadowKeyEntity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection, SetupModel());
+            using var db = SingleEntityDbContext.Create<ShadowKeyEntity>(collection, SetupModel());
             db.Entities.Add(new ShadowKeyEntity { Data = "Hello" });
             db.Entities.Add(new ShadowKeyEntity { Data = "There" });
             db.SaveChanges();
         }
         {
-            using var db = SingleEntityDbContext.Create(collection, SetupModel());
+            using var db = SingleEntityDbContext.Create<ShadowKeyEntity>(collection, SetupModel());
             var actual = db.Entities.ToList();
             Assert.Single(actual, a => a.Data == "Hello");
             Assert.Single(actual, a => a.Data == "There");

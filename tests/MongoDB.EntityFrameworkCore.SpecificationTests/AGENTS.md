@@ -43,7 +43,7 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   takes the entity type explicitly. To store an entity through the provider, seed with a context over the collection (`Add` + `SaveChanges`);
   to store or read a particular shape, write the document out: `new BsonDocument { { "_id", id }, { "aDictionary", new BsonDocument() } }`.
   Don't write `CreateCollection<T>`/`GetCollection<T>`/`InsertOne(new T ...)`/`Find(x => ...)`/`AsQueryable()` in a new test. The
-  namespaces converted so far have none of them left (`Serialization`); the rest are converted one namespace per change, each green under
+  namespaces converted so far have none of them left (`Serialization`, `Update`); the rest are converted one namespace per change, each green under
   every EF version and under `DriverLinq`, `Native` and `NativeOnly`.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
 - With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `DriverLinq`, the product default; the spec MQL baselines

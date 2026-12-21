@@ -17,8 +17,6 @@ using Microsoft.EntityFrameworkCore;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Attributes;
-using MongoDB.Driver;
-using MongoDB.Driver.Linq;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 
@@ -30,21 +28,18 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_insert_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         var entity = new Entity { Id1 = "key", Id2 = 2, Data = "some text" };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
             db.Entities.Add(entity);
             db.SaveChanges();
         }
 
         {
-            var actual = collection
-                .Find(Builders<Entity>.Filter.Empty)
-                .Project(Builders<Entity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : { Id1 : 'key', Id2 : 2 }, Data: 'some text' }");
             Assert.Equal(expected, actual);
@@ -54,11 +49,11 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_read_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         var entity = new Entity { Id1 = "key", Id2 = 2, Data = "some text" };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>()
                     .HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
             db.Entities.Add(entity);
@@ -66,7 +61,7 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var dbContext = SingleEntityDbContext.Create(collection, builder =>
+            using var dbContext = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
             var actual = dbContext.Entities.Single();
 
@@ -79,11 +74,11 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         var entity = new Entity { Id1 = "key", Id2 = 2, Data = "some text" };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
             db.Entities.Add(entity);
             db.SaveChanges();
@@ -93,10 +88,7 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<Entity>.Filter.Empty)
-                .Project(Builders<Entity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : { Id1 : 'key', Id2 : 2 }, Data: 'updated text' }");
             Assert.Equal(expected, actual);
@@ -106,9 +98,9 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_delete_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
             var entity = new Entity { Id1 = "key", Id2 = 2, Data = "some text" };
             db.Entities.Add(entity);
@@ -119,7 +111,7 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actualCount = collection.CountDocuments(Builders<Entity>.Filter.Empty);
+            var actualCount = collection.Count();
             Assert.Equal(0, actualCount);
         }
     }
@@ -127,9 +119,9 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_order_by_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection, builder =>
+        using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
             builder.Entity<Entity>().HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
         db.Entities.AddRange(
             new Entity { Id1 = "key", Id2 = 2, Data = "d" },
@@ -150,16 +142,16 @@ public class CompositeKeyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_throw_for_a_null_required_property_of_a_composite_key_entity()
     {
-        var collection = database.CreateCollection<Entity>();
+        var collection = database.NewCollection();
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
             db.Entities.Add(new Entity { Id1 = "key", Id2 = 1 });
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, builder =>
+            using var db = SingleEntityDbContext.Create<Entity>(collection, builder =>
                 builder.Entity<Entity>().HasKey(nameof(Entity.Id1), nameof(Entity.Id2)));
 
             // Every query provider reads the entity like any other and throws (BREAKING-CHANGES.md), whichever way it is read.

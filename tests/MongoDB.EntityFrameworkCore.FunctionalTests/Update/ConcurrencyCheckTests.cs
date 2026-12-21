@@ -33,15 +33,15 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public void SaveChanges_throws_DbUpdateConcurrencyException_when_modifying_entity_that_has_been_modified()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "Initial state on instance 1"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
         {
-            using var db2 = SingleEntityDbContext.Create(collection);
+            using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
             var entityInstance2 = db2.Entities.First();
             entityInstance2.Text = "New state on instance 2";
             db2.SaveChanges();
@@ -56,15 +56,15 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_modifying_entity_that_has_been_modified()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "Initial state on instance 1"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
 
         {
-            await using var db2 = SingleEntityDbContext.Create(collection);
+            await using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
             var entityInstance2 = await db2.Entities.FirstAsync();
             entityInstance2.Text = "New state on instance 2";
             await db2.SaveChangesAsync();
@@ -79,15 +79,15 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public void SaveChanges_throws_DbUpdateConcurrencyException_when_modifying_entity_that_is_missing()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "Initial state on instance 1"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
         {
-            using var db2 = SingleEntityDbContext.Create(collection);
+            using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
             var entityInstance2 = db2.Entities.First();
             db2.Remove(entityInstance2);
             db2.SaveChanges();
@@ -102,15 +102,15 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_modifying_entity_that_is_missing()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "Initial state on instance 1"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
 
         {
-            await using var db2 = SingleEntityDbContext.Create(collection);
+            await using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
             var entityInstance2 = await db2.Entities.FirstAsync();
             db2.Remove(entityInstance2);
             await db2.SaveChangesAsync();
@@ -125,14 +125,14 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public void SaveChanges_throws_DbUpdateConcurrencyException_when_deleting_entity_that_is_missing()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "I will be gone"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
-        using var db2 = SingleEntityDbContext.Create(collection);
+        using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance2 = db2.Entities.First();
 
         db1.Remove(entityInstance1);
@@ -147,14 +147,14 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_deleting_entity_that_is_missing()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "I will be gone"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
 
-        await using var db2 = SingleEntityDbContext.Create(collection);
+        await using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance2 = db2.Entities.First();
 
         db1.Remove(entityInstance1);
@@ -169,14 +169,14 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public void SaveChanges_throws_DbUpdateConcurrencyException_when_deleting_entity_that_has_been_modified()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "Original"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
-        using var db2 = SingleEntityDbContext.Create(collection);
+        using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance2 = db2.Entities.First();
 
         entityInstance1.Text = "Modified";
@@ -191,14 +191,14 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_deleting_entity_that_has_been_modified()
     {
-        var collection = database.CreateCollection<ConcurrentEntity1>();
+        var collection = database.NewCollection();
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance1 = new ConcurrentEntity1 {Text = "Original"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
 
-        await using var db2 = SingleEntityDbContext.Create(collection);
+        await using var db2 = SingleEntityDbContext.Create<ConcurrentEntity1>(collection);
         var entityInstance2 = db2.Entities.First();
 
         entityInstance1.Text = "Modified";
@@ -224,15 +224,15 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     [Fact]
     public void SaveChanges_throws_DbUpdateConcurrencyException_when_modifying_two_checked_entity_that_has_been_modified()
     {
-        var collection = database.CreateCollection<ConcurrentEntity2>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
         var entityInstance1 = new ConcurrentEntity2 {TextA = "Initial A on instance 1", TextB = "Initial B on instance 1"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
         {
-            using var db2 = SingleEntityDbContext.Create(collection);
+            using var db2 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
             var entityInstance2 = db2.Entities.First();
             entityInstance2.TextA = "New A state on instance 2";
             db2.SaveChanges();
@@ -248,15 +248,15 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     public async Task
         SaveChangesAsync_throws_DbUpdateConcurrencyException_when_modifying_two_checked_entity_that_has_been_modified()
     {
-        var collection = database.CreateCollection<ConcurrentEntity2>();
+        var collection = database.NewCollection();
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
         var entityInstance1 = new ConcurrentEntity2 {TextA = "Initial A on instance 1", TextB = "Initial B on instance 1"};
         db1.Entities.Add(entityInstance1);
         await db1.SaveChangesAsync();
 
         {
-            await using var db2 = SingleEntityDbContext.Create(collection);
+            await using var db2 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
             var entityInstance2 = db2.Entities.First();
             entityInstance2.TextA = "New A state on instance 2";
             await db2.SaveChangesAsync();
@@ -275,9 +275,9 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     public void SaveChanges_throws_DbUpdateConcurrencyException_with_subset_of_entries_from_batch_that_might_be_cause(
         bool conflictDeletes, bool conflictUpdates)
     {
-        var collection = database.CreateCollection<ConcurrentEntity2>(values: [conflictDeletes, conflictUpdates]);
+        var collection = database.NewCollection(values: [conflictDeletes, conflictUpdates]);
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
         var deletes = Enumerable.Range(0, 4).Select(i => new ConcurrentEntity2 {TextA = "Delete " + i, TextB = "Hi"}).ToList();
         var updates = Enumerable.Range(0, 4).Select(i => new ConcurrentEntity2 {TextA = "Modify " + i, TextB = "Hi"}).ToList();
         db1.AddRange(deletes);
@@ -285,7 +285,7 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
         db1.SaveChanges();
 
         {
-            using var db2 = SingleEntityDbContext.Create(collection);
+            using var db2 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
 
             if (conflictDeletes)
             {
@@ -339,9 +339,9 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
     public async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_with_subset_of_entries_from_batch_that_might_be_cause(
         bool conflictDeletes, bool conflictUpdates)
     {
-        var collection = database.CreateCollection<ConcurrentEntity2>(values: [conflictDeletes, conflictUpdates]);
+        var collection = database.NewCollection(values: [conflictDeletes, conflictUpdates]);
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
         var deletes = Enumerable.Range(0, 4).Select(i => new ConcurrentEntity2 {TextA = "Delete " + i, TextB = "Hi"}).ToList();
         var updates = Enumerable.Range(0, 4).Select(i => new ConcurrentEntity2 {TextA = "Modify " + i, TextB = "Hi"}).ToList();
         await db1.AddRangeAsync(deletes);
@@ -349,7 +349,7 @@ public class ConcurrencyCheckTests(TemporaryDatabaseFixture database)
         await db1.SaveChangesAsync();
 
         {
-            await using var db2 = SingleEntityDbContext.Create(collection);
+            await using var db2 = SingleEntityDbContext.Create<ConcurrentEntity2>(collection);
 
             if (conflictDeletes)
             {
