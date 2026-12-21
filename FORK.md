@@ -1,6 +1,6 @@
 # Fork notes
 
-This fork publishes NuGet packages as **Unicorn.EntityFrameworkCore.MongoDB**. It is an unofficial build of
+This fork publishes NuGet packages as **Prolepsis.MongoDB.EntityFrameworkCore**. It is an unofficial build of
 [mongodb/mongo-efcore-provider](https://github.com/mongodb/mongo-efcore-provider) that includes changes not (yet) merged upstream,
 and may stay well ahead of upstream. Assembly names and namespaces are unchanged, so it is a drop-in replacement for
 `MongoDB.EntityFrameworkCore` (reference one or the other, not both).
@@ -28,7 +28,7 @@ usually well ahead of it. Use revision `.1` or higher: NuGet drops a trailing `.
 
 ## Publishing
 
-Tag `release` and push the tag. `publish-nuget.yml` builds, tests, packs and pushes with NuGet trusted publishing (OIDC). It needs a
+Tag `prolepsis` and push the tag (EF10 and EF11 only; not usable until the provider depends on Whippet). `publish-nuget.yml` builds, tests, packs and pushes with NuGet trusted publishing (OIDC). It needs a
 trusted publishing policy on nuget.org for this repo and workflow file, and the `NUGET_USER` repository variable (the nuget.org
 username). No API key is stored.
 
