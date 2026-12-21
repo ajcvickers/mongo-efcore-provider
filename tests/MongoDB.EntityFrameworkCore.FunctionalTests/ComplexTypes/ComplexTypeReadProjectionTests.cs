@@ -252,7 +252,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
     public void Conditional_between_complex_values_of_a_derived_and_a_base_type_is_refused_not_answered_with_one_branch()
     {
         // Used to return the base value for every row ([2, 1, 4]) in Native and DriverLinq.
-        var collection = database.CreateCollection<TAnimal>(
+        var collection = database.NewCollection<TAnimal>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Conditional_between_complex_values_of_a_derived_and_a_base_type_is_refused_not_answered_with_one_branch))
             + Guid.NewGuid().ToString("N")[..6]);
         using (var db = SingleEntityDbContext.Create(collection, ConfigureAnimals))

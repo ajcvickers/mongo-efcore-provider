@@ -76,9 +76,14 @@ internal sealed class CommandCapture : IDisposable
         }
     }
 
+    /// <summary>The same collection, reached through the capturing client.</summary>
     public IMongoCollection<T> Collection<T>(IMongoCollection<T> collection)
         => _client.GetDatabase(collection.CollectionNamespace.DatabaseNamespace.DatabaseName)
             .GetCollection<T>(collection.CollectionNamespace.CollectionName);
+
+    /// <summary>The same collection, reached through the capturing client.</summary>
+    public TestCollection<T> Collection<T>(TestCollection<T> collection)
+        => new(_client.GetDatabase(collection.CollectionNamespace.DatabaseNamespace.DatabaseName), collection.Name);
 
     public void Clear()
     {
