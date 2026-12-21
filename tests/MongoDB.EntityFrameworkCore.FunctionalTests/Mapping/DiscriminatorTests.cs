@@ -27,10 +27,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Uses_real_property_type_discriminator_property_for_read_and_write()
     {
-        var collection = database.CreateCollection<BaseEntity>();
-        SetupTestData(SingleEntityDbContext.Create(collection, RealPropertyConfiguredModel));
+        var collection = database.NewCollection();
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, RealPropertyConfiguredModel));
 
-        using var db = SingleEntityDbContext.Create(collection, RealPropertyConfiguredModel);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, RealPropertyConfiguredModel);
         var entities = db.Entities.ToList();
         Assert.Single(entities, e => e.EntityType == "Client" && e.GetType() == typeof(Customer) && e.Status == Status.Active
                                      && e is Customer
@@ -62,10 +62,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     {
         Action<ModelBuilder> mapping = hasValues ? ShadowPropertyConfiguredModel : ShadowPropertyNoValuesConfiguredModel;
 
-        var collection = database.CreateCollection<BaseEntity>(values: [hasValues]);
-        SetupTestData(SingleEntityDbContext.Create(collection, mapping));
+        var collection = database.NewCollection(values: [hasValues]);
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, mapping));
 
-        using var db = SingleEntityDbContext.Create(collection, mapping);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
         var entities = db.Entities.ToList();
         Assert.Single(entities, e => e.Status == Status.Active && e is Customer {Name: "Customer 1"});
         Assert.Single(entities, e => e.Status == Status.Active && e is Customer {Name: "Customer 2"});
@@ -81,7 +81,7 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Can_configure_type_discriminator_with_int()
     {
-        var collection = database.CreateCollection<GuidKeyedEntity>();
+        var collection = database.NewCollection();
         var configuration = (ModelBuilder mb) =>
         {
             mb.Entity<GuidKeyedEntity>(e =>
@@ -93,14 +93,14 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, configuration);
+            using var db = SingleEntityDbContext.Create<GuidKeyedEntity>(collection, configuration);
             db.Add(new KeyedCustomer {Name = "Customer 1"});
             db.Add(new KeyedOrder {OrderReference = "Order 1"});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, configuration);
+            using var db = SingleEntityDbContext.Create<GuidKeyedEntity>(collection, configuration);
             var customer = db.Entities.First(e => e is KeyedCustomer);
             Assert.Equal("Customer 1", Assert.IsType<KeyedCustomer>(customer).Name);
         }
@@ -109,7 +109,7 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Returns_correct_entity_with_OfType_query_when_discriminator_has_value_converter()
     {
-        var collection = database.CreateCollection<GuidKeyedEntity>();
+        var collection = database.NewCollection();
         var configuration = (ModelBuilder mb) =>
         {
             mb.Entity<GuidKeyedEntity>(e =>
@@ -122,14 +122,14 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, configuration);
+            using var db = SingleEntityDbContext.Create<GuidKeyedEntity>(collection, configuration);
             db.Add(new KeyedCustomer {Name = "Customer 1"});
             db.Add(new KeyedOrder {OrderReference = "Order 1"});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, configuration);
+            using var db = SingleEntityDbContext.Create<GuidKeyedEntity>(collection, configuration);
             var customer = Assert.Single(db.Entities.OfType<KeyedCustomer>());
             Assert.Equal("Customer 1", customer.Name);
 
@@ -138,7 +138,7 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, configuration,
+            using var db = SingleEntityDbContext.Create<GuidKeyedEntity>(collection, configuration,
                 optionsBuilderAction: b => new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly));
             var customer = Assert.Single(db.Entities.OfType<KeyedCustomer>());
             Assert.Equal("Customer 1", customer.Name);
@@ -151,7 +151,7 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Returns_correct_entity_with_OfType_query_when_discriminator_has_bson_representation()
     {
-        var collection = database.CreateCollection<GuidKeyedEntity>();
+        var collection = database.NewCollection();
         var configuration = (ModelBuilder mb) =>
         {
             mb.Entity<GuidKeyedEntity>(e =>
@@ -164,14 +164,14 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection, configuration);
+            using var db = SingleEntityDbContext.Create<GuidKeyedEntity>(collection, configuration);
             db.Add(new KeyedCustomer {Name = "Customer 1"});
             db.Add(new KeyedOrder {OrderReference = "Order 1"});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, configuration);
+            using var db = SingleEntityDbContext.Create<GuidKeyedEntity>(collection, configuration);
             var customer = Assert.Single(db.Entities.OfType<KeyedCustomer>());
             Assert.Equal("Customer 1", customer.Name);
 
@@ -189,10 +189,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
             mb.Entity<BaseEntity>().Property(e => e.EntityType).HasElementName("_entityType");
         };
 
-        var collection = database.CreateCollection<BaseEntity>();
-        SetupTestData(SingleEntityDbContext.Create(collection, configuration));
+        var collection = database.NewCollection();
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, configuration));
 
-        using var db = SingleEntityDbContext.Create(collection, configuration);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, configuration);
         var customer = db.Entities.First(e => e is Customer);
         Assert.Equal("Customer 1", Assert.IsType<Customer>(customer).Name);
     }
@@ -204,10 +204,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     public void Returns_correct_values_when_property_name_shared_between_entities(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
-        SetupTestData(SingleEntityDbContext.Create(collection, mapping));
+        var collection = database.NewCollection(values: [mode]);
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, mapping));
 
-        using var db = SingleEntityDbContext.Create(collection, mapping);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
         var entities = db.Entities.Where(e => e is Supplier || e is Contact).ToList();
 
         Assert.Single(entities, e => e is Supplier {Name: "Supplier 1"});
@@ -224,10 +224,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
             ? ShadowPropertyConfiguredModel
             : RealPropertyConfiguredModel;
 
-        var collection = database.CreateCollection<BaseEntity>(values: useShadowProperty);
-        SetupTestData(SingleEntityDbContext.Create(collection, configuration));
+        var collection = database.NewCollection(values: useShadowProperty);
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, configuration));
 
-        using var db = SingleEntityDbContext.Create(collection, configuration);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, configuration);
         var firstSupplier = db.Entities.First(e => e is Supplier);
         Assert.Equal("Supplier 1", Assert.IsType<Supplier>(firstSupplier).Name);
 
@@ -247,10 +247,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     public void Returns_correct_entity_where_GetType_query(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
-        SetupTestData(SingleEntityDbContext.Create(collection, mapping));
+        var collection = database.NewCollection(values: [mode]);
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, mapping));
 
-        using var db = SingleEntityDbContext.Create(collection, mapping);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
         var entities = db.Entities.Where(e => e.GetType() == typeof(Order)).ToList();
         Assert.Single(entities, e => e is Order {OrderReference: "Order 1"});
         Assert.Single(entities);
@@ -263,11 +263,11 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     public void Returns_correct_values_when_navigation_shared_between_entities(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
+        var collection = database.NewCollection(values: [mode]);
         var expectedProducts = new List<string> {"Product 3", "Product 4", "Product 5"};
 
         {
-            using var db = SingleEntityDbContext.Create(collection, mapping);
+            using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
             db.Add(new Customer {Name = "Customer 1", ShippingAddress = "123 Main St"});
             db.Add(new Supplier {Name = "Supplier 1", Products = ["Product 1", "Product 2"]});
             db.Add(new Order {OrderReference = "Order 1"});
@@ -277,7 +277,7 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, mapping);
+            using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
             var entities = db.Entities.Where(e => e is Order || e is OrderWithProducts).ToList();
 
             Assert.Single(entities, e => e is Order {OrderReference: "Order 1"});
@@ -331,10 +331,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     public void Returns_correct_entity_with_OfType_query(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
-        SetupTestData(SingleEntityDbContext.Create(collection, mapping));
+        var collection = database.NewCollection(values: [mode]);
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, mapping));
 
-        using var db = SingleEntityDbContext.Create(collection, mapping);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
         var entities = db.Entities.OfType<Customer>().ToList();
         Assert.Single(entities, e => e is {Name: "Customer 1", Status: Status.Active});
         Assert.Single(entities, e => e is {Name: "Customer 2", Status: Status.Active});
@@ -350,10 +350,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     public void Returns_correct_entities_with_mixed_query(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
-        SetupTestData(SingleEntityDbContext.Create(collection, mapping));
+        var collection = database.NewCollection(values: [mode]);
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, mapping));
 
-        using var db = SingleEntityDbContext.Create(collection, mapping);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
         var entities = db.Entities.OfType<BaseEntity>().Where(e => e is Customer || e.GetType() == typeof(Order)).ToList();
         Assert.Equal(5, entities.Count);
         Assert.Single(entities, e => e is Customer {Name: "Customer 1", Status: Status.Active});
@@ -370,10 +370,10 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     public void OfType_does_not_break_entity_serializer_association(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
-        SetupTestData(SingleEntityDbContext.Create(collection, mapping));
+        var collection = database.NewCollection(values: [mode]);
+        SetupTestData(SingleEntityDbContext.Create<BaseEntity>(collection, mapping));
 
-        using var db = SingleEntityDbContext.Create(collection, mapping);
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mapping);
 
         var allActiveCustomers = db.Entities.OfType<Customer>().Where(e => e.Status == Status.Active);
         Assert.All(allActiveCustomers, f => Assert.Equal(Status.Active, f.Status));
@@ -388,9 +388,9 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     [Fact]
     public void TablePerType_throws_NotSupportedException()
     {
-        var collection = database.CreateCollection<BaseEntity>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mb =>
         {
             RealPropertyConfiguredModel(mb);
             mb.Entity<BaseEntity>().UseTptMappingStrategy();
@@ -402,9 +402,9 @@ public class DiscriminatorTests(TemporaryDatabaseFixture database)
     [Fact]
     public void TablePerConcrete_throws_NotSupportedException()
     {
-        var collection = database.CreateCollection<BaseEntity>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        using var db = SingleEntityDbContext.Create<BaseEntity>(collection, mb =>
         {
             RealPropertyConfiguredModel(mb);
             mb.Entity<BaseEntity>().UseTpcMappingStrategy();

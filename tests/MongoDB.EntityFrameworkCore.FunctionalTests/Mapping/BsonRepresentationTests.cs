@@ -38,8 +38,8 @@ public class BsonTypeTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Decimal_with_Double_storage_rejects_a_value_a_double_cannot_hold_exactly()
     {
-        var collection = database.CreateCollection<EntityWithValue<decimal>>();
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = database.NewCollection();
+        using var db = SingleEntityDbContext.Create<EntityWithValue<decimal>>(collection,
             mb => mb.Entity<EntityWithValue<decimal>>().Property(e => e.value).HasBsonRepresentation(BsonType.Double));
         db.Entities.Add(new EntityWithValue<decimal> { _id = ObjectId.GenerateNewId(), value = 456.78m });
 
