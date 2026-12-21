@@ -485,14 +485,11 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                     return propertyExpression.ConvertIfRequired(methodCallExpression.Method.ReturnType);
                 }
 
-                var defaultSerializer = BsonSerializer.LookupSerializer(methodCallExpression.Type);
-                if (defaultSerializer != null)
-                {
-                    var callExpression = MqlField(source, methodCallExpression.Type, propertyName, defaultSerializer);
-                    return callExpression.ConvertIfRequired(methodCallExpression.Method.ReturnType);
-                }
-
-                return VisitMethodCall(methodCallExpression);
+                // The serializer this factory builds for the type, not the driver registry's (whose fallback registers a global class
+                // map for a POCO). A type it has none for is refused here, as the registry refused an interface.
+                var defaultSerializer = BsonSerializerFactory.CreateTypeSerializer(methodCallExpression.Type);
+                var defaultCallExpression = MqlField(source, methodCallExpression.Type, propertyName, defaultSerializer);
+                return defaultCallExpression.ConvertIfRequired(methodCallExpression.Method.ReturnType);
 
             // A numeric property stored as a string is read through $convert so that the server compares, sorts and
             // aggregates the number, not the string (EF-337). Composite-key components go via the _id document below.
@@ -659,8 +656,8 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                     Visit(preFilterExpression));
             }
 
-            var vectorSearchPipelineStage = VectorSearchStageBuilder.CreateStage(
-                entityType!, propertyExpression, resolved, filterDefinition, queryVector!, limit);
+            var vectorSearchPipelineStage = CreateDriverVectorSearchStage(
+                entityType!, propertyExpression, resolved.Member, resolved.Options, filterDefinition, queryVector!, limit);
 
             var appendStageMethod = typeof(MongoQueryable).GetMethod(nameof(MongoQueryable.AppendStage))!
                 .MakeGenericMethod(entityType!.ClrType, entityType.ClrType);
