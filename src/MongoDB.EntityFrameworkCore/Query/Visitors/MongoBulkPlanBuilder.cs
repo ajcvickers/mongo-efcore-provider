@@ -82,35 +82,66 @@ internal static class MongoBulkPlanBuilder
         var isUpdate = nonQuery.Kind == MongoNonQueryExpression.OperationKind.Update;
         var isTwoPhase = nonQuery.Strategy == MongoNonQueryExpression.BulkStrategy.TwoPhase;
 
+        // Native and NativeOnly render the operation with the provider's own translator; the plan is native as a whole or not at all.
+        // Native falls back to the driver-LINQ bridge for what the translator declines, NativeOnly refuses it. DriverLinq never tries.
+        NativeBulkTranslation? native = null;
+        if (mode != MongoQueryProvider.DriverLinq)
+        {
+            native = NativeBulkTranslation.TryCreate(nonQuery, mode, out var declined);
+            if (native is null && mode == MongoQueryProvider.NativeOnly)
+            {
+                throw NonQueryTranslationFailed(
+                    ExpressionShapePrinter.PrintQuery(nonQuery.SourceQuery.CapturedExpression),
+                    $"{declined}, and MongoQueryProvider.NativeOnly forbids the driver-LINQ fallback.");
+            }
+        }
+
         return new MongoBulkPlan
         {
             Kind = isUpdate ? MongoBulkOperationKind.Update : MongoBulkOperationKind.Delete,
             Strategy = isTwoPhase ? MongoBulkStrategy.TwoPhase : MongoBulkStrategy.SingleCommand,
             CollectionName = nonQuery.SourceQuery.CollectionExpression.CollectionName,
+            IsNative = native is not null,
             BuildFilter = isTwoPhase
                 ? null
-                : qc => TranslateBulkOrThrow(nonQuery, qc, () =>
-                {
-                    ThrowIfBulkMisreadsNullElements(qc, entityType, nonQuery, mode);
-                    return BuildFilter<TSource>(qc, entityType, bsonSerializerFactory, nonQuery);
-                }),
+                : native is not null
+                    ? qc => TranslateBulkOrThrow(nonQuery, qc, () =>
+                    {
+                        // The refusal list stays when the translator renders the filter: it is a conservative net over shapes whose
+                        // null-element reading is not pinned for bulk (a refused shape is refused in every mode but explicit DriverLinq).
+                        ThrowIfBulkMisreadsNullElements(qc, entityType, nonQuery, mode);
+                        return native.BuildFilter(NativeBuildContext(qc, bsonSerializerFactory));
+                    })
+                    : qc => TranslateBulkOrThrow(nonQuery, qc, () =>
+                    {
+                        ThrowIfBulkMisreadsNullElements(qc, entityType, nonQuery, mode);
+                        return BuildFilter<TSource>(qc, entityType, bsonSerializerFactory, nonQuery);
+                    }),
             // BuildUpdate needs no check of its own: the executor always calls BuildFilter (single command) or
             // BuildTargetIdQuery (two-phase) first, and that check covers the setter values too.
             BuildUpdate = isUpdate
-                ? qc => TranslateBulkOrThrow(nonQuery, qc, () => BuildUpdate<TSource>(qc, entityType, bsonSerializerFactory, nonQuery))
+                ? native is not null
+                    ? qc => TranslateBulkOrThrow(nonQuery, qc, () => BuildNativeUpdate(qc, bsonSerializerFactory, nonQuery, native))
+                    : qc => TranslateBulkOrThrow(nonQuery, qc, () => BuildUpdate<TSource>(qc, entityType, bsonSerializerFactory, nonQuery))
                 : null,
             BuildTargetIdQuery = isTwoPhase
-                ? qc =>
-                {
-                    TranslateBulkOrThrow(nonQuery, qc, () =>
+                ? native is not null
+                    ? qc => TranslateBulkOrThrow(nonQuery, qc, () =>
                     {
                         ThrowIfBulkMisreadsNullElements(qc, entityType, nonQuery, mode);
-                        return true;
-                    });
-                    return BuildIdDocumentQuery<TSource>(qc, entityType, bsonSerializerFactory, nonQuery);
-                }
+                        return new MongoBulkTargetQuery { Pipeline = native.BuildTargetPipeline(NativeBuildContext(qc, bsonSerializerFactory)) };
+                    })
+                    : qc =>
+                    {
+                        TranslateBulkOrThrow(nonQuery, qc, () =>
+                        {
+                            ThrowIfBulkMisreadsNullElements(qc, entityType, nonQuery, mode);
+                            return true;
+                        });
+                        return new MongoBulkTargetQuery { Linq = BuildIdDocumentQuery<TSource>(qc, entityType, bsonSerializerFactory, nonQuery) };
+                    }
                 : null,
-            TranslationFailed = isTwoPhase
+            TranslationFailed = isTwoPhase && native is null
                 ? (exception, qc) => TranslationFailedFrom(nonQuery, exception, qc)
                 : null,
         };
@@ -281,7 +312,7 @@ internal static class MongoBulkPlanBuilder
     /// Builds the update for a bulk update: a plain <c>$set</c> document of serialized literals, or, when any setter references the updated
     /// entity, an aggregation pipeline with a single <c>$set</c> stage (rendered expressions and <c>$literal</c>-wrapped constants can mix).
     /// </summary>
-    private static UpdateDefinition<BsonDocument> BuildUpdate<TSource>(
+    private static MongoBulkUpdate BuildUpdate<TSource>(
         QueryContext queryContext,
         IReadOnlyEntityType entityType,
         BsonSerializerFactory bsonSerializerFactory,
@@ -297,7 +328,7 @@ internal static class MongoBulkPlanBuilder
                 setDoc[setter.StoredPath] = SerializeConstant(queryContext, setter);
             }
 
-            return new BsonDocumentUpdateDefinition<BsonDocument>(new BsonDocument("$set", setDoc));
+            return MongoBulkUpdate.FromDocument(new BsonDocument("$set", setDoc));
         }
 
         var efSerializer = (IBsonSerializer<TSource>)bsonSerializerFactory.GetEntitySerializer(entityType);
@@ -320,9 +351,50 @@ internal static class MongoBulkPlanBuilder
             }
         }
 
-        var setStage = new BsonDocument("$set", setStageDoc);
-        var pipeline = PipelineDefinition<BsonDocument, BsonDocument>.Create(new[] { setStage });
-        return Builders<BsonDocument>.Update.Pipeline(pipeline);
+        return MongoBulkUpdate.FromPipeline([new BsonDocument("$set", setStageDoc)]);
+    }
+
+    private static MongoNativeBuildContext NativeBuildContext(QueryContext queryContext, BsonSerializerFactory bsonSerializerFactory)
+        => new(
+#if EF9
+            queryContext.ParameterValues,
+#else
+            queryContext.Parameters,
+#endif
+            bsonSerializerFactory,
+            ((MongoQueryContext)queryContext).QueryLogger,
+            new Dictionary<string, object>());
+
+    /// <summary>
+    /// The update of a natively rendered plan: the same <c>$set</c> document of serialized values as the bridge builds, or, when a
+    /// setter reads the document, a one-stage update pipeline whose self-referencing values are the native translator's aggregation
+    /// expressions (constants stay <c>$literal</c>-wrapped, as a <c>$</c>-prefixed string would otherwise read as a field path).
+    /// </summary>
+    private static MongoBulkUpdate BuildNativeUpdate(
+        QueryContext queryContext, BsonSerializerFactory bsonSerializerFactory, MongoNonQueryExpression nonQuery, NativeBulkTranslation native)
+    {
+        var setters = nonQuery.Setters;
+        if (!setters.Any(s => s.IsSelfReferencing))
+        {
+            var setDoc = new BsonDocument();
+            foreach (var setter in setters)
+            {
+                setDoc[setter.StoredPath] = SerializeConstant(queryContext, setter);
+            }
+
+            return MongoBulkUpdate.FromDocument(new BsonDocument("$set", setDoc));
+        }
+
+        var values = native.BuildSetValues(NativeBuildContext(queryContext, bsonSerializerFactory));
+        var setStageDoc = new BsonDocument();
+        foreach (var setter in setters)
+        {
+            setStageDoc[setter.StoredPath] = setter.IsSelfReferencing
+                ? values[setter.StoredPath]
+                : new BsonDocument("$literal", SerializeConstant(queryContext, setter));
+        }
+
+        return MongoBulkUpdate.FromPipeline([new BsonDocument("$set", setStageDoc)]);
     }
 
     /// <summary>

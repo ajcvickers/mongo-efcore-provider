@@ -495,6 +495,16 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
             all.AppendLine(e.Message);
         }
 
+        if (MongoDB.EntityFrameworkCore.FunctionalTests.Utilities.TestQueryProvider.IsNativeOnly)
+        {
+            // No driver is involved, so there is no driver description to keep: the refusal is the provider's own, which prints the
+            // shape with its constants masked.
+            Assert.Contains("could not be translated", all.ToString());
+            Assert.Contains("NativeOnly forbids the driver-LINQ fallback", all.ToString());
+            Assert.DoesNotContain("VISIBLE-LITERAL", all.ToString());
+            return;
+        }
+
         Assert.Contains("VISIBLE-LITERAL", all.ToString());
     }
 

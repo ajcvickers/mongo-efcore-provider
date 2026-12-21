@@ -566,6 +566,14 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => Delete(source, async));
 
         Assert.Contains("could not be translated", thrown.Message);
+        if (MongoDB.EntityFrameworkCore.FunctionalTests.Utilities.TestQueryProvider.IsNativeOnly)
+        {
+            // The source is refused when the plan is built, before any round trip, so there is no ReadTargets phase to fail.
+            AssertSequence(collector);
+            Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
+            return;
+        }
+
         AssertSequence(collector, "ExecutingBulkDelete", "BulkDeleteFailed");
         var failed = Failure(collector, 1);
         Assert.Same(thrown, failed.Exception);

@@ -43,8 +43,17 @@ Gate and fallback:
   self-referencing types defeat them). `DriverLinq` is no escape hatch for a misclassification.
 - **Unsupported shapes call `MarkNotNativelyRepresentable()`** so `Route` becomes `Fallback` instead of emitting a
   pipeline that drops the operator.
-- **Bulk `ExecuteUpdate`/`ExecuteDelete` (EF9+) also uses the driver-LINQ bridge** (`MongoEFToLinqTranslatingExpressionVisitor`).
-  Retiring the query fallback does not retire it. Its filter and `SetProperty` values ALWAYS run on the driver, so over a
+- **Bulk `ExecuteUpdate`/`ExecuteDelete` (EF9+) are rendered natively under `Native`/`NativeOnly`, and by the driver-LINQ bridge
+  (`MongoEFToLinqTranslatingExpressionVisitor`) under `DriverLinq` and, for what the translator declines, `Native`.**
+  `NativeBulkTranslation` lowers the source query (the same native IR a read uses) once at compile time: the single-command filter is the AND of
+  the `$match` stages (ordering, whole-entity `Distinct` and an Include's lookup are dropped: they change no document's membership, and the
+  classifier keeps any predicate off that lookup), the two-phase phase-1 query is the whole pipeline plus a last `{ $project: { _id: 1 } }`
+  (run by `MongoBulkOperationExecutor` with `Aggregate`), and a self-referencing `SetProperty` value is `TryTranslateValue` rendered into one
+  `$set` stage. All or nothing (`MongoBulkPlan.IsNative`): any declined part sends the whole plan to the bridge under `Native` and fails
+  the translation under `NativeOnly`; `DriverLinq` never tries. `MongoBulkUpdate`/`MongoBulkTargetQuery` are plain data, so the plan holds no
+  driver update or LINQ type. The refusals below still run before a native render (a deliberately conservative net), and the bridge's stored-value
+  refusals (EF-337/465/466/467) are covered by the translator's own declines (`StoredOrdering`, `AllFieldsDefaultSerialized`).
+  The rest of this bullet is the bridge's guard. Its filter and `SetProperty` values run on the driver, so over a
   complex collection's elements (EF10) it is guarded by a POSITIVE list, not the query net's deny-list: every element read must be an
   atom the driver answers like the native null-element rule (`member ==/!= v` with `v` non-null and not a `false` bool; a bare non-nullable, default-serialized bool member
   and `!`; a list that can't hold null `.Contains(member)`; `&&`/`||`/`!` over those) under `Any`/`All`/`Count`/`LongCount`/

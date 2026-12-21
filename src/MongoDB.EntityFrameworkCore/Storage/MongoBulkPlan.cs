@@ -58,6 +58,48 @@ internal static class MongoBulkPhase
 }
 
 /// <summary>
+/// The update an <c>ExecuteUpdate</c> sends: a plain update document (<c>{ $set: { ... } }</c>), or an update pipeline (a list
+/// of stages, when a value reads the document). Plain data: the driver's update types are only made at the call, by <see cref="ToDefinition"/>.
+/// </summary>
+internal sealed class MongoBulkUpdate
+{
+    private readonly BsonDocument? _document;
+    private readonly BsonDocument[]? _pipeline;
+
+    private MongoBulkUpdate(BsonDocument? document, BsonDocument[]? pipeline)
+    {
+        _document = document;
+        _pipeline = pipeline;
+    }
+
+    /// <summary>An update document with update operators, such as <c>{ $set: { A: 1 } }</c>.</summary>
+    public static MongoBulkUpdate FromDocument(BsonDocument document) => new(document, null);
+
+    /// <summary>An update pipeline, whose stages can use aggregation expressions that read the document.</summary>
+    public static MongoBulkUpdate FromPipeline(BsonDocument[] pipeline) => new(null, pipeline);
+
+    /// <summary>The update as the driver's <c>UpdateMany</c> takes it.</summary>
+    public UpdateDefinition<BsonDocument> ToDefinition()
+        => _pipeline is { } pipeline ? (PipelineDefinition<BsonDocument, BsonDocument>)pipeline : _document!;
+
+    /// <summary>The update as BSON, for the command logged with sensitive-data logging on.</summary>
+    public BsonValue ToBson() => _pipeline is { } pipeline ? new BsonArray(pipeline) : _document!;
+}
+
+/// <summary>
+/// The phase-1 query of a two-phase operation, yielding each target's <c>_id</c>: a native aggregation pipeline the executor runs with
+/// <c>Aggregate</c>, or (for <c>MongoQueryProvider.DriverLinq</c>, and a native query that cannot be lowered) the driver's LINQ query.
+/// </summary>
+internal sealed class MongoBulkTargetQuery
+{
+    /// <summary>The native pipeline, or <see langword="null"/> when <see cref="Linq"/> is used.</summary>
+    public BsonDocument[]? Pipeline { get; init; }
+
+    /// <summary>The driver-LINQ query over the raw stored documents, or <see langword="null"/> when <see cref="Pipeline"/> is used.</summary>
+    public IQueryable<BsonDocument>? Linq { get; init; }
+}
+
+/// <summary>
 /// Compile-time plan describing a bulk <c>ExecuteDelete</c>/<c>ExecuteUpdate</c> operation, produced by the query
 /// pipeline and consumed by <see cref="MongoBulkOperationExecutor"/> at execution time. The delegates defer the
 /// (runtime, parameter-dependent) translation of the filter / update / target-id query to the Query area while the
@@ -83,14 +125,20 @@ internal sealed class MongoBulkPlan
     /// <summary>The MongoDB collection the operation targets.</summary>
     public required string CollectionName { get; init; }
 
+    /// <summary>
+    /// Whether the filter, the update and the target-id query are rendered by the provider's own translator (<see langword="true"/>), or
+    /// by the driver-LINQ bridge (<c>MongoQueryProvider.DriverLinq</c>, or a shape the translator declined under <c>Native</c>).
+    /// </summary>
+    public bool IsNative { get; init; }
+
     /// <summary>Builds the server-side filter for a single-command operation. <see langword="null"/> for two-phase.</summary>
     public Func<QueryContext, BsonDocument>? BuildFilter { get; init; }
 
     /// <summary>Builds the server-side update. <see langword="null"/> for deletes.</summary>
-    public Func<QueryContext, UpdateDefinition<BsonDocument>>? BuildUpdate { get; init; }
+    public Func<QueryContext, MongoBulkUpdate>? BuildUpdate { get; init; }
 
     /// <summary>Builds the phase-1 read query yielding the target documents. <see langword="null"/> for single-command.</summary>
-    public Func<QueryContext, IQueryable<BsonDocument>>? BuildTargetIdQuery { get; init; }
+    public Func<QueryContext, MongoBulkTargetQuery>? BuildTargetIdQuery { get; init; }
 
     /// <summary>
     /// Wraps a driver translation failure raised while the phase-1 query is first enumerated (the driver translates a LINQ query lazily,
