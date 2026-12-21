@@ -53,37 +53,37 @@ public class NorthwindGroupByQueryMongoTest : NorthwindGroupByQueryTestBase<
 
     public override async Task GroupBy_multiple_aggregates_sharing_same_navigation(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await AssertTranslationFailed(() => base.GroupBy_multiple_aggregates_sharing_same_navigation(async));
     }
 
     public override async Task GroupBy_aggregate_through_two_level_navigation(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await AssertTranslationFailed(() => base.GroupBy_aggregate_through_two_level_navigation(async));
     }
 
     public override async Task GroupBy_Count_with_predicate_through_navigation_property(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await AssertTranslationFailed(() => base.GroupBy_Count_with_predicate_through_navigation_property(async));
     }
 
     public override async Task GroupBy_key_and_aggregate_through_same_navigation(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await AssertTranslationFailed(() => base.GroupBy_key_and_aggregate_through_same_navigation(async));
     }
 
     public override async Task GroupBy_aggregate_through_navigation_in_intermediate_projection(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await AssertTranslationFailed(() => base.GroupBy_aggregate_through_navigation_in_intermediate_projection(async));
     }
 
     public override async Task GroupBy_ValueTuple_projection_joined_on_tuple_member(bool async)
     {
-        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/16
+        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/16
         await AssertTranslationFailed(() => base.GroupBy_ValueTuple_projection_joined_on_tuple_member(async));
     }
 
@@ -117,7 +117,7 @@ Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { 
 
     public override async Task GroupBy_Select_Anonymous_Type_With_Entire_Entity(bool async)
     {
-        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/16
+        // Fails: GroupBy with entire-entity/grouping-element projections is not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/16
         await AssertTranslationFailed(() => base.GroupBy_Select_Anonymous_Type_With_Entire_Entity(async));
     }
 
@@ -127,7 +127,7 @@ Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { 
 
     public override async Task GroupBy_ResultSelector_Entire_Entity_Where(bool async)
     {
-        // Fails: GroupBy with entire-entity/grouping-element projections is not supported https://github.com/ajcvickers/mongo-efcore-provider/issues/16
+        // Fails: GroupBy with entire-entity/grouping-element projections is not supported https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/16
         if (MongoSpecTestHelpers.IsNativeOnly)
         {
             // NativeOnly refuses the driver-LINQ fallback that produces the materialization failure below.
@@ -143,7 +143,7 @@ Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { 
 
     public override async Task GroupBy_Select_Entire_Entity_GroupBy(bool async)
     {
-        // Fails: a GroupBy over a group of whole documents is not supported natively; the driver-LINQ fallback answers it. https://github.com/ajcvickers/mongo-efcore-provider/issues/16
+        // Fails: a GroupBy over a group of whole documents is not supported natively; the driver-LINQ fallback answers it. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/16
         if (MongoSpecTestHelpers.IsNativeOnly)
         {
             await AssertTranslationFailed(() => base.GroupBy_Select_Entire_Entity_GroupBy(async));

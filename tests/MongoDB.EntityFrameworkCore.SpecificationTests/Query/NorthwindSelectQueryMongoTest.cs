@@ -44,7 +44,7 @@ public class NorthwindSelectQueryMongoTest : NorthwindSelectQueryTestBase<Northw
 
     public override async Task SelectMany_over_inline_array_projecting_range_variable_and_outer(bool async)
     {
-        // Fails: SelectMany over an inline array is not translated. https://github.com/ajcvickers/mongo-efcore-provider/issues/21
+        // Fails: SelectMany over an inline array is not translated. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/21
         await AssertTranslationFailed(() => base.SelectMany_over_inline_array_projecting_range_variable_and_outer(async));
     }
 

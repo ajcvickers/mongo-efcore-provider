@@ -37,7 +37,7 @@ public class MongoComplianceTest : ComplianceTestBase
         typeof(ComplexTypeQueryTestBase<>), // Complex types: covered by the separate complex type work.
         typeof(FilteredQueryTestBase<>), // No tests of its own; covered by the ported NorthwindQueryFiltersQueryTestBase<>.
 #if EF11
-        // Complex type inheritance is not supported; tracked in https://github.com/ajcvickers/mongo-efcore-provider/issues/22
+        // Complex type inheritance is not supported; tracked in https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/22
         typeof(InheritanceComplexTypesQueryTestBase<>),
 #endif
         typeof(QueryTestBase<>),
