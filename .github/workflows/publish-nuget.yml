@@ -17,7 +17,7 @@ permissions:
 
 env:
   PACKAGE_ID: Prolepsis.MongoDB.EntityFrameworkCore
-  PACKAGE_DESCRIPTION: Unofficial community build of the MongoDB provider for Entity Framework Core that includes changes not yet merged upstream. Not supported by MongoDB. See https://github.com/ajcvickers/mongo-efcore-provider/blob/release/FORK.md
+  PACKAGE_DESCRIPTION: Unofficial community build of the MongoDB provider for Entity Framework Core that includes changes not yet merged upstream. Not supported by MongoDB. See https://github.com/prolepsis-dotnet/mongo-efcore-provider/blob/release/FORK.md
 
 jobs:
   publish:

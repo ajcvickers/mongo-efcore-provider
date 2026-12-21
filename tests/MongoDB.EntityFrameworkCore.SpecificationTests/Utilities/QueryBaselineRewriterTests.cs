@@ -9,7 +9,7 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Utilities;
 
 /// <summary>
 ///     Tests for <see cref="QueryBaselineRewriter" /> (EF_TEST_REWRITE_BASELINES), run against copies of a small fixture source.
-///     Guards https://github.com/ajcvickers/mongo-efcore-provider/issues/64: the rewriter must either make exactly the requested
+///     Guards https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/64: the rewriter must either make exactly the requested
 ///     change or leave the file untouched.
 /// </summary>
 public sealed class QueryBaselineRewriterTests : IDisposable

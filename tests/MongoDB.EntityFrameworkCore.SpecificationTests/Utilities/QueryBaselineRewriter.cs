@@ -1,7 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-// Originally the baseline rewriting in EF Core TestSqlLoggerFactory.cs. Rewritten for https://github.com/ajcvickers/mongo-efcore-provider/issues/64:
+// Originally the baseline rewriting in EF Core TestSqlLoggerFactory.cs. Rewritten for https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/64:
 // the original skipped over the old call by character count from whatever Roslyn node contained the line start, so a line number that did not
 // start an AssertMql call (stale build, off by one, another process) silently damaged the file.
 
