@@ -258,9 +258,9 @@ internal sealed class MongoPipelineFactory
     /// the rest is built per execution.
     /// </summary>
     /// <remarks>
-    /// Deferred because <c>exact</c>/<c>numCandidates</c> and the index depend on runtime <c>VectorQueryOptions</c>. The driver's
-    /// stage builder is reused so <c>numCandidates</c> derives from <c>limit</c> as on the driver-LINQ path. The pre-filter is
-    /// deep-cloned per execution because substitution rewrites sentinels in place.
+    /// Deferred because <c>exact</c>/<c>numCandidates</c> and the index depend on runtime <c>VectorQueryOptions</c>.
+    /// <see cref="VectorSearchStageBuilder.BuildStage"/> derives <c>numCandidates</c> from <c>limit</c> as the driver does on
+    /// the driver-LINQ path. The pre-filter is deep-cloned per execution because substitution rewrites sentinels in place.
     /// </remarks>
     private static Func<MongoNativeBuildContext, BsonDocument> CreateVectorSearchBuilder(
         MongoVectorSearch search,
@@ -289,19 +289,12 @@ internal sealed class MongoPipelineFactory
             context.AdditionalState[MongoExecutableQuery.VectorQueryProperty] = resolved.Member;
             context.AdditionalState[MongoExecutableQuery.VectorQueryIndexName] = resolved.Options.IndexName!;
 
-            // The pre-filter is already rendered; the driver embeds a BsonDocumentFilterDefinition verbatim, so
-            // its sentinels survive to the substitution pass.
-            object? filterDefinition = preFilterTemplate is null
-                ? null
-                : Activator.CreateInstance(
-                    typeof(BsonDocumentFilterDefinition<>).MakeGenericType(entityType.ClrType),
-                    preFilterTemplate.DeepClone());
+            // The pre-filter is already rendered, so it goes into the stage verbatim, sentinels and all, for the
+            // substitution pass; it is cloned because that pass rewrites them in place.
+            var path = VectorSearchStageBuilder.ResolvePath(entityType, search.PropertyLambda);
 
-            var stage = VectorSearchStageBuilder.CreateStage(
-                entityType, search.PropertyLambda, resolved, filterDefinition, queryVector, limit);
-
-            return VectorSearchStageBuilder.RenderStage(
-                stage, entityType, context.SerializerFactory.GetEntitySerializer(entityType));
+            return VectorSearchStageBuilder.BuildStage(
+                path, resolved.Options, (BsonDocument?)preFilterTemplate?.DeepClone(), queryVector, limit);
         };
     }
 

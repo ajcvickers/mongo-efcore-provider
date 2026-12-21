@@ -84,7 +84,7 @@ internal sealed class MongoBulkPlan
     public required string CollectionName { get; init; }
 
     /// <summary>Builds the server-side filter for a single-command operation. <see langword="null"/> for two-phase.</summary>
-    public Func<QueryContext, FilterDefinition<BsonDocument>>? BuildFilter { get; init; }
+    public Func<QueryContext, BsonDocument>? BuildFilter { get; init; }
 
     /// <summary>Builds the server-side update. <see langword="null"/> for deletes.</summary>
     public Func<QueryContext, UpdateDefinition<BsonDocument>>? BuildUpdate { get; init; }
