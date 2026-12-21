@@ -226,7 +226,7 @@ internal static class MongoBulkPlanBuilder
     /// Builds the server-side filter scoping a bulk operation from the predicates of every <c>Where</c> in the captured chain, lowered through
     /// the EF-to-driver-LINQ visitor and rendered with the EF entity serializer. An empty chain matches every document.
     /// </summary>
-    private static FilterDefinition<BsonDocument> BuildFilter<TSource>(
+    private static BsonDocument BuildFilter<TSource>(
         QueryContext queryContext,
         IReadOnlyEntityType entityType,
         BsonSerializerFactory bsonSerializerFactory,
@@ -266,7 +266,7 @@ internal static class MongoBulkPlanBuilder
 
         if (combinedBody == null)
         {
-            return FilterDefinition<BsonDocument>.Empty;
+            return new BsonDocument();
         }
 
         var predicateLambda = Expression.Lambda<Func<TSource, bool>>(combinedBody, sharedParameter);

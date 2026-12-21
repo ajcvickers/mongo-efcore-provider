@@ -673,8 +673,8 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                     Visit(preFilterExpression));
             }
 
-            var vectorSearchPipelineStage = VectorSearchStageBuilder.CreateStage(
-                entityType!, propertyExpression, resolved, filterDefinition, queryVector!, limit);
+            var vectorSearchPipelineStage = CreateDriverVectorSearchStage(
+                entityType!, propertyExpression, resolved.Member, resolved.Options, filterDefinition, queryVector!, limit);
 
             var appendStageMethod = typeof(MongoQueryable).GetMethod(nameof(MongoQueryable.AppendStage))!
                 .MakeGenericMethod(entityType!.ClrType, entityType.ClrType);

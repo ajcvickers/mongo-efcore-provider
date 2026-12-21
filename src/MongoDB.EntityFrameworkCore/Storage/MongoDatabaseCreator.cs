@@ -896,6 +896,6 @@ public class MongoDatabaseCreator(
     }
 
     private ListDatabaseNamesOptions BuildListDbNameFilterOptions()
-        => new() { Filter = Builders<BsonDocument>.Filter.Eq("name", clientWrapper.DatabaseName) };
+        => new() { Filter = new BsonDocument("name", clientWrapper.DatabaseName) };
 
 }

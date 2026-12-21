@@ -122,8 +122,7 @@ internal class MongoUpdate(IUpdateEntry entry, WriteModel<BsonDocument> model, I
         SetStoreGeneratedValues(entry);
         WriteEntity(writer, entry);
 
-        var updateDefinition = new BsonDocumentUpdateDefinition<BsonDocument>(new BsonDocument("$set", document));
-        return new MongoUpdate(entry, new UpdateOneModel<BsonDocument>(whereFilter, updateDefinition));
+        return new MongoUpdate(entry, new UpdateOneModel<BsonDocument>(whereFilter, new BsonDocument("$set", document)));
     }
 
     /// <summary>
@@ -166,7 +165,7 @@ internal class MongoUpdate(IUpdateEntry entry, WriteModel<BsonDocument> model, I
     /// concurrency tokens. For a replacement the key comes from the entity added, but the tokens from
     /// <paramref name="tokenEntry"/>, the entity removed, which is the one the stored document was loaded as.
     /// </summary>
-    private static FilterDefinition<BsonDocument> CreateWhereFilter(IUpdateEntry entry, IUpdateEntry? tokenEntry = null)
+    private static BsonDocument CreateWhereFilter(IUpdateEntry entry, IUpdateEntry? tokenEntry = null)
     {
         _ = entry.EntityType.FindPrimaryKey() ??
             throw new InvalidOperationException($"Cannot find the primary key for the entity: {entry.EntityType.Name}");
@@ -179,12 +178,9 @@ internal class MongoUpdate(IUpdateEntry entry, WriteModel<BsonDocument> model, I
         WriteConcurrencyTokens(writer, tokenEntry ?? entry);
         writer.WriteEndDocument();
 
-        return writer.Document.Elements
-            .Select(element => Builders<BsonDocument>.Filter.Eq(element.Name, element.Value))
-            .Aggregate<FilterDefinition<BsonDocument>?, FilterDefinition<BsonDocument>?>(null, (current, nextFilter)
-                => current == null
-                    ? nextFilter
-                    : Builders<BsonDocument>.Filter.And(current, nextFilter))!;
+        // Each element is an equality on its field, and the fields are distinct (the key, then the tokens), so the
+        // document is the filter.
+        return writer.Document;
     }
 
     private static void WriteConcurrencyTokens(IBsonWriter writer, IUpdateEntry entry)

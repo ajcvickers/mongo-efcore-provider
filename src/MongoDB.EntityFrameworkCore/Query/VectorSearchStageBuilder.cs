@@ -27,16 +27,19 @@ using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Diagnostics;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Metadata;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.Query;
 
 /// <summary>
-/// Builds the driver's <c>$vectorSearch</c> stage for a <c>MongoQueryableExtensions.VectorSearch</c> call.
+/// Resolves and builds the <c>$vectorSearch</c> stage for a <c>MongoQueryableExtensions.VectorSearch</c> call on the native path.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Shared by the driver-LINQ bridge and the native translator so both run the same validation, index resolution,
-/// diagnostics and driver call, and can't drift on observable exceptions and warnings.
+/// <see cref="Resolve"/> is shared by the driver-LINQ bridge and the native translator so both run the same validation,
+/// index resolution and diagnostics, and can't drift on observable exceptions and warnings. The native translator builds the
+/// stage document itself (<see cref="BuildStage"/>); the bridge hands the driver a stage definition to render
+/// (<c>MongoEFToLinqTranslatingExpressionVisitor.CreateDriverVectorSearchStage</c>).
 /// </para>
 /// <para>
 /// <see cref="Resolve"/> has no reflection, so its exceptions (notably the <c>Exact</c>+<c>NumberOfCandidates</c>
@@ -44,25 +47,15 @@ namespace MongoDB.EntityFrameworkCore.Query;
 /// would wrap them in <see cref="TargetInvocationException"/> on both paths.
 /// </para>
 /// <para>
-/// Don't add <see cref="BindingFlags.DoNotWrapExceptions"/> to <see cref="CreateStage"/>'s <c>Invoke</c>: a
-/// non-positive <c>limit</c> surfacing as <see cref="TargetInvocationException"/> wrapping
-/// <see cref="ArgumentOutOfRangeException"/> (<c>Parameter 'limit'</c>) is shipped behavior. Likewise, don't make
+/// Don't add <see cref="BindingFlags.DoNotWrapExceptions"/> to the bridge's reflection <c>Invoke</c>, and don't unwrap the
+/// exception in <see cref="BuildStage"/>: a non-positive <c>limit</c> surfacing as <see cref="TargetInvocationException"/>
+/// wrapping <see cref="ArgumentOutOfRangeException"/> (<c>Parameter 'limit'</c>) is shipped behavior. Likewise, don't make
 /// <c>MongoPipelineFactory.ValidatePagingStages</c> inspect <c>$vectorSearch</c>; that would throw the
 /// <c>Take(0)</c>-style <c>Parameter 'count'</c> exception instead and create a divergence.
 /// </para>
 /// </remarks>
 internal static class VectorSearchStageBuilder
 {
-    private static readonly MethodInfo VectorSearchPipelineStageMethodInfo =
-        GetVectorSearchPipelineStageMethodDefinition();
-
-    private static MethodInfo GetVectorSearchPipelineStageMethodDefinition()
-        => ((MethodCallExpression)((Expression<Func<Expression<Func<object, object>>, QueryVector, int,
-            VectorSearchOptions<object>, PipelineStageDefinition<object, object>>>)
-            ((field, queryVector, limit, options) =>
-                PipelineStageDefinitionBuilder.VectorSearch<object, object>(field, queryVector, limit, options))).Body)
-            .Method.GetGenericMethodDefinition();
-
     /// <summary>
     /// Resolves the target member and index, applies the <c>Exact</c>+<c>NumberOfCandidates</c> guard, and logs
     /// <c>VectorSearchNeedsIndex</c> when the requested index isn't in the model. Must stay reflection-free (see
@@ -139,59 +132,103 @@ internal static class VectorSearchStageBuilder
     }
 
     /// <summary>
-    /// Builds the driver's <c>$vectorSearch</c> <c>PipelineStageDefinition&lt;T, T&gt;</c> via reflection with default
-    /// <see cref="BindingFlags"/>, so a bad <c>limit</c> is wrapped identically on both paths.
+    /// The stored dotted path of the vector property <paramref name="propertyLambda"/> selects: each hop's element name,
+    /// then the property's, as the entity serializer would write them. Native path only; the driver-LINQ bridge lets the
+    /// driver resolve the path from its member lambda.
     /// </summary>
-    /// <remarks>
-    /// <c>filterDefinition</c> is an <c>ExpressionFilterDefinition&lt;T&gt;</c> on the driver-LINQ bridge and a
-    /// <c>BsonDocumentFilterDefinition&lt;T&gt;</c> on the native path; the driver rejects a non-positive <c>limit</c>
-    /// inside the reflection call.
-    /// </remarks>
-    internal static object CreateStage(
-        IEntityType entityType,
-        LambdaExpression propertyLambda,
-        ResolvedVectorSearch resolved,
-        object? filterDefinition,
-        QueryVector queryVector,
-        int limit)
+    /// <exception cref="InvalidOperationException">The members do not resolve to a stored scalar path.</exception>
+    internal static string ResolvePath(IEntityType entityType, LambdaExpression propertyLambda)
     {
-        var searchOptionsType = typeof(VectorSearchOptions<>).MakeGenericType(entityType.ClrType);
-        var searchOptions = Activator.CreateInstance(searchOptionsType)!;
+        var names = propertyLambda.GetMemberAccess<MemberInfo>().Select(m => m.Name).ToList();
 
-        searchOptionsType.GetProperty(nameof(VectorSearchOptions<object>.IndexName))!.SetValue(searchOptions,
-            resolved.Options.IndexName);
-        searchOptionsType.GetProperty(nameof(VectorSearchOptions<object>.NumberOfCandidates))!.SetValue(searchOptions,
-            resolved.Options.NumberOfCandidates);
-        searchOptionsType.GetProperty(nameof(VectorSearchOptions<object>.Exact))!.SetValue(searchOptions,
-            resolved.Options.Exact);
-
-        if (filterDefinition != null)
+        if (!StructuralPath.TryResolve(entityType, names, names.Count - 1, out var resolved) || resolved.Leaf is not IProperty)
         {
-            searchOptionsType.GetProperty(nameof(VectorSearchOptions<object>.Filter))!.SetValue(searchOptions,
-                filterDefinition);
+            throw new InvalidOperationException(
+                $"Could not create a vector query for '{entityType.ClrType.ShortDisplayName()}.{string.Join(".", names)}'. " +
+                "Make sure the entity type is included in the EF Core model and that the property is mapped and stored in the document.");
         }
 
-        return VectorSearchPipelineStageMethodInfo
-            .MakeGenericMethod(entityType.ClrType, resolved.Member.ClrType)
-            .Invoke(null, [propertyLambda, queryVector, limit, searchOptions])!;
+        return string.Join(".", resolved.Segments);
     }
 
     /// <summary>
-    /// Renders a stage from <see cref="CreateStage"/> to a <see cref="BsonDocument"/>. Native path only; the
-    /// driver-LINQ bridge lets the driver render it via <c>MongoQueryable.AppendStage</c>.
+    /// Builds the <c>$vectorSearch</c> stage document for the native path: the same fields, option names and key order the
+    /// driver's <c>PipelineStageDefinitionBuilder.VectorSearch</c> renders (a unit test holds the captured documents).
     /// </summary>
-    internal static BsonDocument RenderStage(object stage, IEntityType entityType, IBsonSerializer entitySerializer)
-        => (BsonDocument)RenderStageMethodInfo
-            .MakeGenericMethod(entityType.ClrType)
-            .Invoke(null, [stage, entitySerializer])!;
+    /// <param name="path">The stored path of the vector property, from <see cref="ResolvePath"/>.</param>
+    /// <param name="options">The options after <see cref="Resolve"/>, so <c>IndexName</c> is set.</param>
+    /// <param name="preFilter">The rendered pre-filter, which this stage owns (it is embedded, not copied), or <see langword="null"/>.</param>
+    /// <param name="queryVector">The query vector, or text for a server-side embedding model.</param>
+    /// <param name="limit">The number of results; must be positive.</param>
+    /// <remarks>
+    /// A non-positive <paramref name="limit"/> is the shipped <see cref="TargetInvocationException"/> wrapping an
+    /// <see cref="ArgumentOutOfRangeException"/> for <c>limit</c>: the driver rejects it inside the reflection call the
+    /// driver-LINQ bridge makes, and the native path keeps the same exception so the modes agree.
+    /// </remarks>
+    internal static BsonDocument BuildStage(
+        string path, VectorQueryOptions options, BsonDocument? preFilter, QueryVector queryVector, int limit)
+    {
+        if (limit <= 0)
+        {
+            throw new TargetInvocationException(
+                new ArgumentOutOfRangeException(nameof(limit), $"Value is not greater than 0: {limit}."));
+        }
 
-    private static readonly MethodInfo RenderStageMethodInfo =
-        typeof(VectorSearchStageBuilder).GetMethod(nameof(RenderStageCore), BindingFlags.Static | BindingFlags.NonPublic)!;
+        var body = new BsonDocument
+        {
+            { "path", path },
+            { "limit", limit }
+        };
 
-    private static BsonDocument RenderStageCore<TDocument>(
-        PipelineStageDefinition<TDocument, TDocument> stage,
-        IBsonSerializer<TDocument> entitySerializer)
-        => stage.Render(new RenderArgs<TDocument>(entitySerializer, BsonSerializer.SerializerRegistry)).Document;
+        // An exact (ENN) search has no candidate list. The driver derives it from the limit otherwise, unchecked.
+        if (!options.Exact)
+        {
+            body.Add("numCandidates", options.NumberOfCandidates ?? unchecked(limit * 10));
+        }
+
+        body.Add("index", options.IndexName);
+
+        if (preFilter != null)
+        {
+            body.Add("filter", preFilter);
+        }
+
+        if (options.Exact)
+        {
+            body.Add("exact", true);
+        }
+
+        var vector = GetVector(queryVector);
+        if (vector is BsonString text)
+        {
+            body.Add("query", new BsonDocument("text", text));
+        }
+        else
+        {
+            body.Add("queryVector", vector);
+        }
+
+        return new BsonDocument("$vectorSearch", body);
+    }
+
+    // The driver keeps the query's BSON in an internal property and has no public way to read it. The accessor is built once;
+    // a driver without it fails loudly here rather than sending a search with no vector.
+    private static readonly Func<QueryVector, BsonValue> GetVector = CreateVectorAccessor();
+
+    private static Func<QueryVector, BsonValue> CreateVectorAccessor()
+    {
+        var getter = typeof(QueryVector)
+            .GetProperty("Vector", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            ?.GetMethod;
+
+        if (getter == null || getter.ReturnType != typeof(BsonValue))
+        {
+            throw new InvalidOperationException(
+                "This version of the MongoDB C# driver does not expose the BSON of a QueryVector, so the provider cannot build a $vectorSearch stage.");
+        }
+
+        return (Func<QueryVector, BsonValue>)Delegate.CreateDelegate(typeof(Func<QueryVector, BsonValue>), getter);
+    }
 
     /// <summary>The outcome of <see cref="Resolve"/>; <c>Options.IndexName</c> is always set.</summary>
     internal readonly record struct ResolvedVectorSearch(IPropertyBase Member, VectorQueryOptions Options);

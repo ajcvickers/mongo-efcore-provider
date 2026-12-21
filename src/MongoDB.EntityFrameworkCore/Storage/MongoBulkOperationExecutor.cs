@@ -307,6 +307,10 @@ internal static class MongoBulkOperationExecutor
     // Test seam: the ceiling currently in force.
     internal static int CurrentMaxIdsPerBulkCommand => MaxIdsPerBulkCommand;
 
+    // { _id: { $in: [ids] } }, the filter of one phase-2 batch.
+    private static BsonDocument IdsFilter(List<BsonValue> ids)
+        => new("_id", new BsonDocument("$in", new BsonArray(ids)));
+
     internal static IEnumerable<List<BsonValue>> BatchIds(List<BsonValue> ids, int batchSize)
     {
         if (batchSize <= 0)
@@ -396,7 +400,7 @@ internal static class MongoBulkOperationExecutor
         long deleted = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery));
 
@@ -427,7 +431,7 @@ internal static class MongoBulkOperationExecutor
         long deleted = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery));
 
@@ -460,7 +464,7 @@ internal static class MongoBulkOperationExecutor
         long matched = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery));
 
@@ -494,7 +498,7 @@ internal static class MongoBulkOperationExecutor
         long matched = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery));
 
@@ -742,7 +746,7 @@ internal static class MongoBulkOperationExecutor
     // gated on ShouldLogSensitiveData() exactly like MQL is on the read path (Diagnostics/AGENTS.md: redaction is single-pointed).
     private static string RenderBulkCommand(
         IDiagnosticsLogger<DbLoggerCategory.Update> logger,
-        FilterDefinition<BsonDocument> filter,
+        BsonDocument filter,
         UpdateDefinition<BsonDocument>? update,
         IQueryable<BsonDocument>? targetIdQuery)
     {
@@ -763,7 +767,7 @@ internal static class MongoBulkOperationExecutor
             rendered.Add("phase1Pipeline", stages == null ? BsonNull.Value : new BsonArray(stages));
         }
 
-        rendered.Add("filter", filter.Render(renderArgs));
+        rendered.Add("filter", filter);
         if (update != null)
         {
             rendered.Add("update", update.Render(renderArgs));
