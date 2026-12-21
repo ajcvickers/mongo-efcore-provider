@@ -46,7 +46,7 @@ Customers.{ "$match" : { "City" : "London" } }
     {
 #if EF11
         // Fails: Views are not supported EF-X007. On EF11 the query now fails materializing the mapped collection
-        // instead of returning wrong data. https://github.com/ajcvickers/mongo-efcore-provider/issues/23
+        // instead of returning wrong data. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/23
         Assert.Contains(
             "Document element is missing for required non-nullable property 'CategoryName'",
             (await SpecFails.CaptureAsync<InvalidOperationException>(() => base.KeylessEntity_by_database_view(async))).Message);

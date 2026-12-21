@@ -41,21 +41,21 @@ public class NorthwindQueryFiltersQueryMongoTest
 
     public override async Task GroupBy_aggregate_through_filtered_navigation(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(
             () => base.GroupBy_aggregate_through_filtered_navigation(async), typeof(ArgumentException));
     }
 
     public override async Task GroupBy_aggregate_through_filtered_navigation_with_total(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(
             () => base.GroupBy_aggregate_through_filtered_navigation_with_total(async), typeof(ArgumentException));
     }
 
     public override async Task GroupBy_aggregate_through_filtered_navigation_ignore_query_filters(bool async)
     {
-        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/ajcvickers/mongo-efcore-provider/issues/17
+        // Fails: GroupBy aggregates through navigation properties are not supported. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/17
         await AssertTranslationFailed(() => base.GroupBy_aggregate_through_filtered_navigation_ignore_query_filters(async));
     }
 
