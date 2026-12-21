@@ -248,7 +248,8 @@ internal static class MongoBulkPlanBuilder
 
         // A fresh stage per call: the driver renders the very instance it is handed into the command and its logged stages, so a shared
         // static would be aliased into every execution's output.
-        return executableQuery.Provider.CreateQuery<BsonDocument>(executableQuery.Query).AppendStage(
+        // The driver-LINQ translation (nativeFactory: null) always carries its provider.
+        return executableQuery.Provider!.CreateQuery<BsonDocument>(executableQuery.Query).AppendStage(
             new BsonDocumentPipelineStageDefinition<BsonDocument, BsonDocument>(
                 new BsonDocument("$project", new BsonDocument("_id", 1))));
     }

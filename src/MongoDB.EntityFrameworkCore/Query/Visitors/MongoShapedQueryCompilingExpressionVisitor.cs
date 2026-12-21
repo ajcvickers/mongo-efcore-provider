@@ -1682,11 +1682,11 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                 mongoQueryContext.QueryLogger,
                 additionalState));
 
-            var queryable = transaction == null ? collection.AsQueryable() : collection.AsQueryable(transaction.ActiveSession);
+            // No driver LINQ provider: a native pipeline runs through Aggregate, so nothing here may need one.
             var nativeExecutable = new MongoExecutableQuery(
                 Expression.Empty(),
                 resultCardinality,
-                (IMongoQueryProvider)queryable.Provider,
+                null,
                 collection.CollectionNamespace,
                 new(additionalState))
             {

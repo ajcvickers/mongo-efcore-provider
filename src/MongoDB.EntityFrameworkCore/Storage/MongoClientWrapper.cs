@@ -29,6 +29,7 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
 using MongoDB.Driver.Core.Configuration;
+using MongoDB.Driver.Linq;
 using MongoDB.EntityFrameworkCore.Diagnostics;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Query;
@@ -135,7 +136,7 @@ public class MongoClientWrapper : IMongoClientWrapper
             return (IEnumerable<T>)cursor.ToEnumerable();
         }
 
-        var queryable = executableQuery.Provider.CreateQuery<T>(executableQuery.Query);
+        var queryable = RequireProvider(executableQuery).CreateQuery<T>(executableQuery.Query);
         log = () => _commandLogger.ExecutedMqlQuery(executableQuery);
         return queryable;
     }
@@ -157,7 +158,7 @@ public class MongoClientWrapper : IMongoClientWrapper
         T? result;
         try
         {
-            result = executableQuery.Provider.Execute<T>(executableQuery.Query);
+            result = RequireProvider(executableQuery).Execute<T>(executableQuery.Query);
         }
         catch
         {
@@ -182,6 +183,11 @@ public class MongoClientWrapper : IMongoClientWrapper
 
         return [result];
     }
+
+    // A query without a native pipeline is a driver-LINQ query, which always carries its provider.
+    private static IMongoQueryProvider RequireProvider(MongoExecutableQuery executableQuery)
+        => executableQuery.Provider
+           ?? throw new InvalidOperationException("A query with no native pipeline needs the driver's LINQ provider, and none was supplied.");
 
     private static bool IsSumQuery(Expression query)
         => query is MethodCallExpression { Method.Name: "Sum", Method.DeclaringType: var declaringType }
