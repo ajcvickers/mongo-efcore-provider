@@ -26,6 +26,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Bson.Serialization.Options;
 using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.EntityFrameworkCore.Extensions;
@@ -258,6 +259,10 @@ public sealed class BsonSerializerFactory
 
     private static readonly ConcurrentDictionary<Type, IBsonSerializer> ClassMapSerializers = new();
 
+    // The class maps this thread is building, so a member of a type that refers back to one of them is left alone (below).
+    [ThreadStatic]
+    private static HashSet<Type>? _classMapsUnderConstruction;
+
     // Adapted from BsonClassMapSerializationProvider in the C# driver. BsonClassMap.LookupClassMap would create and
     // freeze a map in the driver's global registry, making a later application RegisterClassMap<T> for the type throw.
     // So an application-registered map is honored, but otherwise an independent (unregistered) auto-map is built.
@@ -274,11 +279,148 @@ public sealed class BsonSerializerFactory
                 {
                     classMap = (BsonClassMap)Activator.CreateInstance(typeof(BsonClassMap<>).MakeGenericType(t))!;
                     classMap.AutoMap();
+
+                    var underConstruction = _classMapsUnderConstruction ??= [];
+                    var added = underConstruction.Add(t);
+                    try
+                    {
+                        UseOwnSerializersForClassMapMembers(classMap);
+                    }
+                    finally
+                    {
+                        if (added)
+                        {
+                            underConstruction.Remove(t);
+                        }
+                    }
+
                     classMap.Freeze();
                 }
 
                 return (IBsonSerializer)Activator.CreateInstance(typeof(BsonClassMapSerializer<>).MakeGenericType(t), classMap)!;
             });
+
+    // AutoMap leaves every member to ask the driver's registry for its serializer when it is first used, and for a member
+    // whose type is itself a POCO (or a collection of them) that answer is the driver's class-map fallback, which registers a
+    // global class map for the type, as LookupClassMap would. So such a member gets the serializer this factory builds for its
+    // type, as the type's own members do. A member the application configured (BsonSerializer attribute), a type with its own
+    // serializer (attribute on the type, BsonValue, object), and a type that refers back to a class map still being built
+    // (a recursive DTO) are left to the registry as before.
+    private static void UseOwnSerializersForClassMapMembers(BsonClassMap classMap)
+    {
+        foreach (var memberMap in classMap.DeclaredMemberMaps)
+        {
+            if (memberMap.MemberInfo.IsDefined(typeof(BsonSerializerAttribute), inherit: true)
+                || !TryGetClassMappedType(memberMap.MemberType, out _))
+            {
+                continue;
+            }
+
+            memberMap.SetSerializer(CreateTypeSerializer(memberMap.MemberType));
+        }
+    }
+
+    // Whether the serializer CreateTypeSerializer builds for the type reads and writes a class-mapped POCO somewhere: the type
+    // itself, or the item of an array, a collection, a dictionary or a nullable of it. classMapped is that POCO. False for a POCO
+    // whose class map this thread is still building (a recursive type), which is not asked for its serializer: that would build it again.
+    private static bool TryGetClassMappedType(Type type, out Type classMapped)
+    {
+        classMapped = type;
+        var current = Nullable.GetUnderlyingType(type) ?? type;
+
+        while (true)
+        {
+            if (current.IsArray)
+            {
+                current = current.GetElementType()!;
+            }
+            else if (current.IsGenericType && SupportsDictionary(current))
+            {
+                current = current.GetGenericArguments()[1];
+            }
+            else if (current.IsGenericType && IsSupportedCollectionType(current) && current.GetGenericArguments().Length == 1)
+            {
+                current = current.GetGenericArguments()[0];
+            }
+            else
+            {
+                break;
+            }
+
+            current = Nullable.GetUnderlyingType(current) ?? current;
+        }
+
+        if (current == typeof(object)
+            || typeof(BsonValue).IsAssignableFrom(current)
+            || current.IsDefined(typeof(BsonSerializerAttribute), inherit: true)
+            || current.IsEnum
+            || current.IsInterface
+            || current.IsAbstract
+            || typeof(ITuple).IsAssignableFrom(current)
+            || _classMapsUnderConstruction?.Contains(current) == true)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (CreateTypeSerializer(current) is { } serializer
+                && serializer.GetType() is { IsGenericType: true } serializerType
+                && serializerType.GetGenericTypeDefinition() == typeof(BsonClassMapSerializer<>))
+            {
+                classMapped = current;
+                return true;
+            }
+        }
+        catch (NotSupportedException)
+        {
+        }
+
+        return false;
+    }
+
+    private static readonly Type[] TupleSerializerTypes =
+    [
+        typeof(TupleSerializer<>), typeof(TupleSerializer<,>), typeof(TupleSerializer<,,>), typeof(TupleSerializer<,,,>),
+        typeof(TupleSerializer<,,,,>), typeof(TupleSerializer<,,,,,>), typeof(TupleSerializer<,,,,,,>),
+        typeof(TupleSerializer<,,,,,,,>)
+    ];
+
+    private static readonly Type[] ValueTupleSerializerTypes =
+    [
+        typeof(ValueTupleSerializer<>), typeof(ValueTupleSerializer<,>), typeof(ValueTupleSerializer<,,>),
+        typeof(ValueTupleSerializer<,,,>), typeof(ValueTupleSerializer<,,,,>), typeof(ValueTupleSerializer<,,,,,>),
+        typeof(ValueTupleSerializer<,,,,,,>), typeof(ValueTupleSerializer<,,,,,,,>)
+    ];
+
+    /// <summary>
+    /// The serializer for a <see cref="Tuple"/> or <see cref="ValueTuple"/> type, which writes one BSON array per tuple (what a
+    /// <c>MongoTupleExpression</c> needle is compared with), each item through the serializer this factory builds for its type.
+    /// <see cref="CreateTypeSerializer(Type, IReadOnlyProperty?)"/> refuses tuples: a class map would write an empty document.
+    /// </summary>
+    internal static IBsonSerializer CreateTupleSerializer(Type type)
+    {
+        var arguments = type.IsGenericType ? type.GetGenericArguments() : [];
+        var definitions = type.IsGenericType && type.GetGenericTypeDefinition() is var definition
+                          && (definition.FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true
+                              || definition.FullName?.StartsWith("System.Tuple`", StringComparison.Ordinal) == true)
+            ? type.IsValueType ? ValueTupleSerializerTypes : TupleSerializerTypes
+            : null;
+
+        if (definitions is null || arguments.Length is < 1 or > 8)
+        {
+            throw new NotSupportedException($"No known serializer for tuple type '{type.ShortDisplayName()}'.");
+        }
+
+        var itemSerializers = arguments
+            .Select(argument => typeof(ITuple).IsAssignableFrom(argument)
+                ? CreateTupleSerializer(argument)
+                : CreateTypeSerializer(argument))
+            .Cast<object>()
+            .ToArray();
+
+        return (IBsonSerializer)Activator.CreateInstance(definitions[arguments.Length - 1].MakeGenericType(arguments), itemSerializers)!;
+    }
 
     internal static BsonType GetBsonType(Type type)
         => type switch
@@ -529,8 +671,8 @@ public sealed class BsonSerializerFactory
             var concreteType = type.IsInterface
                 ? typeof(Dictionary<,>).MakeGenericType(keyType, valueType)
                 : type;
-            return CreateGenericSerializer(typeof(DictionaryInterfaceImplementerSerializer<,,>),
-                [concreteType, keyType, valueType]);
+            return CreateDictionarySerializer(
+                typeof(DictionaryInterfaceImplementerSerializer<,,>), concreteType, keyType, valueType);
         }
 
         var readOnlyDictionaryInterface = genericTypeDefinition == typeof(IReadOnlyDictionary<,>)
@@ -546,12 +688,22 @@ public sealed class BsonSerializerFactory
             var concreteType = type.IsInterface
                 ? typeof(ReadOnlyDictionary<,>).MakeGenericType(keyType, valueType)
                 : type;
-            return CreateGenericSerializer(typeof(ReadOnlyDictionaryInterfaceImplementerSerializer<,,>),
-                [concreteType, keyType, valueType]);
+            return CreateDictionarySerializer(
+                typeof(ReadOnlyDictionaryInterfaceImplementerSerializer<,,>), concreteType, keyType, valueType);
         }
 
         throw new NotSupportedException($"Unsupported dictionary type '{type.ShortDisplayName()}'.");
     }
+
+    // The driver's dictionary serializers ask the registry for their key and value serializers unless given them, and for a value
+    // that is a POCO that is the class-map fallback. So a dictionary with string keys and such values is given its serializers,
+    // the value's from this factory, as a collection's item serializer is.
+    private static IBsonSerializer CreateDictionarySerializer(Type serializer, Type concreteType, Type keyType, Type valueType)
+        => keyType == typeof(string) && TryGetClassMappedType(valueType, out _)
+            ? CreateGenericSerializer(
+                serializer, [concreteType, keyType, valueType],
+                DictionaryRepresentation.Document, StringSerializer.Instance, CreateTypeSerializer(valueType))
+            : CreateGenericSerializer(serializer, [concreteType, keyType, valueType]);
 
     private static IBsonSerializer CreateGenericSerializer(Type serializer, Type[] genericArgs, params object[] constructorArgs)
         => (IBsonSerializer)Activator.CreateInstance(serializer.MakeGenericType(genericArgs), constructorArgs)!;
