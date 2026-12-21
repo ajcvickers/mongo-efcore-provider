@@ -24,16 +24,16 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(0f)]
     public void Float_round_trips(float expected)
     {
-        var collection = Database.CreateCollection<FloatEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<FloatEntity>(collection);
             db.Entities.Add(new FloatEntity {aFloat = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<FloatEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aFloat);
@@ -44,7 +44,7 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_float_throws()
     {
         var collection = SetupIdOnlyCollection<FloatEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<FloatEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -61,16 +61,16 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(null)]
     public void Nullable_Float_round_trips(float? expected)
     {
-        var collection = Database.CreateCollection<NullableFloatEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableFloatEntity>(collection);
             db.Entities.Add(new NullableFloatEntity {aNullableFloat = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableFloatEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableFloat);
@@ -81,7 +81,7 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_float_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableFloatEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableFloatEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -99,16 +99,16 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(0.0)]
     public void Double_round_trips(double expected)
     {
-        var collection = Database.CreateCollection<DoubleEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DoubleEntity>(collection);
             db.Entities.Add(new DoubleEntity {aDouble = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DoubleEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aDouble);
@@ -119,7 +119,7 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_double_throws()
     {
         var collection = SetupIdOnlyCollection<DoubleEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<DoubleEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -136,16 +136,16 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(null)]
     public void Nullable_Double_round_trips(double? expected)
     {
-        var collection = Database.CreateCollection<NullableDoubleEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDoubleEntity>(collection);
             db.Entities.Add(new NullableDoubleEntity {aNullableDouble = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDoubleEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableDouble);
@@ -156,7 +156,7 @@ public class FloatingSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_double_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableDoubleEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableDoubleEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

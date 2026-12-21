@@ -29,20 +29,49 @@ internal static class SingleEntityDbContext
 
     private static DbContextOptions<SingleEntityDbContext<T2>> GetOrCreateOptionsBuilder<T1, T2>(IMongoCollection<T1> collection)
         where T1 : class where T2 : class
+        => GetOrCreateOptionsBuilder<T2>(collection, collection.Database);
+
+    private static DbContextOptions<SingleEntityDbContext<T2>> GetOrCreateOptionsBuilder<T2>(object key, IMongoDatabase database)
+        where T2 : class
     {
-        if (CollectionOptionsCache.TryGetValue(collection, out var existingOptions))
+        if (CollectionOptionsCache.TryGetValue(key, out var existingOptions))
             return (DbContextOptions<SingleEntityDbContext<T2>>)existingOptions;
 
         var newOptions = new DbContextOptionsBuilder<SingleEntityDbContext<T2>>()
-            .UseMongoDB(collection.Database.Client, collection.Database.DatabaseNamespace.DatabaseName)
+            .UseMongoDB(database.Client, database.DatabaseNamespace.DatabaseName)
             .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
             .Options;
 
-        CollectionOptionsCache.TryAdd(collection, newOptions);
+        CollectionOptionsCache.TryAdd(key, newOptions);
 
         return newOptions;
     }
+
+    public static SingleEntityDbContext<T> Create<T>(
+        TestCollection collection,
+        Action<ModelBuilder>? modelBuilderAction = null,
+        Action<ModelConfigurationBuilder>? configBuilderAction = null,
+        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T : class =>
+        new(GetOrCreateOptionsBuilder<T>(Tuple.Create(collection.CollectionNamespace, typeof(T)), collection.Database),
+            collection.CollectionNamespace, modelBuilderAction, configBuilderAction, optionsBuilderAction);
+
+    public static SingleEntityDbContext<T> Create<T>(
+        TestCollection collection,
+        Microsoft.Extensions.Logging.LoggerFactory loggerFactory,
+        Action<ModelBuilder>? modelBuilderAction = null,
+        Action<ModelConfigurationBuilder>? configBuilderAction = null,
+        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T : class
+        => new(new DbContextOptionsBuilder<SingleEntityDbContext<T>>()
+                .UseMongoDB(collection.Database.Client, collection.Database.DatabaseNamespace.DatabaseName)
+                .UseLoggerFactory(loggerFactory)
+                .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
+                .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
+                .Options,
+            collection.CollectionNamespace,
+            modelBuilderAction,
+            configBuilderAction,
+            optionsBuilderAction);
 
     public static SingleEntityDbContext<T> Create<T>(
         TemporaryDatabaseFixtureBase fixture,

@@ -27,16 +27,16 @@ public class DecimalSerializationTests(TemporaryDatabaseFixture database)
     public void Decimal_round_trips(string expectedString)
     {
         var expected = decimal.Parse(expectedString, CultureInfo.InvariantCulture);
-        var collection = Database.CreateCollection<DecimalEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DecimalEntity>(collection);
             db.Entities.Add(new DecimalEntity {aDecimal = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DecimalEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aDecimal);
@@ -47,7 +47,7 @@ public class DecimalSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_decimal_throws()
     {
         var collection = SetupIdOnlyCollection<DecimalEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<DecimalEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -66,16 +66,16 @@ public class DecimalSerializationTests(TemporaryDatabaseFixture database)
     {
         decimal? expected = decimal.TryParse(expectedString, out var parsedDecimal) ? parsedDecimal : null;
 
-        var collection = Database.CreateCollection<NullableDecimalEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDecimalEntity>(collection);
             db.Entities.Add(new NullableDecimalEntity {aNullableDecimal = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDecimalEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableDecimal);
@@ -86,7 +86,7 @@ public class DecimalSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_decimal_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableDecimalEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableDecimalEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

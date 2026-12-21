@@ -24,16 +24,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(0)]
     public void Int_round_trips(int expected)
     {
-        var collection = Database.CreateCollection<IntEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IntEntity>(collection);
             db.Entities.Add(new IntEntity {anInt = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IntEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.anInt);
@@ -44,7 +44,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_int_throws()
     {
         var collection = SetupIdOnlyCollection<IntEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IntEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -61,16 +61,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(null)]
     public void Nullable_int_round_trips(int? expected)
     {
-        var collection = Database.CreateCollection<NullableIntEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableIntEntity>(collection);
             db.Entities.Add(new NullableIntEntity {aNullableInt = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableIntEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableInt);
@@ -81,7 +81,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_int_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableIntEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableIntEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -99,16 +99,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(0L)]
     public void Long_round_trips(long expected)
     {
-        var collection = Database.CreateCollection<LongEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<LongEntity>(collection);
             db.Entities.Add(new LongEntity {aLong = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<LongEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aLong);
@@ -119,7 +119,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_long_throws()
     {
         var collection = SetupIdOnlyCollection<LongEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<LongEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -136,16 +136,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(null)]
     public void Nullable_long_round_trips(long? expected)
     {
-        var collection = Database.CreateCollection<NullableLongEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableLongEntity>(collection);
             db.Entities.Add(new NullableLongEntity {aNullableLong = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableLongEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableLong);
@@ -156,7 +156,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_long_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableLongEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableLongEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -174,16 +174,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(0)]
     public void Short_round_trips(short expected)
     {
-        var collection = Database.CreateCollection<ShortEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ShortEntity>(collection);
             db.Entities.Add(new ShortEntity {aShort = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ShortEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aShort);
@@ -194,7 +194,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_short_throws()
     {
         var collection = SetupIdOnlyCollection<ShortEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<ShortEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -211,16 +211,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_short_round_trips(int? expectedInt)
     {
         var expected = Convert.ToInt16(expectedInt);
-        var collection = Database.CreateCollection<NullableShortEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableShortEntity>(collection);
             db.Entities.Add(new NullableShortEntity {aNullableShort = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableShortEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableShort);
@@ -231,7 +231,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_short_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableShortEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableShortEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -250,16 +250,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(127)]
     public void Sbyte_round_trips(sbyte expected)
     {
-        var collection = Database.CreateCollection<SByteEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<SByteEntity>(collection);
             db.Entities.Add(new SByteEntity {aByte = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<SByteEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aByte);
@@ -270,7 +270,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_sbyte_throws()
     {
         var collection = SetupIdOnlyCollection<SByteEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<SByteEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -289,16 +289,16 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_sbyte_round_trips(int? expectedInt)
     {
         sbyte? expected = expectedInt == null ? null : Convert.ToSByte(expectedInt);
-        var collection = Database.CreateCollection<NullableSByteEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableSByteEntity>(collection);
             db.Entities.Add(new NullableSByteEntity {aNullableSByte = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableSByteEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableSByte);
@@ -309,7 +309,7 @@ public class IntegerSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_sbyte_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableSByteEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableSByteEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
