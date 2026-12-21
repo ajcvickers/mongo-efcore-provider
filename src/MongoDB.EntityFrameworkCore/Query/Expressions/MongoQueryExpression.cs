@@ -72,9 +72,15 @@ internal sealed partial class MongoQueryExpression : Expression
     internal void ClearReadProjectionForNestedGroupBy()
         => _projection.Clear();
 
-    public int AddToProjection(Expression expression, string? alias = null)
+    /// <summary>Adds <paramref name="expression"/> to the read-side projection, or returns the index of an equal one already there.</summary>
+    /// <param name="expression">The projected expression.</param>
+    /// <param name="alias">The alias to read it under.</param>
+    /// <param name="reuseUnderOtherAlias"><see langword="false"/> reuses an equal projection only when it has the same alias. Two entity
+    /// leaves of one query (<c>new { r.Address, r }</c>) project equal expressions, but each is read from its own staged element.</param>
+    public int AddToProjection(Expression expression, string? alias = null, bool reuseUnderOtherAlias = true)
     {
-        var existingIndex = _projection.FindIndex(pe => pe.Expression.Equals(expression));
+        var existingIndex = _projection.FindIndex(pe => pe.Expression.Equals(expression)
+                                                       && (reuseUnderOtherAlias || string.Equals(pe.Alias, alias, StringComparison.OrdinalIgnoreCase)));
         if (existingIndex != -1)
         {
             return existingIndex;
@@ -142,7 +148,11 @@ internal sealed partial class MongoQueryExpression : Expression
                     : memberName ?? TryGetNaturalMemberAlias(expression);
 
             result[projectionMember] = Constant(
-                explicitAlias is not null ? AddExplicitlyAliasedProjection(expression, explicitAlias) : AddToProjection(expression, alias));
+                explicitAlias is not null
+                    ? AddExplicitlyAliasedProjection(expression, explicitAlias)
+                    // On the native projection route each entity leaf is a staged element of its own: an owned reference leaf and the whole root
+                    // (`new { r.Address, r }`) project equal expressions, and sharing one entry would read the root from the owned element's document.
+                    : AddToProjection(expression, alias, reuseUnderOtherAlias: Select.Route != NativeRoute.Projection || expression is not EntityProjectionExpression));
         }
 
         _projectionMapping = result;

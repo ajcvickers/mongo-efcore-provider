@@ -136,6 +136,46 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
         }
     }
 
+    // The owned reference listed BEFORE the whole root (`new { r.Address, r }`) and AFTER it: the two leaves project equal entity expressions, and the
+    // root must still be read from its own document, not from the owned element's (the root's key was read from the Address sub-document).
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking, true)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTrackingWithIdentityResolution, true)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll, true)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTracking, true)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTrackingWithIdentityResolution, true)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll, true)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTracking, true)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTrackingWithIdentityResolution, true)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll, true)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking, false)]
+    [InlineData(MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll, false)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.NoTracking, false)]
+    [InlineData(MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll, false)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTracking, false)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.NoTrackingWithIdentityResolution, false)]
+    [InlineData(MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll, false)]
+    public void Owned_reference_beside_the_whole_root_in_either_order_reads_both(
+        MongoQueryProvider mode, QueryTrackingBehavior tracking, bool ownedReferenceFirst)
+    {
+        using var db = Create(Seed(), mode, tracking);
+
+        var query = db.Entities.Where(r => r.Id == 1);
+        var (root, address) = ownedReferenceFirst
+            ? query.Select(r => new { r.Address, r }).AsEnumerable().Select(x => (x.r, x.Address)).Single()
+            : query.Select(r => new { r, r.Address }).AsEnumerable().Select(x => (x.r, x.Address)).Single();
+
+        Assert.Equal(1, root.Id);
+        Assert.Equal("x", root.Name);
+        Assert.Equal([1, 2], root.Kids.Select(k => k.W));
+        Assert.Equal("Oslo", address.City);
+        Assert.Equal("Oslo", root.Address.City);
+        if (tracking == QueryTrackingBehavior.TrackAll)
+        {
+            Assert.Same(root.Address, address);
+        }
+    }
+
     // R4: the owned reference is an entity, not a scalar read, so a tracking query returns the tracked instance with its unsaved change.
     [Fact]
     public void Owner_beside_owned_reference_is_the_tracked_instance()
