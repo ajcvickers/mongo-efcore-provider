@@ -1,6 +1,6 @@
 # Fork workflow
 
-How to work with this fork (`ajcvickers/mongo-efcore-provider`). The fork publishes `Unicorn.EntityFrameworkCore.MongoDB` and is
+How to work with this fork (`ajcvickers/mongo-efcore-provider`). `release` publishes nothing (#157); packages are built from the `prolepsis` branch. The fork is
 expected to stay well ahead of upstream (`mongodb/mongo-efcore-provider`), because much of the work stacks on EF-322d, which may never
 be merged there. See `FORK.md` for the branch model.
 
@@ -260,30 +260,8 @@ If EF-322d itself lands upstream: sync (4.1–4.3), then take the pending fork-o
 
 ## 6. Shipping a package
 
-1. Be on a tested `release` that is pushed: `/test-all`, then `git push origin release`.
-2. Pick the base versions, i.e. upstream's latest release per EF line:
-   ```
-   gh release list --repo mongodb/mongo-efcore-provider --limit 10
-   ```
-   With upstream at `v10.0.5`, `v9.1.5` and `v8.4.5`, the first fork builds are `v10.0.5.1`, `v9.1.5.1` and `v8.4.5.1`. The next build
-   on the same base is `.2`. When upstream releases a new base such as `v10.0.6`, restart at `v10.0.6.1`.
-3. Tag and push one tag per EF line to ship (the first number selects `Release EF8|9|10|11`):
-   ```
-   git tag v10.0.5.1 release
-   git push origin v10.0.5.1
-   ```
-4. Watch "Publish NuGet" in the fork's Actions tab. It builds, runs the unit and functional tests, packs, pushes to NuGet.org via trusted
-   publishing, and creates a GitHub release with the packages.
-
-Notes:
-- Published versions can be unlisted but never deleted. Don't use real version tags for experiments.
-- Don't move a tag that has been published. Fix `release` and bump the revision.
-- A `.0` revision publishes as the three-part version (`v10.0.5.0` → `10.0.5`). Start at `.1`.
-- EF11 has no upstream release to base a version on. Use `11.0.0` as the base (e.g. `v11.0.0.1`). EF Core 11 is GA, so publish it as a
-  stable version. If `Versions.props` ever points at a prerelease EF Core again, publish a prerelease too (`v11.0.0.1-rc.1`): a stable
-  package that depends on a prerelease EF Core triggers NuGet's NU5104 warning and misleads consumers. The tag pattern and the
-  first-number rule work with the suffix.
-- The publish workflow lives on `release` only. Never put it on an upstream-bound branch.
+Not from `release`. It has no publish workflow (#157). Packages are built and published from the `prolepsis` branch; see that branch's
+`FORK-WORKFLOW.md`.
 
 ---
 
@@ -331,5 +309,4 @@ New checkout: `git clone https://github.com/ajcvickers/mongo-efcore-provider.git
 | Land a change in the fork | `git switch release; git merge --no-ff EF-nnnn`; update `FORK.md`; push |
 | Sync with upstream | ff-only `main` from `upstream/main`; `git merge main` on `release` |
 | Find a feature's commits | `git log --oneline <merge>^1..<merge>^2` |
-| Ship | tag `release` as `v<base>.<rev>` and push the tag |
 | Check upstream's latest versions | `gh release list --repo mongodb/mongo-efcore-provider` |
