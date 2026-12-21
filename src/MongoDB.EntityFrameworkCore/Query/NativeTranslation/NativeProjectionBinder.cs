@@ -294,7 +294,10 @@ internal static class NativeProjectionBinder
             var declined = false;
             foreach (var argument in arguments)
             {
-                if (IsElementLeafWithSelector(argument))
+                // An element Select over an OWNED collection (`r.Kids.Select(k => k.W + 1).ToList()`) is staged as the whole stored array and its selector
+                // is applied by the shaper's own binding, which a positional read bypasses in the same way.
+                if (IsElementLeafWithSelector(argument)
+                    || TryMatchOwnedArraySelectLeaf(argument, _mongoQ.CollectionExpression.EntityType, out _, out _, out _))
                 {
                     _mongoQ.RecordElementLeafDecline(argument, _selector.Parameters[0], ElementLeafDeclineReasons.ConstructorArgument);
                     declined = true;
