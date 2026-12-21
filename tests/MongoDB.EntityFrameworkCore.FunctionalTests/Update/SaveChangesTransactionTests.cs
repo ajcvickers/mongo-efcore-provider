@@ -35,13 +35,13 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
     [InlineData(AutoTransactionBehavior.Never)]
     public void SaveChanges_behavior_on_driver_exception(AutoTransactionBehavior transactionBehavior)
     {
-        var collection = database.CreateCollection<TextEntity>(values: transactionBehavior);
+        var collection = database.NewCollection(values: transactionBehavior);
         var idToDuplicate = ObjectId.GenerateNewId();
         var idToDelete = ObjectId.GenerateNewId();
 
         {
             // Setup two entities
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             db.AddRange(
                 new TextEntity {_id = idToDuplicate, text = "Original"},
                 new TextEntity {_id = idToDelete, text = "Delete"});
@@ -50,7 +50,7 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
 
         {
             // Attempt to delete one and duplicate the other
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             db.Database.AutoTransactionBehavior = transactionBehavior;
             var toDelete = db.Entities.First(e => e._id == idToDelete);
             db.Entities.AddRange(
@@ -62,7 +62,7 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
 
         {
             // Ensure database is in original state
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             if (transactionBehavior == AutoTransactionBehavior.Never)
             {
                 // No transaction to roll back, so what was written before the duplicate failed stays: the writes go
@@ -86,13 +86,13 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
     [InlineData(AutoTransactionBehavior.Never)]
     public async Task SaveChangesAsync_behavior_on_driver_exception(AutoTransactionBehavior transactionBehavior)
     {
-        var collection = database.CreateCollection<TextEntity>(values: transactionBehavior);
+        var collection = database.NewCollection(values: transactionBehavior);
         var idToDuplicate = ObjectId.GenerateNewId();
         var idToDelete = ObjectId.GenerateNewId();
 
         {
             // Setup two entities
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             await db.AddRangeAsync(
                 new TextEntity {_id = idToDuplicate, text = "Original"},
                 new TextEntity {_id = idToDelete, text = "Delete"});
@@ -101,7 +101,7 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
 
         {
             // Attempt to delete one and duplicate the other
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             db.Database.AutoTransactionBehavior = transactionBehavior;
             var toDelete = await db.Entities.FirstAsync(e => e._id == idToDelete);
             await db.Entities.AddRangeAsync(
@@ -113,7 +113,7 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
 
         {
             // Ensure database is in original state
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
 
             if (transactionBehavior == AutoTransactionBehavior.Never)
             {
@@ -139,20 +139,20 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
     public void SaveChanges_behavior_on_DbUpdateConcurrencyException(AutoTransactionBehavior transactionBehavior)
     {
         var collection =
-            database.CreateCollection<TextEntity>(values: transactionBehavior);
+            database.NewCollection(values: transactionBehavior);
         var idToDelete = ObjectId.GenerateNewId();
 
         {
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             db.AddRange(new TextEntity {_id = idToDelete, text = "Initial"});
             db.SaveChanges();
         }
 
         {
-            var db1 = SingleEntityDbContext.Create(collection);
+            var db1 = SingleEntityDbContext.Create<TextEntity>(collection);
             var copy1 = db1.Entities.First(e => e._id == idToDelete);
 
-            var db2 = SingleEntityDbContext.Create(collection);
+            var db2 = SingleEntityDbContext.Create<TextEntity>(collection);
             db2.Database.AutoTransactionBehavior = transactionBehavior;
             db2.Entities.Add(new TextEntity {text = "Should I rollback?"});
             var copy2 = db2.Entities.First(e => e._id == idToDelete);
@@ -165,7 +165,7 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             Assert.Equal(transactionBehavior == AutoTransactionBehavior.Never ? 1 : 0, db.Entities.Count());
         }
     }
@@ -175,20 +175,20 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
     [InlineData(AutoTransactionBehavior.Never)]
     public async Task SaveChangesAsync_behavior_on_DbUpdateConcurrencyException(AutoTransactionBehavior transactionBehavior)
     {
-        var collection = database.CreateCollection<TextEntity>(values: transactionBehavior);
+        var collection = database.NewCollection(values: transactionBehavior);
         var idToDelete = ObjectId.GenerateNewId();
 
         {
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             await db.AddRangeAsync(new TextEntity {_id = idToDelete, text = "Initial"});
             await db.SaveChangesAsync();
         }
 
         {
-            var db1 = SingleEntityDbContext.Create(collection);
+            var db1 = SingleEntityDbContext.Create<TextEntity>(collection);
             var copy1 = await db1.Entities.FirstAsync(e => e._id == idToDelete);
 
-            var db2 = SingleEntityDbContext.Create(collection);
+            var db2 = SingleEntityDbContext.Create<TextEntity>(collection);
             db2.Database.AutoTransactionBehavior = transactionBehavior;
             db2.Entities.Add(new TextEntity {text = "Should I rollback?"});
             var copy2 = await db2.Entities.FirstAsync(e => e._id == idToDelete);
@@ -201,7 +201,7 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var db = SingleEntityDbContext.Create(collection);
+            var db = SingleEntityDbContext.Create<TextEntity>(collection);
             Assert.Equal(transactionBehavior == AutoTransactionBehavior.Never ? 1 : 0, db.Entities.Count());
         }
     }
