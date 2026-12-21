@@ -1,8 +1,10 @@
 name: Publish NuGet
 
-# Fork-only workflow. Lives on the `release` branch, never on `main` (which mirrors upstream).
+# Fork-only workflow. Lives on the `prolepsis` branch, never on `main` (which mirrors upstream) or `release`.
 # Push a tag like v10.0.5.1 (upstream base version 10.0.5, fork revision 1) to publish.
-# The first number of the tag selects the EF Core line: 8 -> Release EF8, 9 -> Release EF9, 10 -> Release EF10, 11 -> Release EF11.
+# The first number of the tag selects the EF Core line: 10 -> Release EF10, 11 -> Release EF11. Prolepsis covers supported EF versions only.
+# Not usable yet: the provider still depends on the 3.x MongoDB.Driver, and the Prolepsis package must depend on Prolepsis.MongoDB.Whippet
+# instead. The "Refuse to publish" step fails the run until that dependency is gone.
 
 on:
   push:
@@ -25,6 +27,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Refuse to publish while the provider depends on the 3.x driver
+        run: |
+          if grep -q 'Include="MongoDB.Driver"' src/MongoDB.EntityFrameworkCore/MongoDB.EntityFrameworkCore.csproj; then
+            echo "The provider still references MongoDB.Driver (3.x). Prolepsis packages must depend on Prolepsis.MongoDB.Whippet."
+            exit 1
+          fi
+
       - name: Setup
         uses: actions/setup-dotnet@v6
         with:
@@ -43,7 +52,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           EF_MAJOR="${VERSION%%.*}"
           case "$EF_MAJOR" in
-            8|9|10|11) ;;
+            10|11) ;;
             *) echo "Unsupported EF major version in tag: $GITHUB_REF_NAME"; exit 1 ;;
           esac
           echo "PACKAGE_VERSION=$VERSION" >> "$GITHUB_ENV"
