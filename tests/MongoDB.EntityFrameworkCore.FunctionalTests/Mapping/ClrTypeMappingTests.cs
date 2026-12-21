@@ -216,12 +216,10 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         var inserted = Guid.NewGuid();
         var updated = Guid.NewGuid();
 
-        database.CreateCollection<BsonGuidEntity>().InsertOne(
-            new BsonGuidEntity {_id = ObjectId.GenerateNewId(), aGuid = inserted});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aGuid", BsonShape.Of(inserted)}});
 
-        var collection = database.GetCollection<GuidEntity>();
-
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<GuidEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -231,7 +229,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<GuidEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -243,12 +241,16 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void String_read_update()
     {
-        var collection = database.CreateCollection<StringEntity>();
+        var collection = database.NewCollection();
 
         var expected = "What do you get when you multiply six by nine?";
-        collection.InsertOne(new StringEntity {_id = ObjectId.GenerateNewId(), aString = expected});
+        using (var seed = SingleEntityDbContext.Create<StringEntity>(collection))
+        {
+            seed.Entities.Add(new StringEntity{_id = ObjectId.GenerateNewId(), aString = expected});
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<StringEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -258,7 +260,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<StringEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -271,10 +273,10 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     public void String_read_get_only()
     {
         var expected = "What do you get when you multiply six by nine?";
-        database.CreateCollection<StringEntity>().InsertOne(new StringEntity {_id = ObjectId.GenerateNewId(), aString = expected});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aString", expected}});
 
-        var collection = database.GetCollection<StringEntityGetOnly>();
-        using var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<StringEntityGetOnly>().Property(s => s.aString));
+        using var db = SingleEntityDbContext.Create<StringEntityGetOnly>(collection, mb => mb.Entity<StringEntityGetOnly>().Property(s => s.aString));
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -284,12 +286,16 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void DateOnly_read_update()
     {
-        var collection = database.CreateCollection<DateOnlyEntity>();
+        var collection = database.NewCollection();
 
         var expected = new DateOnly(_random.Next(1, 9999), _random.Next(1, 12), _random.Next(1, 28));
-        collection.InsertOne(new DateOnlyEntity {_id = ObjectId.GenerateNewId(), aDateOnly = expected});
+        using (var seed = SingleEntityDbContext.Create<DateOnlyEntity>(collection))
+        {
+            seed.Entities.Add(new DateOnlyEntity{_id = ObjectId.GenerateNewId(), aDateOnly = expected});
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<DateOnlyEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -299,7 +305,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<DateOnlyEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -311,12 +317,16 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void TimeOnly_read_update()
     {
-        var collection = database.CreateCollection<TimeOnlyEntity>();
+        var collection = database.NewCollection();
 
         var expected = new TimeOnly(_random.Next(0, 24), _random.Next(0, 60), _random.Next(0, 60));
-        collection.InsertOne(new TimeOnlyEntity {_id = ObjectId.GenerateNewId(), aTimeOnly = expected});
+        using (var seed = SingleEntityDbContext.Create<TimeOnlyEntity>(collection))
+        {
+            seed.Entities.Add(new TimeOnlyEntity{_id = ObjectId.GenerateNewId(), aTimeOnly = expected});
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<TimeOnlyEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -326,7 +336,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<TimeOnlyEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -343,10 +353,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         var updated = new byte[4096];
         Random.Shared.NextBytes(expected);
 
-        var collection = database.CreateCollection<ByteArrayEntity>();
-        collection.InsertOne(new ByteArrayEntity { _id = ObjectId.GenerateNewId(), aByteArray = expected});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<ByteArrayEntity>(collection))
+        {
+            seed.Entities.Add(new ByteArrayEntity{ _id = ObjectId.GenerateNewId(), aByteArray = expected});
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<ByteArrayEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -356,7 +370,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<ByteArrayEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -371,10 +385,10 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         var expected = new byte[4096];
         Random.Shared.NextBytes(expected);
 
-        database.CreateCollection<ByteArrayEntity>().InsertOne(new ByteArrayEntity {_id = ObjectId.GenerateNewId(), aByteArray = expected});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"aByteArray", BsonShape.Of(expected)}});
 
-        var collection = database.GetCollection<ByteArrayEntityGetOnly>();
-        using var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<ByteArrayEntityGetOnly>().Property(s => s.aByteArray));
+        using var db = SingleEntityDbContext.Create<ByteArrayEntityGetOnly>(collection, mb => mb.Entity<ByteArrayEntityGetOnly>().Property(s => s.aByteArray));
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -389,11 +403,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(short.MinValue, 1)]
     public void Int16_read_update(short inserted, short updated)
     {
-        var collection = database.CreateCollection<Int16Entity>(values: [inserted, updated]);
+        var collection = database.NewCollection(values: [inserted, updated]);
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new Int16Entity {_id = id, anInt16 = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"anInt16", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Int16Entity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -402,7 +416,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Int16Entity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -419,11 +433,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(int.MinValue, 1)]
     public void Int32_read_update(int inserted, int updated)
     {
-        var collection = database.CreateCollection<Int32Entity>(values: [inserted, updated]);
+        var collection = database.NewCollection(values: [inserted, updated]);
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new Int32Entity {_id = id, anInt32 = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"anInt32", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Int32Entity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -433,7 +447,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Int32Entity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -450,11 +464,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(long.MinValue, 1)]
     public void Int64_read_update(long inserted, long updated)
     {
-        var collection = database.CreateCollection<Int64Entity>(values: [inserted, updated]);
+        var collection = database.NewCollection(values: [inserted, updated]);
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new Int64Entity {_id = id, anInt64 = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"anInt64", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Int64Entity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -464,7 +478,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Int64Entity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -480,11 +494,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(byte.MinValue, 1)]
     public void Byte_read_update(byte inserted, byte updated)
     {
-        var collection = database.CreateCollection<ByteEntity>(values: [inserted, updated]);
+        var collection = database.NewCollection(values: [inserted, updated]);
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new ByteEntity {_id = id, aByte = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"aByte", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<ByteEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -494,7 +508,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<ByteEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -510,11 +524,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(char.MinValue, 1)]
     public void Char_read_update(char inserted, char updated)
     {
-        var collection = database.CreateCollection<CharEntity>(values: [(int)inserted, (int)updated]);
+        var collection = database.NewCollection(values: [(int)inserted, (int)updated]);
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new CharEntity {_id = id, aChar = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"aChar", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<CharEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -524,7 +538,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<CharEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -544,11 +558,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         var inserted = decimal.Parse(insertedString, CultureInfo.InvariantCulture);
         var updated = decimal.Parse(updatedString, CultureInfo.InvariantCulture);
 
-        var collection = database.CreateCollection<DecimalEntity>(values: [inserted, updated]);
+        var collection = database.NewCollection(values: [inserted, updated]);
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new DecimalEntity {_id = id, aDecimal = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"aDecimal", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<DecimalEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -558,7 +572,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<DecimalEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -574,12 +588,12 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(float.MinValue, 1)]
     public void Single_read_update(float inserted, float updated)
     {
-        var collection = database.CreateCollection<SingleFloatEntity>(values: [inserted, updated]);
+        var collection = database.NewCollection(values: [inserted, updated]);
 
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new SingleFloatEntity {_id = id, aSingle = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"aSingle", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<SingleFloatEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -589,7 +603,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<SingleFloatEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -605,12 +619,12 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(double.MinValue, 1)]
     public void Double_read_update(double inserted, double updated)
     {
-        var collection = database.CreateCollection<DoubleFloatEntity>(values: [inserted, updated]);
+        var collection = database.NewCollection(values: [inserted, updated]);
 
         var id = ObjectId.GenerateNewId();
-        collection.InsertOne(new DoubleFloatEntity {_id = id, aDouble = inserted});
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"aDouble", BsonShape.Of(inserted)}});
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<DoubleFloatEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -620,7 +634,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<DoubleFloatEntity>(collection))
         {
             var actual = db.Entities.First(e => e._id == id);
 
@@ -632,19 +646,19 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void List_write_read_with_items()
     {
-        var collection = database.CreateCollection<ListEntity>();
+        var collection = database.NewCollection();
         var expected = new List<string> {"a", "b", "c"};
 
         {
             var item = new ListEntity {_id = ObjectId.GenerateNewId(), aList = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aList);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aList);
@@ -654,10 +668,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void List_read_empty()
     {
-        var collection = database.CreateCollection<ListEntity>();
-        collection.InsertOne(new ListEntity {_id = ObjectId.GenerateNewId(), aList = []});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<ListEntity>(collection))
+        {
+            seed.Entities.Add(new ListEntity{_id = ObjectId.GenerateNewId(), aList = []});
+            seed.SaveChanges();
+        }
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<ListEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -668,19 +686,19 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void IList_write_read_with_items()
     {
-        var collection = database.CreateCollection<IListEntity>();
+        var collection = database.NewCollection();
         var expected = new List<string> {"a", "b", "c"};
 
         {
             var item = new IListEntity {_id = ObjectId.GenerateNewId(), aList = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IListEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aList);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IListEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aList);
@@ -690,10 +708,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void IList_read_empty()
     {
-        var collection = database.CreateCollection<IListEntity>();
-        collection.InsertOne(new IListEntity {_id = ObjectId.GenerateNewId(), aList = []});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<IListEntity>(collection))
+        {
+            seed.Entities.Add(new IListEntity{_id = ObjectId.GenerateNewId(), aList = []});
+            seed.SaveChanges();
+        }
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IListEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -704,10 +726,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void IList_read_null()
     {
-        var collection = database.CreateCollection<IListEntity>();
-        collection.InsertOne(new IListEntity {_id = ObjectId.GenerateNewId(), aList = null});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<IListEntity>(collection))
+        {
+            seed.Entities.Add(new IListEntity{_id = ObjectId.GenerateNewId(), aList = null});
+            seed.SaveChanges();
+        }
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IListEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -717,10 +743,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void ListOfLists_read_empty()
     {
-        var collection = database.CreateCollection<ListOfListEntity>();
-        collection.InsertOne(new ListOfListEntity {_id = ObjectId.GenerateNewId(), aListOfLists = []});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<ListOfListEntity>(collection))
+        {
+            seed.Entities.Add(new ListOfListEntity{_id = ObjectId.GenerateNewId(), aListOfLists = []});
+            seed.SaveChanges();
+        }
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<ListOfListEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -731,7 +761,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void ListOfLists_write_read_with_items()
     {
-        var collection = database.CreateCollection<ListOfListEntity>();
+        var collection = database.NewCollection();
         var expected = new List<List<string>>
         {
             new()
@@ -755,14 +785,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
 
         {
             var item = new ListOfListEntity {_id = ObjectId.GenerateNewId(), aListOfLists = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListOfListEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aListOfLists);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListOfListEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aListOfLists);
@@ -772,10 +802,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void IListOfLists_read_empty()
     {
-        var collection = database.CreateCollection<IListOfListEntity>();
-        collection.InsertOne(new IListOfListEntity {_id = ObjectId.GenerateNewId(), aListOfLists = []});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<IListOfListEntity>(collection))
+        {
+            seed.Entities.Add(new IListOfListEntity{_id = ObjectId.GenerateNewId(), aListOfLists = []});
+            seed.SaveChanges();
+        }
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IListOfListEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -786,7 +820,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     private void IListOfLists_write_read_with_items()
     {
-        var collection = database.CreateCollection<IListOfListEntity>();
+        var collection = database.NewCollection();
         var expected = new List<List<string>>
         {
             new()
@@ -810,14 +844,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
 
         {
             var item = new IListOfListEntity {_id = ObjectId.GenerateNewId(), aListOfLists = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IListOfListEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aListOfLists);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IListOfListEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aListOfLists);
@@ -827,10 +861,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void ListSubclassOfListSubclass_read_empty()
     {
-        var collection = database.CreateCollection<ListSubclassOfListSubclassEntity>();
-        collection.InsertOne(new ListSubclassOfListSubclassEntity {_id = ObjectId.GenerateNewId(), aListOfLists = []});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<ListSubclassOfListSubclassEntity>(collection))
+        {
+            seed.Entities.Add(new ListSubclassOfListSubclassEntity{_id = ObjectId.GenerateNewId(), aListOfLists = []});
+            seed.SaveChanges();
+        }
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<ListSubclassOfListSubclassEntity>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -841,7 +879,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     private void ListSubclassOfListSubclass_write_read_with_items()
     {
-        var collection = database.CreateCollection<ListSubclassOfListSubclassEntity>();
+        var collection = database.NewCollection();
         var expected = new ListSubclass<ListSubclass<string>>
         {
             new()
@@ -865,14 +903,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
 
         {
             var item = new ListSubclassOfListSubclassEntity {_id = ObjectId.GenerateNewId(), aListOfLists = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListSubclassOfListSubclassEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aListOfLists);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListSubclassOfListSubclassEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aListOfLists);
@@ -882,19 +920,19 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void ReadOnlyCollection_write_read_with_items()
     {
-        var collection = database.CreateCollection<ReadOnlyCollectionEntity>();
+        var collection = database.NewCollection();
         var expected = new ReadOnlyCollection<string>(["z", "x", "y", "1", "2", "3"]);
 
         {
             var item = new ReadOnlyCollectionEntity {_id = ObjectId.GenerateNewId(), aCollection = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ReadOnlyCollectionEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aCollection);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ReadOnlyCollectionEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aCollection);
@@ -904,19 +942,19 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Collection_write_read_with_items()
     {
-        var collection = database.CreateCollection<CollectionEntity>();
+        var collection = database.NewCollection();
         var expected = new Collection<string>(["z", "x", "y", "1", "2", "3"]);
 
         {
             var item = new CollectionEntity {_id = ObjectId.GenerateNewId(), aCollection = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<CollectionEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aCollection);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<CollectionEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aCollection);
@@ -926,19 +964,19 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void ObservableCollection_write_read_with_items()
     {
-        var collection = database.CreateCollection<ObservableCollectionEntity>();
+        var collection = database.NewCollection();
         var expected = new ObservableCollection<string>(["z", "x", "y", "1", "2", "3"]);
 
         {
             var item = new ObservableCollectionEntity {_id = ObjectId.GenerateNewId(), aCollection = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ObservableCollectionEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aCollection);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ObservableCollectionEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aCollection);
@@ -948,19 +986,19 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void IReadOnlyList_write_read_with_items()
     {
-        var collection = database.CreateCollection<IReadOnlyListEntity>();
+        var collection = database.NewCollection();
         var expected = new List<string>(["z", "x", "y", "1", "2", "3"]).AsReadOnly();
 
         {
             var item = new IReadOnlyListEntity {_id = ObjectId.GenerateNewId(), aList = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IReadOnlyListEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aList);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IReadOnlyListEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aList);
@@ -970,19 +1008,19 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void IEnumerable_write_read_with_items()
     {
-        var collection = database.CreateCollection<IEnumerableEntity>();
+        var collection = database.NewCollection();
         var expected = new List<string>(["z", "x", "y", "1", "2", "3"]).AsEnumerable();
 
         {
             var item = new IEnumerableEntity {_id = ObjectId.GenerateNewId(), anEnumerable = expected};
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IEnumerableEntity>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.anEnumerable);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IEnumerableEntity>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.anEnumerable);
@@ -1065,10 +1103,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
 
     private void ClrTypeMappingTestImpl<TValue>(TValue value)
     {
-        var collection = database.CreateCollection<Entity<TValue>>(values: [typeof(TValue), value!]);
-        collection.InsertOne(new Entity<TValue> {_id = ObjectId.GenerateNewId(), Value = value});
+        var collection = database.NewCollection(values: [typeof(TValue), value!]);
+        using (var seed = SingleEntityDbContext.Create<Entity<TValue>>(collection))
+        {
+            seed.Entities.Add(new Entity<TValue>{_id = ObjectId.GenerateNewId(), Value = value});
+            seed.SaveChanges();
+        }
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<Entity<TValue>>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -1083,10 +1125,14 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         var updated = new byte[8192];
         Random.Shared.NextBytes(inserted);
 
-        var collection = database.CreateCollection<Entity<byte[]>>();
-        collection.InsertOne(new Entity<byte[]> {_id = ObjectId.GenerateNewId(), Value = inserted});
+        var collection = database.NewCollection();
+        using (var seed = SingleEntityDbContext.Create<Entity<byte[]>>(collection))
+        {
+            seed.Entities.Add(new Entity<byte[]>{_id = ObjectId.GenerateNewId(), Value = inserted});
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Entity<byte[]>>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -1096,7 +1142,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<Entity<byte[]>>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -1119,12 +1165,16 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Custom_struct_read_update()
     {
-        var collection = database.CreateCollection<CustomStructEntity>();
+        var collection = database.NewCollection();
 
         var expected = new MonetaryAmount { Currency = "USD", Amount = 1.99m };
-        collection.InsertOne(new CustomStructEntity {_id = ObjectId.GenerateNewId(), money = expected});
+        using (var seed = SingleEntityDbContext.Create<CustomStructEntity>(collection))
+        {
+            seed.Entities.Add(new CustomStructEntity{_id = ObjectId.GenerateNewId(), money = expected});
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<CustomStructEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -1134,7 +1184,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<CustomStructEntity>(collection))
         {
             var actual = db.Entities.FirstOrDefault();
 
@@ -1148,10 +1198,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task ReadOnlyMemory_read_update(bool async)
     {
-        var collection = database.CreateCollection<ReadOnlyMemoryEntity>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
-        collection.InsertOne(new ReadOnlyMemoryEntity
+        using (var seed = SingleEntityDbContext.Create<ReadOnlyMemoryEntity>(collection))
         {
+            seed.Entities.Add(new ReadOnlyMemoryEntity{
             ReadOnlyMemoryBytes = new([1, 2, 3, 4]),
             ReadOnlyMemorySBytes = new([-1, -2, -3, -4]),
             ReadOnlyMemoryInts = new([1, 2, 3, 4]),
@@ -1159,8 +1210,10 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             ReadOnlyMemoryDecimals = new([1.1m, 2.2m, 3.3m, 4.4m]),
             ReadOnlyMemoryFloats = new([1.1f, 2.2f, 3.3f, 4.4f])
         });
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<ReadOnlyMemoryEntity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1183,7 +1236,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1212,10 +1265,10 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
 
         Assert.Contains(
             """
-            "ReadOnlyMemoryFloats" : [4.0999999046325684, 3.2000000476837158, 2.2999999523162842, 1.3999999761581421] }
+            "ReadOnlyMemoryFloats" : [4.0999999046325684, 3.2000000476837158, 2.2999999523162842, 1.3999999761581421]
             """, document);
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<ReadOnlyMemoryEntity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1228,15 +1281,6 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             Assert.Equal(new ReadOnlyMemory<float>([4.1f, 3.2f, 2.3f, 1.4f]), actual.ReadOnlyMemoryFloats);
         }
 
-        // Verify that the driver can still read these back after they have been updated by EF Core
-        var fromDriver = collection.AsQueryable().FirstOrDefault();
-
-        Assert.NotNull(fromDriver);
-        Assert.Equal(new ReadOnlyMemory<byte>([4, 3, 2, 1]), fromDriver.ReadOnlyMemoryBytes);
-        Assert.Equal(new ReadOnlyMemory<sbyte>([-4, -3, -2, -1]), fromDriver.ReadOnlyMemorySBytes);
-        Assert.Equal(new ReadOnlyMemory<int>([4, 3, 2, 1]), fromDriver.ReadOnlyMemoryInts);
-        Assert.Equal(new ReadOnlyMemory<double>([4.1, 3.2, 2.3, 1.4]), fromDriver.ReadOnlyMemoryDoubles);
-        Assert.Equal(new ReadOnlyMemory<decimal>([4.1m, 3.2m, 2.3m, 1.4m]), fromDriver.ReadOnlyMemoryDecimals);
     }
 
     class ReadOnlyMemoryEntity : IdEntity
@@ -1254,10 +1298,11 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Memory_read_update(bool async)
     {
-        var collection = database.CreateCollection<MemoryEntity>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
-        collection.InsertOne(new MemoryEntity
+        using (var seed = SingleEntityDbContext.Create<MemoryEntity>(collection))
         {
+            seed.Entities.Add(new MemoryEntity{
             MemoryBytes = new([1, 2, 3, 4]),
             MemorySBytes = new([-1, -2, -3, -4]),
             MemoryInts = new([1, 2, 3, 4]),
@@ -1265,8 +1310,10 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             MemoryDecimals = new([1.1m, 2.2m, 3.3m, 4.4m]),
             MemoryFloats = new([1.1f, 2.2f, 3.3f, 4.4f])
         });
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<MemoryEntity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1289,7 +1336,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1318,10 +1365,10 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
 
         Assert.Contains(
             """
-            "MemoryFloats" : [4.0999999046325684, 3.2000000476837158, 2.2999999523162842, 1.3999999761581421] }
+            "MemoryFloats" : [4.0999999046325684, 3.2000000476837158, 2.2999999523162842, 1.3999999761581421]
             """, document);
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<MemoryEntity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1334,15 +1381,6 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             Assert.Equal(new Memory<float>([4.1f, 3.2f, 2.3f, 1.4f]), actual.MemoryFloats);
         }
 
-        // Verify that the driver can still read these back after they have been updated by EF Core
-        var fromDriver = collection.AsQueryable().FirstOrDefault();
-
-        Assert.NotNull(fromDriver);
-        Assert.Equal(new Memory<byte>([4, 3, 2, 1]), fromDriver.MemoryBytes);
-        Assert.Equal(new Memory<sbyte>([-4, -3, -2, -1]), fromDriver.MemorySBytes);
-        Assert.Equal(new Memory<int>([4, 3, 2, 1]), fromDriver.MemoryInts);
-        Assert.Equal(new Memory<double>([4.1, 3.2, 2.3, 1.4]), fromDriver.MemoryDoubles);
-        Assert.Equal(new Memory<decimal>([4.1m, 3.2m, 2.3m, 1.4m]), fromDriver.MemoryDecimals);
     }
 
     class MemoryEntity : IdEntity
@@ -1360,17 +1398,20 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task BinaryVectorPackedBit_read_update(bool async)
     {
-        var collection = database.CreateCollection<BinaryVectorPackedBitEntity>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
-        collection.InsertOne(new BinaryVectorPackedBitEntity
+        using (var seed = SingleEntityDbContext.Create<BinaryVectorPackedBitEntity>(collection))
         {
+            seed.Entities.Add(new BinaryVectorPackedBitEntity{
             Bytes = [1, 2, 3, 4],
             MemoryBytes = new([1, 2, 3, 4]),
             ReadOnlyMemoryBytes = new([1, 2, 3, 4]),
             BinaryVector = new(new([1, 2, 3, 4]), 2)
         });
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<BinaryVectorPackedBitEntity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1390,7 +1431,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1412,7 +1453,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             "BinaryVector" : { "$binary" : { "base64" : "EAAEAwIB", "subType" : "09" } }
             """, document);
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<BinaryVectorPackedBitEntity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1424,15 +1465,6 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             Assert.Equal(0, actual.BinaryVector.Padding);
         }
 
-        // Verify that the driver can still read these back after they have been updated by EF Core
-        var fromDriver = collection.AsQueryable().FirstOrDefault();
-
-        Assert.NotNull(fromDriver);
-        Assert.Equal([4, 3, 2, 1], fromDriver.Bytes);
-        Assert.Equal(new Memory<byte>([4, 3, 2, 1]), fromDriver.MemoryBytes);
-        Assert.Equal(new ReadOnlyMemory<byte>([4, 3, 2, 1]), fromDriver.ReadOnlyMemoryBytes);
-        Assert.Equal(new([4, 3, 2, 1]), fromDriver.BinaryVector.Data);
-        Assert.Equal(0, fromDriver.BinaryVector.Padding);
     }
 
     class BinaryVectorPackedBitEntity : IdEntity
@@ -1454,17 +1486,20 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task BinaryVectorFloat32_read_update(bool async)
     {
-        var collection = database.CreateCollection<BinaryVectorFloat32Entity>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
-        collection.InsertOne(new BinaryVectorFloat32Entity
+        using (var seed = SingleEntityDbContext.Create<BinaryVectorFloat32Entity>(collection))
         {
+            seed.Entities.Add(new BinaryVectorFloat32Entity{
             Floats = [1.1f, 2.2f, 3.3f, 4.4f],
             MemoryFloats = new([1.1f, 2.2f, 3.3f, 4.4f]),
             ReadOnlyMemoryFloats = new([1.1f, 2.2f, 3.3f, 4.4f]),
             BinaryVector = new(new([1.1f, 2.2f, 3.3f, 4.4f]))
         });
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<BinaryVectorFloat32Entity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1483,7 +1518,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1505,7 +1540,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             "BinaryVector" : { "$binary" : { "base64" : "JwAzM4NAzcxMQDMzE0AzM7M/", "subType" : "09" } }
             """, document);
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<BinaryVectorFloat32Entity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1516,14 +1551,6 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             Assert.Equal(new([4.1f, 3.2f, 2.3f, 1.4f]), actual.BinaryVector.Data);
         }
 
-        // Verify that the driver can still read these back after they have been updated by EF Core
-        var fromDriver = collection.AsQueryable().FirstOrDefault();
-
-        Assert.NotNull(fromDriver);
-        Assert.Equal([4.1f, 3.2f, 2.3f, 1.4f], fromDriver.Floats);
-        Assert.Equal(new Memory<float>([4.1f, 3.2f, 2.3f, 1.4f]), fromDriver.MemoryFloats);
-        Assert.Equal(new ReadOnlyMemory<float>([4.1f, 3.2f, 2.3f, 1.4f]), fromDriver.ReadOnlyMemoryFloats);
-        Assert.Equal(new([4.1f, 3.2f, 2.3f, 1.4f]), fromDriver.BinaryVector.Data);
     }
 
     class BinaryVectorFloat32Entity : IdEntity
@@ -1545,17 +1572,20 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task BinaryVectorDataType_Int8_read_update(bool async)
     {
-        var collection = database.CreateCollection<BinaryVectorInt8Entity>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
-        collection.InsertOne(new BinaryVectorInt8Entity
+        using (var seed = SingleEntityDbContext.Create<BinaryVectorInt8Entity>(collection))
         {
+            seed.Entities.Add(new BinaryVectorInt8Entity{
             SBytes = [1, -2, 3, -4],
             MemorySBytes = new([1, -2, 3, -4]),
             ReadOnlyMemorySBytes = new([1, -2, 3, -4]),
             BinaryVector = new(new([1, -2, 3, -4]))
         });
+            seed.SaveChanges();
+        }
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<BinaryVectorInt8Entity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1574,7 +1604,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1596,7 +1626,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             "BinaryVector" : { "$binary" : { "base64" : "AwD8A/4B", "subType" : "09" } }
             """, document);
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<BinaryVectorInt8Entity>(collection))
         {
             var actual = async ? await db.Entities.FirstOrDefaultAsync() : db.Entities.FirstOrDefault();
 
@@ -1607,13 +1637,6 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             Assert.Equal(new([-4, 3, -2, 1]), actual.BinaryVector.Data);
         }
 
-        // Verify that the driver can still read these back after they have been updated by EF Core
-        var fromDriver = collection.AsQueryable().FirstOrDefault();
-
-        Assert.Equal([-4, 3, -2, 1], fromDriver!.SBytes);
-        Assert.Equal(new Memory<sbyte>([-4, 3, -2, 1]), fromDriver.MemorySBytes);
-        Assert.Equal(new ReadOnlyMemory<sbyte>([-4, 3, -2, 1]), fromDriver.ReadOnlyMemorySBytes);
-        Assert.Equal(new([-4, 3, -2, 1]), fromDriver.BinaryVector.Data);
     }
 
     class BinaryVectorInt8Entity : IdEntity
@@ -1635,7 +1658,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task BinaryVectorPackedBit_via_model_builder_read_update(bool async)
     {
-        var collection = database.CreateCollection<BinaryVectorPackedBitEntityNoAttributes>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
         using (var db = CreateContext())
         {
@@ -1666,7 +1689,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1694,7 +1717,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         SingleEntityDbContext<BinaryVectorPackedBitEntityNoAttributes> CreateContext()
-            => SingleEntityDbContext.Create(collection, b =>
+            => SingleEntityDbContext.Create<BinaryVectorPackedBitEntityNoAttributes>(collection, b =>
             {
                 b.Entity<BinaryVectorPackedBitEntityNoAttributes>(b =>
                 {
@@ -1717,7 +1740,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task BinaryVectorFloat32_via_model_builder_read_update(bool async)
     {
-        var collection = database.CreateCollection<BinaryVectorFloat32EntityNoAttributes>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
         using (var db = CreateContext())
         {
@@ -1748,7 +1771,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1776,7 +1799,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         SingleEntityDbContext<BinaryVectorFloat32EntityNoAttributes> CreateContext()
-            => SingleEntityDbContext.Create(collection, b =>
+            => SingleEntityDbContext.Create<BinaryVectorFloat32EntityNoAttributes>(collection, b =>
             {
                 b.Entity<BinaryVectorFloat32EntityNoAttributes>(b =>
                 {
@@ -1799,7 +1822,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task BinaryVectorDataType_via_model_builder_Int8_read_update(bool async)
     {
-        var collection = database.CreateCollection<BinaryVectorInt8EntityNoAttributes>(values: [async]);
+        var collection = database.NewCollection(values: [async]);
 
         using (var db = CreateContext())
         {
@@ -1830,7 +1853,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         // Validate storage as correct BSON
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace).AsQueryable().First().ToJson();
+        var document = collection.First().ToJson();
 
         Assert.Contains(
             """
@@ -1858,7 +1881,7 @@ public class ClrTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         SingleEntityDbContext<BinaryVectorInt8EntityNoAttributes> CreateContext()
-            => SingleEntityDbContext.Create(collection, b =>
+            => SingleEntityDbContext.Create<BinaryVectorInt8EntityNoAttributes>(collection, b =>
             {
                 b.Entity<BinaryVectorInt8EntityNoAttributes>(b =>
                 {

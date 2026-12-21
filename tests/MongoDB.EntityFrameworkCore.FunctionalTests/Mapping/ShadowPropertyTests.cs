@@ -34,10 +34,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Can_retrieve_doc_element_into_shadow_property<T>(T value)
     {
         var expected = new KeyedDocWithActualProperty<T> {StoredValue = value};
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
-        collection.InsertOne(expected);
+        var collection = database.NewCollection(values: value);
+        collection.Insert(new BsonDocument {{"_id", expected.Id}, {"storedValue", BsonShape.Of(expected.StoredValue)}});
 
-        var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<KeyedEntity>().Property<T>("storedValue"));
+        var db = SingleEntityDbContext.Create<KeyedEntity>(collection, mb => mb.Entity<KeyedEntity>().Property<T>("storedValue"));
         var actual = db.Entities.First(e => e.Id == expected.Id);
 
         Assert.Equal(expected.Id, actual.Id);
@@ -51,10 +51,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Shadow_properties_use_element_names_from_configuration<T>(T value)
     {
         var expected = new KeyedDocWithActualProperty<T> {StoredValue = value};
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
-        collection.InsertOne(expected);
+        var collection = database.NewCollection(values: value);
+        collection.Insert(new BsonDocument {{"_id", expected.Id}, {"storedValue", BsonShape.Of(expected.StoredValue)}});
 
-        var db = SingleEntityDbContext.Create(collection,
+        var db = SingleEntityDbContext.Create<KeyedEntity>(collection,
             mb => mb.Entity<KeyedEntity>().Property<T>("Prop").HasElementName("storedValue"));
         var actual = db.Entities.First(e => e.Id == expected.Id);
 
@@ -69,10 +69,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Shadow_properties_use_element_names_from_convention<T>(T value)
     {
         var expected = new KeyedDocWithActualProperty<T> {StoredValue = value};
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
-        collection.InsertOne(expected);
+        var collection = database.NewCollection(values: value);
+        collection.Insert(new BsonDocument {{"_id", expected.Id}, {"storedValue", BsonShape.Of(expected.StoredValue)}});
 
-        var db = SingleEntityDbContext.Create(collection,
+        var db = SingleEntityDbContext.Create<KeyedEntity>(collection,
             mb => mb.Entity<KeyedEntity>().Property<T>("StoredValue"),
             ob => ob.Conventions.Add(_ => new CamelCaseElementNameConvention()));
         var actual = db.Entities.First(e => e.Id == expected.Id);
@@ -88,10 +88,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Shadow_properties_use_has_conversion<T>(T value)
     {
         var expected = new KeyedDocWithActualProperty<string> {StoredValue = value!.ToString()!};
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
-        collection.InsertOne(expected);
+        var collection = database.NewCollection(values: value);
+        collection.Insert(new BsonDocument {{"_id", expected.Id}, {"storedValue", BsonShape.Of(expected.StoredValue)}});
 
-        var db = SingleEntityDbContext.Create(collection,
+        var db = SingleEntityDbContext.Create<KeyedEntity>(collection,
             mb => mb.Entity<KeyedEntity>().Property<T>("storedValue").HasConversion<string>());
         var actual = db.Entities.First(e => e.Id == expected.Id);
 
@@ -106,10 +106,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Shadow_properties_use_bson_type_representation<T>(T value)
     {
         var expected = new KeyedDocWithActualProperty<string> {StoredValue = value!.ToString()!};
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
-        collection.InsertOne(expected);
+        var collection = database.NewCollection(values: value);
+        collection.Insert(new BsonDocument {{"_id", expected.Id}, {"storedValue", BsonShape.Of(expected.StoredValue)}});
 
-        var db = SingleEntityDbContext.Create(collection,
+        var db = SingleEntityDbContext.Create<KeyedEntity>(collection,
             mb => mb.Entity<KeyedEntity>().Property<T>("storedValue").HasBsonRepresentation(BsonType.String));
         var actual = db.Entities.First(e => e.Id == expected.Id);
 
@@ -124,10 +124,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Can_store_shadow_property_into_doc_element<T>(T value)
     {
         var expected = new KeyedEntity();
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
+        var collection = database.NewCollection(values: value);
 
         {
-            var db = SingleEntityDbContext.Create(collection,
+            var db = SingleEntityDbContext.Create<KeyedEntity>(collection,
                 mb => mb.Entity<KeyedEntity>().Property<T>("storedValue"));
             db.Entities.Add(expected);
             db.Entry(expected).Property<T>("storedValue").CurrentValue = value;
@@ -135,10 +135,9 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var docCollection = database.GetCollection<KeyedDocWithActualProperty<T>>(collection.CollectionNamespace);
-            var actual = docCollection.AsQueryable().First(e => e.Id == expected.Id);
-            Assert.Equal(expected.Id, actual.Id);
-            Assert.Equal(value, actual.StoredValue);
+            var actual = collection.Single();
+            Assert.Equal(expected.Id, actual["_id"].AsObjectId);
+            Assert.Equal(BsonShape.Of(value), actual["storedValue"]);
         }
     }
 
@@ -149,17 +148,17 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Can_query_on_shadow_property<T>(T value)
     {
         var expected = new KeyedEntity();
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
+        var collection = database.NewCollection(values: value);
 
         {
-            var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            var db = SingleEntityDbContext.Create<KeyedEntity>(collection, ConfigureModel);
             db.Entities.AddRange(expected, new KeyedEntity(), new KeyedEntity());
             db.Entry(expected).Property<T>("storedValue").CurrentValue = value;
             db.SaveChanges();
         }
 
         {
-            var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            var db = SingleEntityDbContext.Create<KeyedEntity>(collection, ConfigureModel);
             var actual = db.Entities.First(e => EF.Property<T>(e, "storedValue")!.Equals(value));
             Assert.Equal(expected.Id, actual.Id);
             Assert.Equal(value, db.Entry(actual).Property<T>("storedValue").CurrentValue);
@@ -175,17 +174,17 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Can_query_on_shadow_property_declared_on_parent<T>(T value)
     {
         var expected = new KeyedEntity();
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
+        var collection = database.NewCollection(values: value);
 
         {
-            var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            var db = SingleEntityDbContext.Create<KeyedEntity>(collection, ConfigureModel);
             db.Entities.AddRange(expected, new KeyedEntity(), new KeyedEntity());
             db.Entry(expected).Property<T>("storedValue").CurrentValue = value;
             db.SaveChanges();
         }
 
         {
-            var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            var db = SingleEntityDbContext.Create<KeyedEntity>(collection, ConfigureModel);
             var actual = db.Entities.First(e => EF.Property<T>(e, "storedValue")!.Equals(value));
             Assert.Equal(expected.Id, actual.Id);
             Assert.Equal(value, db.Entry(actual).Property<T>("storedValue").CurrentValue);
@@ -207,10 +206,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Can_query_on_shadow_property_both_sides<T>(T value)
     {
         var expected = new KeyedEntity();
-        var collection = database.CreateCollection<KeyedEntity>(values: value);
+        var collection = database.NewCollection(values: value);
 
         {
-            var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            var db = SingleEntityDbContext.Create<KeyedEntity>(collection, ConfigureModel);
             db.Entities.AddRange(expected, new KeyedEntity(), new KeyedEntity());
             db.Entry(expected).Property<T>("valueOne").CurrentValue = value;
             db.Entry(expected).Property<T>("valueTwo").CurrentValue = value;
@@ -218,7 +217,7 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            var db = SingleEntityDbContext.Create<KeyedEntity>(collection, ConfigureModel);
             var actual = db.Entities.First(e => EF.Property<T>(e, "valueOne")!.Equals(EF.Property<T>(e, "valueTwo")));
             Assert.Equal(expected.Id, actual.Id);
             Assert.Equal(value, db.Entry(actual).Property<T>("valueTwo").CurrentValue);
@@ -241,10 +240,10 @@ public class ShadowPropertyTests(TemporaryDatabaseFixture database)
     public void Can_query_on_shadow_property_with_conversion<TDoc, TClr>(TDoc docValue, TClr clrValue)
     {
         var expected = new KeyedDocWithActualProperty<TDoc> {StoredValue = docValue};
-        var collection = database.CreateCollection<KeyedEntity>(values: docValue);
-        collection.InsertOne(expected);
+        var collection = database.NewCollection(values: docValue);
+        collection.Insert(new BsonDocument {{"_id", expected.Id}, {"storedValue", BsonShape.Of(expected.StoredValue)}});
 
-        var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+        var db = SingleEntityDbContext.Create<KeyedEntity>(collection, ConfigureModel);
         var actual = db.Entities.First(e => e.Id == expected.Id);
         Assert.Equal(expected.Id, actual.Id);
         Assert.Equal(clrValue, db.Entry(actual).Property<TClr>("storedValue").CurrentValue);
