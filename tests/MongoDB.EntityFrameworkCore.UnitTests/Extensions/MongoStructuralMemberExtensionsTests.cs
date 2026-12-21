@@ -52,7 +52,6 @@ public static class MongoStructuralMemberExtensionsTests
         Assert.False(property.IsOptional());
     }
 
-#if !EF8 && !EF9
     [Fact]
     public static void Complex_collection_is_embedded_collection()
     {
@@ -70,7 +69,6 @@ public static class MongoStructuralMemberExtensionsTests
         var property = db.Model.FindEntityType(typeof(OptionalHolder))!.FindComplexProperty(nameof(OptionalHolder.Address))!;
         Assert.True(property.IsOptional());
     }
-#endif
 
     class Addr
     {
@@ -95,13 +93,11 @@ public static class MongoStructuralMemberExtensionsTests
         public Addr Address { get; set; }
     }
 
-#if !EF8 && !EF9
     class CollectionHolder
     {
         public int Id { get; set; }
         public List<Addr> Addresses { get; set; }
     }
-#endif
 
     // Generic so each test gets its own context type (EF caches the model per context type).
     class TestContext<TEntity>(Action<ModelBuilder> configure) : DbContext where TEntity : class

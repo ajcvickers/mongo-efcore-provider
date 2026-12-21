@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Associations.OwnedNavigations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -46,4 +45,3 @@ public class OwnedNavigationsPrimitiveCollectionMongoTest(OwnedNavigationsMongoF
     public override Task Select_Sum()
         => base.Select_Sum();
 }
-#endif

@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 // UseSeeding / UseAsyncSeeding were added in EF9.
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -271,4 +270,3 @@ public class EnsureCreatedSeedingTests
     }
 }
 
-#endif

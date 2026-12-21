@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Differential native-vs-driver parity runner. Requires a prior build of "Debug <ver>".
-# Usage: tests/tools/native-parity-diff.sh <EF8|EF9|EF10> <outdir> [--gate]
+# Usage: tests/tools/native-parity-diff.sh <EF10|EF11> <outdir> [--gate]
 #   --gate: also exit nonzero when any test regresses (passes under DriverLinq, fails under NativeOnly).
 set -euo pipefail
-usage() { echo "Usage: $0 <EF8|EF9|EF10> <outdir> [--gate]" >&2; exit 2; }
+usage() { echo "Usage: $0 <EF10|EF11> <outdir> [--gate]" >&2; exit 2; }
 if [ $# -lt 2 ] || [ $# -gt 3 ]; then usage; fi
 gate=()
 if [ $# -eq 3 ]; then

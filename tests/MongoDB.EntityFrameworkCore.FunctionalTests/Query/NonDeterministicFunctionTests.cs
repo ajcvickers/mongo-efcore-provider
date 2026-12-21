@@ -413,7 +413,6 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
             () => db.Entities.OrderBy(o => Random.Shared.NextInt64()).ToList());
     }
 
-#if !EF8 && !EF9
     [Theory, InlineData(MongoQueryProvider.Native), InlineData(MongoQueryProvider.NativeOnly), InlineData(MongoQueryProvider.DriverLinq)]
     public void Guid_CreateVersion7_in_projection_throws(MongoQueryProvider mode)
     {
@@ -421,7 +420,6 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
         Assert.Throws<InvalidOperationException>(
             () => db.Entities.Select(o => new { o.Foo, G = Guid.CreateVersion7() }).ToList());
     }
-#endif
 
     [Theory, InlineData(MongoQueryProvider.Native), InlineData(MongoQueryProvider.NativeOnly), InlineData(MongoQueryProvider.DriverLinq)]
     public void Random_evaluated_client_side_before_the_query_works(MongoQueryProvider mode)

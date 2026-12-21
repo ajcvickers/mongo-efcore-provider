@@ -297,12 +297,10 @@ internal static class ComplexValueWriter
     /// </summary>
     private static bool IsChanged(IUpdateEntry entry, IComplexProperty complexProperty)
     {
-#if !EF8 && !EF9
         if (complexProperty.IsEmbeddedCollection())
         {
             return entry.IsModified(complexProperty);
         }
-#endif
 
         var complexType = complexProperty.ComplexType;
         return complexType.GetProperties().Any(entry.IsModified)

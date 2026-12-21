@@ -16,7 +16,6 @@
 // Bulk operations against a TPH hierarchy. This is the case where a classification mistake destroys the wrong documents rather than
 // returning the wrong rows, so it is covered explicitly, including what phase 1 actually sends to the server.
 
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using MongoDB.Bson;
@@ -292,4 +291,3 @@ public class BulkOperationsInheritanceTests(TemporaryDatabaseFixture database)
     }
 }
 
-#endif

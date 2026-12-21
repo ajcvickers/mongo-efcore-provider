@@ -72,24 +72,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     private static readonly Type[] AllowedQueryableExtensions =
         [typeof(Queryable), typeof(MongoQueryableExtensions), typeof(Driver.Linq.MongoQueryable)];
 
-#if EF8 || EF9
-    // EF8/EF9 nav-expansion lowers both a user GroupJoin+SelectMany(DefaultIfEmpty) and EF's optional-reference-navigation
-    // onto this internal shim (no BCL Queryable.LeftJoin before .NET 10). Nothing survives to tell the two origins apart,
-    // so it is admitted unconditionally by MethodInfo identity, as EF10 admits Queryable.LeftJoin.
-    internal static readonly MethodInfo Ef8Ef9LeftJoinMethod =
-        typeof(Microsoft.EntityFrameworkCore.Internal.QueryableExtensions)
-            .GetTypeInfo().GetDeclaredMethods("LeftJoin").Single(mi => mi.GetParameters().Length == 5);
-#endif
 
     /// <summary>
     /// Whether <paramref name="method"/> is EF8/EF9's internal <c>LeftJoin</c> shim. Always <see langword="false"/> on EF10.
     /// </summary>
     internal static bool IsEf8Ef9LeftJoinShim(MethodInfo method)
-#if EF8 || EF9
-        => (method.IsGenericMethod ? method.GetGenericMethodDefinition() : method) == Ef8Ef9LeftJoinMethod;
-#else
         => false;
-#endif
 
     private static readonly HashSet<string> OrderingMethodNames =
     [
@@ -205,11 +193,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         _finalExpression ??= ElideRedundantOrderings(methodCallExpression);
 
         var method = methodCallExpression.Method;
-#if !EF8
         // ExecuteDelete/ExecuteUpdate markers live on EntityFrameworkQueryableExtensions; the base dispatches them.
         if (method.DeclaringType == typeof(EntityFrameworkQueryableExtensions))
             return base.VisitMethodCall(methodCallExpression);
-#endif
         if (!AllowedQueryableExtensions.Contains(method.DeclaringType) && !IsEf8Ef9LeftJoinShim(method))
             return QueryCompilationContext.NotTranslatedExpression;
 
@@ -256,19 +242,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                 // Join operations - delegate to base class which calls our Translate* overrides
                 case nameof(Queryable.Join) when methodDefinition == QueryableMethods.Join:
                 case nameof(Queryable.GroupJoin) when methodDefinition == QueryableMethods.GroupJoin:
-#if !EF8 && !EF9
                 case nameof(Queryable.LeftJoin) when methodDefinition == QueryableMethods.LeftJoin:
-#else
-                // See Ef8Ef9LeftJoinMethod.
-                case "LeftJoin" when methodDefinition == Ef8Ef9LeftJoinMethod:
-#endif
                 case nameof(Queryable.DefaultIfEmpty) when methodDefinition == QueryableMethods.DefaultIfEmptyWithArgument
                                                            || methodDefinition == QueryableMethods.DefaultIfEmptyWithoutArgument:
 
                 // Operations not supported, but we want to bubble through for better error messages
-#if !EF8 && !EF9
                 case nameof(Queryable.RightJoin) when methodDefinition == QueryableMethods.RightJoin:
-#endif
                 case nameof(Queryable.GroupBy) when methodDefinition == QueryableMethods.GroupByWithKeySelector
                                                     || methodDefinition == QueryableMethods.GroupByWithKeyElementSelector:
                 case nameof(Queryable.Contains) when methodDefinition == QueryableMethods.Contains:
@@ -1538,12 +1517,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     // A constant or a query parameter: a value the query context holds at execution.
     private static bool IsRuntimeValue(Expression item)
         => item is ConstantExpression
-#if EF8 || EF9
-           || item is ParameterExpression parameter
-           && parameter.Name?.StartsWith(QueryCompilationContext.QueryParameterPrefix, StringComparison.Ordinal) == true;
-#else
            || item is QueryParameterExpression;
-#endif
 
     protected override ShapedQueryExpression TranslateCount(ShapedQueryExpression source, LambdaExpression? predicate)
         => BindAggregateOrFallback(source, MongoAggregateOperator.Count, null, predicate, typeof(int));

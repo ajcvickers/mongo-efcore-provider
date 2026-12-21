@@ -15,7 +15,6 @@
 
 // From EF10 most of the NorthwindFunctionsQueryTestBase tests moved to the Translations.* suites (ported separately), leaving the ten
 // below. The much larger EF8/EF9 version of this class, with MQL baselines, is in NorthwindFunctionsQueryMongoTest.cs.
-#if !EF8 && !EF9
 
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.TestModels.Northwind;
@@ -106,4 +105,3 @@ Orders.{ "$match" : { "_id" : { "$type" : -1 } } }
         => Fixture.TestMqlLoggerFactory.Clear();
 }
 
-#endif

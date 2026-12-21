@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -35,163 +34,6 @@ public class JsonQueryMongoTest : JsonQueryTestBase<JsonQueryMongoTest.JsonQuery
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-#if EF9
-    public override async Task Basic_json_projection_owner_entity(bool async)
-    {
-        await base.Basic_json_projection_owner_entity(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.
-""");
-    }
-
-    public override async Task Basic_json_projection_owner_entity_NoTracking(bool async)
-    {
-        await base.Basic_json_projection_owner_entity_NoTracking(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.
-""");
-    }
-
-    public override async Task Basic_json_projection_owner_entity_duplicated(bool async)
-    {
-        await base.Basic_json_projection_owner_entity_duplicated(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.{ "$project" : { "First" : "$$ROOT", "Second" : "$$ROOT", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Basic_json_projection_owner_entity_duplicated_NoTracking(bool async)
-    {
-        await base.Basic_json_projection_owner_entity_duplicated_NoTracking(async);
-
-        AssertMql(
-            """
-JsonEntitiesSingleOwned.{ "$project" : { "First" : "$$ROOT", "Second" : "$$ROOT", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Basic_json_projection_owner_entity_twice(bool async)
-    {
-        await base.Basic_json_projection_owner_entity_twice(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.{ "$project" : { "First" : "$$ROOT", "Second" : "$$ROOT", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Basic_json_projection_owner_entity_twice_NoTracking(bool async)
-    {
-        await base.Basic_json_projection_owner_entity_twice_NoTracking(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.{ "$project" : { "First" : "$$ROOT", "Second" : "$$ROOT", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Basic_json_projection_owned_reference_root(bool async)
-    {
-        await base.Basic_json_projection_owned_reference_root(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.
-""");
-    }
-
-    // Fails: NullReferenceException while materializing EF-X529
-    public override Task Basic_json_projection_owned_reference_duplicated(bool async)
-        => SpecFails.ThrowsAsync(() => base.Basic_json_projection_owned_reference_duplicated(async));
-
-    // Fails: NullReferenceException while materializing EF-X529
-    public override Task Basic_json_projection_owned_reference_duplicated2(bool async)
-        => SpecFails.ThrowsAsync(() => base.Basic_json_projection_owned_reference_duplicated2(async));
-
-    public override async Task Basic_json_projection_owned_collection_root(bool async)
-    {
-        await base.Basic_json_projection_owned_collection_root(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.{ "$project" : { "OwnedCollectionRoot" : "$OwnedCollectionRoot", "_id" : "$_id" } }
-""");
-    }
-
-    public override async Task Basic_json_projection_owned_reference_branch(bool async)
-    {
-        await base.Basic_json_projection_owned_reference_branch(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.
-""");
-    }
-
-    public override async Task Basic_json_projection_owned_collection_branch(bool async)
-    {
-        await base.Basic_json_projection_owned_collection_branch(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.
-""");
-    }
-
-    // Fails: NullReferenceException while materializing EF-X529
-    public override Task Json_projection_with_deduplication(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_projection_with_deduplication(async));
-
-    public override async Task Json_projection_with_deduplication_reverse_order(bool async)
-    {
-        await base.Json_projection_with_deduplication_reverse_order(async);
-
-        AssertMql(
-            """
-JsonEntitiesBasic.
-""");
-    }
-
-    public override async Task Left_join_json_entities(bool async)
-    {
-        await base.Left_join_json_entities(async);
-
-        AssertMql(
-            """
-JsonEntitiesSingleOwned.{ "$lookup" : { "from" : "JsonEntitiesBasic", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_JsonEntityBasic" } }, { "$set" : { "_lookup_JsonEntityBasic" : { "$arrayElemAt" : ["$_lookup_JsonEntityBasic", 0] } } }, { "$project" : { "e1" : "$$ROOT", "_lookup_JsonEntityBasic" : "$_lookup_JsonEntityBasic", "_id" : 0 } }
-""");
-    }
-
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Project_json_entity_FirstOrDefault_subquery(bool async)
-        => SpecFails.ThrowsAsync(() => base.Project_json_entity_FirstOrDefault_subquery(async), "could not be translated");
-
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Project_json_entity_FirstOrDefault_subquery_deduplication(bool async)
-        => SpecFails.ThrowsAsync(() => base.Project_json_entity_FirstOrDefault_subquery_deduplication(async), "could not be translated");
-
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Project_json_entity_FirstOrDefault_subquery_deduplication_and_outer_reference(bool async)
-        => SpecFails.ThrowsAsync(() => base.Project_json_entity_FirstOrDefault_subquery_deduplication_and_outer_reference(async), "could not be translated");
-
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Project_json_entity_FirstOrDefault_subquery_deduplication_outer_reference_and_pruning(bool async)
-        => SpecFails.ThrowsAsync(() => base.Project_json_entity_FirstOrDefault_subquery_deduplication_outer_reference_and_pruning(async), "could not be translated");
-
-    // Fails: NotSupportedException while translating or materializing the query EF-X526
-    public override Task Json_collection_SelectMany(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_collection_SelectMany(async));
-
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Json_nested_collection_SelectMany(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_nested_collection_SelectMany(async), "could not be translated");
-#endif
 #if EF11
     // Fails: TargetInvocationException while translating or materializing the query EF-X526
     public override Task Entity_including_collection_with_json_AsNoTrackingWithIdentityResolution(bool async)
@@ -642,7 +484,6 @@ JsonEntitiesSingleOwned.
 """);
     }
 
-#if EF10 || EF11
     public override async Task LeftJoin_json_entities(bool async)
     {
         await base.LeftJoin_json_entities(async);
@@ -652,13 +493,10 @@ JsonEntitiesSingleOwned.
 JsonEntitiesSingleOwned.{ "$lookup" : { "from" : "JsonEntitiesBasic", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_JsonEntityBasic" } }, { "$set" : { "_lookup_JsonEntityBasic" : { "$arrayElemAt" : ["$_lookup_JsonEntityBasic", 0] } } }, { "$project" : { "e1" : "$$ROOT", "_lookup_JsonEntityBasic" : "$_lookup_JsonEntityBasic", "_id" : 0 } }
 """);
     }
-#endif
 
-#if EF10 || EF11
     // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
     public override Task RightJoin_json_entities(bool async)
         => SpecFails.ThrowsAsync(() => base.RightJoin_json_entities(async), "could not be translated");
-#endif
 
     // Fails: NullReferenceException while materializing EF-X529
     public override Task Left_join_json_entities_complex_projection(bool async)
@@ -1747,4 +1585,3 @@ JsonEntitiesBasic.{ "$project" : { "Id" : "$_id", "x" : "$$ROOT", "_id" : 0 } }
     }
 }
 
-#endif

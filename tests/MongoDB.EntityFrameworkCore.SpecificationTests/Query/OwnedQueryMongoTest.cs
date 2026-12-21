@@ -87,19 +87,11 @@ OwnedPerson.{ "$count" : "v" }
         await SpecFails.ThrowsAsync(() => base.Query_for_branch_type_loads_all_owned_navs_tracking(async), "derivedType");
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Query_for_leaf_type_loads_all_owned_navs(bool async)
     {
         // Fails: Argument exception while translating or materializing EF-X603
         await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Query_for_leaf_type_loads_all_owned_navs(async));
     }
-#else
-    public override async Task Query_for_leaf_type_loads_all_owned_navs(bool async)
-    {
-        // Fails: Owned navigations on a derived type fail to materialize: discriminator mismatch EF-X519
-        await SpecFails.ThrowsAsync(() => base.Query_for_leaf_type_loads_all_owned_navs(async), "No discriminators matched");
-    }
-#endif
 
     public override async Task Query_when_subquery(bool async)
     {
@@ -107,7 +99,6 @@ OwnedPerson.{ "$count" : "v" }
         await SpecFails.ThrowsAsync(() => base.Query_when_subquery(async), "derivedType");
     }
 
-#if EF9 || (EF10 || EF11)
     public override async Task Project_owned_reference_navigation_which_owns_additional(bool async)
     {
         await base.Project_owned_reference_navigation_which_owns_additional(async);
@@ -117,9 +108,7 @@ OwnedPerson.{ "$count" : "v" }
 OwnedPerson.{ "$sort" : { "_id" : 1 } }
 """);
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Project_owned_reference_navigation_which_does_not_own_additional(bool async)
     {
         await base.Project_owned_reference_navigation_which_does_not_own_additional(async);
@@ -129,7 +118,6 @@ OwnedPerson.{ "$sort" : { "_id" : 1 } }
 OwnedPerson.{ "$sort" : { "_id" : 1 } }
 """);
     }
-#endif
 
     public override async Task Navigation_rewrite_on_owned_reference_projecting_scalar(bool async)
     {
@@ -165,27 +153,17 @@ OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : { "$eq" : "USA" } } },
         await SpecFails.ThrowsAsync(() => base.Navigation_rewrite_on_owned_collection_with_composition_complex(async), "could not be translated");
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task SelectMany_on_owned_collection(bool async)
     {
         // Fails: Other unexpected exception from query execution EF-X605
         await SpecFails.ThrowsAsync<global::System.NotSupportedException>(() => base.SelectMany_on_owned_collection(async));
     }
-#else
-    public override async Task SelectMany_on_owned_collection(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.SelectMany_on_owned_collection(async), "could not be translated");
-    }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task SelectMany_with_result_selector(bool async)
     {
         // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
         await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.SelectMany_with_result_selector(async));
     }
-#endif
 
     public override async Task Set_throws_for_owned_type(bool async)
     {
@@ -194,7 +172,6 @@ OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : { "$eq" : "USA" } } },
         AssertMql();
     }
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity(bool async)
     {
         await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity(async);
@@ -204,23 +181,18 @@ OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : { "$eq" : "USA" } } },
 OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }
 """);
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Filter_owned_entity_chained_with_regular_entity_followed_by_projecting_owned_collection(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Filter_owned_entity_chained_with_regular_entity_followed_by_projecting_owned_collection(async), "derivedType");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Project_multiple_owned_navigations(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Project_multiple_owned_navigations(async), "derivedType");
     }
-#endif
 
     public override async Task Project_multiple_owned_navigations_with_expansion_on_owned_collections(bool async)
     {
@@ -228,15 +200,12 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
         await SpecFails.ThrowsAsync(() => base.Project_multiple_owned_navigations_with_expansion_on_owned_collections(async), "could not be translated");
     }
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_filter(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_filter(async), "derivedType");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_property(bool async)
     {
         await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_property(async);
@@ -246,7 +215,6 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Planet._id", "_id" : 0 } }
 """);
     }
-#endif
 
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_collection(bool async)
     {
@@ -266,23 +234,18 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
         await SpecFails.ThrowsAsync(() => base.SelectMany_on_owned_reference_with_entity_in_between_ending_in_owned_collection(async), "could not be translated");
     }
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_collection_count(bool async)
     {
         // Fails: Server aggregate error for owned-collection element access EF-X516
         await SpecFails.TranslationFailedAsync(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_collection_count(async));
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(bool async)
     {
         // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
         await SpecFails.ThrowsAsync(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(async), "Values differ");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_and_scalar(bool async)
     {
         await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_and_scalar(async);
@@ -292,15 +255,12 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$set" : { "_lookup_Star" : { "$arrayElemAt" : ["$_lookup_Star", 0] } } }, { "$project" : { "_v" : "$_lookup_Star.Name", "_id" : 0 } }
 """);
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(bool async)
     {
         // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
         await SpecFails.ThrowsAsync(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(async), "Values differ");
     }
-#endif
 
     public override async Task Query_with_OfType_eagerly_loads_correct_owned_navigations(bool async)
     {
@@ -308,7 +268,6 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
         await SpecFails.ThrowsAsync(() => base.Query_with_OfType_eagerly_loads_correct_owned_navigations(async), "derivedType");
     }
 
-#if (EF10 || EF11)
     public override async Task Query_loads_reference_nav_automatically_in_projection(bool async)
     {
         await base.Query_loads_reference_nav_automatically_in_projection(async);
@@ -318,7 +277,6 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 Fink.{ "$limit" : 2 }, { "$lookup" : { "from" : "Barton", "localField" : "BartonId", "foreignField" : "_id", "as" : "_lookup_Barton" } }, { "$set" : { "_lookup_Barton" : { "$arrayElemAt" : ["$_lookup_Barton", 0] } } }
 """);
     }
-#endif
 
     public override async Task Throw_for_owned_entities_without_owner_in_tracking_query(bool async)
     {
@@ -340,13 +298,11 @@ OwnedPerson.
 """);
     }
 
-#if EF9 || (EF10 || EF11)
     public override async Task Preserve_includes_when_applying_skip_take_after_anonymous_type_select(bool async)
     {
         // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
         await SpecFails.ThrowsAsync(() => base.Preserve_includes_when_applying_skip_take_after_anonymous_type_select(async), "could not be translated");
     }
-#endif
 
     public override async Task Unmapped_property_projection_loads_owned_navigations(bool async)
     {
@@ -372,117 +328,53 @@ OwnedPerson.
         await SpecFails.ThrowsAsync(() => base.Client_method_skip_take_loads_owned_navigations(async), "derivedType");
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Client_method_skip_loads_owned_navigations_variation_2(bool async)
     {
         // Fails: Argument exception while translating or materializing EF-X603
         await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Client_method_skip_loads_owned_navigations_variation_2(async));
     }
-#else
-    public override async Task Client_method_skip_loads_owned_navigations_variation_2(bool async)
-    {
-        // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
-        await SpecFails.ThrowsAsync(() => base.Client_method_skip_loads_owned_navigations_variation_2(async), "Expression not supported");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Client_method_take_loads_owned_navigations_variation_2(bool async)
     {
         // Fails: Argument exception while translating or materializing EF-X603
         await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Client_method_take_loads_owned_navigations_variation_2(async));
     }
-#else
-    public override async Task Client_method_take_loads_owned_navigations_variation_2(bool async)
-    {
-        // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
-        await SpecFails.ThrowsAsync(() => base.Client_method_take_loads_owned_navigations_variation_2(async), "Expression not supported");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Client_method_skip_take_loads_owned_navigations_variation_2(bool async)
     {
         // Fails: Argument exception while translating or materializing EF-X603
         await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Client_method_skip_take_loads_owned_navigations_variation_2(async));
     }
-#else
-    public override async Task Client_method_skip_take_loads_owned_navigations_variation_2(bool async)
-    {
-        // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
-        await SpecFails.ThrowsAsync(() => base.Client_method_skip_take_loads_owned_navigations_variation_2(async), "Expression not supported");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Where_owned_collection_navigation_ToList_Count(bool async)
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Where_owned_collection_navigation_ToList_Count(async));
     }
-#else
-    public override async Task Where_owned_collection_navigation_ToList_Count(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Where_owned_collection_navigation_ToList_Count(async), "could not be translated");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Where_collection_navigation_ToArray_Count(bool async)
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Where_collection_navigation_ToArray_Count(async));
     }
-#else
-    public override async Task Where_collection_navigation_ToArray_Count(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Where_collection_navigation_ToArray_Count(async), "could not be translated");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Where_collection_navigation_AsEnumerable_Count(bool async)
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Where_collection_navigation_AsEnumerable_Count(async));
     }
-#else
-    public override async Task Where_collection_navigation_AsEnumerable_Count(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Where_collection_navigation_AsEnumerable_Count(async), "could not be translated");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Where_collection_navigation_ToList_Count_member(bool async)
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Where_collection_navigation_ToList_Count_member(async));
     }
-#else
-    public override async Task Where_collection_navigation_ToList_Count_member(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Where_collection_navigation_ToList_Count_member(async), "could not be translated");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Where_collection_navigation_ToArray_Length_member(bool async)
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Where_collection_navigation_ToArray_Length_member(async));
     }
-#else
-    public override async Task Where_collection_navigation_ToArray_Length_member(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Where_collection_navigation_ToArray_Length_member(async), "could not be translated");
-    }
-#endif
 
     public override async Task Can_query_on_indexer_properties(bool async)
     {
@@ -560,69 +452,35 @@ OwnedPerson.
         await SpecFails.ThrowsAsync(() => base.Can_OrderBy_owned_indexer_properties(async), "Expression not supported");
     }
 
-#if EF9 || (EF10 || EF11)
     public override async Task Can_OrderBy_owned_indexer_properties_converted(bool async)
     {
         // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
         await SpecFails.ThrowsAsync(() => base.Can_OrderBy_owned_indexer_properties_converted(async), "Expression not supported");
     }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_group_by_indexer_property(bool async)
     {
         // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
         await SpecFails.TranslationFailedAsync(() => base.Can_group_by_indexer_property(async));
     }
-#else
-    public override async Task Can_group_by_indexer_property(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Can_group_by_indexer_property(async), "could not be translated");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_group_by_converted_indexer_property(bool async)
     {
         // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
         await SpecFails.TranslationFailedAsync(() => base.Can_group_by_converted_indexer_property(async));
     }
-#else
-    public override async Task Can_group_by_converted_indexer_property(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Can_group_by_converted_indexer_property(async), "could not be translated");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_group_by_owned_indexer_property(bool async)
     {
         // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
         await SpecFails.TranslationFailedAsync(() => base.Can_group_by_owned_indexer_property(async));
     }
-#else
-    public override async Task Can_group_by_owned_indexer_property(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Can_group_by_owned_indexer_property(async), "could not be translated");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_group_by_converted_owned_indexer_property(bool async)
     {
         // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
         await SpecFails.TranslationFailedAsync(() => base.Can_group_by_converted_owned_indexer_property(async));
     }
-#else
-    public override async Task Can_group_by_converted_owned_indexer_property(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.Can_group_by_converted_owned_indexer_property(async), "could not be translated");
-    }
-#endif
 
     public override async Task Can_join_on_indexer_property_on_query(bool async)
     {
@@ -661,19 +519,11 @@ OwnedPerson.
         AssertMql();
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(bool async, bool useAsTracking)
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(async, useAsTracking));
     }
-#else
-    public override async Task NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(bool async, bool useAsTracking)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(async, useAsTracking), "could not be translated");
-    }
-#endif
 
     public override async Task Trying_to_access_non_existent_indexer_property_throws_meaningful_exception(bool async)
     {
@@ -681,19 +531,11 @@ OwnedPerson.
         await SpecFails.ThrowsAsync(() => base.Trying_to_access_non_existent_indexer_property_throws_meaningful_exception(async), "Exception type was not an exact match");
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task GroupBy_with_multiple_aggregates_on_owned_navigation_properties(bool async)
     {
         // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
         await SpecFails.TranslationFailedAsync(() => base.GroupBy_with_multiple_aggregates_on_owned_navigation_properties(async));
     }
-#else
-    public override async Task GroupBy_with_multiple_aggregates_on_owned_navigation_properties(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.GroupBy_with_multiple_aggregates_on_owned_navigation_properties(async), "could not be translated");
-    }
-#endif
 
     public override async Task Non_nullable_property_through_optional_navigation(bool async)
     {
@@ -741,23 +583,18 @@ Star.
 """);
     }
 
-#if (EF10 || EF11)
     public override async Task Left_join_on_entity_with_owned_navigations(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Left_join_on_entity_with_owned_navigations(async), "derivedType");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Left_join_on_entity_with_owned_navigations_complex(bool async)
     {
         // Fails: Left join on entity with owned navigations throws ArgumentNullException (key) EF-X521
         await SpecFails.ThrowsAsync(() => base.Left_join_on_entity_with_owned_navigations_complex(async), "Parameter 'key'");
     }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task GroupBy_aggregate_on_owned_navigation_in_aggregate_selector(bool async)
     {
         await base.GroupBy_aggregate_on_owned_navigation_in_aggregate_selector(async);
@@ -767,229 +604,86 @@ Star.
 OwnedPerson.{ "$group" : { "_id" : "$_id", "Sum" : { "$sum" : "$PersonAddress.Country.PlanetId" } } }, { "$project" : { "Key" : "$_id", "Sum" : "$Sum", "_id" : 0 } }
 """);
     }
-#else
-    public override async Task GroupBy_aggregate_on_owned_navigation_in_aggregate_selector(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.GroupBy_aggregate_on_owned_navigation_in_aggregate_selector(async), "could not be translated");
-    }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Count_over_owned_collection(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Count_over_owned_collection(async), "derivedType");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Any_without_predicate_over_owned_collection(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Any_without_predicate_over_owned_collection(async), "derivedType");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Any_with_predicate_over_owned_collection(bool async)
     {
         // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
         await SpecFails.ThrowsAsync(() => base.Any_with_predicate_over_owned_collection(async), "Values differ");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Contains_over_owned_collection(bool async)
     {
         // Fails: Owned collection Contains over indexer property builds an invalid expression EF-X520
         await SpecFails.ThrowsAsync(() => base.Contains_over_owned_collection(async), "Incorrect number of arguments");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task ElementAt_over_owned_collection(bool async)
     {
         // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
         await SpecFails.ThrowsAsync(() => base.ElementAt_over_owned_collection(async), "Values differ");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task ElementAtOrDefault_over_owned_collection(bool async)
     {
         // Fails: Server aggregate error for owned-collection element access EF-X516
         await SpecFails.ThrowsAsync(() => base.ElementAtOrDefault_over_owned_collection(async), "Command aggregate failed");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task OrderBy_ElementAt_over_owned_collection(bool async)
     {
         // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
         await SpecFails.ThrowsAsync(() => base.OrderBy_ElementAt_over_owned_collection(async), "Expression not supported");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Skip_Take_over_owned_collection(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Skip_Take_over_owned_collection(async), "derivedType");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task FirstOrDefault_over_owned_collection(bool async)
     {
         // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
         await SpecFails.ThrowsAsync(() => base.FirstOrDefault_over_owned_collection(async), "Expression not supported");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Distinct_over_owned_collection(bool async)
     {
         // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
         await SpecFails.ThrowsAsync(() => base.Distinct_over_owned_collection(async), "derivedType");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Union_over_owned_collection(bool async)
     {
         // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
         await SpecFails.ThrowsAsync(() => base.Union_over_owned_collection(async), "Values differ");
     }
-#endif
 
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity(bool async)
-    {
-        await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity(async);
 
-        AssertMql(
-            """
-OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }
-""");
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Filter_owned_entity_chained_with_regular_entity_followed_by_projecting_owned_collection(bool async)
-    {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Filter_owned_entity_chained_with_regular_entity_followed_by_projecting_owned_collection(async));
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Project_multiple_owned_navigations(bool async)
-    {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Project_multiple_owned_navigations(async));
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_filter(bool async)
-    {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_filter(async));
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_property(bool async)
-    {
-        await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_property(async);
 
-        AssertMql(
-            """
-OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Planet._id", "_id" : 0 } }
-""");
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_collection_count(bool async)
-    {
-        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.TranslationFailedAsync(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_collection_count(async));
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(bool async)
-    {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(async));
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_and_scalar(bool async)
-    {
-        await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_and_scalar(async);
 
-        AssertMql(
-            """
-OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$set" : { "_lookup_Star" : { "$arrayElemAt" : ["$_lookup_Star", 0] } } }, { "$project" : { "_v" : "$_lookup_Star.Name", "_id" : 0 } }
-""");
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(bool async)
-    {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(async));
-    }
-#endif
 
-#if EF8 || EF9
-    public override async Task Query_loads_reference_nav_automatically_in_projection(bool async)
-    {
-        await base.Query_loads_reference_nav_automatically_in_projection(async);
 
-        AssertMql(
-            """
-Fink.{ "$limit" : 2 }, { "$lookup" : { "from" : "Barton", "localField" : "BartonId", "foreignField" : "_id", "as" : "_lookup_Barton" } }, { "$set" : { "_lookup_Barton" : { "$arrayElemAt" : ["$_lookup_Barton", 0] } } }
-""");
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Left_join_on_entity_with_owned_navigations(bool async)
-    {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Left_join_on_entity_with_owned_navigations(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Left_join_on_entity_with_owned_navigations_complex(bool async)
-    {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.Left_join_on_entity_with_owned_navigations_complex(async));
-    }
-#endif
-
-#if EF8
-    public override async Task Preserve_includes_when_applying_skip_take_after_anonymous_type_select(bool async)
-    {
-        // Fails: Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) EF-X512
-        await SpecFails.ThrowsAsync(() => base.Preserve_includes_when_applying_skip_take_after_anonymous_type_select(async), "derivedType");
-    }
-#endif
-
-#if EF8
-    public override async Task Can_OrderBy_owened_indexer_properties_converted(bool async)
-    {
-        // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
-        await SpecFails.ThrowsAsync(() => base.Can_OrderBy_owened_indexer_properties_converted(async), "Expression not supported");
-    }
-#endif
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

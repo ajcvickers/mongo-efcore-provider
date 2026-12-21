@@ -126,11 +126,7 @@ public class MongoTypeMappingSource(TypeMappingSourceDependencies dependencies)
     {
         var typeToInstantiate = FindCollectionTypeToInstantiate(collectionType, elementType);
 
-#if EF8 || EF9
-        var comparer = elementMapping.Comparer.ToNullableComparer(elementType);
-#else
         var comparer = elementMapping.Comparer.ComposeConversion(elementType);
-#endif
 
         return (ValueComparer?)Activator.CreateInstance(
             elementType.IsNullableValueType()
@@ -194,18 +190,8 @@ public class MongoTypeMappingSource(TypeMappingSourceDependencies dependencies)
         Type dictType,
         bool readOnly = false)
     {
-#if EF8 || EF9
-        var unwrappedType = elementType.UnwrapNullableType();
-        return (ValueComparer)Activator.CreateInstance(
-            elementType == unwrappedType
-                ? typeof(StringDictionaryComparer<,>).MakeGenericType(elementType, dictType)
-                : typeof(NullableStringDictionaryComparer<,>).MakeGenericType(unwrappedType, dictType),
-            elementMapping.Comparer,
-            readOnly)!;
-#else
         return (ValueComparer)Activator.CreateInstance(
             typeof(StringDictionaryComparer<,>).MakeGenericType(dictType, elementType),
             elementMapping.Comparer.ComposeConversion(elementType))!;
-#endif
     }
 }

@@ -835,18 +835,15 @@ Customers.{ "$match" : { "City" : "México D.F." } }, { "$project" : { "_v" : "$
         AssertMql();
     }
 
-#if !EF8
 
     public override async Task Intersect_on_distinct(bool async)
     {
-#if EF10 || EF9 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Subquery selection EF-X001
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Intersect_on_distinct(async));
             return;
         }
-#endif
 
         // Projected Distinct() operand (IsPlainDistinctSelect); Intersect/Except have no driver-LINQ fallback.
         await base.Intersect_on_distinct(async);
@@ -869,14 +866,12 @@ Customers.{ "$match" : { "City" : "México D.F." } }, { "$project" : { "_v" : "$
 
     public override async Task Except_on_distinct(bool async)
     {
-#if EF10 || EF9 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Cross-document navigation access issue EF-216
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Except_on_distinct(async));
             return;
         }
-#endif
 
         // Projected Distinct() operand (IsPlainDistinctSelect); see Intersect_on_distinct.
         await base.Except_on_distinct(async);
@@ -887,7 +882,6 @@ Customers.{ "$match" : { "City" : "México D.F." } }, { "$project" : { "_v" : "$
             """);
     }
 
-#endif
 
     public override async Task Include_Union_only_on_one_side_throws(bool async)
     {

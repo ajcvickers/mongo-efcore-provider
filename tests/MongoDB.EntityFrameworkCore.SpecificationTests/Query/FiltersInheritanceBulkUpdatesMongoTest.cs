@@ -14,7 +14,6 @@
  */
 
 // ExecuteUpdate / ExecuteDelete bulk operations are EF9+ only.
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.BulkUpdates;
@@ -129,4 +128,3 @@ public class FiltersInheritanceBulkUpdatesMongoTest : FiltersInheritanceBulkUpda
     }
 }
 
-#endif

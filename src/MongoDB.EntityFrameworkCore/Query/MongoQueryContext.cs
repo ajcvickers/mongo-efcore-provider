@@ -236,31 +236,6 @@ public class MongoQueryContext : QueryContext
         return null;
     }
 
-#if EF8
-    /// <inheritdoc />
-    public override InternalEntityEntry StartTracking(IEntityType entityType, object entity, ValueBuffer valueBuffer)
-    {
-        if (_untrackedDepth > 0)
-        {
-            return null!;
-        }
-
-        if (!_deferring)
-        {
-            return ComplexDiscriminatorSeeding.Seed(base.StartTracking(entityType, entity, valueBuffer));
-        }
-
-        DeferTracking(entityType, entity, valueBuffer.IsEmpty, valueBuffer);
-        return null!;
-    }
-
-    internal static ValueBuffer EmptyShadowValues => ValueBuffer.Empty;
-
-    internal InternalEntityEntry ReplayStartTracking(IEntityType entityType, object entity, ValueBuffer valueBuffer)
-        => ComplexDiscriminatorSeeding.Seed(base.StartTracking(entityType, entity, valueBuffer));
-
-    private void DeferTracking(IEntityType entityType, object entity, bool noShadowValues, ValueBuffer shadowValues)
-#else
     /// <inheritdoc />
     public override InternalEntityEntry StartTracking(IEntityType entityType, object entity, in ISnapshot snapshot)
     {
@@ -284,7 +259,6 @@ public class MongoQueryContext : QueryContext
         => ComplexDiscriminatorSeeding.Seed(base.StartTracking(entityType, entity, snapshot));
 
     private void DeferTracking(IEntityType entityType, object entity, bool noShadowValues, ISnapshot shadowValues)
-#endif
     {
         if (_pending == null && _inlineKey != null && _inlineEntityType == null && noShadowValues)
         {

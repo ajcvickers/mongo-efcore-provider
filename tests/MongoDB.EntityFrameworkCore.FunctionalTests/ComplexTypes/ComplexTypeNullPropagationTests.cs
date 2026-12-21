@@ -14,7 +14,6 @@
  */
 
 // Optional complex properties and complex collections exist on EF10 only.
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -290,4 +289,3 @@ public class ComplexTypeNullPropagationTests(TemporaryDatabaseFixture database) 
         Serves(People(q => q.Where(p => p.Opt!.Num >= p.Main.Num)), ["n2"], ["n2"]);
     }
 }
-#endif

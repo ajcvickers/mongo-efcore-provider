@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System;
 using System.Diagnostics;
@@ -224,4 +223,3 @@ public class MongoBulkUpdateEventData : EventData
     public bool LogSensitiveData { get; }
 }
 
-#endif

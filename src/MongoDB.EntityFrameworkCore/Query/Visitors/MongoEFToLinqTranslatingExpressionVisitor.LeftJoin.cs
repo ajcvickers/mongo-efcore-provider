@@ -1286,11 +1286,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
         => NativeTranslation.MongoPipelineFactory.Create(
                 [new NativeTranslation.Stages.MongoLookupStage(lookup)], new NativeTranslation.MongoQueryLanguageRenderer())
             .Build(
-#if EF8 || EF9
-                _queryContext.ParameterValues);
-#else
                 _queryContext.Parameters);
-#endif
 
     private Expression EmitLookupStages(Expression query, IEnumerable<LookupExpression> lookups)
     {

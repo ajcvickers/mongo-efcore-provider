@@ -304,20 +304,12 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
     public override async Task Collection_select_nav_prop_predicate(bool async)
     {
-#if EF8
-        await base.Collection_select_nav_prop_predicate(async);
-        AssertMql(
-            """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$project" : { "_v" : { "$gt" : [{ "$size" : "$_lookup_Orders" }, 0] }, "_id" : 0 } }
-""");
-#else
         await base.Collection_select_nav_prop_predicate(async);
 
         AssertMql(
             """
 Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$project" : { "_v" : { "$gt" : [{ "$size" : "$_lookup_Orders" }, 0] }, "_id" : 0 } }
 """);
-#endif
     }
 
     public override async Task Collection_where_nav_prop_any(bool async)
@@ -617,34 +609,18 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "o
 
     public override async Task GroupJoin_with_complex_subquery_and_LOJ_gets_flattened(bool async)
     {
-#if EF8 || EF9
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertTranslationFailed(() => base.GroupJoin_with_complex_subquery_and_LOJ_gets_flattened(async));
-
-        AssertMql(
-        );
-#else
         await AssertNoMultiCollectionQuerySupport(() => base.GroupJoin_with_complex_subquery_and_LOJ_gets_flattened(async));
 
         AssertMql(
         );
-#endif
     }
 
     public override async Task GroupJoin_with_complex_subquery_and_LOJ_gets_flattened2(bool async)
     {
-#if EF8 || EF9
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertTranslationFailed(() => base.GroupJoin_with_complex_subquery_and_LOJ_gets_flattened2(async));
-
-        AssertMql(
-        );
-#else
         await AssertNoMultiCollectionQuerySupport(() => base.GroupJoin_with_complex_subquery_and_LOJ_gets_flattened2(async));
 
         AssertMql(
         );
-#endif
     }
 
     public override async Task Navigation_with_collection_with_nullable_type_key(bool async)

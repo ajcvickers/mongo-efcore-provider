@@ -18,9 +18,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.TestModels.UpdatesModel;
 using Microsoft.EntityFrameworkCore.TestUtilities;
-#if !EF8
 using Microsoft.EntityFrameworkCore.Update;
-#endif
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 
 namespace MongoDB.EntityFrameworkCore.SpecificationTests.Update;
@@ -78,7 +76,6 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
         }
     }
 
-#if (EF10 || EF11) || EF9
 #if EF11
     public override Task Can_add_and_remove_self_refs()
         => base.Can_add_and_remove_self_refs();
@@ -86,20 +83,11 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     public override Task Can_add_and_remove_self_refs()
         => base.Can_add_and_remove_self_refs();
 #endif
-#elif EF8
-    public override void Can_add_and_remove_self_refs()
-        => base.Can_add_and_remove_self_refs();
-#endif
 
-#if (EF10 || EF11)
 #if EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Can_change_type_of__dependent_by_replacing_with_new_dependent(bool async)
         => SpecFails.AnyOutcomeAsync(() => base.Can_change_type_of__dependent_by_replacing_with_new_dependent(async), "A bulk write operation resulted in one or more errors. WriteErrors: [ { Category : \"Duplic");
-#else
-    public override Task Can_change_type_of__dependent_by_replacing_with_new_dependent(bool async)
-        => base.Can_change_type_of__dependent_by_replacing_with_new_dependent(async);
-#endif
 #else
     public override Task Can_change_type_of__dependent_by_replacing_with_new_dependent(bool async)
         => base.Can_change_type_of__dependent_by_replacing_with_new_dependent(async);
@@ -111,7 +99,6 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     public override Task Can_delete_and_add_for_same_key(bool async)
         => base.Can_delete_and_add_for_same_key(async);
 
-#if (EF10 || EF11)
 #if !EF11
     // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108 (upstream test is not virtual, so the failure cannot be asserted; skipped)
 #pragma warning disable xUnit1024, xUnit1003, xUnit1026
@@ -120,18 +107,7 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
         => Task.CompletedTask;
 #pragma warning restore xUnit1024, xUnit1003, xUnit1026
 #endif
-#elif EF9
-#if !EF11
-    // Fails: Cross-collection query not translated on EF8/EF9 (works on EF10) EF-X020 (upstream test is not virtual, so the failure cannot be asserted; skipped)
-#pragma warning disable xUnit1024, xUnit1003, xUnit1026
-    [ConditionalTheory(Skip = "Upstream test is not virtual so the known failure cannot be asserted. EF-X020")]
-    public new Task Ignore_before_save_property_is_still_generated(bool async)
-        => Task.CompletedTask;
-#pragma warning restore xUnit1024, xUnit1003, xUnit1026
-#endif
-#endif
 
-#if (EF10 || EF11)
 #if !EF11
     // Fails: Bulk write failure (duplicate _id) when saving entities with default int keys EF-X105 (upstream test is not virtual, so the failure cannot be asserted; skipped)
 #pragma warning disable xUnit1024, xUnit1003, xUnit1026
@@ -140,18 +116,7 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
         => Task.CompletedTask;
 #pragma warning restore xUnit1024, xUnit1003, xUnit1026
 #endif
-#elif EF9
-#if !EF11
-    // Fails: Cross-collection query not translated on EF8/EF9 (works on EF10) EF-X020 (upstream test is not virtual, so the failure cannot be asserted; skipped)
-#pragma warning disable xUnit1024, xUnit1003, xUnit1026
-    [ConditionalTheory(Skip = "Upstream test is not virtual so the known failure cannot be asserted. EF-X020")]
-    public new Task Ignore_before_save_property_is_still_generated_graph(bool async)
-        => Task.CompletedTask;
-#pragma warning restore xUnit1024, xUnit1003, xUnit1026
-#endif
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Mutation_of_tracked_values_does_not_mutate_values_in_store()
@@ -161,13 +126,7 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     public override Task Mutation_of_tracked_values_does_not_mutate_values_in_store()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.Mutation_of_tracked_values_does_not_mutate_values_in_store(), "Assert.Equal() Failure: Values differ");
 #endif
-#elif EF8
-    // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108
-    public override void Mutation_of_tracked_values_does_not_mutate_values_in_store()
-        => SpecFails.Throws<global::Xunit.Sdk.XunitException>(() => base.Mutation_of_tracked_values_does_not_mutate_values_in_store(), "Assert.Equal() Failure: Values differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Concurrency exception message differs from the relational wording EF-X115 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Remove_partial_on_concurrency_token_original_value_mismatch_throws()
@@ -177,13 +136,7 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     public override Task Remove_partial_on_concurrency_token_original_value_mismatch_throws()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.Remove_partial_on_concurrency_token_original_value_mismatch_throws(), "Strings differ");
 #endif
-#elif EF8
-    // Fails: Concurrency exception message differs from the relational wording EF-X115
-    public override void Remove_partial_on_concurrency_token_original_value_mismatch_throws()
-        => SpecFails.Throws<global::Xunit.Sdk.XunitException>(() => base.Remove_partial_on_concurrency_token_original_value_mismatch_throws(), "Strings differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Concurrency exception message differs from the relational wording EF-X115 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Remove_partial_on_missing_record_throws()
@@ -192,11 +145,6 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     // Fails: Concurrency exception message differs from the relational wording EF-X115
     public override Task Remove_partial_on_missing_record_throws()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.Remove_partial_on_missing_record_throws(), "Strings differ");
-#endif
-#elif EF8
-    // Fails: Concurrency exception message differs from the relational wording EF-X115
-    public override void Remove_partial_on_missing_record_throws()
-        => SpecFails.Throws<global::Xunit.Sdk.XunitException>(() => base.Remove_partial_on_missing_record_throws(), "Strings differ");
 #endif
 
 #if !EF11
@@ -217,7 +165,6 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
 #pragma warning restore xUnit1024, xUnit1003, xUnit1026
 #endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     public override Task Save_partial_update()
         => base.Save_partial_update();
@@ -225,12 +172,7 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     public override Task Save_partial_update()
         => base.Save_partial_update();
 #endif
-#elif EF8
-    public override void Save_partial_update()
-        => base.Save_partial_update();
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Concurrency exception message differs from the relational wording EF-X115 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Save_partial_update_on_concurrency_token_original_value_mismatch_throws()
@@ -240,13 +182,7 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     public override Task Save_partial_update_on_concurrency_token_original_value_mismatch_throws()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.Save_partial_update_on_concurrency_token_original_value_mismatch_throws(), "Strings differ");
 #endif
-#elif EF8
-    // Fails: Concurrency exception message differs from the relational wording EF-X115
-    public override void Save_partial_update_on_concurrency_token_original_value_mismatch_throws()
-        => SpecFails.Throws<global::Xunit.Sdk.XunitException>(() => base.Save_partial_update_on_concurrency_token_original_value_mismatch_throws(), "Strings differ");
-#endif
 
-#if (EF10 || EF11) || EF9
 #if EF11
     // Fails: Concurrency exception message differs from the relational wording EF-X115 (non-deterministic: depends on the graph traversal order) EF-X721
     public override Task Save_partial_update_on_missing_record_throws()
@@ -255,10 +191,5 @@ public class UpdatesMongoTest(UpdatesMongoTest.UpdatesMongoFixture fixture)
     // Fails: Concurrency exception message differs from the relational wording EF-X115
     public override Task Save_partial_update_on_missing_record_throws()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.Save_partial_update_on_missing_record_throws(), "Strings differ");
-#endif
-#elif EF8
-    // Fails: Concurrency exception message differs from the relational wording EF-X115
-    public override void Save_partial_update_on_missing_record_throws()
-        => SpecFails.Throws<global::Xunit.Sdk.XunitException>(() => base.Save_partial_update_on_missing_record_throws(), "Strings differ");
 #endif
 }

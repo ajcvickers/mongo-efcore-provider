@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -447,4 +446,3 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
         }
     }
 }
-#endif

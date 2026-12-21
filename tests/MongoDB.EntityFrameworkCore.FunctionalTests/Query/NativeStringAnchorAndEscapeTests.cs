@@ -103,7 +103,6 @@ public class NativeStringAnchorAndEscapeTests(TemporaryDatabaseFixture database)
         AssertBothModes(collection, x => EF.Functions.Like(x.S, "a.%[x]_(\0"), "match");
     }
 
-#if !EF8 // The provider has no ExecuteDelete/ExecuteUpdate translation on EF8.
     // ExecuteDelete/ExecuteUpdate translate their filter through the driver-LINQ bridge, not the native translator.
     [Fact]
     public void ExecuteDelete_EndsWith_does_not_match_before_a_trailing_newline()
@@ -161,7 +160,6 @@ public class NativeStringAnchorAndEscapeTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(["decoy", "decoy2"], Labels(collection));
     }
-#endif
 
     // "||" and projections render as $expr/$regexMatch rather than a plain regex filter.
     [Fact]
@@ -235,10 +233,8 @@ public class NativeStringAnchorAndEscapeTests(TemporaryDatabaseFixture database)
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(provider);
             });
 
-#if !EF8
     private static string[] Labels(IMongoCollection<Row> collection)
         => collection.Find(FilterDefinition<Row>.Empty).ToList().Select(x => x.Label).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-#endif
 
     private static void AssertBothModes(
         IMongoCollection<Row> collection,

@@ -255,7 +255,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             ["a|1|a-2|30|a-4|3.5|omega|3", "b|2|b-2|10|b-4|1.5|alpha|1", "c|3|c-2|20|c-4|2.5|mid|2"]);
     }
 
-#if !EF8
     [Fact]
     public void Bulk_set_of_the_deepest_leaf_writes_the_dotted_stored_path()
     {
@@ -279,7 +278,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             Assert.Equal(document, after[name]);
         }
     }
-#endif
 
     // ── (2) Element names: long, unicode, reserved-looking ───────────────────────────────────────────────────────
 
@@ -675,9 +673,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         public Spot Shipping { get; set; } = null!;
         public Spot Previous { get; set; } = null!;
         public Depot Depot { get; set; } = null!;
-#if !EF8 && !EF9
         public List<Spot> History { get; set; } = [];
-#endif
     }
 
     private static void ConfigureShipper(ModelBuilder mb)
@@ -696,13 +692,11 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             // Previous keeps the CLR names.
             e.ComplexProperty(s => s.Previous);
             e.OwnsOne(s => s.Depot, d => d.HasElementName("dep"));
-#if !EF8 && !EF9
             e.ComplexCollection(s => s.History, h =>
             {
                 h.HasPropertyAnnotation(MongoAnnotationNames.ElementName, "hist");
                 h.Property(x => x.City).Metadata.SetElementName("hc");
             });
-#endif
         });
 
     private static Spot S(string city, int code) => new() { City = city, Code = code };
@@ -716,17 +710,13 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             {
                 Name = "a", Billing = S("B1", 1), Shipping = S("S1", 10), Previous = S("P1", 100),
                 Depot = new Depot { Label = "d1", Spot = new OwnedSpot { City = "D1", Code = 1000 } },
-#if !EF8 && !EF9
                 History = [S("H1", 7), S("H2", 8)]
-#endif
             },
             new Shipper
             {
                 Name = "b", Billing = S("S1", 2), Shipping = S("B1", 20), Previous = S("B1", 200),
                 Depot = new Depot { Label = "d2", Spot = new OwnedSpot { City = "B1", Code = 2000 } },
-#if !EF8 && !EF9
                 History = [S("B1", 9)]
-#endif
             });
         db.SaveChanges();
         return collection;
@@ -735,18 +725,12 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     private static string FmtShipper(Shipper s)
         => $"{s.Name}|{s.Billing.City}:{s.Billing.Code}|{s.Shipping.City}:{s.Shipping.Code}|{s.Previous.City}:{s.Previous.Code}"
            + $"|{s.Depot.Label}:{s.Depot.Spot.City}:{s.Depot.Spot.Code}"
-#if !EF8 && !EF9
            + "|" + string.Join(",", s.History.Select(h => h.City + ":" + h.Code))
-#endif
         ;
 
     private static readonly string[] AllShippers =
     [
-#if !EF8 && !EF9
         "a|B1:1|S1:10|P1:100|d1:D1:1000|H1:7,H2:8", "b|S1:2|B1:20|B1:200|d2:B1:2000|B1:9"
-#else
-        "a|B1:1|S1:10|P1:100|d1:D1:1000", "b|S1:2|B1:20|B1:200|d2:B1:2000"
-#endif
     ];
 
     [Fact]
@@ -759,10 +743,8 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         AssertSameDocument(new BsonDocument { { "City", "S1" }, { "sc", 10 } }, a["ship"]);
         AssertSameDocument(new BsonDocument { { "City", "P1" }, { "Code", 100 } }, a["Previous"]);
         AssertSameDocument(new BsonDocument { { "Label", "d1" }, { "Spot", new BsonDocument { { "City", "D1" }, { "Code", 1000 } } } }, a["dep"]);
-#if !EF8 && !EF9
         AssertSameDocument(new BsonArray { new BsonDocument { { "Code", 7 }, { "hc", "H1" } }, new BsonDocument { { "Code", 8 }, { "hc", "H2" } } },
             a["hist"]);
-#endif
         Assert.False(a.Contains("Billing") || a.Contains("Shipping") || a.Contains("Depot"));
     }
 
@@ -806,19 +788,12 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         var targetForBilling = S("B1", 1);
         PerMode(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.Billing == targetForBilling).Select(s => s.Name)), ["a"],
             Serves, Serves, Throws<NotSupportedException>("as a whole value is not supported"));
-#if !EF8 && !EF9
         NativeModeAssert.NativeAndExpected(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.History.Any(h => h.City == "B1")).Select(s => s.Name)), ["b"]);
         NativeModeAssert.NativeAndExpected(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.History.Any(h => h.Code == 8)).Select(s => s.Name)), ["a"]);
-#endif
     }
 
-#if EF8 || EF9
-    private static readonly Outcome OwnedIncludeNativeOnly = NotNative;
-    private static readonly Outcome OwnedIncludeWholeValueFallback = Throws<FormatException>(OwnedIncludeWholeValueFallbackMessage);
-#else
     private static readonly Outcome OwnedIncludeNativeOnly = Serves;
     private static readonly Outcome OwnedIncludeWholeValueFallback = Serves;
-#endif
     // The fallback cannot read a whole complex value back (the complex serializer does not deserialize
     // family): loud, never rows.
     private const string OwnedIncludeWholeValueFallbackMessage = "property of class <>f__AnonymousType";
@@ -841,7 +816,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         Assert.Equal(before, after);
     }
 
-#if !EF8
     [Fact]
     public void Same_clr_type_at_several_paths_bulk_filter_and_set_use_each_paths_names()
     {
@@ -860,7 +834,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         before["b"]["Previous"]["Code"] = 5;
         Assert.Equal(before["b"], after["b"]);
     }
-#endif
 
     // ── (5) BSON attributes on complex properties and leaves ─────────────────────────────────────────────────────
 
@@ -1060,9 +1033,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         public ObjectId Id { get; set; }
         public string Name { get; set; } = null!;
         public CollectionLeaves Leaves { get; set; } = null!;
-#if !EF8 && !EF9
         public List<ScalarLeaves> Items { get; set; } = [];
-#endif
     }
 
     // The same scalars stored at the ROOT of an entity, configured identically: the storage oracle for the complex leaves.
@@ -1085,9 +1056,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         {
             e.ComplexProperty(r => r.Leaves, l =>
                 l.ComplexProperty(x => x.Scalars, sc => ConfigureScalarLeaves<ScalarLeaves>(n => sc.Metadata.ComplexType.FindProperty(n)!)));
-#if !EF8 && !EF9
             e.ComplexCollection(r => r.Items, i => ConfigureScalarLeaves<ScalarLeaves>(n => i.Metadata.ComplexType.FindProperty(n)!));
-#endif
         });
 
     private static void ConfigureScalarEntity(ModelBuilder mb)
@@ -1149,16 +1118,12 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             new TypedRoot
             {
                 Name = "a", Leaves = Leaves(true),
-#if !EF8 && !EF9
                 Items = [Fill(new ScalarLeaves(), true)]
-#endif
             },
             new TypedRoot
             {
                 Name = "b", Leaves = Leaves(false),
-#if !EF8 && !EF9
                 Items = [Fill(new ScalarLeaves(), false), Fill(new ScalarLeaves(), false)]
-#endif
             });
         db.SaveChanges();
         return collection;
@@ -1209,13 +1174,11 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         Assert.Equal(new BsonArray { "c1" }, stored["Leaves"]["Codes"]);
         Assert.Equal(new BsonDocument { { "k", 1 }, { "m", 2 } }, stored["Leaves"]["Counts"]);
         Assert.Equal(new BsonBinaryData([1, 2, 3]), stored["Leaves"]["Bytes"]);
-#if !EF8 && !EF9
         var item = stored["Items"][0].AsBsonDocument;
         foreach (var element in root.Where(e => e.Name != "_id"))
         {
             Assert.True(element.Value.Equals(item[element.Name]), $"Items[0].{element.Name}: root {element.Value.ToJson()} vs element {item[element.Name].ToJson()}");
         }
-#endif
     }
 
     [Fact]
@@ -1281,11 +1244,9 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
                 .Select(r => $"{string.Join(",", r.Leaves.Bytes)}|{string.Join(",", r.Leaves.Tags)}|{string.Join(",", r.Leaves.Codes)}|"
                              + string.Join(",", r.Leaves.Counts.OrderBy(k => k.Key).Select(k => k.Key + "=" + k.Value))), tracking),
             ["1,2,3|x,y|c1|k=1,m=2", "|z|c2,c3|k=5"]);
-#if !EF8 && !EF9
         NativeModeAssert.NativeAndExpected(
             m => Query(collection, ConfigureTyped, m, q => q.OrderBy(r => r.Name).ToList().SelectMany(r => r.Items.Select(FmtScalars)), tracking),
             [expected[0], expected[1], expected[1]]);
-#endif
     }
 
     // Each predicate over a single leaf, written against the hand-known seed (a: the first Fill, b: the second).
@@ -1608,9 +1569,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         public AValue Value { get; set; } = null!;
         public AGeo Pin { get; set; }
         public AOwned Owned { get; set; } = null!;
-#if !EF8 && !EF9
         public AValue? Optional { get; set; }
-#endif
     }
 
     private static void ConfigureAudit(ModelBuilder mb)
@@ -1619,9 +1578,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             e.ComplexProperty(r => r.Value, v => v.ComplexProperty(x => x.Geo));
             e.ComplexProperty(r => r.Pin);
             e.OwnsOne(r => r.Owned);
-#if !EF8 && !EF9
             e.ComplexProperty(r => r.Optional, v => v.ComplexProperty(x => x.Geo));
-#endif
         });
 
     private IMongoCollection<ARoot> SeedAudit(string name)
@@ -1669,11 +1626,9 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         ["efprop_unmapped_leaf"] = (q => q.OrderBy(r => r.Title).Select(r => new { V = EF.Property<string>(r.Value, "Nope") }).ToList().Select(x => x.V ?? "<null>"), ["<null>", "<null>"]),
         ["method_over_leaf"] = (q => q.OrderBy(r => r.Title).Select(r => new { V = r.Value.City.ToUpper() + r.Value.Geo.Lat }).ToList().Select(x => x.V), ["OSLO1.5", "ROME2.5"]),
         ["conditional_over_leaves"] = (q => q.OrderBy(r => r.Title).Select(r => new { V = r.Value.Zip == null ? r.Value.City : r.Owned.Name }).ToList().Select(x => x.V), ["o1", "Rome"]),
-#if !EF8 && !EF9
         ["optional_member"] = (q => q.OrderBy(r => r.Title).Select(r => new { V = r.Optional!.City }).ToList().Select(x => x.V ?? "<null>"), ["Opt", "<null>"]),
         ["optional_struct_leaf"] = (q => q.OrderBy(r => r.Title).Select(r => new { V = (double?)r.Optional!.Geo.Lat }).ToList().Select(x => x.V?.ToString() ?? "<null>"), ["4.5", "<null>"]),
         ["optional_efprop"] = (q => q.OrderBy(r => r.Title).Select(r => new { V = EF.Property<string>(EF.Property<AValue>(r, "Optional"), "City") }).ToList().Select(x => x.V ?? "<null>"), ["Opt", "<null>"]),
-#endif
     };
 
     public static TheoryData<string> AuditShapeNames => [.. AuditShapes.Keys];
@@ -1734,15 +1689,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     // fails loudly with this fragment). None returns default rows; the rest are native and right in every mode.
     private static readonly Dictionary<string, string?> DecliningAuditShapes = new()
     {
-#if EF8 || EF9
-        // EF8/EF9 only: the root is wrapped in the owned navigation's auto-include (see OwnedIncludeNativeOnly).
-        ["nullable_leaf"] = null,
-        ["nullable_coalesce"] = null,
-        ["nullable_lift"] = null,
-        ["widening_cast"] = null,
-        ["conditional_over_leaves"] = null,
-        ["struct_hop_whole"] = "FormatException: An error occurred while deserializing the Geo property",
-#endif
         ["efprop_struct_receiver"] = null,
         ["efprop_nested_struct"] = null,
         ["bare_efprop_nested_struct"] = null,

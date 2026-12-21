@@ -48,11 +48,6 @@ public class NativeCollectionCountComparisonTests(TemporaryDatabaseFixture datab
     }
 
     [Theory]
-#if EF8
-    // EF9+ rewrites `Count > 0` / `Count != 0` to Any(), which no mode translates (EF-216).
-    [InlineData("gt0", new[] { "none:False", "one:True", "two:True" })]
-    [InlineData("ne0", new[] { "none:False", "one:True", "two:True" })]
-#endif
     [InlineData("eq0", new[] { "none:True", "one:False", "two:False" })]
     [InlineData("gte2", new[] { "none:False", "one:False", "two:True" })]
     [InlineData("lt2", new[] { "none:True", "one:True", "two:False" })]

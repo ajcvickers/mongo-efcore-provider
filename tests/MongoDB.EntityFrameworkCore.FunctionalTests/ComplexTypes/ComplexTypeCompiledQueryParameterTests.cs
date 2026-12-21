@@ -51,9 +51,7 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
         public string Name { get; set; } = null!;
         public Addr Address { get; set; } = null!;
         public Card Card { get; set; } = null!;
-#if !EF8 && !EF9
         public List<Addr> Others { get; set; } = [];
-#endif
     }
 
     private sealed class ShopContext(DbContextOptions options, string collection) : DbContext(options)
@@ -66,9 +64,7 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
                 b.ToCollection(collection);
                 b.ComplexProperty(c => c.Address);
                 b.OwnsOne(c => c.Card);
-#if !EF8 && !EF9
                 b.ComplexCollection(c => c.Others);
-#endif
             });
     }
 
@@ -186,12 +182,10 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
     public void Owned_leaf_equal_to_a_compiled_entity_parameters_owned_leaf()
         => Declines(OwnedHop, ["ann"]);
 
-#if !EF8 && !EF9
     private static readonly System.Linq.Expressions.Expression<Func<ShopContext, Customer, IQueryable<string>>> ElementScope
         = ((ShopContext db, Customer o) => db.Customers.Where(c => c.Others.Any(a => a.City == o.Address.City)).Select(c => c.Name));
 
     [Fact]
     public void Complex_element_leaf_equal_to_a_compiled_entity_parameters_leaf()
         => Declines(ElementScope, ["ann"]);
-#endif
 }

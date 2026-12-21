@@ -363,22 +363,8 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
 
                 return subQuery;
 
-#if EF8 || EF9
-            case ParameterExpression parameterExpression:
-                if (parameterExpression.Name?.StartsWith(QueryCompilationContext.QueryParameterPrefix, StringComparison.Ordinal)
-                    == true)
-                {
-                    if (_queryContext.ParameterValues.TryGetValue(parameterExpression.Name, out var value))
-                    {
-                        return Expression.Constant(value).ConvertIfRequired(expression.Type);
-                    }
-                }
-
-                break;
-#else
             case QueryParameterExpression queryParameterExpression:
                 return Expression.Constant(_queryContext.Parameters[queryParameterExpression.Name]).ConvertIfRequired(expression.Type);
-#endif
 
             // Wrap OfType<T> with As(serializer) to re-attach the custom serializer in LINQ3
             case MethodCallExpression
@@ -690,13 +676,8 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
 
             return AppendRawStage(vectorSource, entityType.ClrType, AddScoreField);
 
-#if EF8 || EF9
-            TValue? ParamValue<TValue>(int index)
-                => (TValue?)_queryContext.ParameterValues[((ParameterExpression)methodCallExpression.Arguments[index]).Name!];
-#else
             TValue? ParamValue<TValue>(int index)
                 => (TValue?)_queryContext.Parameters[((QueryParameterExpression)methodCallExpression.Arguments[index]).Name];
-#endif
         }
     }
 
@@ -1913,15 +1894,8 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             };
         }
 
-#if EF8 || EF9
-        if (expression is ParameterExpression param
-            && param.Name?.StartsWith(QueryCompilationContext.QueryParameterPrefix, StringComparison.Ordinal) == true
-            && _queryContext.ParameterValues.TryGetValue(param.Name, out var value))
-            return value;
-#else
         if (expression is QueryParameterExpression queryParam)
             return _queryContext.Parameters[queryParam.Name];
-#endif
 
         try
         {

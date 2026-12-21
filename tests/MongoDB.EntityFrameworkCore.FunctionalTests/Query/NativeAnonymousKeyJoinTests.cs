@@ -637,11 +637,7 @@ public class NativeAnonymousKeyJoinTests(TemporaryDatabaseFixture database) : IC
     {
         get
         {
-#if EF8 || EF9
-            return false;
-#else
             return true;
-#endif
         }
     }
 

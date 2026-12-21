@@ -48,11 +48,9 @@ public class CompositeKeyJoinTests(TemporaryDatabaseFixture database)
 
     [Theory]
     [InlineData(false)]
-#if !EF8 && !EF9
     // EF8/EF9 lower GroupJoin/DefaultIfEmpty onto EF Core's internal LeftJoin shim, which this provider does not
     // translate on these versions (a pre-existing InvalidOperationException, independent of EF-456).
     [InlineData(true)]
-#endif
     public void Navigation_less_join_onto_a_composite_key_component_matches_oracle(bool leftOuter)
     {
         var products = new[] { new Product { Id = 7, Name = "Widget" }, new Product { Id = 8, Name = "Gadget" } };

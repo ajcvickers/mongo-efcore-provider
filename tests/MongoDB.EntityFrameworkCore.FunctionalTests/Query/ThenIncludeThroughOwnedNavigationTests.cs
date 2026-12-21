@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -288,4 +287,3 @@ public class ThenIncludeThroughOwnedNavigationTests(TemporaryDatabaseFixture dat
         }
     }
 }
-#endif

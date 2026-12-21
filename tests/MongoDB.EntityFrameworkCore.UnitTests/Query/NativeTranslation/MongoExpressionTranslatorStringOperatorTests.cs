@@ -102,13 +102,8 @@ public class MongoExpressionTranslatorStringOperatorTests
                 .MakeGenericMethod(typeof(char)),
             Expression.Property(wParam, nameof(Widget.Text)));
 
-#if EF8 || EF9
-        const string paramName = QueryCompilationContext.QueryParameterPrefix + "target_0";
-        Expression queryParam = Expression.Parameter(typeof(char), paramName);
-#else
         const string paramName = "__target_0";
         Expression queryParam = new QueryParameterExpression(paramName, typeof(char));
-#endif
 
         var predicate = Expression.Equal(
             Expression.Convert(firstOrDefaultCall, typeof(int)), Expression.Convert(queryParam, typeof(int)));

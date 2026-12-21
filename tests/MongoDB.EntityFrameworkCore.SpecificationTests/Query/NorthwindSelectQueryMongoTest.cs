@@ -78,7 +78,6 @@ Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from
 
 #endif
 
-#if !EF8 && !EF9
     public override async Task SelectMany_with_nested_DefaultIfEmpty(bool async)
     {
         // Fails: Subquery selection EF-X001
@@ -174,7 +173,6 @@ Orders.{ "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$mod" : ["$_id
         await AssertTranslationFailed(() => base.Set_operation_in_pending_collection(async));
     }
 
-#endif
 
     public override async Task Projection_when_arithmetic_expression_precedence(bool async)
     {
@@ -664,48 +662,6 @@ Customers.{ "$project" : { "_v" : { "$cond" : { "if" : { "$eq" : ["$_id", "1"] }
 """);
     }
 
-#if EF9
-    public override async Task Select_conditional_drops_false(bool isAsync)
-    {
-        await base.Select_conditional_drops_false(isAsync);
-
-        AssertMql(
-            """
-            Orders.{ "$project" : { "_v" : { "$cond" : { "if" : { "$eq" : [{ "$mod" : ["$_id", 2] }, 0] }, "then" : "$_id", "else" : { "$subtract" : [0, "$_id"] } } }, "_id" : 0 } }
-            """);
-    }
-
-    public override async Task Select_conditional_terminates_at_true(bool isAsync)
-    {
-        await base.Select_conditional_terminates_at_true(isAsync);
-
-        AssertMql(
-            """
-Orders.{ "$project" : { "_v" : { "$cond" : { "if" : { "$eq" : [{ "$mod" : ["$_id", 2] }, 0] }, "then" : "$_id", "else" : 0 } }, "_id" : 0 } }
-""");
-    }
-
-    public override async Task Select_conditional_flatten_nested_results(bool isAsync)
-    {
-        await base.Select_conditional_flatten_nested_results(isAsync);
-
-        AssertMql(
-            """
-            Orders.{ "$project" : { "_v" : { "$cond" : { "if" : { "$eq" : [{ "$mod" : ["$_id", 2] }, 0] }, "then" : { "$cond" : { "if" : { "$eq" : [{ "$mod" : ["$_id", 5] }, 0] }, "then" : { "$subtract" : [0, "$_id"] }, "else" : "$_id" } }, "else" : "$_id" } }, "_id" : 0 } }
-            """);
-    }
-
-    public override async Task Select_conditional_flatten_nested_tests(bool isAsync)
-    {
-        await base.Select_conditional_flatten_nested_tests(isAsync);
-
-        AssertMql(
-            """
-Orders.{ "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$mod" : ["$_id", 2] }, 0] }, "then" : "$_id", "else" : { "$subtract" : [0, "$_id"] } } }, "_id" : 0 } }
-""");
-    }
-
-#endif
 
     public override async Task Projection_in_a_subquery_should_be_liftable(bool async)
     {
@@ -1232,17 +1188,10 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "o
         await base.Select_with_complex_expression_that_can_be_funcletized(async);
 
         // Test changed between EF8 and EF9
-#if EF8
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$project" : { "_v" : { "$indexOfCP" : ["$ContactName", ""] }, "_id" : 0 } }
-""");
-#else
         AssertMql(
             """
 Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$project" : { "_v" : { "$indexOfCP" : ["$Region", ""] }, "_id" : 0 } }
 """);
-#endif
     }
 
     public override async Task Select_chained_entity_navigation_doesnt_materialize_intermittent_entities(bool async)
@@ -2142,26 +2091,6 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "o
 """);
     }
 
-#if EF9
-    public override async Task Entity_passed_to_DTO_constructor_works(bool async)
-    {
-        await base.Entity_passed_to_DTO_constructor_works(async);
-
-        AssertMql(
-            """
-            Customers.
-            """);
-    }
-
-    public override async Task Set_operation_in_pending_collection(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.Set_operation_in_pending_collection(async));
-
-        AssertMql();
-    }
-
-#endif
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

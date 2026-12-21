@@ -63,7 +63,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.NotNull(order.OrderDescription);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_reference_navigation_materializes_related_entity()
     {
@@ -75,9 +74,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.NotNull(order.Customer);
         Assert.Equal("Alice", order.Customer.FullName);
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_reference_navigation_with_no_tracking()
     {
@@ -89,7 +86,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.NotNull(order.Customer);
         Assert.Equal("Alice", order.Customer.FullName);
     }
-#endif
 
     [Fact]
     public void Include_collection_navigation_materializes_related_entities()
@@ -103,7 +99,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Equal(2, customer.Orders.Count);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_reference_navigation_null_fk_returns_null()
     {
@@ -121,9 +116,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
 
         Assert.Null(order.Customer);
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_optional_reference_preserves_principal_with_null_fk()
     {
@@ -148,9 +141,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Null(orphan.Customer);
         Assert.All(orders.Where(o => o.OrderDescription != "Orphan order"), o => Assert.NotNull(o.Customer));
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Where_on_navigation_property_with_entity_projection()
     {
@@ -165,9 +156,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Equal(2, orders.Count);
         Assert.All(orders, o => Assert.NotNull(o.OrderDescription));
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Where_on_navigation_property_with_projection()
     {
@@ -182,9 +171,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Equal(2, orders.Count);
         Assert.All(orders, o => Assert.NotNull(o.OrderDescription));
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Select_navigation_property_projects_correctly()
     {
@@ -197,9 +184,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Contains("Alice", customerNames);
         Assert.Contains("Bob", customerNames);
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Select_anonymous_with_navigation_property()
     {
@@ -213,9 +198,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Equal(3, result.Count);
         Assert.Contains(result, r => r.OrderDescription == "Order 1" && r.CustomerName == "Alice");
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_multiple_navigations_on_same_entity()
     {
@@ -236,9 +219,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.NotNull(customer.Orders);
         Assert.Equal(2, customer.Orders.Count);
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_multi_level_materializes_nested_entities()
     {
@@ -254,9 +235,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.NotNull(order.Customer.Orders);
         Assert.True(order.Customer.Orders.Count > 0);
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_three_hop_then_include_materializes_nested_entities()
     {
@@ -281,9 +260,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         });
         Assert.Equal(2, lines.Select(l => l.Order.Buyer.Region.RegionName).Distinct().Count());
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_self_join_materializes_related_entity()
     {
@@ -336,9 +313,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(["CEO", "Manager", "VP"], namesWhoseGreatGrandManagerIsNull);
     }
-#endif
 
-#if !EF8 && !EF9
     [Fact]
     public void Include_two_sibling_reference_navigations_to_same_target_type()
     {
@@ -372,7 +347,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Equal("MidA", root.A.Name);
         Assert.Equal("MidB", root.B.Name);
     }
-#endif
 
     [Fact]
     public void Filtered_include_multi_key_order_by_then_by_applies_full_sort()
@@ -426,7 +400,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
                 .First(c => c.FullName == "Alice"));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void ThenInclude_does_not_misroute_transitive_hop_to_root_level_decoy_navigation()
     {
@@ -451,7 +424,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         Assert.Contains("\"as\" : \"_lookup_Leaf\"", mql);
         Assert.DoesNotContain("\"localField\" : \"leaf_id\", \"foreignField\" : \"_id\", \"as\" : \"_lookup_Leaf\"", mql);
     }
-#endif
 
     [Fact]
     public void Filtered_collection_include_predicate_is_not_silently_dropped()
@@ -487,7 +459,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
                 .First(c => c.FullName == "Alice"));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Filtered_include_with_paging_still_runs_and_is_correct()
     {
@@ -503,7 +474,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(["Order 1"], alice.Orders.Select(o => o.OrderDescription).ToArray());
     }
-#endif
 
     private (string ordersCollection, string customersCollection) SetupOrdersAndCustomers()
     {
@@ -593,7 +563,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         return (ordersName, customersName);
     }
 
-#if !EF8 && !EF9
     private (string rootsCollection, string midsCollection, string leavesCollection) SetupRootMidLeafWithDecoy()
     {
         var rootsName = TemporaryDatabaseFixtureBase.CreateCollectionName("DecoyRoots") + Guid.NewGuid().ToString("N")[..8];
@@ -618,7 +587,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
 
         return (rootsName, midsName, leavesName);
     }
-#endif
 
     class Order
     {
@@ -748,7 +716,6 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
         }
     }
 
-#if !EF8 && !EF9
     class HopRegion
     {
         public ObjectId _id { get; set; }
@@ -844,9 +811,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
                 => Interlocked.Increment(ref _count);
         }
     }
-#endif
 
-#if !EF8 && !EF9
     class StaffMember
     {
         public ObjectId _id { get; set; }
@@ -980,9 +945,7 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
                 => Interlocked.Increment(ref _count);
         }
     }
-#endif
 
-#if !EF8 && !EF9
     class SibMid
     {
         public ObjectId _id { get; set; }
@@ -1044,5 +1007,4 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
                 => Interlocked.Increment(ref _count);
         }
     }
-#endif
 }

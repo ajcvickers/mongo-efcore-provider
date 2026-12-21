@@ -73,25 +73,12 @@ public class MusicStoreMongoTest(MusicStoreMongoTest.MusicStoreMongoFixture fixt
     public override Task Index_CreatesViewWithGenres()
         => base.Index_CreatesViewWithGenres();
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override Task Index_GetsSixTopAlbums()
         => base.Index_GetsSixTopAlbums();
-#else
-    // Fails: Cross-document navigation access issue EF-216
-    public override Task Index_GetsSixTopAlbums()
-        => SpecFails.Async<global::System.InvalidOperationException>(() => base.Index_GetsSixTopAlbums(), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.T");
-#endif
 
-#if (EF10 || EF11) || EF9
     // Fails: InvalidOperationException from query execution or materialization EF-X604
     public override Task Music_store_project_to_mapped_entity()
         => SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Music_store_project_to_mapped_entity());
-#elif EF8
-    // Fails: Query fails with InvalidOperationException (not triaged) EF-X311
-    [ConditionalFact(Skip = "On EF8 the base test fails inside an async void body, so the exception cannot be caught and asserted. EF-X311")]
-    public override void Music_store_project_to_mapped_entity()
-        => base.Music_store_project_to_mapped_entity();
-#endif
 
     public override Task RemoveFromCart_removes_items_from_cart()
         => base.RemoveFromCart_removes_items_from_cart();

@@ -44,20 +44,6 @@ public class NorthwindMiscellaneousQueryMongoTest
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-#if EF8 || EF9
-    public override async Task DefaultIfEmpty_over_empty_collection_followed_by_projecting_constant(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.DefaultIfEmpty_over_empty_collection_followed_by_projecting_constant(async));
-    }
-
-    public override async Task DefaultIfEmpty_without_group_join(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.DefaultIfEmpty_without_group_join(async));
-    }
-
-#else
     public override async Task DefaultIfEmpty_top_level(bool async)
     {
         // Fails: Subquery selection EF-X001
@@ -321,7 +307,6 @@ Orders.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : 8 } }, { "$
 """);
     }
 
-#endif
 
     public override async Task Subquery_DefaultIfEmpty_Any(bool async)
     {
@@ -569,41 +554,6 @@ Customers.{ "$match" : { "$expr" : { "$eq" : ["$$ROOT", null] } } }, { "$project
         await AssertNoMultiCollectionQuerySupport(() => base.Entity_equality_orderby_descending_subquery_composite_key(async));
     }
 
-#if EF8 || EF9
-    public override async Task Default_if_empty_top_level(bool async)
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertTranslationFailed(() => base.Default_if_empty_top_level(async));
-
-        AssertMql(
-        );
-    }
-
-    public override async Task Join_with_default_if_empty_on_both_sources(bool async)
-    {
-        // Fails: Join shape not translated EF-X017
-        await AssertTranslationFailed(() => base.Join_with_default_if_empty_on_both_sources(async));
-    }
-
-    public override async Task Default_if_empty_top_level_followed_by_projecting_constant(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.Default_if_empty_top_level_followed_by_projecting_constant(async));
-    }
-
-    public override async Task Default_if_empty_top_level_positive(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.Default_if_empty_top_level_positive(async));
-    }
-
-    public override async Task Default_if_empty_top_level_projection(bool async)
-    {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() => base.Default_if_empty_top_level_projection(async));
-    }
-
-#else
     public override async Task Join_with_DefaultIfEmpty_on_both_sources(bool async)
     {
         // Fails: Cross-document navigation access issue EF-216
@@ -625,7 +575,6 @@ Customers.{ "$match" : { "$expr" : { "$eq" : ["$$ROOT", null] } } }, { "$project
         await AssertTranslationFailed(() => base.DefaultIfEmpty_top_level_projection(async));
     }
 
-#endif
 
     public override async Task Where_query_composition(bool async)
     {
@@ -1386,26 +1335,6 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 """);
     }
 
-#if EF9
-    public override async Task Any_on_distinct(bool async)
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertNoMultiCollectionQuerySupport(() => base.Any_on_distinct(async));
-    }
-
-    public override async Task Contains_on_distinct(bool async)
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertNoMultiCollectionQuerySupport(() => base.Contains_on_distinct(async));
-    }
-
-    public override async Task All_on_distinct(bool async)
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertNoMultiCollectionQuerySupport(() => base.All_on_distinct(async));
-    }
-
-#endif
 
     public override async Task All_top_level(bool async)
     {
@@ -2264,17 +2193,10 @@ Customers.{ "$project" : { "CustomerID" : "$_id", "CompanyName" : "$CompanyName"
     {
         await base.Filter_coalesce_operator(async);
 
-#if EF8
-        AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : ["$CompanyName", "$ContactName"] }, "The Big Cheese"] } } }
-""");
-#else
         AssertMql(
             """
 Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : ["$ContactName", "$CompanyName"] }, "Liz Nixon"] } } }
 """);
-#endif
     }
 
     public override async Task Take_skip_null_coalesce_operator(bool async)
@@ -2343,52 +2265,6 @@ Customers.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$ifNu
 """);
     }
 
-#if EF8 || EF9
-    public override async Task DateTime_parse_is_inlined(bool async)
-    {
-        await base.DateTime_parse_is_inlined(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "OrderDate" : { "$gt" : { "$date" : "1998-01-01T12:00:00Z" } } } }
-            """);
-    }
-
-    public override async Task DateTime_parse_is_parameterized_when_from_closure(bool async)
-    {
-        await base.DateTime_parse_is_parameterized_when_from_closure(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "OrderDate" : { "$gt" : { "$date" : "1998-01-01T12:00:00Z" } } } }
-            """);
-    }
-
-    public override async Task New_DateTime_is_inlined(bool async)
-    {
-        await base.New_DateTime_is_inlined(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "OrderDate" : { "$gt" : { "$date" : "1998-01-01T12:00:00Z" } } } }
-            """);
-    }
-
-    public override async Task New_DateTime_is_parameterized_when_from_closure(bool async)
-    {
-        await base.New_DateTime_is_parameterized_when_from_closure(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "OrderDate" : { "$gt" : { "$date" : "1998-01-01T12:00:00Z" } } } }
-            """,
-            //
-            """
-            Orders.{ "$match" : { "OrderDate" : { "$gt" : { "$date" : "1998-01-01T11:00:00Z" } } } }
-            """);
-    }
-
-#endif
 
     public override async Task Environment_newline_is_funcletized(bool async)
     {
@@ -2459,172 +2335,6 @@ Orders.{ "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "forei
 """);
     }
 
-#if EF8 || EF9
-    public override async Task Select_bitwise_or(bool async)
-    {
-        await base.Select_bitwise_or(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }] }, "_id" : 0 } }
-""");
-    }
-
-    public override async Task Select_bitwise_or_multiple(bool async)
-    {
-        await base.Select_bitwise_or_multiple(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
-""");
-    }
-
-    public override async Task Select_bitwise_and(bool async)
-    {
-        await base.Select_bitwise_and(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$and" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }] }, "_id" : 0 } }
-""");
-    }
-
-    public override async Task Select_bitwise_and_or(bool async)
-    {
-        await base.Select_bitwise_and_or(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$and" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
-""");
-    }
-
-    public override async Task Where_bitwise_or_with_logical_or(bool async)
-    {
-        await base.Where_bitwise_or_with_logical_or(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }, { "_id" : "ANTON" }] } }
-""");
-    }
-
-    public override async Task Where_bitwise_and_with_logical_and(bool async)
-    {
-        await base.Where_bitwise_and_with_logical_and(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }, { "_id" : "ANTON" }] } }
-""");
-    }
-
-    public override async Task Where_bitwise_or_with_logical_and(bool async)
-    {
-        await base.Where_bitwise_or_with_logical_and(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$and" : [{ "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] }, { "Country" : "Germany" }] } }
-""");
-    }
-
-    public override async Task Where_bitwise_and_with_logical_or(bool async)
-    {
-        await base.Where_bitwise_and_with_logical_or(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "$or" : [{ "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] }, { "_id" : "ANTON" }] } }
-""");
-    }
-
-    public override async Task Where_bitwise_binary_not(bool async)
-    {
-        if (!TestServer.SupportsBitwiseOperators)
-        {
-            return;
-        }
-
-        await base.Where_bitwise_binary_not(async);
-
-        AssertMql(
-            """
-Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitNot" : "$_id" }, -10249] } } }
-""");
-    }
-
-    public override async Task Where_bitwise_binary_and(bool async)
-    {
-        // Native renders the integer & as $bitAnd inside $expr (server 6.3+); driver-LINQ answered { $bitsAllSet }.
-        if (!TestServer.SupportsBitwiseOperators)
-        {
-            return;
-        }
-
-        await base.Where_bitwise_binary_and(async);
-
-        AssertMql(
-            """
-Orders.{ "$match" : { "_id" : { "$bitsAllSet" : 10248 } } }
-""");
-    }
-
-    public override async Task Where_bitwise_binary_or(bool async)
-    {
-        if (!TestServer.SupportsBitwiseOperators)
-        {
-            return;
-        }
-
-        await base.Where_bitwise_binary_or(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitOr" : ["$_id", 10248] }, 10248] } } }
-            """);
-    }
-
-#if EF9
-    public override async Task Where_bitwise_binary_xor(bool async)
-    {
-        if (!TestServer.SupportsBitwiseOperators)
-        {
-            return;
-        }
-
-        await base.Where_bitwise_binary_xor(async);
-
-        AssertMql(
-            """
-            Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitXor" : ["$_id", 1] }, 10249] } } }
-            """);
-    }
-
-#endif
-
-    public override async Task Select_bitwise_or_with_logical_or(bool async)
-    {
-        await base.Select_bitwise_or_with_logical_or(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
-""");
-    }
-
-    public override async Task Select_bitwise_and_with_logical_and(bool async)
-    {
-        await base.Select_bitwise_and_with_logical_and(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$and" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
-""");
-    }
-
-#endif
 
     public override async Task Handle_materialization_properly_when_more_than_two_query_sources_are_involved(bool async)
     {
@@ -2668,7 +2378,6 @@ Orders.{ "$match" : { "_id" : { "$type" : -1 } } }
     {
         await base.Parameter_extraction_short_circuits_3(async);
 
-#if EF8
         AssertMql(
             """
 Orders.{ "$match" : { "$or" : [{ "_id" : { "$lt" : 10400 } }, { "$and" : [{ "OrderDate" : { "$ne" : null } }, { "$expr" : { "$eq" : [{ "$month" : "$OrderDate" }, 7] } }, { "$expr" : { "$eq" : [{ "$year" : "$OrderDate" }, 1996] } }] }] } }
@@ -2677,16 +2386,6 @@ Orders.{ "$match" : { "$or" : [{ "_id" : { "$lt" : 10400 } }, { "$and" : [{ "Ord
             """
 Orders.
 """);
-    #else
-        AssertMql(
-            """
-Orders.{ "$match" : { "$or" : [{ "_id" : { "$lt" : 10400 } }, { "$and" : [{ "OrderDate" : { "$ne" : null } }, { "$expr" : { "$eq" : [{ "$month" : "$OrderDate" }, 7] } }, { "$expr" : { "$eq" : [{ "$year" : "$OrderDate" }, 1996] } }] }] } }
-""",
-            //
-            """
-Orders.
-""");
-#endif
     }
 
     public override async Task Subquery_member_pushdown_does_not_change_original_subquery_model(bool async)
@@ -3992,7 +3691,6 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "o
 """);
     }
 
-#if !EF8
     public override async Task Funcletize_conditional_with_evaluatable_test(bool async)
     {
         await base.Funcletize_conditional_with_evaluatable_test(async);
@@ -4003,7 +3701,6 @@ Customers.
 """);
     }
 
-#endif
 
     // Fails under DriverLinq: System.InvalidOperationException : Unsupported cross-DbSet query between 'X' and 'X'. The MongoDB EF EF-X902
     public override Task Single_non_scalar_projection_after_skip_uses_join(bool async)
@@ -4132,26 +3829,6 @@ Customers.{ "$match" : { "$and" : [{ "_id" : { "$ne" : "VAFFE" } }, { "_id" : { 
         );
     }
 
-#if EF9
-    public override async Task Skip_1_Take_0_works_when_constant(bool async)
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertTranslationFailed(() => base.Skip_1_Take_0_works_when_constant(async));
-
-        AssertMql(
-);
-    }
-
-    public override async Task Take_0_works_when_constant(bool async)
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertTranslationFailed(() => base.Take_0_works_when_constant(async));
-
-        AssertMql(
-);
-    }
-
-#endif
 
     public override async Task Correlated_collection_with_distinct_without_default_identifiers_projecting_columns(bool async)
     {
@@ -4777,50 +4454,6 @@ Customers.{ "$sort" : { "_id" : 1, "Country" : 1 } }, { "$project" : { "_v" : "$
         }
     }
 
-#if EF8 || EF9
-    public override async Task Random_next_is_not_funcletized_1(bool async)
-    {
-        // EF-255: Random.Next has no per-row server-side equivalent; the driver would fold it into one constant,
-        // so the provider throws instead of returning silently wrong rows.
-        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Random_next_is_not_funcletized_1(async));
-    }
-
-    public override async Task Random_next_is_not_funcletized_2(bool async)
-    {
-        // EF-255: Random.Next has no per-row server-side equivalent; the driver would fold it into one constant,
-        // so the provider throws instead of returning silently wrong rows.
-        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Random_next_is_not_funcletized_2(async));
-    }
-
-    public override async Task Random_next_is_not_funcletized_3(bool async)
-    {
-        // EF-255: Random.Next has no per-row server-side equivalent; the driver would fold it into one constant,
-        // so the provider throws instead of returning silently wrong rows.
-        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Random_next_is_not_funcletized_3(async));
-    }
-
-    public override async Task Random_next_is_not_funcletized_4(bool async)
-    {
-        // EF-255: Random.Next has no per-row server-side equivalent; the driver would fold it into one constant,
-        // so the provider throws instead of returning silently wrong rows.
-        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Random_next_is_not_funcletized_4(async));
-    }
-
-    public override async Task Random_next_is_not_funcletized_5(bool async)
-    {
-        // EF-255: Random.Next has no per-row server-side equivalent; the driver would fold it into one constant,
-        // so the provider throws instead of returning silently wrong rows.
-        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Random_next_is_not_funcletized_5(async));
-    }
-
-    public override async Task Random_next_is_not_funcletized_6(bool async)
-    {
-        // EF-255: Random.Next has no per-row server-side equivalent; the driver would fold it into one constant,
-        // so the provider throws instead of returning silently wrong rows.
-        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Random_next_is_not_funcletized_6(async));
-    }
-
-#endif
 
     public override async Task SelectMany_after_client_method(bool async)
     {
@@ -5027,7 +4660,6 @@ Customers.{ "$sort" : { "_id" : 1, "Country" : 1 } }, { "$project" : { "_v" : "$
         AssertMql();
     }
 
-#if !EF8 && !EF9
     public override async Task DefaultIfEmpty_top_level_arg(bool async)
     {
         await base.DefaultIfEmpty_top_level_arg(async);
@@ -5052,22 +4684,6 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
 """);
     }
 
-#else
-    public override async Task Default_if_empty_top_level_arg(bool async)
-    {
-        await base.Default_if_empty_top_level_arg(async);
-
-        AssertMql();
-    }
-
-    public override async Task Default_if_empty_top_level_arg_followed_by_projecting_constant(bool async)
-    {
-        await base.Default_if_empty_top_level_arg_followed_by_projecting_constant(async);
-
-        AssertMql();
-    }
-
-#endif
 
     public override async Task OrderBy_client_mixed(bool async)
     {
@@ -5113,14 +4729,6 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
         AssertMql();
     }
 
-#if EF9
-    public override async Task IQueryable_captured_variable()
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertNoMultiCollectionQuerySupport(() => base.IQueryable_captured_variable());
-    }
-
-#endif
 
     public override async Task Multiple_context_instances(bool async)
     {
@@ -5373,69 +4981,6 @@ Customers.
 """);
     }
 
-#if EF9
-    public override async Task Compiler_generated_local_closure_produces_valid_parameter_name(bool async)
-    {
-        await base.Compiler_generated_local_closure_produces_valid_parameter_name(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : "ALFKI", "City" : "Berlin" } }
-""");
-    }
-
-    public override async Task Static_member_access_gets_parameterized_within_larger_evaluatable(bool async)
-    {
-        await base.Static_member_access_gets_parameterized_within_larger_evaluatable(async);
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
-""");
-    }
-
-    public override async Task Select_Order(bool async)
-    {
-        await base.Select_Order(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Select_OrderDescending(bool async)
-    {
-        await base.Select_OrderDescending(async);
-
-        AssertMql(
-            """
-Customers.{ "$sort" : { "_id" : -1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
-""");
-    }
-
-    public override async Task Where_Order_First(bool async)
-    {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertNoMultiCollectionQuerySupport(() => base.Where_Order_First(async));
-    }
-
-    public override async Task Column_access_inside_subquery_predicate(bool async)
-    {
-        await AssertNoMultiCollectionQuerySupport(() => base.Column_access_inside_subquery_predicate(async));
-    }
-
-    public override async Task Cast_to_object_over_parameter_directly_in_lambda(bool async)
-    {
-        await base.Cast_to_object_over_parameter_directly_in_lambda(async);
-
-        AssertMql(
-            """
-Orders.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : 8 } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }
-""");
-    }
-
-#endif
 
     private TestServer TestServer
         => ((MongoTestStore)Fixture.TestStore).TestServer;

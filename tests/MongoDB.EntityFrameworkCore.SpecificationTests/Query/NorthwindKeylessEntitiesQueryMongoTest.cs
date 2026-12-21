@@ -134,17 +134,10 @@ Orders.{ "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "forei
 
     public override async Task KeylessEntity_select_where_navigation_multi_level(bool async)
     {
-#if EF8 || EF9
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertTranslationFailed(() => base.KeylessEntity_select_where_navigation_multi_level(async));
-
-        AssertMql();
-#else
         await AssertNoMultiCollectionQuerySupport(() => base.KeylessEntity_select_where_navigation_multi_level(async));
 
         AssertMql(
         );
-#endif
     }
 
     public override async Task KeylessEntity_with_included_navs_multi_level(bool async)

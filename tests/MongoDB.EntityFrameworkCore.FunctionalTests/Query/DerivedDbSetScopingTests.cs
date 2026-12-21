@@ -215,7 +215,6 @@ public class DerivedDbSetScopingTests(TemporaryDatabaseFixture database)
     [Fact] public void Filter_read_applies_both() { using var db = Create(nameof(Filter_read_applies_both), filter: true, seedDeleted: true); Assert.Equal(PublicIds, Ids(db.PublicDocs.ToList())); Assert.Equal(["pub", "pub-del", "special"], Ids(db.PublicDocs.IgnoreQueryFilters().ToList())); }
     [Fact] public void Filter_count() { using var db = Create(nameof(Filter_count), filter: true, seedDeleted: true); Assert.Equal(2, db.PublicDocs.Count()); Assert.Equal(3, db.PublicDocs.IgnoreQueryFilters().Count()); }
 
-#if !EF8
     // ---------------- bulk ----------------
     [Fact] public void Bulk_Delete_derived() { using var db = Create(nameof(Bulk_Delete_derived)); Assert.Equal(2, db.PublicDocs.ExecuteDelete()); Assert.Equal(["priv"], Raw(db)); }
     [Fact] public async Task Bulk_Delete_derived_async() { using var db = Create(nameof(Bulk_Delete_derived_async)); Assert.Equal(2, await db.PublicDocs.ExecuteDeleteAsync()); Assert.Equal(["priv"], Raw(db)); }
@@ -248,5 +247,4 @@ public class DerivedDbSetScopingTests(TemporaryDatabaseFixture database)
 
     private static string Coll(DocContext db) => db.Model.FindEntityType(typeof(Doc))!.GetCollectionName();
     private static string OwnersColl(DocContext db) => db.Model.FindEntityType(typeof(Owner))!.GetCollectionName();
-#endif
 }

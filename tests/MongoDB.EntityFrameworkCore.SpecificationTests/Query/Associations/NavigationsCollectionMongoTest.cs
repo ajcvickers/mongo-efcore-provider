@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Associations.Navigations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -79,4 +78,3 @@ public class NavigationsCollectionMongoTest(NavigationsMongoFixture fixture)
     public override Task Select_within_Select_within_Select_with_aggregates()
         => SpecFails.ThrowsAsync(() => base.Select_within_Select_within_Select_with_aggregates());
 }
-#endif

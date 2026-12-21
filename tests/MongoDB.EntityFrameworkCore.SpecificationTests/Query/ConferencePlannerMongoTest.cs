@@ -60,15 +60,9 @@ public class ConferencePlannerMongoTest(ConferencePlannerMongoTest.ConferencePla
     public override Task AttendeesController_Get()
         => base.AttendeesController_Get();
 
-#if (EF10 || EF11)
     // Fails: Cross-document navigation access issue EF-216
     public override Task AttendeesController_GetSessions()
         => SpecFails.Async<global::System.InvalidOperationException>(() => base.AttendeesController_GetSessions(), "Unsupported cross-DbSet query between 'Microsoft.EntityFrameworkCore.T");
-#elif EF9 || EF8
-    // Fails: Cross-document navigation access issue EF-216
-    public override Task AttendeesController_GetSessions()
-        => SpecFails.TranslationFailedAsync(() => base.AttendeesController_GetSessions());
-#endif
 
     public override Task AttendeesController_Post_with_existing_attendee()
         => base.AttendeesController_Post_with_existing_attendee();
@@ -86,15 +80,9 @@ public class ConferencePlannerMongoTest(ConferencePlannerMongoTest.ConferencePla
     public override Task AttendeesController_RemoveSession_bad_session()
         => base.AttendeesController_RemoveSession_bad_session();
 
-#if (EF10 || EF11)
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task SearchController_Search(string searchTerm, int totalCount, int sessionCount)
         => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.SearchController_Search(searchTerm, totalCount, sessionCount), string.Empty);
-#elif EF9 || EF8
-    // Fails: Other unexpected exception from query execution EF-X605
-    public override Task SearchController_Search(string searchTerm, int totalCount, int sessionCount)
-        => SpecFails.AsyncSomeRows<global::Xunit.Sdk.EqualException>(() => base.SearchController_Search(searchTerm, totalCount, sessionCount), string.Empty);
-#endif
 
     public override Task SessionsController_Delete()
         => base.SessionsController_Delete();
@@ -102,24 +90,14 @@ public class ConferencePlannerMongoTest(ConferencePlannerMongoTest.ConferencePla
     public override Task SessionsController_Delete_with_bad_ID()
         => base.SessionsController_Delete_with_bad_ID();
 
-#if (EF10 || EF11)
     public override Task SessionsController_Get()
         => base.SessionsController_Get();
-#elif EF9 || EF8
-    public override Task SessionsController_Get()
-        => base.SessionsController_Get();
-#endif
 
     public override Task SessionsController_Get_with_ID()
         => base.SessionsController_Get_with_ID();
 
-#if (EF10 || EF11)
     public override Task SessionsController_Get_with_bad_ID()
         => base.SessionsController_Get_with_bad_ID();
-#elif EF9 || EF8
-    public override Task SessionsController_Get_with_bad_ID()
-        => base.SessionsController_Get_with_bad_ID();
-#endif
 
     public override Task SessionsController_Post()
         => base.SessionsController_Post();

@@ -392,7 +392,6 @@ public class NativeJoinScopeConditionalProjectionTests(TemporaryDatabaseFixture 
         return names;
     }
 
-#if !EF8 && !EF9
     // Two-level chains spelled with EF10's LeftJoin operator (the GroupJoin/SelectMany/DefaultIfEmpty spelling is
     // above). Seed rows exercise every unmatched shape: a matched region, a dangling RegionId, a null RegionId,
     // and (for the left-left chains) an order whose customer is dangling, so level 1 is unmatched too. Every
@@ -540,7 +539,6 @@ public class NativeJoinScopeConditionalProjectionTests(TemporaryDatabaseFixture 
             _ => throw new ArgumentOutOfRangeException(nameof(shape))
         };
     }
-#endif
 
     private static (string Orders, string Customers, string Regions) CreateCollectionNames(string testName)
     {

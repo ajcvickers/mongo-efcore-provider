@@ -234,21 +234,12 @@ public class NativeVectorSearchStageTests
         using var db = CreateContext();
         var entityType = db.Model.FindEntityType(typeof(Book))!;
 
-#if EF8 || EF9
-        const string vectorName = QueryCompilationContext.QueryParameterPrefix + "vector_0";
-        const string limitName = QueryCompilationContext.QueryParameterPrefix + "limit_0";
-        const string optionsName = QueryCompilationContext.QueryParameterPrefix + "options_0";
-        Expression vectorArgument = Expression.Parameter(typeof(QueryVector), vectorName);
-        Expression limitArgument = Expression.Parameter(typeof(int), limitName);
-        Expression optionsArgument = Expression.Parameter(typeof(VectorQueryOptions?), optionsName);
-#else
         const string vectorName = "__vector_0";
         const string limitName = "__limit_0";
         const string optionsName = "__options_0";
         Expression vectorArgument = new QueryParameterExpression(vectorName, typeof(QueryVector));
         Expression limitArgument = new QueryParameterExpression(limitName, typeof(int));
         Expression optionsArgument = new QueryParameterExpression(optionsName, typeof(VectorQueryOptions?));
-#endif
 
         var query = new MongoQueryExpression(entityType);
         query.Select.VectorSearch = VectorSearch(

@@ -349,7 +349,6 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.DoesNotContain("\"localField\" : \"LeafId\"", mql);
     }
 
-#if !EF8 && !EF9
     // Left-outer route through the same-typed sibling shape (optional navigations, lowered to LeftJoin).
     // EF10-only: before EF10 Queryable.LeftJoin has no dispatch case, so optional reference Include never
     // reaches TranslateJoinCore on EF8/EF9.
@@ -416,7 +415,6 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.NotNull(results[0].PrimaryMid!.Leaf);
         Assert.Equal("OA", results[0].PrimaryMid!.Leaf!.Label);
     }
-#endif
 
     private DeepChainDbContext CreateContext(MongoQueryProvider mode, string name, ILoggerFactory? loggerFactory = null)
     {
@@ -623,7 +621,6 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         return new OptionalChainDbContext(database, roots, mids, leaves, tips, loggerFactory);
     }
 
-#if !EF8 && !EF9
     // Optional (nullable-FK) navigations, lowered to Queryable.LeftJoin.
     private OptionalAmbiguousChainDbContext CreateOptionalAmbiguousContext(
         string name, MongoQueryProvider mode, out SpyLoggerProvider spyLogger)
@@ -663,7 +660,6 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
 
         return new OptionalAmbiguousChainDbContext(database, roots, mids, leaves, mode, loggerFactory);
     }
-#endif
 
     private class Nub
     {
@@ -930,7 +926,6 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         }
     }
 
-#if !EF8 && !EF9
     private class OptAmbLeaf
     {
         public ObjectId Id { get; set; }
@@ -1010,7 +1005,6 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
             public object Create(DbContext context, bool designTime) => Interlocked.Increment(ref _count);
         }
     }
-#endif
 
     // Mid.Next is an AltLeaf, so a nav-name alias differs from a type-name alias.
 

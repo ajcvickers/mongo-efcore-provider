@@ -22,7 +22,6 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 
-#if !EF8 && !EF9
 /// <summary>
 /// An optional complex property whose members are all nullable has a discriminator (EF10 <c>HasDiscriminator()</c>), the way
 /// EF tells a null property from one whose members are all null. A stored subdocument whose discriminator is null or
@@ -195,4 +194,3 @@ public class ComplexTypeDiscriminatorTests(TemporaryDatabaseFixture database) : 
         Assert.Contains(present, notNull);
     }
 }
-#endif

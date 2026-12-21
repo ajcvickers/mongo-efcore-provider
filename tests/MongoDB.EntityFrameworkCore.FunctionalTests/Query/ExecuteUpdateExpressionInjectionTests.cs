@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System.Collections.Generic;
 using System.Linq;
@@ -185,4 +184,3 @@ public class ExecuteUpdateExpressionInjectionTests(TemporaryDatabaseFixture data
     }
 }
 
-#endif

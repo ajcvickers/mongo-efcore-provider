@@ -173,7 +173,6 @@ internal static class ComplexTypeMaterializationBuilder
     {
         Expression constructed = Construct(complexProperty.ComplexType, Expression.Property(value, AsBsonDocumentProperty))
             .ConvertIfRequired(complexProperty.ClrType);
-#if !EF8 && !EF9
         // An optional complex property with a discriminator (EF10 HasDiscriminator(): the way EF tells a null property from one
         // whose members are all null) is null when the discriminator is null or missing, whatever the other members hold.
         if (complexProperty.IsOptional() && complexProperty.ComplexType.FindDiscriminatorProperty() is { } discriminator)
@@ -187,7 +186,6 @@ internal static class ComplexTypeMaterializationBuilder
                 Absent(complexProperty, isNull: true, absentIsNull),
                 constructed);
         }
-#endif
 
         return constructed;
     }
@@ -200,9 +198,6 @@ internal static class ComplexTypeMaterializationBuilder
 
     private static Expression CreateCollection(IComplexProperty complexProperty, Expression array)
     {
-#if EF8 || EF9
-        throw new InvalidOperationException(ComplexTypeRefusals.ComplexCollectionNeedsEF10(DisplayName(complexProperty)));
-#else
         var elementType = complexProperty.ComplexType.ClrType;
         var element = Expression.Parameter(typeof(BsonValue), "element");
 
@@ -222,7 +217,6 @@ internal static class ComplexTypeMaterializationBuilder
             Expression.Constant(complexProperty),
             array,
             Expression.Lambda(typeof(Func<,>).MakeGenericType(typeof(BsonValue), elementType), elementValue, element));
-#endif
     }
 
     /// <summary>Constructs an instance of <paramref name="complexType"/> from the subdocument <paramref name="document"/>.</summary>
@@ -315,7 +309,6 @@ internal static class ComplexTypeMaterializationBuilder
             ComplexTypeRefusals.WrongBsonType(
                 complexProperty.IsCollection, $"{complexProperty.DeclaringType.DisplayName()}.{complexProperty.Name}", value.BsonType.ToString()));
 
-#if !EF8 && !EF9
     private static readonly MethodInfo PopulateCollectionMethod =
         typeof(ComplexTypeMaterializationBuilder).GetMethod(nameof(PopulateCollection), BindingFlags.NonPublic | BindingFlags.Static)!;
 
@@ -352,7 +345,6 @@ internal static class ComplexTypeMaterializationBuilder
 
         return (TCollection)collection;
     }
-#endif
 
     /// <summary>Redirects a constructor binding's value-buffer reads to the leaf reads of a subdocument.</summary>
     private sealed class ConstructorParameterReadRewriter(Expression document) : System.Linq.Expressions.ExpressionVisitor

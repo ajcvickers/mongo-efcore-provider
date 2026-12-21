@@ -156,23 +156,6 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             case MaterializeCollectionNavigationExpression:
                 return base.Visit(expression);
 
-#if EF8 || EF9
-            case ParameterExpression parameterExpression:
-                if (_collectionShaperMapping.ContainsKey(parameterExpression))
-                {
-                    return parameterExpression;
-                }
-                if (parameterExpression.Name?.StartsWith(QueryCompilationContext.QueryParameterPrefix, StringComparison.Ordinal)
-                    == true)
-                {
-                    return Expression.Call(
-                        GetParameterValueMethodInfo.MakeGenericMethod(parameterExpression.Type),
-                        QueryCompilationContext.QueryContextParameter,
-                        Expression.Constant(parameterExpression.Name));
-                }
-
-                throw new InvalidOperationException(CoreStrings.TranslationFailed(parameterExpression.Print()));
-#else
             case QueryParameterExpression queryParameter:
                 return Expression.Call(
                     GetParameterValueMethodInfo.MakeGenericMethod(queryParameter.Type),
@@ -183,7 +166,6 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                 return _collectionShaperMapping.ContainsKey(parameterExpression)
                     ? parameterExpression
                     : throw new InvalidOperationException(CoreStrings.TranslationFailed(parameterExpression.Print()));
-#endif
 
             case ConstantExpression:
                 return expression;
@@ -1954,15 +1936,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             .GetTypeInfo().GetDeclaredMethod(nameof(GetParameterValue))
           ?? throw new InvalidOperationException($"Method '{nameof(GetParameterValue)}' not found.");
 
-#if EF8 || EF9
-    private static T? GetParameterValue<T>(
-        QueryContext queryContext,
-        string parameterName)
-        => (T?)queryContext.ParameterValues[parameterName];
-#else
     private static T? GetParameterValue<T>(
         QueryContext queryContext,
         string parameterName)
         => (T?)queryContext.Parameters[parameterName];
-#endif
 }

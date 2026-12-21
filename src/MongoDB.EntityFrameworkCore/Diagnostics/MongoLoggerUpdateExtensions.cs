@@ -23,7 +23,6 @@ using MongoDB.Driver;
 namespace MongoDB.EntityFrameworkCore.Diagnostics;
 
 using BulkWriteEventDefinition = EventDefinition<string, CollectionNamespace, long, long, long>;
-#if !EF8
 // elapsed, collection, strategy, phase, targets, command
 using BulkExecutingEventDefinition = EventDefinition<string, CollectionNamespace, string, string, string, string>;
 // elapsed, collection, phase, targets, deleted
@@ -32,7 +31,6 @@ using BulkExecutedDeleteEventDefinition = EventDefinition<string, CollectionName
 using BulkExecutedUpdateEventDefinition = EventDefinition<string, CollectionNamespace, string, string, long, long>;
 // elapsed, collection, strategy, phase, targets, error
 using BulkFailedEventDefinition = EventDefinition<string, CollectionNamespace, string, string, string, string>;
-#endif
 
 /// <summary>
 /// MongoDB-specific logging extensions for operations in the Update category.
@@ -183,7 +181,6 @@ internal static class MongoLoggerUpdateExtensions
                         MongoEventId.ExecutedBulkWrite,
                         "Executed Bulk Write ({elapsed} ms) Collection='{collectionNamespace}', Inserted={inserted}, Deleted={deleted}, Modified={modified}"))));
 
-#if !EF8
     /// <summary>
     /// Logs for the <see cref="MongoEventId.ExecutingBulkDelete" /> event.
     /// </summary>
@@ -686,5 +683,4 @@ internal static class MongoLoggerUpdateExtensions
 
     private static string FormatTargetCount(long? targetCount)
         => targetCount?.ToString(CultureInfo.InvariantCulture) ?? "-";
-#endif
 }

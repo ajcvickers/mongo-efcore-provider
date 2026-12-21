@@ -282,20 +282,6 @@ Customers.{ "$match" : { "_id" : "ANATR" } }
 
     public override void Compiled_query_when_using_member_on_context()
     {
-        #if EF9 // XUnit assembly loading issue
-
-        base.Compiled_query_when_using_member_on_context();
-
-        AssertMql(
-            """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }
-""",
-            //
-            """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }
-""");
-
-        #endif
     }
 
     public override async Task First_query_with_cancellation_async()

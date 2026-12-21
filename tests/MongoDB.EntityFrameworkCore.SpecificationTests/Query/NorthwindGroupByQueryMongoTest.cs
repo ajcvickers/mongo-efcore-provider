@@ -194,7 +194,6 @@ Orders.{ "$group" : { "_id" : { "CustomerID" : "$CustomerID", "EmployeeID" : "$E
 
 #endif
 
-#if !EF8 && !EF9
 
     public override async Task Final_GroupBy_TagWith(bool async)
     {
@@ -202,7 +201,6 @@ Orders.{ "$group" : { "_id" : { "CustomerID" : "$CustomerID", "EmployeeID" : "$E
         await AssertTranslationFailed(() => base.Final_GroupBy_TagWith(async));
     }
 
-#endif
 
     public override async Task GroupBy_Property_Select_Average(bool async)
     {
@@ -1184,14 +1182,6 @@ OrderDetails.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : 
 
     public override async Task GroupJoin_GroupBy_Aggregate_2(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupJoin_GroupBy_Aggregate_2(async));
-            return;
-        }
-#endif
 
         await base.GroupJoin_GroupBy_Aggregate_2(async);
 
@@ -1203,14 +1193,6 @@ Customers.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "
 
     public override async Task GroupJoin_GroupBy_Aggregate_3(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupJoin_GroupBy_Aggregate_3(async));
-            return;
-        }
-#endif
 
         await base.GroupJoin_GroupBy_Aggregate_3(async);
 
@@ -1222,14 +1204,6 @@ Orders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "fro
 
     public override async Task GroupJoin_GroupBy_Aggregate_4(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupJoin_GroupBy_Aggregate_4(async));
-            return;
-        }
-#endif
 
         await base.GroupJoin_GroupBy_Aggregate_4(async);
 
@@ -1241,14 +1215,6 @@ Customers.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "
 
     public override async Task GroupJoin_GroupBy_Aggregate_5(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupJoin_GroupBy_Aggregate_5(async));
-            return;
-        }
-#endif
 
         await base.GroupJoin_GroupBy_Aggregate_5(async);
 
@@ -1260,14 +1226,6 @@ Orders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "fro
 
     public override async Task GroupBy_optional_navigation_member_Aggregate(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupBy_optional_navigation_member_Aggregate(async));
-            return;
-        }
-#endif
 
         await base.GroupBy_optional_navigation_member_Aggregate(async);
 
@@ -1340,14 +1298,6 @@ Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$group" : { "_id" : "$Cu
 
     public override async Task GroupBy_principal_key_property_optimization(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupBy_principal_key_property_optimization(async));
-            return;
-        }
-#endif
 
         await base.GroupBy_principal_key_property_optimization(async);
 
@@ -1369,14 +1319,6 @@ Orders.{ "$project" : { "CustomerID" : "$CustomerID", "OrderID" : "$_id", "_id" 
 
     public override async Task GroupBy_complex_key_aggregate(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupBy_complex_key_aggregate(async));
-            return;
-        }
-#endif
 
         await base.GroupBy_complex_key_aggregate(async);
 
@@ -2346,14 +2288,6 @@ Customers.{ "$group" : { "_id" : "$City", "__agg0" : { "$sum" : 1 } } }, { "$pro
 
     public override async Task GroupBy_Min_Where_optional_relationship(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupBy_Min_Where_optional_relationship(async));
-            return;
-        }
-#endif
 
         // Post-group Where over a keyed GroupBy's projected Count alias: the confirmed-join GroupBy runs the same way
         // in every mode and EF version, so this asserts data and MQL directly.
@@ -2367,14 +2301,6 @@ Orders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "fro
 
     public override async Task GroupBy_Min_Where_optional_relationship_2(bool async)
     {
-#if EF8 || EF9
-        if (MongoSpecTestHelpers.IsDriverLinq)
-        {
-            // Fails: GroupBy issue EF-149
-            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.GroupBy_Min_Where_optional_relationship_2(async));
-            return;
-        }
-#endif
 
         // Post-group Where over a keyed GroupBy's projected Count alias: the confirmed-join GroupBy runs the same way
         // in every mode and EF version, so this asserts data and MQL directly.

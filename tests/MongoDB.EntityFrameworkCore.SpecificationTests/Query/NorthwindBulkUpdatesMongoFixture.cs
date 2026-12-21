@@ -14,7 +14,6 @@
  */
 
 // ExecuteUpdate / ExecuteDelete bulk operations are EF9+ only.
-#if !EF8
 
 using System;
 using System.Threading.Tasks;
@@ -117,4 +116,3 @@ public class NorthwindBulkUpdatesMongoFixture<TModelCustomizer> : NorthwindBulkU
     }
 }
 
-#endif

@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
@@ -72,4 +71,3 @@ public class ByteArrayTranslationsMongoTest : ByteArrayTranslationsTestBase<Mong
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);
 }
 
-#endif

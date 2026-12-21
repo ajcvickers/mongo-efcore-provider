@@ -47,9 +47,7 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
         public string Name { get; set; } = null!;
         public Addr Home { get; set; } = null!;
         public Addr Work { get; set; } = null!;
-#if !EF8 && !EF9
         public List<Addr> Past { get; set; } = [];
-#endif
     }
 
     private static void ConfigurePerson(ModelBuilder mb)
@@ -61,9 +59,7 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
                 w.HasPropertyAnnotation(MongoAnnotationNames.ElementName, "job");
                 w.ComplexProperty(x => x.Geo);
             });
-#if !EF8 && !EF9
             e.ComplexCollection(p => p.Past, h => h.ComplexProperty(x => x.Geo));
-#endif
         });
 
     private IMongoCollection<T> Collection<T>([CallerMemberName] string name = "")
@@ -91,16 +87,12 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
         => new()
         {
             Name = name, Home = home, Work = work,
-#if !EF8 && !EF9
             Past = [A(name + "-p", 1)]
-#endif
         };
 
     private static string Fmt(Person p)
         => $"{p.Name}|{p.Home.City}:{p.Home.Zip}:{p.Home.Geo.Lat}|{p.Work.City}:{p.Work.Zip}"
-#if !EF8 && !EF9
            + "|" + string.Join(",", p.Past.Select(x => x.City))
-#endif
         ;
 
     private IMongoCollection<Person> SeedPeople([CallerMemberName] string name = "")
@@ -140,11 +132,7 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
         Assert.Equal(results[QueryTrackingBehavior.TrackAll], results[QueryTrackingBehavior.NoTrackingWithIdentityResolution]);
         Assert.Equal(
             [
-#if !EF8 && !EF9
                 "a|Oslo:1:1.5|Rome:2|a-p", "b|Rome:3:2.5|Oslo:4|b-p"
-#else
-                "a|Oslo:1:1.5|Rome:2", "b|Rome:3:2.5|Oslo:4"
-#endif
             ],
             results[QueryTrackingBehavior.TrackAll]);
     }
@@ -265,9 +253,7 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
                     h.ComplexProperty(x => x.Geo);
                 });
                 e.ComplexProperty(p => p.Work, w => w.ComplexProperty(x => x.Geo));
-#if !EF8 && !EF9
                 e.ComplexCollection(p => p.Past, x => x.ComplexProperty(y => y.Geo));
-#endif
             });
         }
     }
@@ -289,9 +275,7 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
                     h.ComplexProperty(x => x.Geo);
                 });
                 e.ComplexProperty(p => p.Work, w => w.ComplexProperty(x => x.Geo));
-#if !EF8 && !EF9
                 e.ComplexCollection(p => p.Past, x => x.ComplexProperty(y => y.Geo));
-#endif
             });
         }
     }
@@ -357,7 +341,6 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
             }
         }
 
-#if !EF8
         using (var a = new NamesA(options, nameA))
         {
             Assert.Equal(2, a.People.Where(p => p.Home.City == "Oslo").ExecuteUpdate(s => s.SetProperty(p => p.Name, p => p.Name + "!")));
@@ -370,7 +353,6 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(["a0!", "a1!"], Raw(collectionA).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString).Order());
         Assert.Equal(["b0?", "b1?"], Raw(collectionB).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString).Order());
-#endif
         Assert.All(Raw(collectionA).Find(FilterDefinition<BsonDocument>.Empty).ToList(), d => Assert.Equal("Oslo", d["homeA"]["cityA"].AsString));
         Assert.All(Raw(collectionB).Find(FilterDefinition<BsonDocument>.Empty).ToList(), d => Assert.Equal("Oslo", d["homeB"]["cityB"].AsString));
     }
@@ -443,9 +425,7 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
                     h.ComplexProperty(x => x.Geo);
                 });
                 e.ComplexProperty(p => p.Work, w => w.ComplexProperty(x => x.Geo));
-#if !EF8 && !EF9
                 e.ComplexCollection(p => p.Past, x => x.ComplexProperty(y => y.Geo));
-#endif
             });
         }
     }
@@ -563,7 +543,6 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
 
     // ── (10) SaveChanges edge cases ──────────────────────────────────────────────────────────────────────────────
 
-#if !EF8 && !EF9
     [Fact]
     public void Deleting_an_entity_with_a_complex_collection_removes_the_document()
     {
@@ -578,7 +557,6 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(["b"], Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString));
     }
-#endif
 
     public class Mixed
     {

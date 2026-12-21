@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -25,13 +24,11 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
 public class AdHocNavigationsQueryMongoTest : AdHocNavigationsQueryTestBase
 {
-#if EF10 || EF11
     public AdHocNavigationsQueryMongoTest(NonSharedFixture fixture)
         : base(fixture)
     {
     }
 
-#endif
     [ConditionalFact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
@@ -54,19 +51,11 @@ public class AdHocNavigationsQueryMongoTest : AdHocNavigationsQueryTestBase
         await SpecFails.ThrowsAsync(() => base.Customer_collections_materialize_properly(), "cannot be tracked because another instance");
     }
 
-#if EF8
-    public override async Task Reference_include_on_derived_type_with_sibling_works()
-    {
-        // Fails: Model validation: cannot determine the relationship represented by a navigation EF-X545
-        await SpecFails.ThrowsAsync(() => base.Reference_include_on_derived_type_with_sibling_works(), "Unable to determine the relationship");
-    }
-#else
     public override async Task Reference_include_on_derived_type_with_sibling_works()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Reference_include_on_derived_type_with_sibling_works(), "cannot be tracked because another instance");
     }
-#endif
 
     public override async Task Include_collection_optional_reference_collection()
     {
@@ -133,71 +122,31 @@ public class AdHocNavigationsQueryMongoTest : AdHocNavigationsQueryTestBase
         await SpecFails.ThrowsAsync(() => base.Cycles_in_auto_include(), "cannot be tracked because another instance");
     }
 
-#if EF8
-    public override async Task Walking_back_include_tree_is_not_allowed_1()
-    {
-        // Fails: Model validation: an owned entity type used in multiple navigations is rejected EF-X544
-        await SpecFails.ThrowsAsync(() => base.Walking_back_include_tree_is_not_allowed_1(), "is used in multiple navigations");
-    }
-#else
     public override async Task Walking_back_include_tree_is_not_allowed_1()
     {
         await base.Walking_back_include_tree_is_not_allowed_1();
     }
-#endif
 
-#if EF8
-    public override async Task Walking_back_include_tree_is_not_allowed_2()
-    {
-        // Fails: Model validation: an owned entity type used in multiple navigations is rejected EF-X544
-        await SpecFails.ThrowsAsync(() => base.Walking_back_include_tree_is_not_allowed_2(), "is used in multiple navigations");
-    }
-#else
     public override async Task Walking_back_include_tree_is_not_allowed_2()
     {
         await base.Walking_back_include_tree_is_not_allowed_2();
     }
-#endif
 
-#if EF8
-    public override async Task Walking_back_include_tree_is_not_allowed_3()
-    {
-        // Fails: Model validation: an owned entity type used in multiple navigations is rejected EF-X544
-        await SpecFails.ThrowsAsync(() => base.Walking_back_include_tree_is_not_allowed_3(), "is used in multiple navigations");
-    }
-#else
     public override async Task Walking_back_include_tree_is_not_allowed_3()
     {
         await base.Walking_back_include_tree_is_not_allowed_3();
     }
-#endif
 
-#if EF8
-    public override async Task Walking_back_include_tree_is_not_allowed_4()
-    {
-        // Fails: Model validation: an owned entity type used in multiple navigations is rejected EF-X544
-        await SpecFails.ThrowsAsync(() => base.Walking_back_include_tree_is_not_allowed_4(), "is used in multiple navigations");
-    }
-#else
     public override async Task Walking_back_include_tree_is_not_allowed_4()
     {
         await base.Walking_back_include_tree_is_not_allowed_4();
     }
-#endif
 
-#if EF8
-    public override async Task Projection_with_multiple_includes_and_subquery_with_set_operation()
-    {
-        // Fails: Model validation: cannot determine the relationship represented by a navigation EF-X545
-        await SpecFails.ThrowsAsync(() => base.Projection_with_multiple_includes_and_subquery_with_set_operation(), "Unable to determine the relationship");
-    }
-#else
     public override async Task Projection_with_multiple_includes_and_subquery_with_set_operation()
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
         await SpecFails.ThrowsAsync(() => base.Projection_with_multiple_includes_and_subquery_with_set_operation(), "could not be translated");
     }
-#endif
 
     public override async Task Count_member_over_IReadOnlyCollection_works(bool async)
     {
@@ -229,4 +178,3 @@ public class AdHocNavigationsQueryMongoTest : AdHocNavigationsQueryTestBase
     }
 }
 
-#endif

@@ -74,11 +74,7 @@ public class NativeProjectionBinderRowIndependentLeafTests
     // The post-extraction query-parameter node: a prefixed ParameterExpression on EF8/EF9, QueryParameterExpression on
     // EF10.
     private static Expression QueryParameter(Type type)
-#if EF8 || EF9
-        => Expression.Parameter(type, QueryCompilationContext.QueryParameterPrefix + "p_0");
-#else
         => new QueryParameterExpression("__p_0", type);
-#endif
 
     private static readonly ParameterExpression C = Expression.Parameter(typeof(Customer), "c");
 

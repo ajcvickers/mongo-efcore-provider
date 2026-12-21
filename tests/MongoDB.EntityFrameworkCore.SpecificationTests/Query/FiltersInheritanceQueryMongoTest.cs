@@ -125,21 +125,12 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_use_derived_set(bool async)
     {
         // Fails: InvalidOperationException from query execution or materialization EF-X604
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Can_use_derived_set(async));
     }
-#else
-    public override async Task Can_use_derived_set(bool async)
-    {
-        // Fails: Hierarchy materialization fails: discriminator value does not match the requested type EF-X519
-        await SpecFails.ThrowsAsync(() => base.Can_use_derived_set(async), "No discriminators matched");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_use_IgnoreQueryFilters_and_GetDatabaseValues(bool async)
     {
         await base.Can_use_IgnoreQueryFilters_and_GetDatabaseValues(async);
@@ -155,13 +146,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" } } }, { "$limit" : 2 }
 Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" }, "_id" : { "$eq" : 1000019 } } }, { "$limit" : 1 }, { "$project" : { "_ctorArg0" : "$_id", "_ctorArg1" : "$CountryId", "_ctorArg2" : "$_t", "_ctorArg3" : "$Name", "_ctorArg4" : "$Species", "_ctorArg5" : "$EagleId", "_ctorArg6" : "$IsFlightless", "_ctorArg7" : "$Group", "_id" : 0 } }
 """);
     }
-#else
-    public override async Task Can_use_IgnoreQueryFilters_and_GetDatabaseValues(bool async)
-    {
-        // Fails: Single/First over query results finds the wrong number of rows (duplicate or missing rows) EF-X537
-        await SpecFails.ThrowsAsync(() => base.Can_use_IgnoreQueryFilters_and_GetDatabaseValues(async), "Sequence contains");
-    }
-#endif
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

@@ -16,7 +16,6 @@
 // Server-free coverage for the transaction-unsupported classification used by two-phase bulk operations. ExecuteDeleteTests skips the
 // end-to-end standalone-deployment test because CI runs a replica set; this predicate is a pure function and has no such constraint.
 
-#if !EF8
 
 using System.Net;
 using MongoDB.Bson;
@@ -80,4 +79,3 @@ public static class BulkTransactionErrorClassificationTests
         => Assert.False(MongoBulkOperationExecutor.IsTransactionsUnsupported(new InvalidOperationException("something else entirely")));
 }
 
-#endif

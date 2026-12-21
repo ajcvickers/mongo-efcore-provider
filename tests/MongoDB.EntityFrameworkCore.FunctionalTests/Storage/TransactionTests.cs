@@ -419,7 +419,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         Assert.True(async ? await db.Database.EnsureCreatedAsync() : db.Database.EnsureCreated());
     }
 
-#if !EF8
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -491,7 +490,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
 
         Assert.Equal("keep", Assert.Single(collection.AsQueryable().ToList()).name);
     }
-#endif
 
     [Fact]
     public async Task Ambient_TransactionScope_blocks_EnsureCreated_when_the_database_already_exists()
@@ -1137,7 +1135,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         Assert.Contains("is no longer active", ex.Message);
     }
 
-#if !EF8
     [Fact]
     public void ExecuteDelete_after_the_transaction_session_was_aborted_throws()
     {
@@ -1158,7 +1155,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             Assert.Equal(1, check.Entities.Count());
         }
     }
-#endif
 
     [Fact]
     public void Disposing_a_transaction_whose_session_was_already_aborted_does_not_throw()
@@ -1498,7 +1494,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         owner.Database.RollbackTransaction();
     }
 
-#if !EF8
     [Fact]
     public void Enlisted_context_bulk_deletes_run_inside_the_shared_transaction()
     {
@@ -1525,7 +1520,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         using var check = SingleEntityDbContext.Create(collection);
         Assert.Equal(["committed-1", "committed-2"], check.Entities.Select(e => e.name).OrderBy(n => n).ToList());
     }
-#endif
 
     [Fact]
     public void A_failed_write_in_a_shared_transaction_aborts_it_and_nothing_is_persisted()
@@ -2072,7 +2066,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         Assert.Equal(1, rows.CountDocuments(FilterDefinition<BsonDocument>.Empty));
     }
 
-#if !EF8
     // OrderBy + Take makes the bulk operation two-phase: it reads the target ids, then writes by id. Both phases must run in the
     // transaction the context joined, and the bulk executor must leave it to its owner to end.
 
@@ -2200,7 +2193,6 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         using var check = SingleEntityDbContext.Create(collection);
         Assert.Equal(["a", "b", "c"], check.Entities.Select(e => e.name).ToList().Order().ToList());
     }
-#endif
 
     // A Join the native translator would turn into a $lookup runs through the driver's LINQ provider under MongoQueryProvider.DriverLinq,
     // with the inner collection as a second source that must also be bound to the shared transaction's session.

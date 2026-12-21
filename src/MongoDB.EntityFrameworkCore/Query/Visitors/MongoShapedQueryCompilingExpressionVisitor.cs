@@ -82,7 +82,6 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         _bsonSerializerFactory = mongoDependencies.BsonSerializerFactory;
     }
 
-#if !EF8
     /// <inheritdoc/>
     protected override Expression VisitExtension(Expression extensionExpression)
         => extensionExpression is MongoNonQueryExpression nonQueryExpression
@@ -115,7 +114,6 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
             Expression.Constant(plan));
     }
 
-#endif
 
     /// <inheritdoc/>
     protected override Expression VisitShapedQuery(ShapedQueryExpression shapedQueryExpression)
@@ -168,17 +166,10 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         Expression body = item switch
         {
             ConstantExpression constant => constant,
-#if EF8 || EF9
-            ParameterExpression parameter => Expression.Call(
-                typeof(MongoClientOperators).GetMethod(nameof(MongoClientOperators.ParameterValue))!.MakeGenericMethod(parameter.Type),
-                queryContext,
-                Expression.Constant(parameter.Name)),
-#else
             QueryParameterExpression parameter => Expression.Call(
                 typeof(MongoClientOperators).GetMethod(nameof(MongoClientOperators.ParameterValue))!.MakeGenericMethod(parameter.Type),
                 queryContext,
                 Expression.Constant(parameter.Name)),
-#endif
             _ => throw new InvalidOperationException("Unexpected client Contains item.")
         };
 
@@ -539,10 +530,8 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
     /// </summary>
     private static void ThrowIfDriverLinqMisreadsNullElements(MongoQueryExpression mongoQueryExpression, MongoQueryProvider mode)
     {
-#if !EF8 && !EF9
         ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(
             mongoQueryExpression.CapturedExpression, mongoQueryExpression.CollectionExpression.EntityType.Model, mode);
-#endif
     }
 
     /// <summary>
@@ -699,11 +688,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         var shaperBody = shapedQueryExpression.ShaperExpression;
         var bsonInjector = new BsonDocumentInjectingExpressionVisitor();
         shaperBody = bsonInjector.Visit(shaperBody);
-#if EF8 || EF9
-        var injectedBody = InjectEntityMaterializers(shaperBody);
-#else
         var injectedBody = InjectStructuralTypeMaterializers(shaperBody);
-#endif
         // EF builds each complex property inline, reading its leaves as columns of the entity's value buffer; both
         // shapers below instead materialize it from its own stored element (ComplexTypeMaterializationBuilder).
         injectedBody = ComplexTypeMaterializationBuilder.MarkComplexPropertyAssignments(injectedBody);
@@ -1698,11 +1683,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
 
     // EF8/EF9 expose ParameterValues; EF10 renamed it to Parameters.
     private static IReadOnlyDictionary<string, object?> GetParameterValues(QueryContext queryContext)
-#if EF8 || EF9
-        => queryContext.ParameterValues;
-#else
         => queryContext.Parameters;
-#endif
 
     private static Action<MongoQueryContext, MongoExecutableQuery>? GetOnZeroResultsAction(MongoQueryExpression queryExpression)
     {
@@ -1831,7 +1812,6 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
             .DeclaredMethods
             .Single(m => m.Name == nameof(ExecuteProjectedRows));
 
-#if !EF8
     private static readonly MethodInfo MongoBulkExecuteMethodInfo =
         typeof(MongoBulkOperationExecutor)
             .GetTypeInfo()
@@ -1844,7 +1824,6 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
             .DeclaredMethods
             .Single(m => m.Name == nameof(MongoBulkOperationExecutor.ExecuteAsync));
 
-#endif
 
     private static readonly MethodInfo ExecuteShapedQueryMethodInfo =
         typeof(MongoShapedQueryCompilingExpressionVisitor)

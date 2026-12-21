@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ModelBuilding;
@@ -41,4 +40,3 @@ public class MongoModelBuilderTest : ModelBuilderTest
     }
 }
 
-#endif

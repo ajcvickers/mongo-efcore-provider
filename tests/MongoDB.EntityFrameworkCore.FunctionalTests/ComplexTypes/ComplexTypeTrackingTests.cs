@@ -397,22 +397,8 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
         using var db = SingleEntityDbContext.Create(collection,
             mb => mb.Entity<EntityWithShadowedComplex>().ComplexProperty(e => e.Details, d => d.Property<string>("Hidden")));
 
-#if EF8 || EF9
-        db.Entities.Add(entity);
-        var hidden = db.Entry(entity).ComplexProperty(e => e.Details).Property<string>("Hidden");
-        hidden.CurrentValue = "h1";
-        db.SaveChanges();
-
-        Assert.Equal(new BsonDocument { { "Hidden", "h1" }, { "Value", "v" } }, ReadSingleRaw(collection)["Details"].AsBsonDocument);
-
-        hidden.CurrentValue = "h2";
-        Assert.True(hidden.IsModified);
-        Assert.Equal(1, db.SaveChanges());
-        Assert.Equal(new BsonDocument { { "Hidden", "h2" }, { "Value", "v" } }, ReadSingleRaw(collection)["Details"].AsBsonDocument);
-#else
         var ex = Assert.Throws<InvalidOperationException>(() => db.Model);
         Assert.Contains("Shadow properties are not supported on complex types", ex.Message);
-#endif
     }
 
     public class EntityWithEmptyNamedComplexLeaf

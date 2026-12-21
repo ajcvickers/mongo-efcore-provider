@@ -27,7 +27,6 @@
 // All tests are Queryable-Encryption-only: the collections carry EncryptedFields and the client has KMS providers but no schemaMap.
 // Client-Side Field Level Encryption (schemaMap) is NOT covered here, and whether it permits bulk writes is unverified.
 
-#if !EF8
 
 using System;
 using System.Collections.Generic;
@@ -282,4 +281,3 @@ public class BulkOperationsEncryptionTests(TemporaryDatabaseFixture database)
     }
 }
 
-#endif

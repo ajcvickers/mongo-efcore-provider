@@ -15,7 +15,7 @@
 
 // EF-X710: excluded on EF11. The generated compiled model throws InvalidCastException (ValueComparer<object> to ValueComparer<int>) from its
 // static constructor on a background thread, which crashes the whole test host.
-#if !EF8 && !EF11
+#if !EF11
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Scaffolding;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -26,11 +26,7 @@ using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 namespace MongoDB.EntityFrameworkCore.SpecificationTests.ModelBuilding;
 
 public class MongoCompiledModelTest
-#if EF10 || EF11
     (NonSharedFixture fixture) : CompiledModelTestBase(fixture)
-#else
-    : CompiledModelTestBase
-#endif
 {
     private ITestStoreFactory? _testStoreFactory;
 

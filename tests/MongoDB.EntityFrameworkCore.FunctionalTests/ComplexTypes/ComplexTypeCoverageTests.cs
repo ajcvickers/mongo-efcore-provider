@@ -116,7 +116,6 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
         Assert.Equal("Bergen", Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).Single()["Address"]["City"].AsString);
     }
 
-#if !EF8 && !EF9
     // ── TPH: a complex collection on a derived type ─────────────────────────────────────────────────────────────
 
     public class Toy
@@ -385,5 +384,4 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
                 unfiltered.Entities.IgnoreQueryFilters().Where(o => o.Lines.Any(l => l.Qty > 2)).OrderBy(o => o.Name).Select(o => o.Name).ToList());
         }
     }
-#endif
 }

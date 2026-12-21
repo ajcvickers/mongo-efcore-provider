@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Update;
@@ -862,4 +861,3 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
         Assert.Equal("E2", ReadSingleRaw(collection)["Name"].AsString);
     }
 }
-#endif

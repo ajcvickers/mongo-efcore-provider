@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Associations.Navigations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -64,4 +63,3 @@ public class NavigationsIncludeMongoTest(NavigationsMongoFixture fixture)
     public override Task Include_nested_collection_on_collection(bool async)
         => SpecFails.ThrowsAsync(() => base.Include_nested_collection_on_collection(async));
 }
-#endif

@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using System.Collections.ObjectModel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -140,4 +139,3 @@ public class ComplexCollectionClrTypeTests(TemporaryDatabaseFixture database) : 
         }
     }
 }
-#endif

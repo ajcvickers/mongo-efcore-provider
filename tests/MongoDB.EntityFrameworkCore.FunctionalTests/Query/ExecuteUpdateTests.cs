@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -21,9 +20,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-#if EF9
-using Microsoft.EntityFrameworkCore.Query;
-#endif
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Diagnostics;
@@ -355,20 +351,6 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
         Assert.Equal(0, db.Entities.Count(o => o.Status == "archived")); // nothing updated
     }
 
-#if EF9
-    // EF10 changed the setter parameter to an Action and validates "at least one SetProperty" upstream,
-    // so the empty-setter guard only applies to the EF9 translation path (where the raw lambda reaches us).
-    [Fact]
-    public void ExecuteUpdate_with_no_set_property_throws()
-    {
-        using var db = CreateSeededContext();
-
-        // A setter lambda with no SetProperty call must be rejected, not run as a no-op updateMany.
-        var ex = Assert.Throws<InvalidOperationException>(
-            () => db.Entities.ExecuteUpdate(s => s));
-        Assert.Contains("SetProperty", AllMessages(ex));
-    }
-#endif
 
     [Fact]
     public void ExecuteUpdate_targeting_unmapped_property_throws()
@@ -398,10 +380,8 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
             db.Entities.ExecuteUpdate(s => s.SetProperty(o => o.Status, o => Guid.NewGuid().ToString()))));
         Assert.Contains("Guid.NewGuid", Refused(() =>
             db.Entities.ExecuteUpdate(s => s.SetProperty(o => o.Status, o => o.Status + Guid.NewGuid()))));
-#if EF10 || EF11
         Assert.Contains("CreateVersion7", Refused(() =>
             db.Entities.ExecuteUpdate(s => s.SetProperty(o => o.Status, o => Guid.CreateVersion7().ToString()))));
-#endif
 
         // Also when the value reads the row (self-referencing path), and for the other Random members.
         Assert.Contains("Random.Next", Refused(() =>
@@ -814,19 +794,6 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
         Assert.Equal(1, check.Entities.Single(e => e._id == managerId).Rank);
     }
 
-#if EF9
-    [Fact]
-    public void ExecuteUpdate_does_not_treat_a_user_defined_SetProperty_extension_as_a_setter()
-    {
-        using var db = CreateSeededContext();
-
-        var ex = Assert.Throws<InvalidOperationException>(
-            () => db.Entities.ExecuteUpdate(s => s.SetProperty("Status", "x")));
-
-        Assert.Contains("at least one 'SetProperty'", ex.Message);
-        Assert.Equal(0, db.Entities.Count(o => o.Status == "x"));
-    }
-#endif
 
     // The update document is built before the transaction is opened. AutoTransactionBehavior.Never makes opening one impossible, so if
     // the setter is checked first the message is about the setter, not about transactions. (The primary-key setter is rejected by the
@@ -847,13 +814,4 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     }
 }
 
-#if EF9
-// Same name as the real SetProperty, but not the SetPropertyCalls<T> instance method.
-internal static class UserSetPropertyExtensions
-{
-    public static SetPropertyCalls<T> SetProperty<T>(this SetPropertyCalls<T> calls, string name, string value)
-        => calls;
-}
-#endif
 
-#endif

@@ -14,7 +14,6 @@
  */
 
 // Complex collections exist on EF10 only.
-#if !EF8 && !EF9
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
@@ -1079,4 +1078,3 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
         Check(r => r.Opt!.Stops.Count() == 0, ["h-empty", "h-missing", "h-null"]);
     }
 }
-#endif

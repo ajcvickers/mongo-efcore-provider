@@ -45,81 +45,6 @@ public class MongoRelationshipDiscoveryConvention : RelationshipDiscoveryConvent
     protected override bool? ShouldBeOwned(Type targetType, IConventionModel model)
         => ShouldBeOwnedType(targetType, model);
 
-#if EF8
-    // DiscoverRelationships is not overridable on EF8, so check for ownership that has to be undone just before the events that
-    // start relationship discovery.
-
-    /// <inheritdoc />
-    public override void ProcessEntityTypeAdded(
-        IConventionEntityTypeBuilder entityTypeBuilder,
-        IConventionContext<IConventionEntityTypeBuilder> context)
-    {
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(entityTypeBuilder.Metadata);
-        base.ProcessEntityTypeAdded(entityTypeBuilder, context);
-    }
-
-    /// <inheritdoc />
-    public override void ProcessForeignKeyRemoved(
-        IConventionEntityTypeBuilder entityTypeBuilder,
-        IConventionForeignKey foreignKey,
-        IConventionContext<IConventionForeignKey> context)
-    {
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(entityTypeBuilder.Metadata);
-        base.ProcessForeignKeyRemoved(entityTypeBuilder, foreignKey, context);
-    }
-
-    /// <inheritdoc />
-    public override void ProcessForeignKeyOwnershipChanged(
-        IConventionForeignKeyBuilder relationshipBuilder,
-        IConventionContext<bool?> context)
-    {
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(relationshipBuilder.Metadata.DeclaringEntityType);
-        base.ProcessForeignKeyOwnershipChanged(relationshipBuilder, context);
-    }
-
-    /// <inheritdoc />
-    public override void ProcessEntityTypeBaseTypeChanged(
-        IConventionEntityTypeBuilder entityTypeBuilder,
-        IConventionEntityType? newBaseType,
-        IConventionEntityType? oldBaseType,
-        IConventionContext<IConventionEntityType> context)
-    {
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(entityTypeBuilder.Metadata);
-        base.ProcessEntityTypeBaseTypeChanged(entityTypeBuilder, newBaseType, oldBaseType, context);
-    }
-
-    /// <inheritdoc />
-    public override void ProcessNavigationAdded(
-        IConventionNavigationBuilder navigationBuilder,
-        IConventionContext<IConventionNavigationBuilder> context)
-    {
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(navigationBuilder.Metadata.DeclaringEntityType);
-        base.ProcessNavigationAdded(navigationBuilder, context);
-    }
-
-    /// <inheritdoc />
-    public override void ProcessNavigationRemoved(
-        IConventionEntityTypeBuilder sourceEntityTypeBuilder,
-        IConventionEntityTypeBuilder targetEntityTypeBuilder,
-        string navigationName,
-        MemberInfo? memberInfo,
-        IConventionContext<string> context)
-    {
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(sourceEntityTypeBuilder.Metadata);
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(targetEntityTypeBuilder.Metadata);
-        base.ProcessNavigationRemoved(sourceEntityTypeBuilder, targetEntityTypeBuilder, navigationName, memberInfo, context);
-    }
-
-    /// <inheritdoc />
-    public override void ProcessForeignKeyNullNavigationSet(
-        IConventionForeignKeyBuilder relationshipBuilder,
-        bool pointsToPrincipal,
-        IConventionContext<IConventionNavigation> context)
-    {
-        DemoteOwnedTypesReferencedFromOutsideTheirDocument(relationshipBuilder.Metadata.DeclaringEntityType);
-        base.ProcessForeignKeyNullNavigationSet(relationshipBuilder, pointsToPrincipal, context);
-    }
-#else
     /// <inheritdoc />
     protected override void DiscoverRelationships(
         IConventionEntityTypeBuilder entityTypeBuilder,
@@ -129,7 +54,6 @@ public class MongoRelationshipDiscoveryConvention : RelationshipDiscoveryConvent
         DemoteOwnedTypesReferencedFromOutsideTheirDocument(entityTypeBuilder.Metadata);
         base.DiscoverRelationships(entityTypeBuilder, context, discoverUnmatchedInverses);
     }
-#endif
 
     /// <inheritdoc />
     protected override IConventionEntityTypeBuilder? TryGetTargetEntityTypeBuilder(
@@ -302,16 +226,10 @@ public class MongoRelationshipDiscoveryConvention : RelationshipDiscoveryConvent
             && ownedThrough.DeclaringType == member.DeclaringType;
 
     private IEnumerable<KeyValuePair<PropertyInfo, (Type Type, bool? ShouldBeOwned)>> NavigationCandidates(IConventionEntityType entityType)
-#if EF8
-        => Dependencies.MemberClassifier.GetNavigationCandidates(entityType);
-#else
         => Dependencies.MemberClassifier.GetNavigationCandidates(entityType, true);
-#endif
 
     private Type? FindCandidateNavigationType(PropertyInfo member, IConventionModel model)
-#if EF8
-        => Dependencies.MemberClassifier.FindCandidateNavigationPropertyType(member, model, out _);
-#elif EF11
+#if EF11
         => Dependencies.MemberClassifier.IsCandidateNavigationProperty(member, model, true, out var elementType, out _, out _)
             ? elementType ?? member.PropertyType
             : null;

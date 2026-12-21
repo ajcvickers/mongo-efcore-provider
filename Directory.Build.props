@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <!-- EF version is selected by build Configuration (Debug/Release EF8|EF9|EF10), not by
+    <!-- EF version is selected by build Configuration (Debug/Release EF10|EF11), not by
          TargetFramework, so each configuration restores a different set of package versions.
          NuGet's restore outputs (project.assets.json, *.nuget.g.props/targets, etc.) are written
          to $(MSBuildProjectExtensionsPath), which defaults to the *unqualified* obj\ directory -

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build and test the provider on EF8, EF9, EF10 and EF11, in both query providers, as many runs in parallel as the machine can take.
+"""Build and test the provider on EF10 and EF11, in both query providers, as many runs in parallel as the machine can take.
 
-By default this is EIGHT runs: {EF8, EF9, EF10, EF11} x {Default, NativeOnly}. Each run executes UnitTests, FunctionalTests
+By default this is FOUR runs: {EF10, EF11} x {Default, NativeOnly}. Each run executes UnitTests, FunctionalTests
 and SpecificationTests one after the other, and every test process starts its own MongoDB Atlas Local Docker container
 (TestContainers, random port), so no two runs ever share a database. MONGODB_URI / ATLAS_URI are cleared for the children
 for that reason (use --shared-db to keep them; the runs are then serialised).
@@ -44,7 +44,7 @@ from typing import Dict, List, Optional, Tuple
 REPO = Path(__file__).resolve().parents[2]
 SLN = REPO / 'MongoDB.EFCoreProvider.sln'
 
-VERSIONS = ['EF8', 'EF9', 'EF10', 'EF11']
+VERSIONS = ['EF10', 'EF11']
 TEST_TFM = 'net11.0'  # tests/Directory.Build.props: the same for every EF version, whatever the provider targets
 PROJECTS = {
     'unit': 'MongoDB.EntityFrameworkCore.UnitTests',
@@ -739,10 +739,10 @@ def main() -> int:
 
     ap = argparse.ArgumentParser(
         prog='test-all', formatter_class=argparse.RawDescriptionHelpFormatter,
-        description='Build and test EF8-EF11 in Default and NativeOnly query providers, as many runs in parallel as the machine can take, each test '
+        description='Build and test EF10 and EF11 in Default and NativeOnly query providers, as many runs in parallel as the machine can take, each test '
                     'process with its own Docker container.',
         epilog='Examples:\n'
-               '  test-all                                  all 8 runs (4 EF versions x 2 modes)\n'
+               '  test-all                                  all 4 runs (2 EF versions x 2 modes)\n'
                '  test-all --mode native --versions 10,11   NativeOnly on EF10 and EF11\n'
                '  test-all --projects unit,functional       skip the (long) SpecificationTests\n'
                '  test-all --filter ConferencePlanner       tests whose fully qualified name contains the text\n'

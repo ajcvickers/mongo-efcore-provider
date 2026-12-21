@@ -25,7 +25,7 @@ using MongoDB.EntityFrameworkCore.Storage;
 
 namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
-#if EF9 || EF10 // On EF11 the AdHocJsonQueryTestBase tests are part of JsonQueryTestBase<> (see JsonQueryMongoTest).
+#if EF10
 
 public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
 {
@@ -36,18 +36,15 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
     private static bool QueryProviderIsNativeOnly => MongoSpecTestHelpers.IsNativeOnly;
 #endif
 
-#if EF10 || EF11
     public AdHocJsonQueryMongoTest(NonSharedFixture fixture)
         : base(fixture)
     {
     }
 
-#endif
     [ConditionalFact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-#if EF10 || EF11
     // Fails: Ad hoc JSON data for MongoDB not ported (the base seeds raw relational JSON column values), so the query finds no or incomplete data EF-X900
     public override Task Optional_json_properties_materialized_as_null_when_the_element_in_json_is_not_present()
         => SpecFails.ThrowsAsync(() => base.Optional_json_properties_materialized_as_null_when_the_element_in_json_is_not_present());
@@ -155,7 +152,6 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
     // Fails: Ad hoc JSON data for MongoDB not ported (the base seeds raw relational JSON column values), so the query finds no or incomplete data EF-X900
     public override Task Bad_json_properties_null_scalars(bool async)
         => SpecFails.ThrowsAsync(() => base.Bad_json_properties_null_scalars(async));
-#endif
 
     public override async Task Project_root_with_missing_scalars(bool async)
     {
@@ -208,17 +204,10 @@ Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }
     {
         await base.Project_top_level_entity_with_null_value_required_scalars(async);
 
-#if EF9
-        AssertMql(
-            """
-Entities.{ "$match" : { "_id" : 4 } }
-""");
-#else
         AssertMql(
             """
 Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id", "RequiredReference" : "$RequiredReference", "_id" : "$_id" } }
 """);
-#endif
     }
 
     public override async Task Project_root_entity_with_missing_required_navigation(bool async)
@@ -230,17 +219,10 @@ Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id
             base.Project_root_entity_with_missing_required_navigation(async))).Message;
         Assert.Matches("Field '(Nested)?RequiredReference' required but not present", message);
 
-#if EF9
-        AssertMql(
-            """
-Entities.{ "$match" : { "_id" : 5 } }
-""");
-#else
         AssertMql(
             """
 Entities.{ "$match" : { "_id" : { "$eq" : 5 } } }
 """);
-#endif
     }
 
     public override async Task Project_missing_required_navigation(bool async)
@@ -308,34 +290,20 @@ Entities.{ "$match" : { "_id" : 6 } }
     {
         await base.Project_missing_required_scalar(async);
 
-#if EF9
-        AssertMql(
-            """
-Entities.{ "$match" : { "_id" : 2 } }, { "$project" : { "_id" : "$_id", "Number" : "$RequiredReference.Number" } }
-""");
-#else
         AssertMql(
             """
 Entities.{ "$match" : { "_id" : { "$eq" : 2 } } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
 """);
-#endif
     }
 
     public override async Task Project_null_required_scalar(bool async)
     {
         await base.Project_null_required_scalar(async);
 
-#if EF9
-        AssertMql(
-            """
-Entities.{ "$match" : { "_id" : 4 } }, { "$project" : { "_id" : "$_id", "Number" : "$RequiredReference.Number" } }
-""");
-#else
         AssertMql(
             """
 Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
 """);
-#endif
     }
 
     protected override void OnModelCreating21006(ModelBuilder modelBuilder)
@@ -883,7 +851,6 @@ Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id
             nullRequiredNav]).ConfigureAwait(false);
     }
 
-#if !EF9
     // The remaining seeds are abstract in the base: they are written for relational providers as raw JSON column values.
     // They are not implemented for MongoDB, so the tests that use them find no data (or no collection) and assert that.
     protected override Task Seed30028(DbContext ctx)
@@ -907,7 +874,6 @@ Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id
     protected override Task SeedTrickyBuffering(DbContext ctx)
         => Task.CompletedTask;
 
-#endif
     private TestMqlLoggerFactory TestMqlLoggerFactory
         => (TestMqlLoggerFactory)ListLoggerFactory;
 

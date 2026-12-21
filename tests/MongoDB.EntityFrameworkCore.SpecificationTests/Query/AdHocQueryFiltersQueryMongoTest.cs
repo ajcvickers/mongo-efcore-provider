@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -25,13 +24,11 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
 public class AdHocQueryFiltersQueryMongoTest : AdHocQueryFiltersQueryTestBase
 {
-#if EF10 || EF11
     public AdHocQueryFiltersQueryMongoTest(NonSharedFixture fixture)
         : base(fixture)
     {
     }
 
-#endif
     [ConditionalFact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
@@ -52,76 +49,58 @@ public class AdHocQueryFiltersQueryMongoTest : AdHocQueryFiltersQueryTestBase
         => SpecFails.Async<global::System.InvalidOperationException>(() => base.Query_filter_with_EF_Parameter_over_context_property(), "The instance of entity type 'Entity38151' cannot be tracked");
 #endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters(), "cannot be tracked because another instance");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_ignore_some()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters_ignore_some(), "cannot be tracked because another instance");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_caching()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters_caching(), "cannot be tracked because another instance");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_ignore_all()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters_ignore_all(), "cannot be tracked because another instance");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_anonymous()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters_anonymous(), "cannot be tracked because another instance");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_anonymous_ignore()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters_anonymous_ignore(), "cannot be tracked because another instance");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_combined()
     {
         await base.Named_query_filters_combined();
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_overwriting()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters_overwriting(), "cannot be tracked because another instance");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Named_query_filters_removing()
     {
         // Fails: Generated int key not assigned (no value generation), so tracking conflicts EF-X522
         await SpecFails.ThrowsAsync(() => base.Named_query_filters_removing(), "cannot be tracked because another instance");
     }
-#endif
 
     public override async Task Query_filter_with_contains_evaluates_correctly()
     {
@@ -140,13 +119,11 @@ public class AdHocQueryFiltersQueryMongoTest : AdHocQueryFiltersQueryTestBase
         await base.Weak_entities_with_query_filter_subquery_flattening();
     }
 
-#if (EF10 || EF11)
     public override async Task Query_filter_with_pk_fk_optimization()
     {
         // Fails: Expression not supported by the driver LINQ translator EF-X527
         await SpecFails.ThrowsAsync(() => base.Query_filter_with_pk_fk_optimization(), "Expression not supported");
     }
-#endif
 
     public override async Task Self_reference_in_query_filter_works()
     {
@@ -165,76 +142,35 @@ public class AdHocQueryFiltersQueryMongoTest : AdHocQueryFiltersQueryTestBase
         await base.Query_filter_with_null_constant();
     }
 
-#if (EF10 || EF11)
     public override async Task IsDeleted_query_filter_with_conversion_to_int_works(bool async)
     {
         // Fails: Expression not supported by the driver LINQ translator EF-X527
         await SpecFails.ThrowsAsync(() => base.IsDeleted_query_filter_with_conversion_to_int_works(async), "Expression not supported");
     }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Group_by_multiple_aggregate_joining_different_tables(bool async)
     {
         await base.Group_by_multiple_aggregate_joining_different_tables(async);
     }
-#else
-    public override async Task Group_by_multiple_aggregate_joining_different_tables(bool async)
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Group_by_multiple_aggregate_joining_different_tables(async), "could not be translated");
-    }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Group_by_multiple_aggregate_joining_different_tables_with_query_filter(bool async)
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
         await SpecFails.TranslationFailedAsync(() => base.Group_by_multiple_aggregate_joining_different_tables_with_query_filter(async));
     }
-#else
-    public override async Task Group_by_multiple_aggregate_joining_different_tables_with_query_filter(bool async)
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Group_by_multiple_aggregate_joining_different_tables_with_query_filter(async), "could not be translated");
-    }
-#endif
 
     public override async Task Query_filter_with_context_accessor_with_constant(bool async)
     {
         await base.Query_filter_with_context_accessor_with_constant(async);
     }
 
-#if (EF10 || EF11)
     public override async Task Query_filter_with_primary_constructor_parameter()
     {
         await base.Query_filter_with_primary_constructor_parameter();
     }
-#endif
 
-#if EF9
-    public override async Task Query_filter_with_pk_fk_optimization()
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.TranslationFailedAsync(() => base.Query_filter_with_pk_fk_optimization());
-    }
-#endif
 
-#if EF9
-    public override async Task GroupJoin_SelectMany_gets_flattened()
-    {
-        // Fails: Single-property primary key with a name other than Id must be mapped to '_id' (test model does not) EF-X547
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_SelectMany_gets_flattened(), "must be mapped to element");
-    }
-#endif
 
-#if EF9
-    public override async Task IsDeleted_query_filter_with_conversion_to_int_works(bool async)
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.TranslationFailedAsync(() => base.IsDeleted_query_filter_with_conversion_to_int_works(async));
-    }
-#endif
 
     private ITestStoreFactory? _testStoreFactory;
 
@@ -260,4 +196,3 @@ public class AdHocQueryFiltersQueryMongoTest : AdHocQueryFiltersQueryTestBase
     }
 }
 
-#endif

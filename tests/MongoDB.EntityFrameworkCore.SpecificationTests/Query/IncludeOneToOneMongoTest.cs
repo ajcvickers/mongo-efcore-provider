@@ -31,7 +31,6 @@ public class IncludeOneToOneMongoTest : IncludeOneToOneTestBase<IncludeOneToOneM
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-#if (EF10 || EF11)
     public override void Include_address()
     {
         base.Include_address();
@@ -41,9 +40,7 @@ public class IncludeOneToOneMongoTest : IncludeOneToOneTestBase<IncludeOneToOneM
 Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_Address" } }, { "$set" : { "_lookup_Address" : { "$arrayElemAt" : ["$_lookup_Address", 0] } } }
 """);
     }
-#endif
 
-#if (EF10 || EF11)
     public override void Include_address_EF_Property()
     {
         base.Include_address_EF_Property();
@@ -53,9 +50,7 @@ Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" 
 Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_Address" } }, { "$set" : { "_lookup_Address" : { "$arrayElemAt" : ["$_lookup_Address", 0] } } }
 """);
     }
-#endif
 
-#if (EF10 || EF11)
     public override void Include_address_shadow()
     {
         base.Include_address_shadow();
@@ -65,9 +60,7 @@ Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" 
 Person2.{ "$lookup" : { "from" : "Address2", "localField" : "_id", "foreignField" : "PersonId", "as" : "_lookup_Address" } }, { "$unwind" : { "path" : "$_lookup_Address", "preserveNullAndEmptyArrays" : true } }
 """);
     }
-#endif
 
-#if (EF10 || EF11)
     public override void Include_address_no_tracking()
     {
         base.Include_address_no_tracking();
@@ -77,9 +70,7 @@ Person2.{ "$lookup" : { "from" : "Address2", "localField" : "_id", "foreignField
 Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_Address" } }, { "$set" : { "_lookup_Address" : { "$arrayElemAt" : ["$_lookup_Address", 0] } } }
 """);
     }
-#endif
 
-#if (EF10 || EF11)
     public override void Include_address_no_tracking_EF_Property()
     {
         base.Include_address_no_tracking_EF_Property();
@@ -89,7 +80,6 @@ Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" 
 Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_Address" } }, { "$set" : { "_lookup_Address" : { "$arrayElemAt" : ["$_lookup_Address", 0] } } }
 """);
     }
-#endif
 
     public override void Include_person()
     {
@@ -141,7 +131,6 @@ Address.{ "$lookup" : { "from" : "Person", "localField" : "_id", "foreignField" 
 """);
     }
 
-#if (EF10 || EF11)
     public override void Include_address_when_person_already_tracked()
     {
         base.Include_address_when_person_already_tracked();
@@ -155,7 +144,6 @@ Person.{ "$match" : { "Name" : { "$eq" : "John Snow" } } }, { "$limit" : 2 }
 Person.{ "$lookup" : { "from" : "Address", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_Address" } }, { "$set" : { "_lookup_Address" : { "$arrayElemAt" : ["$_lookup_Address", 0] } } }
 """);
     }
-#endif
 
     public override void Include_person_when_address_already_tracked()
     {
@@ -171,35 +159,11 @@ Address.{ "$lookup" : { "from" : "Person", "localField" : "_id", "foreignField" 
 """);
     }
 
-#if EF8 || EF9
-    public override void Include_address()
-        => base.Include_address();
-#endif
 
-#if EF8 || EF9
-    public override void Include_address_EF_Property()
-        => base.Include_address_EF_Property();
-#endif
 
-#if EF8 || EF9
-    public override void Include_address_shadow()
-        => base.Include_address_shadow();
-#endif
 
-#if EF8 || EF9
-    public override void Include_address_no_tracking()
-        => base.Include_address_no_tracking();
-#endif
 
-#if EF8 || EF9
-    public override void Include_address_no_tracking_EF_Property()
-        => base.Include_address_no_tracking_EF_Property();
-#endif
 
-#if EF8 || EF9
-    public override void Include_address_when_person_already_tracked()
-        => base.Include_address_when_person_already_tracked();
-#endif
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

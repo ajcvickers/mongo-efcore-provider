@@ -46,7 +46,6 @@ Drinks.{ "$match" : { "Ints" : { "$ne" : null, "$not" : { "$size" : 0 } } } }
     }
 #endif
 
-#if EF8 || EF9 || (EF10 || EF11)
 #if EF11
     public override async Task Can_query_when_shared_column(bool async)
     {
@@ -82,13 +81,6 @@ Drinks.{ "$match" : { "_t" : { "$eq" : 2 } } }, { "$limit" : 2 }
             """
 Drinks.{ "$match" : { "_t" : { "$eq" : 3 } } }, { "$limit" : 2 }
 """);
-    }
-#endif
-#else
-    public override async Task Can_query_when_shared_column(bool async)
-    {
-        // Fails: Single/First over query results finds the wrong number of rows (duplicate or missing rows) EF-X537
-        await SpecFails.ThrowsAsync(() => base.Can_query_when_shared_column(async), "Sequence contains");
     }
 #endif
 
@@ -145,7 +137,6 @@ Animals.{ "$project" : { "Value" : { "$cond" : { "if" : { "$eq" : ["$_t", "Kiwi"
 """);
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_use_backwards_is_animal(bool async)
     {
         await base.Can_use_backwards_is_animal(async);
@@ -155,13 +146,6 @@ Animals.{ "$project" : { "Value" : { "$cond" : { "if" : { "$eq" : ["$_t", "Kiwi"
 Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
-#else
-    public override async Task Can_use_backwards_is_animal(bool async)
-    {
-        // Fails: Hierarchy materialization fails: discriminator value does not match the requested type EF-X519
-        await SpecFails.ThrowsAsync(() => base.Can_use_backwards_is_animal(async), "No discriminators matched");
-    }
-#endif
 
     public override async Task Can_use_is_kiwi_with_other_predicate(bool async)
     {
@@ -234,7 +218,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_use_backwards_of_type_animal(bool async)
     {
         await base.Can_use_backwards_of_type_animal(async);
@@ -244,13 +227,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
 """);
     }
-#else
-    public override async Task Can_use_backwards_of_type_animal(bool async)
-    {
-        // Fails: Hierarchy materialization fails: discriminator value does not match the requested type EF-X519
-        await SpecFails.ThrowsAsync(() => base.Can_use_backwards_of_type_animal(async), "No discriminators matched");
-    }
-#endif
 
     public override async Task Can_use_of_type_rose(bool async)
     {
@@ -333,7 +309,6 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 """);
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_query_just_kiwis(bool async)
     {
         await base.Can_query_just_kiwis(async);
@@ -343,15 +318,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$limit" : 2 }
 """);
     }
-#else
-    public override async Task Can_query_just_kiwis(bool async)
-    {
-        // Fails: Single/First over query results finds the wrong number of rows (duplicate or missing rows) EF-X537
-        await SpecFails.ThrowsAsync(() => base.Can_query_just_kiwis(async), "Sequence contains");
-    }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_query_just_roses(bool async)
     {
         await base.Can_query_just_roses(async);
@@ -361,13 +328,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$limit" : 2 }
 Plants.{ "$match" : { "_t" : { "$eq" : "Rose" } } }, { "$limit" : 2 }
 """);
     }
-#else
-    public override async Task Can_query_just_roses(bool async)
-    {
-        // Fails: Single/First over query results finds the wrong number of rows (duplicate or missing rows) EF-X537
-        await SpecFails.ThrowsAsync(() => base.Can_query_just_roses(async), "Sequence contains");
-    }
-#endif
 
     public override async Task Can_include_animals(bool async)
     {
@@ -379,7 +339,6 @@ Countries.{ "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "Animals", "loc
 """);
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Can_include_prey(bool async)
     {
         await base.Can_include_prey(async);
@@ -389,13 +348,6 @@ Countries.{ "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "Animals", "loc
 Animals.{ "$match" : { "_t" : { "$eq" : "Eagle" } } }, { "$limit" : 2 }, { "$lookup" : { "from" : "Animals", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$EagleId", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["Bird", "Eagle", "Kiwi"] } } }], "as" : "_lookup_Prey" } }
 """);
     }
-#else
-    public override async Task Can_include_prey(bool async)
-    {
-        // Fails: Single/First over query results finds the wrong number of rows (duplicate or missing rows) EF-X537
-        await SpecFails.ThrowsAsync(() => base.Can_include_prey(async), "Sequence contains");
-    }
-#endif
 
     public override async Task Can_use_of_type_kiwi_where_south_on_derived_property(bool async)
     {
@@ -417,7 +369,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "FoundOn" : { "$eq" : 0 } } }
 """);
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Discriminator_used_when_projection_over_derived_type(bool async)
     {
         await base.Discriminator_used_when_projection_over_derived_type(async);
@@ -427,13 +378,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "FoundOn" : { "$eq" : 0 } } }
 Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "FoundOn" : "$FoundOn", "_id" : 0 } }
 """);
     }
-#else
-    public override async Task Discriminator_used_when_projection_over_derived_type(bool async)
-    {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Discriminator_used_when_projection_over_derived_type(async), "Failure");
-    }
-#endif
 
     public override async Task Discriminator_used_when_projection_over_derived_type2(bool async)
     {
@@ -465,7 +409,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "FoundOn"
 """);
     }
 
-#if EF9 || (EF10 || EF11)
     public override async Task Can_insert_update_delete()
     {
         try
@@ -498,7 +441,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpress
             await Fixture.ResetDatabaseAsync();
         }
     }
-#endif
 
     public override async Task Union_siblings_with_duplicate_property_in_subquery(bool async)
     {
@@ -530,7 +472,6 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
         await base.Union_entity_equality(async);
     }
 
-#if EF9 || (EF10 || EF11)
     public override async Task Setting_foreign_key_to_a_different_type_throws()
     {
         // Fails: MongoDB has no foreign keys, so the SaveChanges the test expects to throw succeeds and persists a new Kiwi EF-X600
@@ -543,9 +484,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
             await Fixture.ResetDatabaseAsync();
         }
     }
-#endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Byte_enum_value_constant_used_in_projection(bool async)
     {
         await base.Byte_enum_value_constant_used_in_projection(async);
@@ -555,15 +494,7 @@ Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] } } }, { "$sort" : { "
 Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "_v" : { "$cond" : { "if" : "$IsFlightless", "then" : { "$literal" : 0 }, "else" : { "$literal" : 1 } } }, "_id" : 0 } }
 """);
     }
-#else
-    public override async Task Byte_enum_value_constant_used_in_projection(bool async)
-    {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Byte_enum_value_constant_used_in_projection(async), "Failure");
-    }
-#endif
 
-#if EF9 || (EF10 || EF11)
     public override async Task Member_access_on_intermediate_type_works()
     {
         await base.Member_access_on_intermediate_type_works();
@@ -573,7 +504,6 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$project" : { "_v" : { 
 Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
 """);
     }
-#endif
 
     public override async Task Is_operator_on_result_of_FirstOrDefault(bool async)
     {
@@ -687,67 +617,8 @@ Animals.{ "$match" : { "_t" : { "$ne" : "Kiwi" } } }
 """);
     }
 
-#if EF8
-    public override void Can_insert_update_delete()
-    {
-        try
-        {
-            base.Can_insert_update_delete();
 
-            AssertMql(
-                """
-Animals.{ "$match" : { "_t" : { "$in" : ["Eagle", "Kiwi"] }, "Species" : { "$eq" : "Aquila chrysaetos canadensis" } } }, { "$limit" : 2 }
-""",
-                //
-                """
-Countries.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$limit" : 2 }
-""",
-                //
-                """
-Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$limit" : 2 }
-""",
-                //
-                """
-Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$limit" : 2 }
-""",
-                //
-                """
-Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "Species" : { "$regularExpression" : { "pattern" : "owenii\\z", "options" : "s" } } } }, { "$count" : "v" }
-""");
-        }
-        finally
-        {
-            Fixture.ResetDatabaseAsync().GetAwaiter().GetResult();
-        }
-    }
-#endif
 
-#if EF8
-    // Fails: MongoDB has no foreign keys, so the SaveChanges the test expects to throw succeeds and persists a new Kiwi EF-X600
-    public override void Setting_foreign_key_to_a_different_type_throws()
-    {
-        try
-        {
-            SpecFails.Throws<global::Xunit.Sdk.ThrowsException>(() => base.Setting_foreign_key_to_a_different_type_throws());
-        }
-        finally
-        {
-            Fixture.ResetDatabaseAsync().GetAwaiter().GetResult();
-        }
-    }
-#endif
-
-#if EF8
-    public override void Member_access_on_intermediate_type_works()
-    {
-        base.Member_access_on_intermediate_type_works();
-
-        AssertMql(
-            """
-Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
-""");
-    }
-#endif
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

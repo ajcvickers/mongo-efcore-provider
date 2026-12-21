@@ -424,15 +424,9 @@ public class NativeProjectedCollectionListLeafTests
             if (node.Expression is ConstantExpression { Value: { } closure }
                 && Attribute.IsDefined(closure.GetType(), typeof(CompilerGeneratedAttribute)))
             {
-#if EF8 || EF9
-                return Expression.Parameter(
-                    node.Type,
-                    QueryCompilationContext.QueryParameterPrefix + node.Member.Name + "_" + _index++);
-#else
                 // EF10 dropped QueryCompilationContext.QueryParameterPrefix; the "__" spelling matches
                 // MongoExpressionTranslatorTests and NativeCorrelatedReducerLeafTests.
                 return new QueryParameterExpression("__" + node.Member.Name + "_" + _index++, node.Type);
-#endif
             }
 
             return base.VisitMember(node);

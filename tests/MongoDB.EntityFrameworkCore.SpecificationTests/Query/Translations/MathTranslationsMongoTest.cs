@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 
 using System;
 using System.Linq;
@@ -94,14 +93,12 @@ public class MathTranslationsMongoTest : MathTranslationsTestBase<MongoBasicType
 
     public override async Task Ceiling_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Ceiling_float());
             return;
         }
-#endif
 
         await base.Ceiling_float();
 
@@ -133,14 +130,12 @@ public class MathTranslationsMongoTest : MathTranslationsTestBase<MongoBasicType
 
     public override async Task Floor_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Floor_float());
             return;
         }
-#endif
 
         await base.Floor_float();
 
@@ -162,14 +157,12 @@ public class MathTranslationsMongoTest : MathTranslationsTestBase<MongoBasicType
 
     public override async Task Exp_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Exp_float());
             return;
         }
-#endif
 
         await base.Exp_float();
 
@@ -191,14 +184,12 @@ public class MathTranslationsMongoTest : MathTranslationsTestBase<MongoBasicType
 
     public override async Task Power_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Power_float());
             return;
         }
-#endif
 
         await base.Power_float();
 
@@ -237,14 +228,12 @@ public class MathTranslationsMongoTest : MathTranslationsTestBase<MongoBasicType
 
     public override async Task Round_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Round_float());
             return;
         }
-#endif
 
         await base.Round_float();
 
@@ -317,14 +306,12 @@ public class MathTranslationsMongoTest : MathTranslationsTestBase<MongoBasicType
 
     public override async Task Truncate_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Truncate_float());
             return;
         }
-#endif
 
         await base.Truncate_float();
 
@@ -378,14 +365,12 @@ BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" :
 
     public override async Task Log_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Log_float());
             return;
         }
-#endif
 
         await base.Log_float();
 
@@ -407,14 +392,12 @@ BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" :
 
     public override async Task Log_with_newBase_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Log_with_newBase_float());
             return;
         }
-#endif
 
         await base.Log_with_newBase_float();
 
@@ -436,14 +419,12 @@ BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" :
 
     public override async Task Log10_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Log10_float());
             return;
         }
-#endif
 
         await base.Log10_float();
 
@@ -455,14 +436,12 @@ BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" :
 
     public override async Task Log2()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Log2 (double) is not translated EF-501
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Log2());
             return;
         }
-#endif
 
         await base.Log2();
 
@@ -483,14 +462,12 @@ BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" :
 
     public override async Task Sqrt_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Sqrt_float());
             return;
         }
-#endif
 
         await base.Sqrt_float();
 
@@ -545,14 +522,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 #endif
     public override async Task Sign()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Sign is not translated EF-239
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Sign());
             return;
         }
-#endif
 
         await base.Sign();
 
@@ -575,14 +550,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Sign_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Sign is not translated EF-239
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Sign_float());
             return;
         }
-#endif
 
         await base.Sign_float();
 
@@ -604,14 +577,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
     }
     public override async Task Max()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Min and Math.Max are not translated EF-238
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Max());
             return;
         }
-#endif
 
         await base.Max();
 
@@ -623,14 +594,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Max_nested()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Min and Math.Max are not translated EF-238
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Max_nested());
             return;
         }
-#endif
 
         await base.Max_nested();
 
@@ -642,14 +611,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Max_nested_twice()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Min and Math.Max are not translated EF-238
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Max_nested_twice());
             return;
         }
-#endif
 
         await base.Max_nested_twice();
 
@@ -661,14 +628,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Min()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Min and Math.Max are not translated EF-238
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Min());
             return;
         }
-#endif
 
         await base.Min();
 
@@ -680,14 +645,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Min_nested()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Min and Math.Max are not translated EF-238
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Min_nested());
             return;
         }
-#endif
 
         await base.Min_nested();
 
@@ -699,14 +662,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Min_nested_twice()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Math.Min and Math.Max are not translated EF-238
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Min_nested_twice());
             return;
         }
-#endif
 
         await base.Min_nested_twice();
 
@@ -717,14 +678,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
     }
     public override async Task Degrees()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Double.RadiansToDegrees and Double.DegreesToRadians are not translated EF-240
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Degrees());
             return;
         }
-#endif
 
         await base.Degrees();
 
@@ -736,14 +695,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Degrees_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Degrees_float());
             return;
         }
-#endif
 
         await base.Degrees_float();
 
@@ -755,14 +712,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Radians()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: Double.RadiansToDegrees and Double.DegreesToRadians are not translated EF-240
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Radians());
             return;
         }
-#endif
 
         await base.Radians();
 
@@ -774,14 +729,12 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
     public override async Task Radians_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Radians_float());
             return;
         }
-#endif
 
         await base.Radians_float();
 
@@ -803,14 +756,12 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
     public override async Task Acos_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Acos_float());
             return;
         }
-#endif
 
         await base.Acos_float();
 
@@ -838,14 +789,12 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
     public override async Task Asin_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Asin_float());
             return;
         }
-#endif
 
         await base.Asin_float();
 
@@ -877,14 +826,12 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
     public override async Task Atan_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Atan_float());
             return;
         }
-#endif
 
         await base.Atan_float();
 
@@ -911,14 +858,12 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
     public override async Task Atan2_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Atan2_float());
             return;
         }
-#endif
 
         await base.Atan2_float();
 
@@ -939,14 +884,12 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
     public override async Task Cos_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Cos_float());
             return;
         }
-#endif
 
         await base.Cos_float();
 
@@ -978,14 +921,12 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
     public override async Task Sin_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Sin_float());
             return;
         }
-#endif
 
         await base.Sin_float();
 
@@ -1017,14 +958,12 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
     public override async Task Tan_float()
     {
-#if EF10 || EF11
         if (MongoSpecTestHelpers.IsDriverLinq)
         {
             // Fails: MathF methods are not translated EF-237
             await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Tan_float());
             return;
         }
-#endif
 
         await base.Tan_float();
 
@@ -1066,4 +1005,3 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);
 }
 
-#endif

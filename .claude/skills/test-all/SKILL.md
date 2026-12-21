@@ -1,6 +1,6 @@
 ---
 name: test-all
-description: Build and run the tests for EF8, EF9, EF10 and EF11 in both Default and NativeOnly query providers (8 parallel runs, each test process in its own Docker container) via test-all.sh
+description: Build and run the tests for EF10 and EF11 in both Default and NativeOnly query providers (4 parallel runs, each test process in its own Docker container) via test-all.sh
 argument-hint: "[--versions 10,11] [--mode both|default|native] [--projects unit,functional,spec] [--filter TEXT] [--parallel N] [--no-build]"
 allowed-tools: Bash(bash ./test-all.sh), Bash(bash ./test-all.sh *), Read, Glob, Grep
 ---
@@ -12,7 +12,7 @@ The same script runs from any command prompt without this skill, so **do not re-
 hand-built `dotnet` command lines, no log scraping, no adding up of counts. The script reads TRX result files, which is why
 its numbers are the ones to report.
 
-By default it runs **8 runs**, as many at once as Docker's memory allows (4 GiB per Atlas container, 2 containers per run) (`--parallel N` overrides) — EF8, EF9, EF10, EF11 × Default (the driver-LINQ product default) and NativeOnly (`MONGODB_EF_QUERY_PROVIDER=NativeOnly`,
+By default it runs **4 runs**, as many at once as Docker's memory allows (4 GiB per Atlas container, 2 containers per run) (`--parallel N` overrides) — EF10, EF11 × Default (the driver-LINQ product default) and NativeOnly (`MONGODB_EF_QUERY_PROVIDER=NativeOnly`,
 the native translator with no driver-LINQ fallback, MQL baseline assertions skipped; CI runs it and it must have no failures) — each running UnitTests,
 FunctionalTests and SpecificationTests. Every test process starts its own MongoDB Atlas Local container, and the script
 clears `MONGODB_URI`/`ATLAS_URI` so no run touches a shared server. It also fetches `crypt_shared` + `mongocryptd` so the

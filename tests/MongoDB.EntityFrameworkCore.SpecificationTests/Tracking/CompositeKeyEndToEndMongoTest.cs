@@ -42,13 +42,7 @@ public class CompositeKeyEndToEndMongoTest(CompositeKeyEndToEndMongoTest.Composi
             => _testStoreFactory!;
     }
 
-#if (EF10 || EF11) || EF9
     // Fails: Store-generated/computed value or update semantics differ (no database defaults, computed columns or generated keys) EF-X108
     public override Task Can_use_generated_values_in_composite_key_end_to_end()
         => SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.Can_use_generated_values_in_composite_key_end_to_end(), "Assert.True() Failure");
-#elif EF8
-    // Fails: No value generator for int/long/enum/converted keys EF-X103
-    public override Task Can_use_generated_values_in_composite_key_end_to_end()
-        => SpecFails.ThrowsAsync<global::System.NotSupportedException>(() => base.Can_use_generated_values_in_composite_key_end_to_end(), "The property 'Unicorn.Id");
-#endif
 }

@@ -56,9 +56,7 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
         public Addr Alt { get; set; } = null!;
         public Pt HomePt { get; set; }
         public Pt WorkPt { get; set; }
-#if !EF8 && !EF9
         public Addr? Opt { get; set; }
-#endif
     }
 
     public record P(Addr A, Addr B);
@@ -93,9 +91,7 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
                 b.ComplexProperty(s => s.Alt);
                 b.ComplexProperty(s => s.HomePt);
                 b.ComplexProperty(s => s.WorkPt);
-#if !EF8 && !EF9
                 b.ComplexProperty(s => s.Opt);
-#endif
             });
     }
 
@@ -205,7 +201,6 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
         => Native(Run(db => Sites(db).Select(s => new { s.HomePt, s.WorkPt }).ToList().Select(p => F(p.HomePt) + "|" + F(p.WorkPt))),
             "5,6|7,8", "1,2|3,4");
 
-#if !EF8 && !EF9
     [Fact]
     public void Record_of_an_optional_and_a_required_same_type_value()
         => PerMode(Run(db => Sites(db).Select(s => new P(s.Opt!, s.Work)).ToList().Select(p => F(p.A) + "|" + F(p.B))),
@@ -215,7 +210,6 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
     public void Anonymous_type_of_an_optional_and_a_required_same_type_value()
         => Native(Run(db => Sites(db).Select(s => new { s.Opt, s.Work }).ToList().Select(p => F(p.Opt) + "|" + F(p.Work))),
             "null|W2/ws2", "O1/os1|W1/ws1");
-#endif
 
     // ── Through a same-type reference navigation ─────────────────────────────────────────────────────────────────
 

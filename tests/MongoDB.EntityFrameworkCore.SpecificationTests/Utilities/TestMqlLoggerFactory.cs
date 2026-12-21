@@ -172,12 +172,8 @@ public class TestMqlLoggerFactory : ListLoggerFactory
         => CSharpParseOptions.Default.WithPreprocessorSymbols(
 #if EF11
             "EF11"
-#elif EF10
-            "EF10"
-#elif EF9
-            "EF9"
 #else
-            "EF8"
+            "EF10"
 #endif
         );
 }

@@ -99,11 +99,7 @@ public class MongoExpressionTranslatorStringEqualsTests
     public void Parameterized_OrdinalIgnoreCase_declines(bool isStatic)
     {
         var w = Expression.Parameter(typeof(Widget), "w");
-#if EF8 || EF9
-        Expression term = Expression.Parameter(typeof(string), QueryCompilationContext.QueryParameterPrefix + "p_0");
-#else
         Expression term = new QueryParameterExpression("__p_0", typeof(string));
-#endif
         var text = Expression.Property(w, nameof(Widget.Text));
         var ignoreCase = Expression.Constant(StringComparison.OrdinalIgnoreCase);
         var body = isStatic

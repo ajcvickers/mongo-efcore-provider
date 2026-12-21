@@ -511,7 +511,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
                 Id = ObjectId.GenerateNewId(), OrderId = ObjectId.GenerateNewId(), Sku = "MATCH", Quantity = i
             }).ToArray());
 
-#if !EF8 && !EF9
     [Fact]
     public void Chained_join_then_LeftJoin_unmatched_row_reads_a_scalar_leaf_at_the_second_level_under_NativeOnly()
     {
@@ -544,7 +543,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
             nameof(Chained_join_then_LeftJoin_unmatched_row_reads_a_scalar_leaf_at_the_second_level_under_NativeOnly) + "_dl");
         Assert.Equal(expected, Run(driverLinq));
     }
-#endif
 
     [Fact]
     public void Chained_join_onto_the_same_target_entity_type_disambiguates_lookup_aliases_under_NativeOnly()
@@ -609,7 +607,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Contains(results[0], allMatching);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Chained_join_with_an_earlier_collection_nav_pages_the_joined_result_under_NativeOnly()
     {
@@ -637,7 +634,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Single(results);
         Assert.Contains(results[0], allJoined);
     }
-#endif
 
     [Fact]
     public void Take_or_Skip_after_a_confirmed_join_pages_the_joined_result_under_NativeOnly()
@@ -959,11 +955,9 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
     [InlineData(MongoQueryProvider.Native, "GroupJoinDefaultIfEmptyDuplicateInnerDistinct")]
     [InlineData(MongoQueryProvider.DriverLinq, "GroupJoinDefaultIfEmptyDuplicateInnerDistinct")]
     [InlineData(MongoQueryProvider.NativeOnly, "GroupJoinDefaultIfEmptyDuplicateInnerDistinct")]
-#if !EF8 && !EF9
     [InlineData(MongoQueryProvider.Native, "LeftJoinDistinct")]
     [InlineData(MongoQueryProvider.DriverLinq, "LeftJoinDistinct")]
     [InlineData(MongoQueryProvider.NativeOnly, "LeftJoinDistinct")]
-#endif
     public void Distinct_after_a_bare_Inner_entity_leaf_matches_oracle(MongoQueryProvider mode, string shape)
     {
         var seed = SeedOwnersWithRepeatedAndUnmatchedOrders();
@@ -1041,10 +1035,8 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
                  join o in owners on r.OwnerId equals o.Id into g
                  from o in g.DefaultIfEmpty()
                  select o).Distinct()),
-#if !EF8 && !EF9
             "LeftJoinDistinct" => OwnerKeys(
                 orders.LeftJoin(owners, r => r.OwnerId, o => o.Id, (r, o) => new { r, o }).Select(x => x.o).Distinct()),
-#endif
             _ => throw new ArgumentOutOfRangeException(nameof(shape))
         };
 
@@ -1121,7 +1113,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Equal(2, result.Count);
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void LeftJoin_Where_on_the_outer_side_then_a_wrapped_scalar_projection_goes_native()
     {
@@ -1149,7 +1140,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Equal(expected, result);
         Assert.Equal(2, result.Count);
     }
-#endif
 
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
@@ -1331,7 +1321,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
             actual.Select(a => (a.OwnerName, a.Sku)).OrderBy(x => x.OwnerName));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void Genuinely_navigation_less_LeftJoin_goes_native_and_preserves_unmatched_rows_under_NativeOnly()
     {
@@ -1370,7 +1359,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         var unmatched = actual.Single(x => x.OwnerName == "Bob");
         Assert.Null(unmatched.Sku);
     }
-#endif
 
     [Fact]
     public void Where_after_join_with_a_bare_scalar_select_goes_native()
@@ -1721,7 +1709,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
             mql => Assert.Contains("$regularExpression", mql));
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void LeftJoin_unmatched_row_reads_a_dotted_scalar_leaf_through_the_whole_document_path()
     {
@@ -1771,7 +1758,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Equal(nativeRegion.Rows, driverLinqRegion.Rows);
         Assert.False(nativeRegion.Threw); // guards the assertions above from passing on a mutual failure
     }
-#endif
 
     // A computed leaf has no document path, so beside a whole-entity sibling (whole-document read) there is nothing to
     // read. The emit side declines it (Route == Fallback), correct in every mode.
@@ -1836,7 +1822,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Equal(expected, Run(driverLinq));
     }
 
-#if !EF8 && !EF9
     // EF8/EF9's NavigationExpandingExpressionVisitor can't build an explicit LeftJoin with Include on the joined-in
     // side, throwing before the provider sees it.
     [Fact]
@@ -1869,14 +1854,11 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
             nameof(Whole_inner_entity_leaf_that_is_also_collection_included_goes_native_under_a_left_join) + "_driverLinq");
         Assert.Equal(expected, Run(driverLinq));
     }
-#endif
 
     [Theory]
     [InlineData("Join")]
     [InlineData("GroupJoinDefaultIfEmpty")]
-#if !EF8 && !EF9
     [InlineData("LeftJoin")]
-#endif
     public void Collection_Include_on_the_inner_side_of_a_join_reads_the_inner_entitys_own_collection(string shape)
     {
         // A collection Include on the Inner source: its $lookup must be scoped under "_lookup_Orders" (localField
@@ -1903,11 +1885,9 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
                         where o.Region == "North"
                         select new { o, r })
                     .AsEnumerable().Select(x => (x.o, (Order?)x.r)).ToList(),
-#if !EF8 && !EF9
                 "LeftJoin" => db.Owners
                     .LeftJoin(db.Orders.Include(r => r.OrderLines), o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                     .AsEnumerable().Select(x => (x.o, x.r)).ToList(),
-#endif
                 _ => throw new ArgumentOutOfRangeException(nameof(shape))
             };
 
@@ -1936,12 +1916,10 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
             nameof(Collection_Include_on_the_inner_side_of_a_join_reads_the_inner_entitys_own_collection) + shape + "_driverLinq");
         Assert.Equal(expected, Run(driverLinq));
 
-#if !EF8 && !EF9
         // Goes native on EF10 (EF8/EF9's LeftJoin shim for the GroupJoin form is a separate gap).
         using var nativeOnly = CreateContext(seed, MongoQueryProvider.NativeOnly,
             nameof(Collection_Include_on_the_inner_side_of_a_join_reads_the_inner_entitys_own_collection) + shape + "_nativeOnly");
         Assert.Equal(expected, Run(nativeOnly));
-#endif
     }
 
     [Fact]
@@ -2397,7 +2375,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         }
     }
 
-#if !EF8 && !EF9
     [Fact]
     public void LeftJoin_over_a_collection_navigation_now_goes_native_under_NativeOnly()
     {
@@ -2446,7 +2423,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
 
         Assert.Equal("Alice", result.Single(x => x.Total == 10m).OwnerName);
     }
-#endif
 
     public static IEnumerable<object[]> JoinOracleCases()
     {
@@ -2458,7 +2434,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
                 owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o.Name, r.Total })),
             true
         ];
-#if !EF8 && !EF9
         // Queryable.LeftJoin only dispatches on EF10; EF8/EF9's nav-expansion rejects it before the provider.
         yield return
         [
@@ -2467,7 +2442,6 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
                     (o, r) => new { o.Name, Total = r == null ? (decimal?)null : r.Total })),
             true
         ];
-#endif
     }
 
     [Theory]

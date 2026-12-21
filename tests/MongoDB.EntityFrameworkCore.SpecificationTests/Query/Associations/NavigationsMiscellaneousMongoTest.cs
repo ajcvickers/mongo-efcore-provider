@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8 && !EF9
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Associations.Navigations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
@@ -40,4 +39,3 @@ public class NavigationsMiscellaneousMongoTest(NavigationsMongoFixture fixture)
     public override Task Where_on_nested_associate_scalar_property()
         => SpecFails.ThrowsAsync(() => base.Where_on_nested_associate_scalar_property());
 }
-#endif

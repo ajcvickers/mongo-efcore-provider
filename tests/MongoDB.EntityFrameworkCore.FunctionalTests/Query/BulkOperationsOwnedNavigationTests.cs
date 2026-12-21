@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#if !EF8
 
 using System;
 using System.Collections.Generic;
@@ -610,4 +609,3 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
     }
 }
 
-#endif

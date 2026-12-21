@@ -27,10 +27,6 @@ public class WithConstructorsMongoTest(WithConstructorsMongoTest.WithConstructor
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
-#if EF8
-    public override void Query_and_update_using_constructors_with_property_parameters()
-        => base.Query_and_update_using_constructors_with_property_parameters();
-#endif
 
     // Fails: Keyless query type maps to its own empty collection (relational view/SQL query over Blogs not available) EF-X217
     public override void Query_with_keyless_type()
@@ -166,10 +162,8 @@ public class WithConstructorsMongoTest(WithConstructorsMongoTest.WithConstructor
     public override Task Add_immutable_record()
         => base.Add_immutable_record();
 
-#if !EF8
     public override Task Query_and_update_using_constructors_with_property_parameters()
         => base.Query_and_update_using_constructors_with_property_parameters();
-#endif
 
     public class WithConstructorsMongoFixture : WithConstructorsFixtureBase
     {

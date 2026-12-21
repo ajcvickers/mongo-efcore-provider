@@ -166,7 +166,6 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
         => PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)a).Lives > 5).Select(a => a.Name)]),
             ["tom"], NotNative, Serves, Serves);
 
-#if !EF8
     [Fact]
     public void Bulk_delete_filtered_by_a_converted_complex_leaf_through_a_downcast_is_refused_before_any_write()
     {
@@ -184,9 +183,7 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
 
         AssertRawUnchanged(collection, seed);
     }
-#endif
 
-#if !EF8 && !EF9
     // ── Refusal scanner and the bulk allow-list through a downcast (complex collections: EF10) ────────────────
 
     public class Stop
@@ -373,5 +370,4 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(["b:1", "d-full:9", "d-nullarr:4", "d-nullelem:2"], RawNames(collection));
     }
-#endif
 }

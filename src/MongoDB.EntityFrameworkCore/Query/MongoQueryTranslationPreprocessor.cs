@@ -73,12 +73,10 @@ public class MongoQueryTranslationPreprocessor : QueryTranslationPreprocessor
         return query;
     }
 
-#if !EF8
 
     /// <inheritdoc />
     protected override bool IsEfConstantSupported => true;
 
-#endif
 
     /// <summary>
     /// Rewrites the query root of a TPH-derived entity type, <c>Set&lt;Dog&gt;()</c>, to <c>Set&lt;Animal&gt;().OfType&lt;Dog&gt;()</c>.

@@ -176,13 +176,9 @@ internal sealed class QueryingEnumerable<TSource, TTarget> : IAsyncEnumerable<TT
 
             if (_enumerator == null)
             {
-#if !EF8
 #pragma warning disable EF9101
                 EntityFrameworkMetricsData.ReportQueryExecuting();
 #pragma warning restore EF9101
-#else
-                EntityFrameworkEventSource.Log.QueryExecuting();
-#endif
 
                 // Initialize the state manager before creating the cursor: on the one-pass streaming path the
                 // driver constructs the first batch during Execute and may consult it (a null key part), so a

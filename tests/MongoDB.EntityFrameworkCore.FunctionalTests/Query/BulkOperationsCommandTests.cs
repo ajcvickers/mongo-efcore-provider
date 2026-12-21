@@ -18,7 +18,6 @@
 // EnableSensitiveDataLogging is on: every call site (single command and by-id, sync and async, delete and update) is checked both
 // ways.
 
-#if !EF8
 
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -250,4 +249,3 @@ public class BulkOperationsCommandTests(TemporaryDatabaseFixture database)
     }
 }
 
-#endif

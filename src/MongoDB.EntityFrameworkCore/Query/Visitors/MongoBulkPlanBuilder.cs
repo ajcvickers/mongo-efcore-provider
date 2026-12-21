@@ -24,10 +24,8 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-#if !EF8
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-#endif
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.Bson;
@@ -45,7 +43,6 @@ using MongoDB.EntityFrameworkCore.Storage;
 
 namespace MongoDB.EntityFrameworkCore.Query.Visitors;
 
-#if !EF8
 /// <summary>Builds the <see cref="MongoBulkPlan"/> behind <c>ExecuteDelete</c>/<c>ExecuteUpdate</c>: the server-side filter, the update document or pipeline, and the two-phase target-id query.</summary>
 internal static class MongoBulkPlanBuilder
 {
@@ -127,13 +124,11 @@ internal static class MongoBulkPlanBuilder
     private static void ThrowIfBulkMisreadsNullElements(
         QueryContext queryContext, IReadOnlyEntityType entityType, MongoNonQueryExpression nonQuery, MongoQueryProvider mode)
     {
-#if !EF8 && !EF9
         ComplexElementNullGuardRefusal.ThrowIfBulkMisreadsNullElements(
             // The source chain without the ExecuteUpdate/ExecuteDelete marker (whose property-selector lambdas are targets,
             // checked by BuildSetter, not reads), and each setter value.
             [MongoNonQueryExpression.UnwrapBulkOperator(nonQuery.SourceQuery.CapturedExpression), .. nonQuery.Setters.Select(s => s.ValueExpression)],
             (IModel)entityType.Model, mode, name => queryContext.Parameters[name]);
-#endif
     }
 
     // Bulk filter/update are translated at execution time. A shape that slipped past compile-time validation makes the driver throw a raw
@@ -428,19 +423,10 @@ internal static class MongoBulkPlanBuilder
             }
         }
 
-#if EF8 || EF9
-        if (expression is ParameterExpression param
-            && param.Name?.StartsWith(QueryCompilationContext.QueryParameterPrefix, StringComparison.Ordinal) == true
-            && queryContext.ParameterValues.TryGetValue(param.Name, out var value))
-        {
-            return value;
-        }
-#else
         if (expression is Microsoft.EntityFrameworkCore.Query.QueryParameterExpression queryParam)
         {
             return queryContext.Parameters[queryParam.Name];
         }
-#endif
 
         // Compile-and-evaluate fallback. The delegate is cached on the setter (see Setter.CompiledValue); it is stored only after Compile()
         // succeeds, so a shape that cannot be compiled keeps failing identically on every execution rather than being cached. Failures
@@ -524,4 +510,3 @@ internal static class MongoBulkPlanBuilder
             .DeclaredMethods
             .Single(m => m.Name == nameof(RenderAggregateExpression));
 }
-#endif
