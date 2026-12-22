@@ -1239,7 +1239,7 @@ Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }
 
         AssertMql(
             """
-Products.{ "$match" : { "UnitsInStock" : { "$gte" : 20 } } }
+Products.{ "$match" : { "$expr" : { "$not" : [{ "$cond" : { "if" : { "$gte" : ["$UnitsInStock", 20] }, "then" : { "$literal" : false }, "else" : { "$literal" : true } } }] } } }
 """);
     }
 #endif
@@ -2323,7 +2323,7 @@ Customers.{ "$sort" : { "ContactTitle" : 1 } }, { "$limit" : 3 }, { "$group" : {
 
         AssertMql(
             """
-Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
+Customers.{ "$match" : { "$or" : [{ "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }] } }
 """);
     }
 
@@ -2333,7 +2333,7 @@ Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
+Customers.{ "$match" : { "$and" : [{ "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }] } }
 """);
     }
 
@@ -2365,7 +2365,7 @@ Customers.{ "$match" : { "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "City" : "London" } }
+Customers.{ "$match" : { "City" : { "$eq" : "London" } } }
 """);
     }
 
@@ -2375,7 +2375,7 @@ Customers.{ "$match" : { "City" : "London" } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$strcasecmp" : ["$City", "London"] }, 0] } } }
+Customers.{ "$match" : { "City" : { "$regularExpression" : { "pattern" : "^London\\z", "options" : "is" } } } }
 """);
     }
 
@@ -2387,7 +2387,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$strcasecmp" : ["$City", "Londo
         // EF8/EF9: .Length in a Where translates natively to $strLenCP (MongoStringLengthExpression).
         AssertMql(
             """
-Customers.{ "$match" : { "City" : { "$regularExpression" : { "pattern" : "^.{6}$", "options" : "s" } } } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$City", null] }, null] }, "then" : null, "else" : { "$strLenCP" : "$City" } } }, 6] } } }
 """);
 #else
         AssertMql(
@@ -2403,7 +2403,7 @@ Customers.{ "$match" : { "City" : { "$regularExpression" : { "pattern" : "^.{6}$
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$ne" : [{ "$indexOfCP" : ["$City", "Sea"] }, -1] } } }
+Customers.{ "$match" : { "$expr" : { "$ne" : [{ "$indexOfCP" : ["$City", { "$literal" : "Sea" }] }, -1] } } }
 """);
     }
 
@@ -2413,7 +2413,7 @@ Customers.{ "$match" : { "$expr" : { "$ne" : [{ "$indexOfCP" : ["$City", "Sea"] 
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$replaceAll" : { "input" : "$City", "find" : "Sea", "replacement" : "Rea" } }, "Reattle"] } } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$replaceAll" : { "input" : "$City", "find" : { "$literal" : "Sea" }, "replacement" : { "$ifNull" : [{ "$literal" : "Rea" }, ""] } } }, { "$literal" : "Reattle" }] } } }
 """);
     }
 
@@ -2423,7 +2423,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$replaceAll" : { "input" : "$Ci
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$substrCP" : ["$City", 1, 2] }, "ea"] } } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$City", null] }, null] }, "then" : null, "else" : { "$substrCP" : ["$City", 1, 2] } } }, { "$literal" : "ea" }] } } }
 """);
     }
 
@@ -2433,7 +2433,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$substrCP" : ["$City", 1, 2] },
 
         AssertMql(
             """
-Customers.
+Customers.{ "$match" : { "$expr" : true } }
 """);
     }
 
@@ -2443,7 +2443,7 @@ Customers.
 
         AssertMql(
             """
-Customers.
+Customers.{ "$match" : { "$expr" : true } }
 """);
     }
 
@@ -2453,7 +2453,7 @@ Customers.
 
         AssertMql(
             """
-Customers.
+Customers.{ "$match" : { "$expr" : true } }
 """);
     }
 
@@ -2463,7 +2463,7 @@ Customers.
 
         AssertMql(
             """
-Employees.
+Employees.{ "$match" : { "$expr" : true } }
 """);
     }
 
@@ -2478,7 +2478,7 @@ Employees.
 
         AssertMql(
             """
-Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$dateTrunc" : { "date" : "$OrderDate", "unit" : "day" } }, { "$date" : "1998-05-04T00:00:00Z" }] } } }
+Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$dateTrunc" : { "date" : "$OrderDate", "unit" : "day" } }, { "$literal" : { "$date" : "1998-05-04T00:00:00Z" } }] } } }
 """);
     }
 
@@ -2604,7 +2604,7 @@ Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$dateTrunc" : { "date" : "$OrderDa
         // EF8/EF9 pass the captured ints as parameters (always $literal-wrapped); EF10 inlines them as constants.
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["$_id", "10"] }, "$CompanyName"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : ["$_id", ""] }, { "$ifNull" : [{ "$toString" : { "$literal" : 10 } }, ""] }] }, "$CompanyName"] } } }, { "$project" : { "_id" : "$_id" } }
 """);
 #else
         AssertMql(
@@ -2622,7 +2622,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : ["$_i
         // EF8/EF9 pass the captured ints as parameters (always $literal-wrapped); EF10 inlines them as constants.
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["10", "$_id"] }, "$CompanyName"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$toString" : { "$literal" : 10 } }, ""] }, { "$ifNull" : ["$_id", ""] }] }, "$CompanyName"] } } }, { "$project" : { "_id" : "$_id" } }
 """);
 #else
         AssertMql(
@@ -2640,7 +2640,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$
         // EF8/EF9 pass the captured ints as parameters (always $literal-wrapped); EF10 inlines them as constants.
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["30", "$_id", "21", "42"] }, "$CompanyName"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$toString" : { "$literal" : 30 } }, ""] }, { "$ifNull" : ["$_id", ""] }, { "$ifNull" : [{ "$toString" : { "$literal" : 21 } }, ""] }, { "$toString" : 42 }] }, "$CompanyName"] } } }, { "$project" : { "_id" : "$_id" } }
 """);
 #else
         AssertMql(
@@ -2656,7 +2656,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$
 
         AssertMql(
             """
-Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$toString" : "$_id" }, "$CustomerID"] }, "$CustomerID"] } } }, { "$project" : { "_v" : "$CustomerID", "_id" : 0 } }
+Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$toString" : "$_id" }, ""] }, { "$ifNull" : ["$CustomerID", ""] }] }, "$CustomerID"] } } }, { "$project" : { "CustomerID" : "$CustomerID", "_id" : 0 } }
 """);
     }
 
@@ -2666,7 +2666,7 @@ Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$toString" : "$_id"
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "$_id"] }, "AALFKI"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$literal" : "A" }, ""] }, { "$ifNull" : ["$_id", ""] }] }, { "$literal" : "AALFKI" }] } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -2676,7 +2676,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "$_id"] }, "AA
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "$_id"] }, "AAROUT"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$literal" : "A" }, ""] }, { "$ifNull" : ["$_id", ""] }] }, { "$literal" : "AAROUT" }] } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -2686,7 +2686,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "$_id"] }, "AA
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "B", "$_id"] }, "ABANATR"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$literal" : "A" }, ""] }, { "$ifNull" : [{ "$literal" : "B" }, ""] }, { "$ifNull" : ["$_id", ""] }] }, { "$literal" : "ABANATR" }] } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -2696,7 +2696,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "B", "$_id"] }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : ["A", "B", "C", "$_id"] }, "ABCANTON"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$concat" : [{ "$ifNull" : [{ "$literal" : "A" }, ""] }, { "$ifNull" : [{ "$literal" : "B" }, ""] }, { "$ifNull" : [{ "$literal" : "C" }, ""] }, { "$ifNull" : ["$_id", ""] }] }, { "$literal" : "ABCANTON" }] } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
