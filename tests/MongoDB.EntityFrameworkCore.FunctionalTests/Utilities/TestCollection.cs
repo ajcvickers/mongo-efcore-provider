@@ -14,6 +14,7 @@
  */
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.Search;
@@ -113,8 +114,19 @@ internal static class TestCollectionSeeding
     public static void Seed<T>(
         this TestCollection<T> collection, Action<ModelBuilder>? modelBuilderAction, params IEnumerable<T> entities) where T : class
     {
-        using var db = SingleEntityDbContext.Create(collection, modelBuilderAction);
+        // Replacing the service with a type of our own gives these contexts their own EF service provider. Sharing the tests' one would
+        // fill its size-limited cache with the models built here, and evict the compiled queries that tests assert are reused.
+        using var db = SingleEntityDbContext.Create(
+            collection, modelBuilderAction,
+            optionsBuilderAction: b => b.ReplaceService<IModelCacheKeyFactory, SeedModelCacheKeyFactory>());
         db.Entities.AddRange(entities);
         db.SaveChanges();
+    }
+
+    private sealed class SeedModelCacheKeyFactory : IModelCacheKeyFactory
+    {
+        // A new key each time, as IgnoreCacheKeyFactory: the model depends on the collection and the model builder action.
+        public object Create(DbContext context, bool designTime)
+            => new();
     }
 }
