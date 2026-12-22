@@ -67,8 +67,8 @@ public class OwnershipByConventionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        var holderDocument = database.GetCollection<BsonDocument>(names[0]).Find(FilterDefinition<BsonDocument>.Empty).Single();
-        var gameDocument = database.GetCollection<BsonDocument>(names[2]).Find(FilterDefinition<BsonDocument>.Empty).Single();
+        var holderDocument = database.OpenCollection(names[0]).Single();
+        var gameDocument = database.OpenCollection(names[2]).Single();
         Assert.Equal(game._id, gameDocument["_id"].AsObjectId);
         Assert.Equal("Chess", gameDocument["Name"].AsString);
 
@@ -127,12 +127,12 @@ public class OwnershipByConventionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        var blogDocument = database.GetCollection<BsonDocument>(names[1]).Find(FilterDefinition<BsonDocument>.Empty).Single();
+        var blogDocument = database.OpenCollection(names[1]).Single();
         Assert.Equal("Welcome", blogDocument["Banner"].AsString);
         Assert.Equal("FeaturedBlog", blogDocument["_t"].AsString);
 
         // The magazine refers to the blog by key instead of containing it.
-        var magazineDocument = database.GetCollection<BsonDocument>(names[0]).Find(FilterDefinition<BsonDocument>.Empty).Single();
+        var magazineDocument = database.OpenCollection(names[0]).Single();
         Assert.False(magazineDocument.Contains("Featured"));
         Assert.Contains(magazineDocument.Elements, e => e.Value == blogDocument["_id"]);
 
@@ -195,9 +195,9 @@ public class OwnershipByConventionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        var catalogDocument = database.GetCollection<BsonDocument>(names[1]).Find(FilterDefinition<BsonDocument>.Empty).Single();
+        var catalogDocument = database.OpenCollection(names[1]).Single();
         Assert.Equal(catalog._id, catalogDocument["_id"].AsObjectId);
-        Assert.False(database.GetCollection<BsonDocument>(names[0]).Find(FilterDefinition<BsonDocument>.Empty).Single().Contains("Catalog"));
+        Assert.False(database.OpenCollection(names[0]).Single().Contains("Catalog"));
 
         using var reader = new CatalogContext(database, names);
         Assert.Equal("Dune", reader.Set<Catalog>().Include(c => c.Books).Single().Books.Single().Title);
@@ -230,7 +230,7 @@ public class OwnershipByConventionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Type_with_a_reference_back_to_its_owner_stays_embedded()
     {
-        var collection = database.CreateCollection<Customer>();
+        var collection = database.NewCollection<Customer>();
 
         using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -238,8 +238,7 @@ public class OwnershipByConventionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        var document = database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
-            .Find(FilterDefinition<BsonDocument>.Empty).Single();
+        var document = database.OpenCollection(collection.CollectionNamespace.CollectionName).Single();
         Assert.Equal("Oslo", document["Address"]["City"].AsString);
     }
 
