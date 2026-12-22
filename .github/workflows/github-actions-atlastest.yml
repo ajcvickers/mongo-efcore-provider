@@ -11,31 +11,8 @@ on:
 permissions: {}
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: |
-            10.0.x
-            11.0.x
-
-      - name: Restore
-        run: dotnet restore
-
-      - name: Build
-        run: dotnet build --no-restore
-
-      - name: Test
-        run: dotnet test
-
-  # The native translator with no driver-LINQ fallback (MongoQueryProvider.NativeOnly) must pass every suite too.
-  # See MongoSpecTestHelpers.IsNativeOnly for tests whose expectation depends on the mode.
+  # The native translator with no driver-LINQ fallback (MongoQueryProvider.NativeOnly) is the only query provider the suites
+  # run under. See MongoSpecTestHelpers.IsNativeOnly for tests whose expectation depends on the mode.
   native-only:
     runs-on: ubuntu-latest
     strategy:
@@ -44,8 +21,6 @@ jobs:
         configuration: ["Debug EF10", "Debug EF11"]
     env:
       MONGODB_EF_QUERY_PROVIDER: NativeOnly
-      # The spec MQL baselines are the default (driver-LINQ) provider's; a native pipeline legitimately differs from them.
-      MONGODB_EF_SKIP_MQL_ASSERTIONS: "1"
       BUILD_CONFIGURATION: ${{ matrix.configuration }}
 
     steps:

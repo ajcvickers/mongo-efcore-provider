@@ -50,5 +50,5 @@ public class MongoTestStoreFactory : ITestStoreFactory
         => MongoTestStore.Create(storeName, TestServer, shared: true, pinDefaultQueryProvider: PinDefaultQueryProvider);
 
     public virtual ListLoggerFactory CreateListLoggerFactory(Func<string, bool> shouldLogCategory)
-        => new TestMqlLoggerFactory(shouldLogCategory);
+        => new TestMqlLoggerFactory(shouldLogCategory, PinDefaultQueryProvider);
 }

@@ -975,7 +975,7 @@ Customer.{ "$match" : { "ShippingAddress" : null } }
     private void AssertMqlIgnoringGuids(params string[] expected)
     {
         // The native and driver-LINQ MQL legitimately differ, as in TestMqlLoggerFactory.AssertBaseline.
-        if (Environment.GetEnvironmentVariable("MONGODB_EF_SKIP_MQL_ASSERTIONS") == "1")
+        if (Fixture.TestMqlLoggerFactory.SkipsMqlAssertions)
         {
             Fixture.TestMqlLoggerFactory.Clear();
             return;

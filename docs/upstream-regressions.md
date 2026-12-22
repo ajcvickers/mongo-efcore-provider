@@ -56,5 +56,5 @@ unmodified `upstream/main` has the same problem.
   rendering `EndsWith` with `$strLenCP`, so `Any_with_string_operators_on_element_leaves` no longer expects a server error.
 - **EF-495:** `SaveChanges` under an ambient `TransactionScope` is refused even with an explicit transaction open, so the fork's test that
   expected the write to be silently kept out of the scope now expects `NotSupportedException`.
-- **Default query provider is `DriverLinq`:** the unpinned Northwind and ComplexType suites run under it. Tests it cannot run expect the failure
+- **`DriverLinq` is no longer the default query provider:** the unpinned Northwind and ComplexType suites ran under it (they now run under `NativeOnly`, and `IsDriverLinq` is true only in a diagnostic `DriverLinq` run). Tests it cannot run expect the failure
   only under `IsDriverLinq` (inventory: `docs/failing-spec-tests.md`, EF-X902-EF-X916), so the `NativeOnly` runs still run the base tests.

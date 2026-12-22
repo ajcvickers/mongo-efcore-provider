@@ -236,7 +236,7 @@ public class MongoOptionsExtension : IDbContextOptionsExtension
     /// <summary>
     /// Process-wide default for <see cref="QueryProvider"/>; test infrastructure only (InternalsVisibleTo).
     /// </summary>
-    internal static MongoQueryProvider DefaultQueryProvider { get; set; } = MongoQueryProvider.DriverLinq;
+    internal static MongoQueryProvider DefaultQueryProvider { get; set; } = MongoQueryProvider.Native;
 
     /// <summary>
     /// Specifies the <see cref="MongoQueryProvider"/> to use when translating LINQ queries.
@@ -386,7 +386,7 @@ public class MongoOptionsExtension : IDbContextOptionsExtension
 
             builder.Append("DatabaseName=").Append(Extension.DatabaseName).Append(' ');
 
-            if (Extension.QueryProvider != MongoQueryProvider.DriverLinq)
+            if (Extension.QueryProvider != MongoQueryProvider.Native)
             {
                 builder.Append("QueryProvider=").Append(Extension.QueryProvider).Append(' ');
             }

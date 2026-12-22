@@ -23,8 +23,15 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 /// only resolver within this assembly; the specification project cannot reference the xunit v3 functional
 /// assembly, so it keeps a copy of this file (keep the two in sync).
 /// <list type="bullet">
-/// <item><c>MONGODB_EF_QUERY_PROVIDER=NativeOnly|DriverLinq|Native</c> (case-insensitive) selects the mode. Any other
-/// non-empty value, including a numeric string, throws rather than silently running as <c>DriverLinq</c>.</item>
+/// <item>Unset, the suites run under <c>NativeOnly</c>: the native translator with no driver-LINQ fallback is the only
+/// provider the suites are tested with. <c>MONGODB_EF_QUERY_PROVIDER=NativeOnly|DriverLinq|Native</c> (case-insensitive)
+/// selects another mode for diagnostics; it is not a supported run. Any other non-empty value, including a numeric
+/// string, throws rather than silently running as <c>NativeOnly</c>.</item>
+/// <item><c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c>: the spec MQL baselines of the stores that follow the process-wide provider
+/// are the driver-LINQ provider's pipelines, so <see cref="SkipMqlAssertionsFor"/> skips them by default under
+/// <c>NativeOnly</c>. The baselines of stores pinned to <c>Native</c> (<c>pinDefaultQueryProvider</c>) are native pipelines
+/// and are always asserted by default. <c>1</c> skips every baseline and <c>0</c> asserts every baseline; any other
+/// non-empty value throws.</item>
 /// <item><c>MONGODB_EF_NATIVE_ONLY=1</c> is an alias for <c>NativeOnly</c>. Combining it with a
 /// <c>MONGODB_EF_QUERY_PROVIDER</c> other than <c>NativeOnly</c> throws, so an exported alias can never silently
 /// override the mode the differential runner asked for.</item>
@@ -40,6 +47,7 @@ public static class TestQueryProvider
     internal const string QueryProviderVariable = "MONGODB_EF_QUERY_PROVIDER";
     internal const string NativeOnlyAliasVariable = "MONGODB_EF_NATIVE_ONLY";
     internal const string DifferentialVariable = "MONGODB_EF_DIFFERENTIAL";
+    internal const string SkipMqlAssertionsVariable = "MONGODB_EF_SKIP_MQL_ASSERTIONS";
 
     private static int _initialized;
 
@@ -47,6 +55,35 @@ public static class TestQueryProvider
 
     public static bool IsDifferential
         => Environment.GetEnvironmentVariable(DifferentialVariable) == "1";
+
+    private static readonly bool? SkipMqlAssertionsOverride
+        = ParseSkipMqlAssertions(Environment.GetEnvironmentVariable(SkipMqlAssertionsVariable));
+
+    /// <summary>
+    /// Whether the spec MQL baseline assertions are skipped for a store. The baselines of stores that follow the
+    /// process-wide provider are driver-LINQ pipelines, which a native pipeline legitimately differs from, so they are
+    /// skipped by default under <c>NativeOnly</c>. A store pinned to <c>Native</c> has native baselines, which are asserted
+    /// whatever the process-wide provider is. <c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c> overrides both.
+    /// </summary>
+    /// <param name="pinnedToNative">True for a store created with <c>pinDefaultQueryProvider</c>.</param>
+    public static bool SkipMqlAssertionsFor(bool pinnedToNative)
+        => ShouldSkipMqlAssertions(SkipMqlAssertionsOverride, Current, pinnedToNative);
+
+    /// <summary>Pure form of <see cref="SkipMqlAssertionsFor"/>, for testing.</summary>
+    internal static bool ShouldSkipMqlAssertions(bool? skipOverride, MongoQueryProvider current, bool pinnedToNative)
+        => skipOverride ?? (!pinnedToNative && current == MongoQueryProvider.NativeOnly);
+
+    /// <summary>Parses <c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c>: unset or empty is no override, <c>1</c> or <c>0</c> an override.</summary>
+    internal static bool? ParseSkipMqlAssertions(string? value)
+        => string.IsNullOrEmpty(value)
+            ? null
+            : value switch
+            {
+                "1" => true,
+                "0" => false,
+                _ => throw new InvalidOperationException(
+                    $"{SkipMqlAssertionsVariable}='{value}' is not recognised; use 1 or 0 (or unset it).")
+            };
 
     public static bool IsNativeOnly => !IsDifferential && Current == MongoQueryProvider.NativeOnly;
     public static bool IsDriverLinq => Current == MongoQueryProvider.DriverLinq;
@@ -99,7 +136,7 @@ public static class TestQueryProvider
             {
                 throw new InvalidOperationException(
                     $"{QueryProviderVariable}='{queryProvider}' is not recognised; expected one of "
-                    + $"{string.Join(", ", Enum.GetNames<MongoQueryProvider>())} (or unset it for DriverLinq).");
+                    + $"{string.Join(", ", Enum.GetNames<MongoQueryProvider>())} (or unset it for NativeOnly).");
             }
 
             requested = parsed;
@@ -117,7 +154,7 @@ public static class TestQueryProvider
             return MongoQueryProvider.NativeOnly;
         }
 
-        return requested ?? MongoQueryProvider.DriverLinq;
+        return requested ?? MongoQueryProvider.NativeOnly;
     }
 
     public static void AssertRefusal<TDefault>(Action query) where TDefault : Exception

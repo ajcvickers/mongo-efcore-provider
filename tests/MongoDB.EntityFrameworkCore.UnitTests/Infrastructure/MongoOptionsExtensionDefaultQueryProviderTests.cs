@@ -54,21 +54,21 @@ public class MongoOptionsExtensionDefaultQueryProviderTests
     }
 
     [Fact]
-    public void Default_and_explicit_DriverLinq_extensions_share_a_service_provider_and_log_nothing_extra()
+    public void Default_and_explicit_Native_extensions_share_a_service_provider_and_log_nothing_extra()
     {
         var saved = MongoOptionsExtension.DefaultQueryProvider;
         try
         {
             // The static default is what the test infrastructure of the other assemblies mutates; pin the literal first.
-            MongoOptionsExtension.DefaultQueryProvider = MongoQueryProvider.DriverLinq;
+            MongoOptionsExtension.DefaultQueryProvider = MongoQueryProvider.Native;
 
             var byDefault = new MongoOptionsExtension().WithConnectionString("mongodb://localhost").WithDatabaseName("db");
-            var explicitDriverLinq = byDefault.WithQueryProvider(MongoQueryProvider.DriverLinq);
+            var explicitNative = byDefault.WithQueryProvider(MongoQueryProvider.Native);
 
-            Assert.Equal(byDefault.Info.GetServiceProviderHashCode(), explicitDriverLinq.Info.GetServiceProviderHashCode());
-            Assert.True(byDefault.Info.ShouldUseSameServiceProvider(explicitDriverLinq.Info));
+            Assert.Equal(byDefault.Info.GetServiceProviderHashCode(), explicitNative.Info.GetServiceProviderHashCode());
+            Assert.True(byDefault.Info.ShouldUseSameServiceProvider(explicitNative.Info));
             Assert.DoesNotContain("QueryProvider", byDefault.Info.LogFragment);
-            Assert.Equal(byDefault.Info.LogFragment, explicitDriverLinq.Info.LogFragment);
+            Assert.Equal(byDefault.Info.LogFragment, explicitNative.Info.LogFragment);
         }
         finally
         {
@@ -99,9 +99,9 @@ public class MongoOptionsExtensionDefaultQueryProviderTests
     // The UnitTests assembly never sets DefaultQueryProvider, so this pins the shipped default at every place it is
     // resolved, independent of MONGODB_EF_QUERY_PROVIDER.
     [Fact]
-    public void Shipped_default_is_DriverLinq_at_every_resolution_point()
+    public void Shipped_default_is_Native_at_every_resolution_point()
     {
-        Assert.Equal(MongoQueryProvider.DriverLinq, new MongoOptionsExtension().QueryProvider);
+        Assert.Equal(MongoQueryProvider.Native, new MongoOptionsExtension().QueryProvider);
 
         using var context = new DefaultContext(null);
         var dependencies = context.GetService<QueryCompilationContextDependencies>();
@@ -110,15 +110,15 @@ public class MongoOptionsExtensionDefaultQueryProviderTests
         // The registered factory reads the extension; the two-argument factory falls back when there is none; the
         // one-argument factory and the two-argument context are public constructors a subclass can bind to.
         Assert.Equal(
-            MongoQueryProvider.DriverLinq,
+            MongoQueryProvider.Native,
             ((MongoQueryCompilationContext)context.GetService<IQueryCompilationContextFactory>().Create(async: false)).QueryProvider);
         Assert.Equal(
-            MongoQueryProvider.DriverLinq,
+            MongoQueryProvider.Native,
             ((MongoQueryCompilationContext)new MongoQueryCompilationContextFactory(dependencies, noMongoExtension).Create(async: false)).QueryProvider);
         Assert.Equal(
-            MongoQueryProvider.DriverLinq,
+            MongoQueryProvider.Native,
             ((MongoQueryCompilationContext)new MongoQueryCompilationContextFactory(dependencies).Create(async: false)).QueryProvider);
-        Assert.Equal(MongoQueryProvider.DriverLinq, new MongoQueryCompilationContext(dependencies, async: false).QueryProvider);
+        Assert.Equal(MongoQueryProvider.Native, new MongoQueryCompilationContext(dependencies, async: false).QueryProvider);
     }
 
     [Fact]
