@@ -6,9 +6,27 @@ In order to evolve the provider as we introduce new features, we will be using t
 
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
-The default `MongoQueryProvider` is `DriverLinq`, the driver's LINQ provider that earlier releases use. The entries below are changes from the latest release that apply by default. Each says which query providers it affects; where it says "every query provider" or "default and `DriverLinq`", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.
+The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.
 
-Differences that appear only if you opt in to the `Native` or `NativeOnly` query provider are not changes from earlier releases. They are listed in [Opting in to the native query provider](#opting-in-to-the-native-query-provider) below.
+The first entry below is the change of default. Where the native translator answers a query differently from the driver's LINQ provider, the differences are listed in [Differences between the native translator and the driver's LINQ provider](#differences-between-the-native-translator-and-the-drivers-linq-provider) and now apply by default.
+
+### The default query provider is now `Native`
+
+#### Old behavior
+
+`MongoQueryProvider.DriverLinq`, the driver's LINQ provider, translated every query unless `UseQueryProvider` selected another provider.
+
+#### New behavior
+
+`MongoQueryProvider.Native` is the default. The provider's own translator handles every query it supports, and a query it declines runs through the driver's LINQ provider, so the queries that worked before still work. Where the two answer differently the native answer now applies; see [Differences between the native translator and the driver's LINQ provider](#differences-between-the-native-translator-and-the-drivers-linq-provider). The MQL that is sent also changes for many queries, which shows in logs and in anything that records the command text. A context whose options log `QueryProvider` now logs it only when it is not `Native`.
+
+#### Why
+
+One translator is easier to keep correct than two, and the native one avoids client-side evaluation and several driver-LINQ limits.
+
+#### Mitigations
+
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` restores the previous behavior for the whole context. `MongoQueryProvider.NativeOnly` never falls back: a query the native translator cannot translate throws.
 
 ### `EnsureCreated` and `EnsureCreatedAsync` now run the `UseSeeding` and `UseAsyncSeeding` delegates (EF9 and later)
 ### Commands that write to the database throw `NotSupportedException` when an ambient `System.Transactions` transaction exists
@@ -195,9 +213,9 @@ returned every order of each matching customer, including those with `OrderID >=
 
 #### New behavior
 
-The default query provider, `MongoQueryProvider.DriverLinq`, cannot honor a filter on a join's inner source, so it now throws an exception whose message names the unsupported query shape instead of returning unfiltered rows. The same applies to a `Native`-mode query that falls back to driver-LINQ after the native translator declines for a different reason.
+The `DriverLinq` query provider (the default in earlier releases) cannot honor a filter on a join's inner source, so it now throws an exception whose message names the unsupported query shape instead of returning unfiltered rows. The same applies to a `Native`-mode query that falls back to driver-LINQ after the native translator declines for a different reason.
 
-With the opt-in `Native` or `NativeOnly` query provider the filter is honored: it is applied inside the join's `$lookup`, so only the filtered rows are joined, with or without an `Include`. Left joins keep the outer row with a `null` inner when no inner row passes the filter, and a parameter in the filter is read on each execution.
+With the `Native` (default) or `NativeOnly` query provider the filter is honored: it is applied inside the join's `$lookup`, so only the filtered rows are joined, with or without an `Include`. Left joins keep the outer row with a `null` inner when no inner row passes the filter, and a parameter in the filter is read on each execution.
 
 The same applies when the filtered entity is reached by following two or more reference navigations (for example `r.Mid.Secret.Canary`, or `Include(r => r.Mid).ThenInclude(m => m.Secret)`) and the joined entity has a `HasQueryFilter` (such as a tenant or soft-delete filter). The default provider previously dropped those filters and returned the other tenants' or deleted rows; it now throws, and `Native`/`NativeOnly` apply the filters.
 
@@ -1002,13 +1020,13 @@ also have returned 0.
 Code that relied on a return value of 0 to tell that nothing changed should compare the entity's values, or check for modified
 properties, before saving.
 
-## Opting in to the native query provider
+## Differences between the native translator and the driver's LINQ provider
 
-`MongoQueryProvider.Native` and `NativeOnly` use the provider's own query translator. They are opt-in, so the following are not breaking changes. They describe where the native translator answers a query differently from the driver's LINQ provider (the default).
+`MongoQueryProvider.Native` (the default) and `NativeOnly` use the provider's own query translator. The following describe where it answers a query differently from the driver's LINQ provider, which earlier releases used by default. They are breaking changes if you upgrade without choosing a provider; `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
 
 ### Query results can differ for a numeric cast in a `Where` clause
 
-#### With the driver's LINQ provider (the default)
+#### With the driver's LINQ provider (the default in earlier releases)
 
 A numeric cast applied to a mapped property inside a `Where` clause — `(int)x.D`, `(double)x.Weight` — was translated by the MongoDB C# driver's LINQ provider, which for many shapes **silently dropped the cast** and filtered on the raw stored value instead:
 
@@ -1036,7 +1054,7 @@ In preference order:
 
 1. **Fix the expression or the data.** If the cast was incidental, remove it (`Where(x => x.D > 0)`) — that is the query the old behavior actually ran. If a stored value genuinely cannot fit the cast's target type, either widen the target (`(long)`, `(double)`) or correct the document.
 
-2. **Use the driver's LINQ provider for the whole context**, which is the default and gives the previous behavior:
+2. **Use the driver's LINQ provider for the whole context**, which was the default in earlier releases and gives the previous behavior:
 
     ```c#
     optionsBuilder.UseMongoDB(connectionString, databaseName)
@@ -1049,7 +1067,7 @@ Queries with no numeric cast in their filter are unaffected, as are casts whose 
 
 ### A document missing a field now compares equal to `null` in a projection or ordering
 
-#### With the driver's LINQ provider (the default)
+#### With the driver's LINQ provider (the default in earlier releases)
 
 A null comparison used as a projected value or an ordering key — `Select(x => x.Text == null)`, `Select(x => x.NullableInt == null)`, `Select(x => string.IsNullOrEmpty(x.Text))`, `OrderBy(x => x.Text == null)` — answered `false` (and sorted as non-null) for a document with no element for that property at all, because the driver's aggregation `$eq` distinguishes a missing element from `null`.
 
@@ -1059,11 +1077,11 @@ A missing element is treated as `null`: those expressions answer `true` and sort
 
 #### Choosing
 
-The default, `UseQueryProvider(MongoQueryProvider.DriverLinq)`, keeps the driver's behavior.
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
 
 ### `Equals(…, StringComparison.OrdinalIgnoreCase)` in a `Where` is Unicode-aware
 
-#### With the driver's LINQ provider (the default)
+#### With the driver's LINQ provider (the default in earlier releases)
 
 `Where(x => x.Text.Equals("seattle", StringComparison.OrdinalIgnoreCase))` (and the static `string.Equals` form) ran as `$strcasecmp`, which folds ASCII characters only, so `"ÉCOLE"` did not match `"école"`.
 
@@ -1075,7 +1093,7 @@ A case-insensitive comparison against a constant is an anchored case-insensitive
 
 #### Choosing
 
-The default, `UseQueryProvider(MongoQueryProvider.DriverLinq)`, keeps the driver's behavior.
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
 
 ## Breaking changes in 8.4.0 / 9.1.0 / 10.0.0
 
