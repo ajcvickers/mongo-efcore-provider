@@ -53,16 +53,10 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
         public string name { get; set; }
     }
 
-    class StoredProduct
-    {
-        public string _id { get; set; }
-        public string name { get; set; }
-    }
-
     [Fact]
     public void PrimaryKeyDiscovery_discovers_underscore_id_named_property()
     {
-        var collection = database.CreateCollection<UnderscoreIdNamedProperty>();
+        var collection = database.NewCollection<UnderscoreIdNamedProperty>();
 
         var id = ObjectId.GenerateNewId();
         var name = Guid.NewGuid().ToString();
@@ -74,11 +68,10 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
         }
 
         {
-            // Find with CSharpDriver
-            var actual = collection.Database.GetCollection<UnderscoreIdNamedProperty>(collection.CollectionNamespace
-                .CollectionName);
-            var directFound = actual.Find(f => f._id == id).Single();
-            Assert.Equal(name, directFound.name);
+            // Read the stored document
+            var directFound = collection.Single();
+            Assert.Equal(id, directFound["_id"].AsObjectId);
+            Assert.Equal(name, directFound["name"].AsString);
         }
 
         {
@@ -92,7 +85,7 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
     [Fact]
     public void PrimaryKeyDiscovery_discovers_Id_named_property()
     {
-        var collection = database.CreateCollection<IdNamedProperty>();
+        var collection = database.NewCollection<IdNamedProperty>();
 
         var id = ObjectId.GenerateNewId();
         var name = Guid.NewGuid().ToString();
@@ -104,10 +97,10 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
         }
 
         {
-            // Find with CSharpDriver
-            var actual = collection.Database.GetCollection<IdNamedProperty>(collection.CollectionNamespace.CollectionName);
-            var directFound = actual.Find(f => f.Id == id).Single();
-            Assert.Equal(name, directFound.name);
+            // Read the stored document
+            var directFound = collection.Single();
+            Assert.Equal(id, directFound["_id"].AsObjectId);
+            Assert.Equal(name, directFound["name"].AsString);
         }
 
         {
@@ -121,7 +114,7 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
     [Fact]
     public void PrimaryKeyDiscovery_discovers_ColumnAttributed_named_property()
     {
-        var collection = database.CreateCollection<ColumnAttributedIdProperty>();
+        var collection = database.NewCollection<ColumnAttributedIdProperty>();
 
         var id = ObjectId.GenerateNewId();
         var name = Guid.NewGuid().ToString();
@@ -134,11 +127,10 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
         }
 
         {
-            // Find with CSharpDriver
-            var actual = collection.Database.GetCollection<UnderscoreIdNamedProperty>(collection.CollectionNamespace
-                .CollectionName);
-            var found = actual.Find(f => f._id == id).Single();
-            Assert.Equal(name, found.name);
+            // Read the stored document
+            var found = collection.Single();
+            Assert.Equal(id, found["_id"].AsObjectId);
+            Assert.Equal(name, found["name"].AsString);
         }
 
         {
@@ -152,7 +144,7 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
     [Fact]
     public void PrimaryKeyDiscovery_discovers_EntityId_named_property()
     {
-        var collection = database.CreateCollection<Product>();
+        var collection = database.NewCollection<Product>();
 
         var id = Guid.NewGuid().ToString();
         var name = Guid.NewGuid().ToString();
@@ -165,10 +157,10 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
         }
 
         {
-            // Find with CSharpDriver
-            var actual = collection.Database.GetCollection<StoredProduct>(collection.CollectionNamespace.CollectionName);
-            var found = actual.Find(f => f._id == id).Single();
-            Assert.Equal(name, found.name);
+            // Read the stored document
+            var found = collection.Single();
+            Assert.Equal(id, found["_id"].AsString);
+            Assert.Equal(name, found["name"].AsString);
         }
 
         {
@@ -196,8 +188,7 @@ public class MongoPrimaryKeyDiscoveryConventionTests(TemporaryDatabaseFixture da
             db.SaveChanges();
         }
 
-        var joinDocuments = database.MongoDatabase.GetCollection<BsonDocument>(joinCollection)
-            .Find(FilterDefinition<BsonDocument>.Empty).ToList();
+        var joinDocuments = database.OpenCollection(joinCollection).FindAll();
 
         Assert.Single(joinDocuments);
 

@@ -28,7 +28,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Metadata.Conventions;
 public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
-    class CamelCaseDbContext<T>(IMongoCollection<T> collection) : DbContext where T : class
+    class CamelCaseDbContext<T>(TestCollection<T> collection) : DbContext where T : class
     {
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
             => optionsBuilder
@@ -41,22 +41,6 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
             => modelBuilder.Entity<T>().ToCollection(collection.CollectionNamespace.CollectionName);
-    }
-
-    class IntendedStorageEntity
-    {
-        public ObjectId _id { get; set; }
-
-        public string unchanged { get; set; }
-        public string alsoUnchanged { get; set; }
-        public string lowercaseFirstWord { get; set; }
-        public string removeUnderscores { get; set; }
-        public string treatUpperCase { get; set; }
-        public string numeric123Separator { get; set; }
-        public IntendedStoragesSubDoc ownedEntity1 { get; set; }
-        public IntendedStoragesSubDoc ownedEntity2 { get; set; }
-
-        public List<IntendedStoragesSubDoc> ownedItems { get; set; }
     }
 
     class IntendedStoragesSubDoc
@@ -89,7 +73,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
     [Fact]
     public void CamelCase_redefines_element_name_for_insert_and_query()
     {
-        var collection = database.CreateCollection<RemappedEntity>();
+        var collection = database.NewCollection<RemappedEntity>();
 
         var id = ObjectId.GenerateNewId();
         const string unchangedText = "Unchanged as is a single already-lowercase word";
@@ -126,22 +110,21 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
         }
 
         {
-            var actual = collection.Database.GetCollection<IntendedStorageEntity>(collection.CollectionNamespace.CollectionName);
-            var directFound = actual.Find(f => f._id == id).Single();
-            Assert.Equal(unchangedText, directFound.unchanged);
-            Assert.Equal(alsoUnchangedText, directFound.alsoUnchanged);
-            Assert.Equal(changedLowerText, directFound.lowercaseFirstWord);
-            Assert.Equal(underscoredText, directFound.removeUnderscores);
-            Assert.Equal(treatUpperText, directFound.treatUpperCase);
-            Assert.Equal(numericText, directFound.numeric123Separator);
-            Assert.Equal(subUnchanged1, directFound.ownedEntity1.subUnchanged);
-            Assert.Equal(subChangedText1, directFound.ownedEntity1.subChanged);
-            Assert.Equal(subUnchanged2, directFound.ownedEntity2.subUnchanged);
-            Assert.Equal(subChangedText2, directFound.ownedEntity2.subChanged);
+            var directFound = collection.Single();
+            Assert.Equal(unchangedText, directFound["unchanged"].AsString);
+            Assert.Equal(alsoUnchangedText, directFound["alsoUnchanged"].AsString);
+            Assert.Equal(changedLowerText, directFound["lowercaseFirstWord"].AsString);
+            Assert.Equal(underscoredText, directFound["removeUnderscores"].AsString);
+            Assert.Equal(treatUpperText, directFound["treatUpperCase"].AsString);
+            Assert.Equal(numericText, directFound["numeric123Separator"].AsString);
+            Assert.Equal(subUnchanged1, directFound["ownedEntity1"]["subUnchanged"].AsString);
+            Assert.Equal(subChangedText1, directFound["ownedEntity1"]["subChanged"].AsString);
+            Assert.Equal(subUnchanged2, directFound["ownedEntity2"]["subUnchanged"].AsString);
+            Assert.Equal(subChangedText2, directFound["ownedEntity2"]["subChanged"].AsString);
         }
     }
 
-    private class DbPreserves(IMongoCollection<Preserves> collection)
+    private class DbPreserves(TestCollection<Preserves> collection)
         : CamelCaseDbContext<Preserves>(collection)
     {
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -152,7 +135,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
         }
     }
 
-    private class DbPreservesExplicitTph(IMongoCollection<Preserves> collection)
+    private class DbPreservesExplicitTph(TestCollection<Preserves> collection)
         : CamelCaseDbContext<Preserves>(collection)
     {
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -166,7 +149,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
         }
     }
 
-    private class DbPreservesExplicitElementName(IMongoCollection<Preserves> collection)
+    private class DbPreservesExplicitElementName(TestCollection<Preserves> collection)
         : CamelCaseDbContext<Preserves>(collection)
     {
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -206,7 +189,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
     [InlineData(true)]
     public async Task CamelCase_convention_ignores_special_names(bool async)
     {
-        var collection = database.CreateCollection<Preserves>(values: async);
+        var collection = database.NewCollection<Preserves>(values: async);
 
         await using var db = new DbPreserves(collection);
         await DiscriminatorTest(db, collection, async, "_t", "Jam", "Marmalade");
@@ -217,7 +200,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
     [InlineData(true)]
     public async Task CamelCase_convention_ignores_special_names_when_inheritance_explicitly_configured(bool async)
     {
-        var collection = database.CreateCollection<Preserves>(values: async);
+        var collection = database.NewCollection<Preserves>(values: async);
 
         await using var db = new DbPreservesExplicitTph(collection);
         await DiscriminatorTest(db, collection, async, "_t", "Jm", "Md");
@@ -228,14 +211,14 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
     [InlineData(true)]
     public async Task CamelCase_convention_ignores_explicitly_configured_special_names(bool async)
     {
-        var collection = database.CreateCollection<Preserves>(values: async);
+        var collection = database.NewCollection<Preserves>(values: async);
 
         await using var db = new DbPreservesExplicitElementName(collection);
         await DiscriminatorTest(db, collection, async, "D", "Jam", "Marmalade");
     }
 
     private static async Task DiscriminatorTest(
-        DbContext db, IMongoCollection<Preserves> collection, bool async,
+        DbContext db, TestCollection<Preserves> collection, bool async,
         string discriminatorName, BsonValue jamValue, BsonValue marmaladeValue)
     {
         db.AddRange(
@@ -244,8 +227,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
 
         _ = async ? await db.SaveChangesAsync() : db.SaveChanges();
 
-        var savedDocuments = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
-            .AsQueryable().ToList()
+        var savedDocuments = collection.FindAll()
             .OrderBy(d => d[discriminatorName].AsString).ToList();
 
         Assert.Equal(2, savedDocuments.Count);
@@ -267,7 +249,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
     [Fact]
     public void Row_version_is_stored_under_its_camel_case_element_name_not_underscore_version()
     {
-        var collection = database.CreateCollection<CamelCaseVersionedEntity>();
+        var collection = database.NewCollection<CamelCaseVersionedEntity>();
 
         using (var db = new CamelCaseDbContext<CamelCaseVersionedEntity>(collection))
         {
@@ -279,8 +261,7 @@ public class CamelCaseElementNameConventionTests(TemporaryDatabaseFixture databa
             db.SaveChanges();
         }
 
-        var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
-            .Find(FilterDefinition<BsonDocument>.Empty).Single();
+        var raw = collection.Single();
         Assert.False(raw.Contains("_version"));
         Assert.False(raw.Contains("Version"));
         Assert.Equal(new byte[] {0, 0, 0, 0, 0, 0, 0, 2}, raw["version"].AsBsonBinaryData.Bytes);
