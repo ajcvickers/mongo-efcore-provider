@@ -45,10 +45,9 @@ resolve to when `MONGODB_EF_QUERY_PROVIDER` is unset, it is the only run the scr
 `native-only` job for EF10 and EF11; GitHub Actions does not run EF8 or EF9, and Evergreen runs EF8, EF9 and EF10 with the variable unset, so
 it resolves to `NativeOnly` too). Driver LINQ is no longer a tested mode; `MONGODB_EF_QUERY_PROVIDER=DriverLinq` or `Native` still
 selects it for a diagnostic run, and a test that pins `DriverLinq` explicitly still runs. A test whose expected outcome differs by mode
-branches on `MongoSpecTestHelpers.IsNativeOnly`. The spec MQL baselines are the driver-LINQ provider's pipelines, so
-`TestQueryProvider.SkipMqlAssertionsFor` skips them by default under `NativeOnly` for stores that follow the process-wide provider; stores pinned
-to `Native` (`pinDefaultQueryProvider`) have native baselines and keep asserting them. `MONGODB_EF_SKIP_MQL_ASSERTIONS=1` skips all and `=0`
-asserts all; any other non-empty value throws. Regenerating the driver-shaped baselines is #182.
+branches on `MongoSpecTestHelpers.IsNativeOnly`. The spec MQL baselines are the native translator's pipelines and are asserted by default;
+only a diagnostic `DriverLinq` run skips them (`TestQueryProvider.SkipMqlAssertionsFor`), except for stores pinned to `Native`
+(`pinDefaultQueryProvider`). `MONGODB_EF_SKIP_MQL_ASSERTIONS=1` skips all and `=0` asserts all; any other non-empty value throws.
 
 **EF11 SpecificationTests run through their own executable, not `dotnet test`.** They use xUnit v3 4.x (EF11's
 Specification.Tests package requires it), which only supports Microsoft.Testing.Platform, and `dotnet test` on SDK 10+ rejects that

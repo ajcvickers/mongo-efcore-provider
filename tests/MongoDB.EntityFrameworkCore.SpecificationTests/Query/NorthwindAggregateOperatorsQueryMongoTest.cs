@@ -58,7 +58,7 @@ Orders.{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -68,7 +68,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : 1 } }, { "$project" 
 
         AssertMql(
             """
-Products.{ "$match" : { "SupplierID" : -1 } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$ifNull" : ["$SupplierID", 0] } } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$project" : { "_v" : "$SupplierID", "_id" : 0 } }, { "$limit" : 1 }
+Products.{ "$match" : { "SupplierID" : { "$eq" : -1 } } }, { "$set" : { "__sort0" : { "$ifNull" : ["$SupplierID", { "$literal" : 0 }] } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 1 }, { "$project" : { "SupplierID" : "$SupplierID", "_id" : 0 } }
 """);
     }
 
@@ -78,7 +78,7 @@ Products.{ "$match" : { "SupplierID" : -1 } }, { "$project" : { "_id" : 0, "_doc
 
         AssertMql(
             """
-Products.{ "$match" : { "SupplierID" : -1 } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }
+Products.{ "$match" : { "SupplierID" : { "$eq" : -1 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }
 """);
     }
 
@@ -88,7 +88,7 @@ Products.{ "$match" : { "SupplierID" : -1 } }, { "$sort" : { "_id" : 1 } }, { "$
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -103,7 +103,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : 1 } }, { "$project" 
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
 """);
     }
 
@@ -113,7 +113,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : -1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -123,7 +123,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : -1 } }, { "$project"
 
         AssertMql(
             """
-Products.{ "$match" : { "SupplierID" : -1 } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$ifNull" : ["$SupplierID", 0] } } }, { "$sort" : { "_key1" : -1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$project" : { "_v" : "$SupplierID", "_id" : 0 } }, { "$limit" : 1 }
+Products.{ "$match" : { "SupplierID" : { "$eq" : -1 } } }, { "$set" : { "__sort0" : { "$ifNull" : ["$SupplierID", { "$literal" : 0 }] } } }, { "$sort" : { "__sort0" : -1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 1 }, { "$project" : { "SupplierID" : "$SupplierID", "_id" : 0 } }
 """);
     }
 
@@ -133,7 +133,7 @@ Products.{ "$match" : { "SupplierID" : -1 } }, { "$project" : { "_id" : 0, "_doc
 
         AssertMql(
             """
-Products.{ "$match" : { "SupplierID" : -1 } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }
+Products.{ "$match" : { "SupplierID" : { "$eq" : -1 } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }
 """);
     }
 
@@ -143,7 +143,7 @@ Products.{ "$match" : { "SupplierID" : -1 } }, { "$sort" : { "_id" : -1 } }, { "
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : -1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -158,7 +158,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$sort" : { "_id" : -1 } }, { "$project"
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$set" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1" } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Order_CustomerID__id_f1" } }, { "$project" : { "_lookup_Order_CustomerID__id_f1" : "$_lookup_Order_CustomerID__id_f1", "_id" : 0 } }
 """);
     }
 
@@ -168,7 +168,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$ifNull" : ["$UnitPrice", { "$numberDecimal" : "0" }] } } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$limit" : 1 }
+Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$set" : { "__sort0" : { "$ifNull" : ["$UnitPrice", { "$literal" : { "$numberDecimal" : "0" } }] } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 1 }
 """);
     }
 
@@ -178,7 +178,7 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$project" : { "_id" : 0, 
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$sum" : "$_lookup_Orders._id" } } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$limit" : 1 }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$set" : { "__sort0" : { "$sum" : "$_lookup_Orders._id" } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 1 }
 """);
     }
 
@@ -206,7 +206,7 @@ Orders.{ "$sort" : { "_id" : -1 } }, { "$limit" : 1 }
 
         AssertMql(
             """
-Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$ifNull" : ["$UnitPrice", { "$numberDecimal" : "0" }] } } }, { "$sort" : { "_key1" : -1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$limit" : 1 }
+Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$set" : { "__sort0" : { "$ifNull" : ["$UnitPrice", { "$literal" : { "$numberDecimal" : "0" } }] } } }, { "$sort" : { "__sort0" : -1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 1 }
 """);
     }
 
@@ -216,7 +216,7 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$project" : { "_id" : 0, 
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$sum" : "$_lookup_Orders._id" } } }, { "$sort" : { "_key1" : -1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$limit" : 1 }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$set" : { "__sort0" : { "$sum" : "$_lookup_Orders._id" } } }, { "$sort" : { "__sort0" : -1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 1 }
 """);
     }
 
@@ -234,7 +234,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 10243 } }, { "$sort" : { "_id" : -1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$match" : { "_id" : { "$eq" : 10243 } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -244,7 +244,7 @@ Orders.{ "$match" : { "_id" : 10243 } }, { "$sort" : { "_id" : -1 } }, { "$proje
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 10243 } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$match" : { "_id" : { "$eq" : 10243 } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -256,7 +256,7 @@ Orders.{ "$match" : { "_id" : 10243 } }, { "$sort" : { "_id" : 1 } }, { "$projec
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
 """);
     }
 
@@ -266,7 +266,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$group" : { "_id" : null, "_las
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
 """);
     }
 
@@ -276,7 +276,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$group" : { "_id" : null, "_las
 
         AssertMql(
             """
-OrderDetails.{ "$match" : { "$expr" : { "$in" : [["$_id.OrderID", "$_id.ProductID"], [[1, 2], [10248, 11]]] } } }
+OrderDetails.{ "$match" : { "$expr" : { "$in" : [["$_id.OrderID", "$_id.ProductID"], { "$literal" : [[1, 2], [10248, 11]] }] } } }
 """);
     }
 
@@ -359,7 +359,7 @@ OrderDetails.{ "$match" : { "$expr" : { "$in" : [["$_id.OrderID", "$_id.ProductI
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 42 } }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_id" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$eq" : 42 } } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_id" } } }
 """);
     }
 
@@ -369,7 +369,7 @@ Orders.{ "$match" : { "_id" : 42 } }, { "$group" : { "_id" : null, "_v" : { "$su
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 10248 } }, { "$group" : { "_id" : null, "_v" : { "$avg" : { "$subtract" : ["$_id", 10248] } } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$eq" : 10248 } } }, { "$group" : { "_id" : null, "v" : { "$avg" : { "$subtract" : ["$_id", 10248] } } } }
 """);
     }
 
@@ -379,7 +379,7 @@ Orders.{ "$match" : { "_id" : 10248 } }, { "$group" : { "_id" : null, "_v" : { "
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 10248 } }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : { "$subtract" : ["$_id", 10248] } } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Orders.{ "$match" : { "_id" : { "$eq" : 10248 } } }, { "$group" : { "_id" : null, "v" : { "$max" : { "_v" : { "$subtract" : ["$_id", 10248] } } } } }
 """);
     }
 
@@ -389,7 +389,7 @@ Orders.{ "$match" : { "_id" : 10248 } }, { "$group" : { "_id" : null, "_max" : {
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 10248 } }, { "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$subtract" : ["$_id", 10248] } } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Orders.{ "$match" : { "_id" : { "$eq" : 10248 } } }, { "$group" : { "_id" : null, "v" : { "$min" : { "_v" : { "$subtract" : ["$_id", 10248] } } } } }
 """);
     }
 
@@ -421,7 +421,7 @@ Orders.{ "$match" : { "_id" : 10248 } }, { "$group" : { "_id" : null, "_min" : {
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : { "$lt" : 0 } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$lt" : 0 } } }, { "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_id" } } }
 """);
     }
 
@@ -431,7 +431,7 @@ Orders.{ "$match" : { "_id" : { "$lt" : 0 } } }, { "$project" : { "_v" : "$_id",
 
         AssertMql(
             """
-Products.{ "$group" : { "_id" : null, "_v" : { "$sum" : "$SupplierID" } } }, { "$project" : { "_id" : 0 } }
+Products.{ "$group" : { "_id" : null, "v" : { "$sum" : "$SupplierID" } } }
 """);
     }
 
@@ -441,7 +441,7 @@ Products.{ "$group" : { "_id" : null, "_v" : { "$sum" : "$SupplierID" } } }, { "
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 42 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$eq" : 42 } } }, { "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_id" } } }
 """);
     }
 
@@ -451,7 +451,7 @@ Orders.{ "$match" : { "_id" : 42 } }, { "$project" : { "_v" : "$_id", "_id" : 0 
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : "$_id" } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$group" : { "_id" : null, "v" : { "$min" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -504,7 +504,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_min" : { "$
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : "$_id" } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$group" : { "_id" : null, "v" : { "$max" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -557,7 +557,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_max" : { "$
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_id" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_id" } } }
 """);
     }
 
@@ -567,7 +567,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_v" : { "$av
 
         AssertMql(
             """
-Products.{ "$match" : { "SupplierID" : -1 } }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$SupplierID" } } }, { "$project" : { "_id" : 0 } }
+Products.{ "$match" : { "SupplierID" : { "$eq" : -1 } } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$SupplierID" } } }
 """);
     }
 
@@ -577,7 +577,7 @@ Products.{ "$match" : { "SupplierID" : -1 } }, { "$group" : { "_id" : null, "_v"
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_id" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$eq" : -1 } } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_id" } } }
 """);
     }
 
@@ -596,7 +596,7 @@ Orders.{ "$match" : { "_id" : -1 } }, { "$group" : { "_id" : null, "_v" : { "$av
 
         AssertMql(
             """
-Orders.{ "$count" : "_v" }
+Orders.{ "$count" : "v" }
 """);
     }
 
@@ -606,7 +606,7 @@ Orders.{ "$count" : "_v" }
 
         AssertMql(
             """
-Orders.{ "$sort" : { "CustomerID" : 1 } }, { "$count" : "_v" }
+Orders.{ "$sort" : { "CustomerID" : 1 } }, { "$count" : "v" }
 """);
     }
 
@@ -749,7 +749,7 @@ Orders.{ "$sort" : { "CustomerID" : 1 } }, { "$count" : "_v" }
 
         AssertMql(
             """
-Employees.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : 42 } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$limit" : 10 }
+Employees.{ "$set" : { "__sort0" : { "$literal" : 42 } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 10 }
 """);
     }
 
@@ -769,7 +769,7 @@ Employees.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : 42 } }, 
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 2 }
 """);
     }
 
@@ -789,7 +789,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 2 }
 """);
     }
 
@@ -799,7 +799,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 2 }
 """);
     }
 
@@ -819,7 +819,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$limit" : 1 }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$limit" : 1 }
 """);
     }
 
@@ -829,7 +829,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" 
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$limit" : 1 }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$limit" : 1 }
 """);
     }
 
@@ -849,7 +849,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" 
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$limit" : 1 }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$limit" : 1 }
 """);
     }
 
@@ -859,7 +859,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" 
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$limit" : 1 }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$limit" : 1 }
 """);
     }
 
@@ -871,7 +871,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" 
         // fallback's, minus its trailing `$project: {_id: 0, _v: null}` (presence-only aggregates need no projection).
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : "ALFKI" } } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+Orders.{ "$match" : { "CustomerID" : { "$ne" : "ALFKI" } } }, { "$limit" : 1 }
 """);
     }
 
@@ -881,7 +881,7 @@ Orders.{ "$match" : { "CustomerID" : { "$ne" : "ALFKI" } } }, { "$limit" : 1 }, 
 
         AssertMql(
             """
-Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_id" } } }
 """);
     }
 
@@ -891,7 +891,7 @@ Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : nul
 
         AssertMql(
             """
-Orders.{ "$project" : { "_v" : { "$multiply" : ["$_id", 2] }, "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$project" : { "_v" : { "$multiply" : ["$_id", 2] }, "_id" : 0 } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_v" } } }
 """);
     }
 
@@ -901,7 +901,7 @@ Orders.{ "$project" : { "_v" : { "$multiply" : ["$_id", 2] }, "_id" : 0 } }, { "
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : null, "_v" : { "$sum" : "$_id" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$group" : { "_id" : null, "v" : { "$sum" : "$_id" } } }
 """);
     }
 
@@ -911,7 +911,7 @@ Orders.{ "$group" : { "_id" : null, "_v" : { "$sum" : "$_id" } } }, { "$project"
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$add" : ["$_id", "$_id"] } } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$group" : { "_id" : null, "v" : { "$sum" : { "$add" : ["$_id", "$_id"] } } } }
 """);
     }
 
@@ -921,7 +921,7 @@ Orders.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$add" : ["$_id", "$_id"
 
         AssertMql(
             """
-OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2.09" }] } } } }, { "$project" : { "_id" : 0 } }
+OrderDetails.{ "$group" : { "_id" : null, "v" : { "$sum" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2.09" }] } } } }
 """);
     }
 
@@ -931,7 +931,7 @@ OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$divide" : ["$Qua
 
         AssertMql(
             """
-OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2" }] } } } }, { "$project" : { "_id" : 0 } }
+OrderDetails.{ "$group" : { "_id" : null, "v" : { "$sum" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2" }] } } } }
 """);
     }
 
@@ -941,7 +941,7 @@ OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$divide" : ["$Qua
 
         AssertMql(
             """
-Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "_v" : { "$sum" : { "$ifNull" : ["$UnitPrice", { "$numberDecimal" : "0" }] } } } }, { "$project" : { "_id" : 0 } }
+Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "v" : { "$sum" : { "$ifNull" : ["$UnitPrice", { "$literal" : { "$numberDecimal" : "0" } }] } } } }
 """);
     }
 
@@ -953,7 +953,7 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_v" : { "$sum" : { "$sum" : "$_lookup_Orders._id" } } } }, { "$project" : { "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$sum" : { "$sum" : "$_lookup_Orders._id" } } } }
 """);
     }
 
@@ -989,7 +989,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_v" : { "$sum" : { "$sum" : "$_lookup_Orders._id" } } } }, { "$project" : { "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$sum" : { "$sum" : "$_lookup_Orders._id" } } } }
 """);
     }
 
@@ -1047,7 +1047,7 @@ Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$lookup" : { "from" : "O
 
         AssertMql(
             """
-Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_id" } } }
 """);
     }
 
@@ -1057,7 +1057,7 @@ Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : nul
 
         AssertMql(
             """
-Orders.{ "$project" : { "_v" : { "$multiply" : ["$_id", 2] }, "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$project" : { "_v" : { "$multiply" : ["$_id", 2] }, "_id" : 0 } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_v" } } }
 """);
     }
 
@@ -1067,7 +1067,7 @@ Orders.{ "$project" : { "_v" : { "$multiply" : ["$_id", 2] }, "_id" : 0 } }, { "
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : null, "_v" : { "$avg" : "$_id" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$group" : { "_id" : null, "v" : { "$avg" : "$_id" } } }
 """);
     }
 
@@ -1077,7 +1077,7 @@ Orders.{ "$group" : { "_id" : null, "_v" : { "$avg" : "$_id" } } }, { "$project"
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$add" : ["$_id", "$_id"] } } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$group" : { "_id" : null, "v" : { "$avg" : { "$add" : ["$_id", "$_id"] } } } }
 """);
     }
 
@@ -1087,7 +1087,7 @@ Orders.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$add" : ["$_id", "$_id"
 
         AssertMql(
             """
-OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2.09" }] } } } }, { "$project" : { "_id" : 0 } }
+OrderDetails.{ "$group" : { "_id" : null, "v" : { "$avg" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2.09" }] } } } }
 """);
     }
 
@@ -1097,7 +1097,7 @@ OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$divide" : ["$Qua
 
         AssertMql(
             """
-OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2" }] } } } }, { "$project" : { "_id" : 0 } }
+OrderDetails.{ "$group" : { "_id" : null, "v" : { "$avg" : { "$divide" : ["$Quantity", { "$numberDecimal" : "2" }] } } } }
 """);
     }
 
@@ -1107,7 +1107,7 @@ OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$divide" : ["$Qua
 
         AssertMql(
             """
-Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "_v" : { "$avg" : { "$ifNull" : ["$UnitPrice", { "$numberDecimal" : "0" }] } } } }, { "$project" : { "_id" : 0 } }
+Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "v" : { "$avg" : { "$ifNull" : ["$UnitPrice", { "$literal" : { "$numberDecimal" : "0" } }] } } } }
 """);
     }
 
@@ -1119,7 +1119,7 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_v" : { "$avg" : { "$sum" : "$_lookup_Orders._id" } } } }, { "$project" : { "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$avg" : { "$sum" : "$_lookup_Orders._id" } } } }
 """);
     }
 
@@ -1140,7 +1140,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_v" : { "$avg" : { "$sum" : "$_lookup_Orders._id" } } } }, { "$project" : { "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$avg" : { "$sum" : "$_lookup_Orders._id" } } } }
 """);
     }
 
@@ -1181,7 +1181,7 @@ OrderDetails.{ "$match" : { "_id.ProductID" : { "$eq" : 1 } } }, { "$group" : { 
 
         AssertMql(
             """
-Orders.{ "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$match" : { "_id" : { "$lt" : 10300 } } }, { "$project" : { "OrderID" : "$_id", "Sum" : { "$avg" : "$_lookup_OrderDetails.Discount" }, "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$project" : { "OrderID" : "$_id", "Sum" : { "$avg" : "$_lookup_OrderDetails.Discount" }, "_id" : 0 } }
 """);
     }
 
@@ -1192,7 +1192,7 @@ Orders.{ "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignFi
 
         AssertMql(
             """
-Orders.{ "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$match" : { "_id" : { "$lt" : 10300 } } }, { "$project" : { "OrderID" : "$_id", "Sum" : { "$avg" : "$_lookup_OrderDetails.Discount" }, "_id" : 0 } }
+Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignField" : "_id.OrderID", "as" : "_lookup_OrderDetails" } }, { "$project" : { "OrderID" : "$_id", "Sum" : { "$avg" : "$_lookup_OrderDetails.Discount" }, "_id" : 0 } }
 """);
     }
 
@@ -1202,7 +1202,7 @@ Orders.{ "$lookup" : { "from" : "OrderDetails", "localField" : "_id", "foreignFi
 
         AssertMql(
             """
-Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : null, "_min" : { "$min" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Orders.{ "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$min" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -1212,7 +1212,7 @@ Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : nul
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : "$_id" } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Orders.{ "$group" : { "_id" : null, "v" : { "$min" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -1222,7 +1222,7 @@ Orders.{ "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : "$_id" } } } },
 
         AssertMql(
             """
-Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$ifNull" : ["$UnitPrice", { "$numberDecimal" : "0" }] } } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "v" : { "$min" : { "_v" : { "$ifNull" : ["$UnitPrice", { "$literal" : { "$numberDecimal" : "0" } }] } } } } }
 """);
     }
 
@@ -1234,7 +1234,7 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$min" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }
 """);
     }
 
@@ -1255,7 +1255,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$min" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }
 """);
     }
 
@@ -1277,7 +1277,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : null, "_max" : { "$max" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Orders.{ "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$max" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -1287,7 +1287,7 @@ Orders.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : nul
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : "$_id" } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Orders.{ "$group" : { "_id" : null, "v" : { "$max" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -1297,7 +1297,7 @@ Orders.{ "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : "$_id" } } } },
 
         AssertMql(
             """
-Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : { "$ifNull" : ["$UnitPrice", { "$numberDecimal" : "0" }] } } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null, "v" : { "$max" : { "_v" : { "$ifNull" : ["$UnitPrice", { "$literal" : { "$numberDecimal" : "0" } }] } } } } }
 """);
     }
 
@@ -1309,7 +1309,7 @@ Products.{ "$match" : { "_id" : { "$lt" : 40 } } }, { "$group" : { "_id" : null,
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$max" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }
 """);
     }
 
@@ -1330,7 +1330,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$group" : { "_id" : null, "v" : { "$max" : { "_v" : { "$sum" : "$_lookup_Orders._id" } } } } }
 """);
     }
 
@@ -1352,7 +1352,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : "ALFKI" } }, { "$count" : "_v" }
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$count" : "v" }
 """);
     }
 
@@ -1362,7 +1362,7 @@ Orders.{ "$match" : { "CustomerID" : "ALFKI" } }, { "$count" : "_v" }
 
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : "ALFKI" } }, { "$sort" : { "_id" : 1 } }, { "$count" : "_v" }
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$sort" : { "_id" : 1 } }, { "$count" : "v" }
 """);
     }
 
@@ -1372,7 +1372,7 @@ Orders.{ "$match" : { "CustomerID" : "ALFKI" } }, { "$sort" : { "_id" : 1 } }, {
 
         AssertMql(
             """
-Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "CustomerID" : "ALFKI" } }, { "$count" : "_v" }
+Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$count" : "v" }
 """);
     }
 
@@ -1382,7 +1382,7 @@ Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "CustomerID" : "ALFKI" } }, {
 
         AssertMql(
             """
-Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "CustomerID" : "ALFKI" } }, { "$count" : "_v" }
+Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$count" : "v" }
 """);
     }
 
@@ -1392,7 +1392,7 @@ Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "CustomerID" : "ALFKI" } }, {
 
         AssertMql(
             """
-Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "_id" : { "$gt" : 10 } } }, { "$match" : { "CustomerID" : { "$ne" : "ALFKI" } } }, { "$count" : "_v" }
+Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "_id" : { "$gt" : 10 }, "CustomerID" : { "$ne" : "ALFKI" } } }, { "$count" : "v" }
 """);
     }
 
@@ -1412,7 +1412,7 @@ Orders.{ "$sort" : { "_id" : 1 } }, { "$match" : { "_id" : { "$gt" : 10 } } }, {
 
         AssertMql(
             """
-Customers.{ "$project" : { "_v" : "$City", "_id" : 0 } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }
+Customers.{ "$group" : { "_id" : { "City" : { "$ifNull" : ["$City", null] } } } }, { "$project" : { "City" : "$_id.City", "_id" : 0 } }
 """);
     }
 
@@ -1423,7 +1423,7 @@ Customers.{ "$project" : { "_v" : "$City", "_id" : 0 } }, { "$group" : { "_id" :
         // Ordering not preserved by distinct when ordering columns not projected.
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$City", "_id" : 0 } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$group" : { "_id" : { "City" : { "$ifNull" : ["$City", null] } } } }, { "$project" : { "City" : "$_id.City", "_id" : 0 } }
 """);
     }
 
@@ -1433,7 +1433,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$City", "_id" : 
 
         AssertMql(
             """
-Customers.{ "$project" : { "_v" : "$Country", "_id" : 0 } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$sort" : { "_v" : 1 } }
+Customers.{ "$group" : { "_id" : { "Country" : { "$ifNull" : ["$Country", null] } } } }, { "$project" : { "Country" : "$_id.Country", "_id" : 0 } }, { "$sort" : { "Country" : 1 } }
 """);
     }
 
@@ -1453,7 +1453,7 @@ Customers.{ "$project" : { "_v" : "$Country", "_id" : 0 } }, { "$group" : { "_id
 
         AssertMql(
             """
-Customers.{ "$project" : { "CustomerID" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$sort" : { "CustomerID" : 1 } }
+Customers.{ "$group" : { "_id" : { "CustomerID" : { "$ifNull" : ["$_id", null] } } } }, { "$project" : { "CustomerID" : "$_id.CustomerID", "_id" : 0 } }, { "$sort" : { "CustomerID" : 1 } }
 """);
     }
 
@@ -1463,7 +1463,7 @@ Customers.{ "$project" : { "CustomerID" : "$_id", "_id" : 0 } }, { "$group" : { 
 
         AssertMql(
             """
-Customers.{ "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$count" : "_v" }
+Customers.{ "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$count" : "v" }
 """);
     }
 
@@ -1473,7 +1473,7 @@ Customers.{ "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : 
 
         AssertMql(
             """
-Customers.{ "$project" : { "_v" : "$City", "_id" : 0 } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$count" : "_v" }
+Customers.{ "$group" : { "_id" : { "City" : { "$ifNull" : ["$City", null] } } } }, { "$project" : { "City" : "$_id.City", "_id" : 0 } }, { "$count" : "v" }
 """);
     }
 
@@ -1483,7 +1483,7 @@ Customers.{ "$project" : { "_v" : "$City", "_id" : 0 } }, { "$group" : { "_id" :
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 2 }
 """);
     }
 
@@ -1515,7 +1515,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 2 }
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$sort" : { "ContactName" : -1 } }, { "$limit" : 1 }
 """);
     }
 
@@ -1525,7 +1525,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$group" : { "_id" : null, "_la
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
 """);
     }
 
@@ -1535,7 +1535,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" 
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
 """);
     }
 
@@ -1545,7 +1545,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" 
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$sort" : { "ContactName" : -1 } }, { "$limit" : 1 }
 """);
     }
 
@@ -1555,7 +1555,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$group" : { "_id" : null, "_la
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
 """);
     }
 
@@ -1565,7 +1565,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" 
 
         AssertMql(
             """
-Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : "London" } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" : "London" } } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
 """);
     }
 
@@ -1913,7 +1913,7 @@ Customers.{ "$match" : { "_id" : { "$in" : ["ABCDE", "ANATR"] } } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$and" : [{ "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ABCDE" }] }, { "_id" : { "$in" : ["ABCDE", "ALFKI"] } }] } }
+Customers.{ "$match" : { "$and" : [{ "$or" : [{ "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ABCDE" } }] }, { "_id" : { "$in" : ["ABCDE", "ALFKI"] } }] } }
 """);
     }
 
@@ -1947,7 +1947,7 @@ Customers.{ "$match" : { "$and" : [{ "$or" : [{ "_id" : "ALFKI" }, { "_id" : "AB
 
         AssertMql(
             """
-Customers.{ "$match" : { "$or" : [{ "_id" : { "$in" : ["ALFKI", "ABC')); GO; DROP TABLE Orders; GO; --"] } }, { "_id" : "ALFKI" }, { "_id" : "ABCDE" }] } }
+Customers.{ "$match" : { "$or" : [{ "_id" : { "$in" : ["ALFKI", "ABC')); GO; DROP TABLE Orders; GO; --"] } }, { "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ABCDE" } }] } }
 """);
     }
 
@@ -1977,7 +1977,7 @@ Customers.{ "$match" : { "$or" : [{ "_id" : { "$in" : ["ALFKI", "ABC')); GO; DRO
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$project" : { "_id" : "$_id" } }, { "$limit" : 1 }
 """);
     }
 
@@ -1987,7 +1987,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$limit" : 1 }, { "$project" : {
 
         AssertMql(
             """
-OrderDetails.{ "$match" : { "$expr" : { "$in" : [{ "Id1" : "$_id.OrderID", "Id2" : "$_id.ProductID" }, [{ "Id1" : 1, "Id2" : 2 }, { "Id1" : 10248, "Id2" : 11 }]] } } }
+OrderDetails.{ "$match" : { "$expr" : { "$in" : [{ "Id1" : "$_id.OrderID", "Id2" : "$_id.ProductID" }, { "$literal" : [{ "Id1" : 1, "Id2" : 2 }, { "Id1" : 10248, "Id2" : 11 }] }] } } }
 """);
     }
 
@@ -1996,7 +1996,7 @@ OrderDetails.{ "$match" : { "$expr" : { "$in" : [{ "Id1" : "$_id.OrderID", "Id2"
         await base.OfType_Select(async);
         AssertMql(
             """
-Orders.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$unwind" : { "path" : "$_lookup_Customer", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Customer" : { "$ifNull" : ["$_lookup_Customer", null] } } }, { "$project" : { "_v" : "$_lookup_Customer.City", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$set" : { "_lookup_Customer" : { "$arrayElemAt" : ["$_lookup_Customer", 0] } } }, { "$project" : { "_v" : "$_lookup_Customer.City", "_id" : 0 } }
 """);
     }
 
@@ -2005,7 +2005,7 @@ Orders.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Customers", "local
         await base.OfType_Select_OfType_Select(async);
         AssertMql(
             """
-Orders.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$unwind" : { "path" : "$_lookup_Customer", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Customer" : { "$ifNull" : ["$_lookup_Customer", null] } } }, { "$project" : { "_v" : "$_lookup_Customer.City", "_id" : 0 } }, { "$limit" : 1 }
+Orders.{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$set" : { "_lookup_Customer" : { "$arrayElemAt" : ["$_lookup_Customer", 0] } } }, { "$project" : { "_v" : "$_lookup_Customer.City", "_id" : 0 } }
 """);
     }
 
@@ -2015,7 +2015,7 @@ Orders.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Customers", "local
 
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$toLong" : "$_id" }, "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_id" } } }
 """);
     }
 
@@ -2025,7 +2025,7 @@ Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A"
 
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$toLong" : "$_id" }, "_id" : 0 } }, { "$group" : { "_id" : null, "_max" : { "$max" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$max" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -2035,7 +2035,7 @@ Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A"
 
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$project" : { "_v" : { "$toLong" : "$_id" }, "_id" : 0 } }, { "$group" : { "_id" : null, "_min" : { "$min" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$min" : { "_v" : "$_id" } } } }
 """);
     }
 
@@ -2065,11 +2065,11 @@ Orders.{ "$match" : { "CustomerID" : { "$regularExpression" : { "pattern" : "^A"
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : 10248 } }, { "$limit" : 2 }
+Orders.{ "$match" : { "_id" : { "$eq" : 10248 } } }, { "$limit" : 2 }
 """,
             //
             """
-Orders.{ "$match" : { "CustomerID" : "VINET" } }, { "$match" : { "_id" : 10248 } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "VINET" }, "_id" : { "$eq" : 10248 } } }, { "$limit" : 1 }
 """);
     }
 
@@ -2085,7 +2085,7 @@ Orders.{ "$match" : { "CustomerID" : "VINET" } }, { "$match" : { "_id" : 10248 }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
+Customers.{ "$match" : { "_id" : { "$in" : ["ALFKI", "ANATR"] } } }
 """);
     }
 
@@ -2095,7 +2095,7 @@ Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
+Customers.{ "$match" : { "_id" : { "$in" : ["ALFKI", "ANATR"] } } }
 """);
     }
 
@@ -2105,7 +2105,7 @@ Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] } }
 
         AssertMql(
             """
-Orders.{ "$match" : { "$or" : [{ "_id" : 10248 }, { "_id" : 10249 }] } }
+Orders.{ "$match" : { "_id" : { "$in" : [10248, 10249] } } }
 """);
     }
 
@@ -2115,7 +2115,7 @@ Orders.{ "$match" : { "$or" : [{ "_id" : 10248 }, { "_id" : 10249 }] } }
 
         AssertMql(
             """
-Orders.{ "$match" : { "$or" : [{ "_id" : 10248 }, { "_id" : 10249 }] } }
+Orders.{ "$match" : { "_id" : { "$in" : [10248, 10249] } } }
 """);
     }
 
@@ -2165,7 +2165,7 @@ Orders.{ "$match" : { "$or" : [{ "_id" : 10248 }, { "_id" : 10249 }] } }
 
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : "VINET" } }, { "$project" : { "_id" : 0, "_v" : "$$ROOT" } }, { "$match" : { "_v" : { "_v" : null } } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "VINET" }, "_id" : { "$eq" : null } } }, { "$limit" : 1 }
 """);
     }
 
@@ -2328,7 +2328,7 @@ Orders.{ "$match" : { "CustomerID" : "VINET" } }, { "$project" : { "_id" : 0, "_
 
         AssertMql(
             """
-Customers.
+Customers.{ "$project" : { "_v" : { "$cond" : { "if" : { "$eq" : [{ "$strLenCP" : { "$ifNull" : ["$_id", ""] } }, 0] }, "then" : "\u0000", "else" : { "$substrCP" : [{ "$ifNull" : ["$_id", ""] }, 0, 1] } } }, "_id" : 0 } }
 """);
     }
 
@@ -2338,7 +2338,7 @@ Customers.
 
         AssertMql(
             """
-Employees.{ "$group" : { "_id" : null, "_v" : { "$sum" : 1 } } }, { "$project" : { "_id" : 0 } }
+Employees.{ "$group" : { "_id" : null, "v" : { "$sum" : 1 } } }
 """);
     }
 
@@ -2378,11 +2378,11 @@ Employees.{ "$group" : { "_id" : null, "_v" : { "$sum" : 1 } } }, { "$project" :
 
         AssertMql(
             """
-Customers.{ "$match" : { "City" : "México D.F." } }, { "$match" : { "_id" : { "$in" : ["ABCDE", "ALFKI", "ANATR"] } } }
+Customers.{ "$match" : { "City" : { "$eq" : "México D.F." }, "_id" : { "$in" : ["ABCDE", "ALFKI", "ANATR"] } } }
 """,
             //
             """
-Customers.{ "$match" : { "City" : "México D.F." } }, { "$match" : { "_id" : { "$in" : ["ABCDE", "ALFKI", "ANATR"] } } }
+Customers.{ "$match" : { "City" : { "$eq" : "México D.F." }, "_id" : { "$in" : ["ABCDE", "ALFKI", "ANATR"] } } }
 """);
     }
 
@@ -2422,11 +2422,11 @@ Customers.{ "$match" : { "City" : "México D.F." } }, { "$match" : { "_id" : { "
 
         AssertMql(
             """
-Customers.{ "$match" : { "City" : "México D.F." } }, { "$match" : { "_id" : { "$nin" : ["ABCDE", "ALFKI", "ANATR"] } } }
+Customers.{ "$match" : { "City" : { "$eq" : "México D.F." }, "_id" : { "$nin" : ["ABCDE", "ALFKI", "ANATR"] } } }
 """,
             //
             """
-Customers.{ "$match" : { "City" : "México D.F." } }, { "$match" : { "_id" : { "$nin" : ["ABCDE", "ALFKI", "ANATR"] } } }
+Customers.{ "$match" : { "City" : { "$eq" : "México D.F." }, "_id" : { "$nin" : ["ABCDE", "ALFKI", "ANATR"] } } }
 """);
     }
 
@@ -2436,7 +2436,7 @@ Customers.{ "$match" : { "City" : "México D.F." } }, { "$match" : { "_id" : { "
 
         AssertMql(
             """
-Customers.{ "$count" : "_v" }
+Customers.{ "$count" : "v" }
 """);
     }
 
@@ -2466,7 +2466,7 @@ Customers.{ "$count" : "_v" }
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$toLong" : "$_id" } } } }, { "$project" : { "_id" : 0 } }
+Orders.{ "$group" : { "_id" : null, "v" : { "$sum" : "$_id" } } }
 """);
     }
 
@@ -2476,15 +2476,15 @@ Orders.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$toLong" : "$_id" } } }
 
         AssertMql(
             """
-Orders.{ "$count" : "_v" }
+Orders.{ "$count" : "v" }
 """,
             //
             """
-Orders.{ "$count" : "_v" }
+Orders.{ "$count" : "v" }
 """,
             //
             """
-Orders.{ "$count" : "_v" }
+Orders.{ "$count" : "v" }
 """);
     }
 
@@ -2495,7 +2495,7 @@ Orders.{ "$count" : "_v" }
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "Ave" : { "$avg" : "$_lookup_Orders._id" }, "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$project" : { "Ave" : { "$avg" : "$_lookup_Orders._id" }, "_id" : 0 } }
 """);
     }
 
@@ -2505,7 +2505,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Orders.{ "$limit" : 1 }, { "$count" : "_v" }
+Orders.{ "$limit" : 1 }, { "$count" : "v" }
 """);
     }
 
@@ -2515,7 +2515,7 @@ Orders.{ "$limit" : 1 }, { "$count" : "_v" }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : { "$type" : -1 } } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+Customers.{ "$match" : { "_id" : { "$type" : -1 } } }, { "$limit" : 1 }
 """);
     }
 
@@ -2526,7 +2526,7 @@ Customers.{ "$match" : { "_id" : { "$type" : -1 } } }, { "$limit" : 1 }, { "$pro
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$match" : { "_lookup_Orders" : { "$not" : { "$elemMatch" : { "_id" : { "$type" : -1 } } } } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$match" : { "_lookup_Orders" : { "$not" : { "$elemMatch" : { "_id" : { "$type" : -1 } } } } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -2538,7 +2538,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Customers.{ "$group" : { "_id" : "$Country", "__agg0" : { "$sum" : { "$cond" : { "if" : { "$in" : ["$City", ["London", "Berlin"]] }, "then" : 1, "else" : 0 } } } } }, { "$project" : { "_v" : "$__agg0", "_id" : 0 } }
+Customers.{ "$group" : { "_id" : "$Country", "_v" : { "$sum" : { "$cond" : { "if" : { "$in" : ["$City", { "$literal" : ["London", "Berlin"] }] }, "then" : { "$literal" : 1 }, "else" : { "$literal" : 0 } } } } } }, { "$project" : { "_v" : "$_v", "_id" : 0 } }
 """);
     }
 
@@ -2548,7 +2548,7 @@ Customers.{ "$group" : { "_id" : "$Country", "__agg0" : { "$sum" : { "$cond" : {
 
         AssertMql(
             """
-Customers.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$cond" : { "if" : { "$in" : ["$City", ["London", "Berlin"]] }, "then" : 1.0, "else" : 0.0 } } } } }, { "$project" : { "_id" : 0 } }
+Customers.{ "$group" : { "_id" : null, "v" : { "$avg" : { "$cond" : { "if" : { "$in" : ["$City", { "$literal" : ["London", "Berlin"] }] }, "then" : { "$literal" : 1.0 }, "else" : { "$literal" : 0.0 } } } } } }
 """);
     }
 
@@ -2558,7 +2558,7 @@ Customers.{ "$group" : { "_id" : null, "_v" : { "$avg" : { "$cond" : { "if" : { 
 
         AssertMql(
             """
-Customers.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$cond" : { "if" : { "$in" : ["$City", ["London", "Berlin"]] }, "then" : 1, "else" : 0 } } } } }, { "$project" : { "_id" : 0 } }
+Customers.{ "$group" : { "_id" : null, "v" : { "$sum" : { "$cond" : { "if" : { "$in" : ["$City", { "$literal" : ["London", "Berlin"] }] }, "then" : { "$literal" : 1 }, "else" : { "$literal" : 0 } } } } } }
 """);
     }
 
@@ -2568,7 +2568,7 @@ Customers.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$cond" : { "if" : { 
 
         AssertMql(
             """
-Customers.{ "$match" : { "City" : { "$in" : ["London", "Berlin"] } } }, { "$count" : "_v" }
+Customers.{ "$match" : { "City" : { "$in" : ["London", "Berlin"] } } }, { "$count" : "v" }
 """);
     }
 
@@ -2578,7 +2578,7 @@ Customers.{ "$match" : { "City" : { "$in" : ["London", "Berlin"] } } }, { "$coun
 
         AssertMql(
             """
-Customers.{ "$match" : { "City" : { "$in" : ["London", "Berlin"] } } }, { "$count" : "_v" }
+Customers.{ "$match" : { "City" : { "$in" : ["London", "Berlin"] } } }, { "$count" : "v" }
 """);
     }
 
@@ -2588,7 +2588,7 @@ Customers.{ "$match" : { "City" : { "$in" : ["London", "Berlin"] } } }, { "$coun
 
         AssertMql(
             """
-Customers.{ "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : { "$cond" : { "if" : { "$in" : ["$City", ["London", "Berlin"]] }, "then" : 1, "else" : 0 } } } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+Customers.{ "$group" : { "_id" : null, "v" : { "$max" : { "_v" : { "$cond" : { "if" : { "$in" : ["$City", { "$literal" : ["London", "Berlin"] }] }, "then" : { "$literal" : 1 }, "else" : { "$literal" : 0 } } } } } } }
 """);
     }
 
@@ -2598,7 +2598,7 @@ Customers.{ "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : { "$cond" : 
 
         AssertMql(
             """
-Customers.{ "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$cond" : { "if" : { "$in" : ["$City", ["London", "Berlin"]] }, "then" : 1, "else" : 0 } } } } } }, { "$replaceRoot" : { "newRoot" : "$_min" } }
+Customers.{ "$group" : { "_id" : null, "v" : { "$min" : { "_v" : { "$cond" : { "if" : { "$in" : ["$City", { "$literal" : ["London", "Berlin"] }] }, "then" : { "$literal" : 1 }, "else" : { "$literal" : 0 } } } } } } }
 """);
     }
 
@@ -2647,27 +2647,27 @@ Customers.{ "$group" : { "_id" : null, "_min" : { "$min" : { "_v" : { "$cond" : 
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }, { "$limit" : 1 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 1 }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }
 """,
             //
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }, { "$limit" : 1 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 1 }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }
 """,
             //
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }, { "$limit" : 2 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 2 }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }
 """,
             //
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }, { "$limit" : 2 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 2 }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }
 """,
             //
             """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }
 """,
             //
             """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }, { "$group" : { "_id" : null, "_last" : { "$last" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_last" } }
+Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "options" : "s" } } } }, { "$sort" : { "_id" : -1 } }, { "$limit" : 1 }, { "$project" : { "CustomerId" : "$_id", "City" : "$City", "_id" : 0 } }
 """);
     }
 
@@ -2678,7 +2678,7 @@ Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^A", "o
 
         AssertMql(
             """
-OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$toDecimal" : "$Discount" } } } }, { "$project" : { "_id" : 0 } }
+OrderDetails.{ "$group" : { "_id" : null, "v" : { "$sum" : { "$toDecimal" : "$Discount" } } } }
 """);
 #else
         // Fails: Truncation data loss issue EF-228
@@ -2689,7 +2689,7 @@ OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$toDecimal" : "$D
 
         AssertMql(
             """
-OrderDetails.{ "$group" : { "_id" : null, "_v" : { "$sum" : { "$toDecimal" : "$Discount" } } } }, { "$project" : { "_id" : 0 } }
+OrderDetails.{ "$group" : { "_id" : null, "v" : { "$sum" : { "$toDecimal" : "$Discount" } } } }
 """);
 #endif
     }

@@ -33,8 +33,8 @@ public class TestMqlLoggerFactory : ListLoggerFactory
 
     /// <param name="shouldLogCategory">Which log categories are captured besides the database command.</param>
     /// <param name="pinnedToNative">
-    /// True when the stores this factory serves are pinned to <c>Native</c> (<c>pinDefaultQueryProvider</c>): their
-    /// baselines are native pipelines, so they stay asserted when the process-wide provider is <c>NativeOnly</c>.
+    /// True when the stores this factory serves are pinned to <c>Native</c> (<c>pinDefaultQueryProvider</c>): they do not
+    /// follow the process-wide provider, so their baselines stay asserted in a diagnostic <c>DriverLinq</c> run.
     /// </param>
     public TestMqlLoggerFactory(Func<string, bool> shouldLogCategory, bool pinnedToNative = false)
         : base(c => shouldLogCategory(c) || c == DbLoggerCategory.Database.Command.Name)
@@ -54,8 +54,8 @@ public class TestMqlLoggerFactory : ListLoggerFactory
 
     public void AssertBaseline(string[] expected, bool assertOrder = true)
     {
-        // The baselines of stores that follow the process-wide provider are driver-LINQ pipelines, which native
-        // translation legitimately differs from; see TestQueryProvider.SkipMqlAssertionsFor.
+        // The baselines are native pipelines, which a diagnostic driver-LINQ run legitimately differs from;
+        // see TestQueryProvider.SkipMqlAssertionsFor.
         if (SkipsMqlAssertions)
         {
             return;

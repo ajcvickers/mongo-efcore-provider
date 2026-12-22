@@ -39,7 +39,7 @@ public class ComplexTypeQueryMongoTest : ComplexTypeQueryTestBase<ComplexTypeQue
 
         AssertMql(
             """
-EntityType.
+EntityType.{ "$project" : { "Complex" : "$Complex", "_id" : 0 } }
 """);
     }
 
@@ -53,7 +53,7 @@ EntityType.
 
         AssertMql(
             """
-Parent.{ "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }, { "$limit" : 2 }
+Parent.{ "$limit" : 2 }, { "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }
 """);
     }
 
@@ -73,7 +73,7 @@ EntityType.
 
         AssertMql(
             """
-EntityType.{ "$match" : { "AllOptionalsComplexType" : null } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "$or" : [{ "AllOptionalsComplexType" : null }, { "AllOptionalsComplexType.Discriminator" : null }] } }, { "$limit" : 2 }
 """,
             //
             """
@@ -150,7 +150,7 @@ EntityType.{ "$limit" : 2 }
         // The query embeds a Guid key generated per run, so Guid values are normalized before comparing.
         AssertMqlIgnoringGuids(
             """
-EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "fejqUgYURjy2/6Hzdm188w==", "subType" : "04" } } } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "fejqUgYURjy2/6Hzdm188w==", "subType" : "04" } } } } }, { "$limit" : 2 }
 """);
     }
 
@@ -183,7 +183,7 @@ EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "fejqUgYURjy2/6Hzdm
 
         AssertMql(
 """
-Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.ZipCode" : 7728 } }
+Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }
 """);
     }
 
@@ -193,7 +193,7 @@ Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$
 
         AssertMql(
 """
-Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.Country.Code" : "DE" } }
+Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.Country.Code" : { "$eq" : "DE" } } }
 """);
     }
 
@@ -328,7 +328,7 @@ Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$
 
         AssertMql(
 """
-Customer.
+Customer.{ "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
 """);
     }
 
@@ -338,7 +338,7 @@ Customer.
 
         AssertMql(
 """
-Customer.
+Customer.{ "$project" : { "_v" : "$ShippingAddress.Country", "_id" : 0 } }
 """);
     }
 
@@ -358,7 +358,7 @@ Customer.{ "$project" : { "_v" : "$ShippingAddress.Country.FullName", "_id" : 0 
 
         AssertMql(
 """
-Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
+Customer.{ "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }, { "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
 """);
     }
 
@@ -414,7 +414,7 @@ Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 
         AssertMql(
 """
-Customer.{ "$match" : { "_id" : 1 } }, { "$unionWith" : { "coll" : "Customer", "pipeline" : [{ "$match" : { "_id" : 2 } }] } }
+Customer.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$unionWith" : { "coll" : "Customer", "pipeline" : [{ "$match" : { "_id" : { "$eq" : 2 } } }] } }
 """);
     }
 
@@ -424,7 +424,7 @@ Customer.{ "$match" : { "_id" : 1 } }, { "$unionWith" : { "coll" : "Customer", "
 
         AssertMql(
 """
-Customer.{ "$match" : { "_id" : 1 } }, { "$unionWith" : { "coll" : "Customer", "pipeline" : [{ "$match" : { "_id" : 2 } }] } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }
+Customer.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$unionWith" : { "coll" : "Customer", "pipeline" : [{ "$match" : { "_id" : { "$eq" : 2 } } }] } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }
 """);
     }
 
@@ -478,7 +478,7 @@ Customer.{ "$project" : { "_v" : "$ShippingAddress.AddressLine1", "_id" : 0 } },
 
         AssertMql(
 """
-ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
+ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }
 """);
     }
 
@@ -488,7 +488,7 @@ ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 
         AssertMql(
 """
-ValuedCustomer.{ "$match" : { "ShippingAddress.Country.Code" : "DE" } }
+ValuedCustomer.{ "$match" : { "ShippingAddress.Country.Code" : { "$eq" : "DE" } } }
 """);
     }
 
@@ -498,7 +498,7 @@ ValuedCustomer.{ "$match" : { "ShippingAddress.Country.Code" : "DE" } }
 
         AssertMql(
 """
-ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.ZipCode" : 7728 } }
+ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }
 """);
     }
 
@@ -508,7 +508,7 @@ ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id
 
         AssertMql(
 """
-ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.Country.Code" : "DE" } }
+ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "ShippingAddress.Country.Code" : { "$eq" : "DE" } } }
 """);
     }
 
@@ -643,7 +643,7 @@ ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id
 
         AssertMql(
 """
-ValuedCustomer.
+ValuedCustomer.{ "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
 """);
     }
 
@@ -653,7 +653,7 @@ ValuedCustomer.
 
         AssertMql(
 """
-ValuedCustomer.
+ValuedCustomer.{ "$project" : { "_v" : "$ShippingAddress.Country", "_id" : 0 } }
 """);
     }
 
@@ -673,7 +673,7 @@ ValuedCustomer.{ "$project" : { "_v" : "$ShippingAddress.Country.FullName", "_id
 
         AssertMql(
 """
-ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
+ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }, { "$project" : { "ShippingAddress" : "$ShippingAddress", "_id" : 0 } }
 """);
     }
 
@@ -715,7 +715,7 @@ ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 
         AssertMql(
 """
-ValuedCustomer.{ "$match" : { "_id" : 1 } }, { "$unionWith" : { "coll" : "ValuedCustomer", "pipeline" : [{ "$match" : { "_id" : 2 } }] } }
+ValuedCustomer.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$unionWith" : { "coll" : "ValuedCustomer", "pipeline" : [{ "$match" : { "_id" : { "$eq" : 2 } } }] } }
 """);
     }
 
@@ -725,7 +725,7 @@ ValuedCustomer.{ "$match" : { "_id" : 1 } }, { "$unionWith" : { "coll" : "Valued
 
         AssertMql(
 """
-ValuedCustomer.{ "$match" : { "_id" : 1 } }, { "$unionWith" : { "coll" : "ValuedCustomer", "pipeline" : [{ "$match" : { "_id" : 2 } }] } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }
+ValuedCustomer.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$unionWith" : { "coll" : "ValuedCustomer", "pipeline" : [{ "$match" : { "_id" : { "$eq" : 2 } } }] } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }
 """);
     }
 
@@ -866,7 +866,7 @@ ValuedCustomer.{ "$project" : { "_v" : "$ShippingAddress.AddressLine1", "_id" : 
 
         AssertMql(
 """
-Customer.{ "$group" : { "_id" : "$ShippingAddress.Country.Code", "__agg0" : { "$sum" : 1 } } }, { "$project" : { "Code" : "$_id", "Count" : "$__agg0", "_id" : 0 } }
+Customer.{ "$group" : { "_id" : "$ShippingAddress.Country.Code", "Count" : { "$sum" : 1 } } }, { "$project" : { "Code" : "$_id", "Count" : "$Count", "_id" : 0 } }
 """);
     }
 #endif
@@ -938,7 +938,7 @@ Customer.
 
         AssertMql(
 """
-Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
+Customer.{ "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }
 """);
     }
 #endif
@@ -950,7 +950,7 @@ Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 
         AssertMql(
 """
-Customer.{ "$match" : { "ShippingAddress.Country.Code" : "DE" } }
+Customer.{ "$match" : { "ShippingAddress.Country.Code" : { "$eq" : "DE" } } }
 """);
     }
 #endif

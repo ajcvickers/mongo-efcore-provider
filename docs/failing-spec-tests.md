@@ -947,7 +947,7 @@ Tests that also appear under existing tickets: cross-document queries in `ManyTo
 
 ## Spec tests the driver's LINQ provider cannot run (`DriverLinq` query provider)
 
-The longer-term aim, with a baseline per provider instead of these one-sided wrappers, is #138.
+The MQL baselines are native pipelines only; keeping a second set per provider (#138) was superseded by #179.
 
 `DriverLinq` is no longer the default query provider and is not part of the tested modes (#179); these wrappers run only in a diagnostic `DriverLinq` run. A spec test whose query the driver's LINQ provider cannot
 translate or materialize asserts that failure under `MongoSpecTestHelpers.IsDriverLinq`, through

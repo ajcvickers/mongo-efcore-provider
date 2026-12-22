@@ -186,7 +186,7 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
 
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }
+Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }, { "$project" : { "Id" : "$_id", "OptionalReference" : "$OptionalReference", "RequiredReference" : "$RequiredReference", "Collection" : "$Collection", "_id" : "$_id" } }
 """);
     }
 #endif
@@ -211,7 +211,7 @@ Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }
 #if EF9
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : 4 } }
+Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id", "RequiredReference" : "$RequiredReference", "_id" : "$_id" } }
 """);
 #else
         AssertMql(
@@ -233,7 +233,7 @@ Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id
 #if EF9
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : 5 } }
+Entities.{ "$match" : { "_id" : { "$eq" : 5 } } }
 """);
 #else
         AssertMql(
@@ -280,7 +280,7 @@ Entities.{ "$match" : { "_id" : { "$eq" : 5 } } }
 
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : 6 } }
+Entities.{ "$match" : { "_id" : { "$eq" : 6 } } }
 """);
     }
 #endif
@@ -311,7 +311,7 @@ Entities.{ "$match" : { "_id" : 6 } }
 #if EF9
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : 2 } }, { "$project" : { "_id" : "$_id", "Number" : "$RequiredReference.Number" } }
+Entities.{ "$match" : { "_id" : { "$eq" : 2 } } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
 """);
 #else
         AssertMql(
@@ -328,7 +328,7 @@ Entities.{ "$match" : { "_id" : { "$eq" : 2 } } }, { "$project" : { "Id" : "$_id
 #if EF9
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : 4 } }, { "$project" : { "_id" : "$_id", "Number" : "$RequiredReference.Number" } }
+Entities.{ "$match" : { "_id" : { "$eq" : 4 } } }, { "$project" : { "Id" : "$_id", "Number" : "$RequiredReference.Number", "_id" : 0 } }
 """);
 #else
         AssertMql(
