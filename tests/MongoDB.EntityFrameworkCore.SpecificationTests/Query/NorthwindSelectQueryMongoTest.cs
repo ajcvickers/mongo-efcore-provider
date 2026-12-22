@@ -58,19 +58,19 @@ public class NorthwindSelectQueryMongoTest : NorthwindSelectQueryTestBase<Northw
             {
             "ElementAtOrDefault" or "ElementAt" =>
                 """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$skip" : 0 }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : 1 } }, { "$skip" : 0 }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
 """,
             "FirstOrDefault" or "First" =>
                 """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
 """,
             "LastOrDefault" or "Last" =>
                 """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$sort" : { "_id" : -1 } }, { "$limit" : 1 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
 """,
             "SingleOrDefault" or "Single" =>
                 """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 2 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "City" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "Country" : "$_lookup_Customer__id_CustomerID_f1" } }, { "$set" : { "ContactName" : "$_lookup_Customer__id_CustomerID_f1" } }
+Orders.{ "$match" : { "CustomerID" : { "$ne" : null } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "pipeline" : [{ "$limit" : 2 }], "as" : "_lookup_Customer__id_CustomerID_f1" } }, { "$project" : { "OrderID" : "$_id", "City" : "$_lookup_Customer__id_CustomerID_f1", "Country" : "$_lookup_Customer__id_CustomerID_f1", "ContactName" : "$_lookup_Customer__id_CustomerID_f1", "_id" : 0 } }
 """,
                 _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
             });
