@@ -54,10 +54,9 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   `Encryption`); `Query` is converted in parts, each green under
   every EF version and under `DriverLinq`, `Native` and `NativeOnly`.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
-- With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `NativeOnly`, the only tested mode. The spec MQL baselines of
-  stores that follow the process-wide provider are still driver-shaped, so they are skipped by default
-  (`TestQueryProvider.SkipMqlAssertionsFor`; regenerating them is #182). The baselines of stores pinned to `Native`
-  (`pinDefaultQueryProvider`) are native pipelines and are asserted. `MONGODB_EF_SKIP_MQL_ASSERTIONS=1` skips all of them
+- With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `NativeOnly`, the only tested mode. The spec MQL baselines are native
+  pipelines and are asserted by default; only a diagnostic `DriverLinq` run skips them (`TestQueryProvider.SkipMqlAssertionsFor`),
+  except for stores pinned to `Native` (`pinDefaultQueryProvider`). `MONGODB_EF_SKIP_MQL_ASSERTIONS=1` skips all of them
   (the differential runner sets it) and `=0` asserts all of them; any other non-empty value throws. A test the driver's LINQ
   provider cannot run asserts that failure under `MongoSpecTestHelpers.IsDriverLinq`, which is true only in a diagnostic
   `DriverLinq` run, and keeps its native expectation otherwise.
@@ -141,7 +140,12 @@ var to confirm green.
   current build's `EF8`..`EF11` symbol, so run it once per EF version to fill each `#if` arm (EF11: the spec exe). Repeat build+run until no
   empty `AssertMql();` remains in an arm the build compiles. Skipped tests never run, so leave them without `AssertMql`.
 - MQL that embeds a client-generated integer key (`TestIntegerValueGenerator`, process-wide counter) is not stable; normalize it before
-  comparing (see `AssertMqlIgnoringGeneratedKeys` in `FiltersInheritanceQueryMongoTest`).
+  comparing (see `AssertMqlIgnoringGeneratedKeys` in `FiltersInheritanceQueryMongoTest`). The rewriter does not update such a baseline, nor
+  one asserted through `AssertMqlIgnoringGuids`: edit it by hand.
+- An `AssertMql` whose argument is an expression (`method switch { ... }`, one baseline per theory row) is replaced by the first failing
+  row's baseline. Restore the expression and edit its arms by hand.
+- Review what a rewrite records: a longer pipeline, a stage moved behind a `$lookup` or a filter turned into `$expr` may be a translation
+  regression. The pipeline alone does not prove one: the cursor drops rows for a required reference Include, and the server reorders some stages.
 - Ported suites are pinned to the default query provider, so `NativeOnly` does not reveal fallbacks. To find them, temporarily set
   `pinDefaultQueryProvider: false`, run with `MONGODB_EF_QUERY_PROVIDER=NativeOnly`, note the failing tests in a comment, then restore the pin.
 - Always scope with a tight `--filter`, then `git diff` and rebuild before trusting it. The rewriter (`Utilities/QueryBaselineRewriter`,

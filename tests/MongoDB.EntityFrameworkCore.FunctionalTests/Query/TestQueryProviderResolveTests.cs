@@ -45,16 +45,16 @@ public class TestQueryProviderResolveTests
         => Assert.Equal(expected, TestQueryProvider.Resolve(null, value));
 
     [Theory]
-    [InlineData(null, MongoQueryProvider.NativeOnly, false, true)]
+    [InlineData(null, MongoQueryProvider.NativeOnly, false, false)]
     [InlineData(null, MongoQueryProvider.NativeOnly, true, false)]
     [InlineData(null, MongoQueryProvider.Native, false, false)]
-    [InlineData(null, MongoQueryProvider.DriverLinq, false, false)]
+    [InlineData(null, MongoQueryProvider.DriverLinq, false, true)]
     [InlineData(null, MongoQueryProvider.DriverLinq, true, false)]
     [InlineData(true, MongoQueryProvider.Native, false, true)]
     [InlineData(true, MongoQueryProvider.NativeOnly, true, true)]
-    [InlineData(false, MongoQueryProvider.NativeOnly, false, false)]
+    [InlineData(false, MongoQueryProvider.DriverLinq, false, false)]
     [InlineData(false, MongoQueryProvider.NativeOnly, true, false)]
-    public void MQL_assertions_are_skipped_only_for_driver_shaped_baselines_unless_overridden(
+    public void MQL_assertions_are_skipped_only_for_stores_running_driver_linq_unless_overridden(
         bool? skipOverride, MongoQueryProvider current, bool pinnedToNative, bool expectedSkip)
         => Assert.Equal(expectedSkip, TestQueryProvider.ShouldSkipMqlAssertions(skipOverride, current, pinnedToNative));
 

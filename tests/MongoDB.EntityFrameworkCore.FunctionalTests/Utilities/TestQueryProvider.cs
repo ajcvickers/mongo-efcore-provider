@@ -26,11 +26,10 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 /// provider the suites are tested with. <c>MONGODB_EF_QUERY_PROVIDER=NativeOnly|DriverLinq|Native</c> (case-insensitive)
 /// selects another mode for diagnostics; it is not a supported run. Any other non-empty value, including a numeric
 /// string, throws rather than silently running as <c>NativeOnly</c>.</item>
-/// <item><c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c>: the spec MQL baselines of the stores that follow the process-wide provider
-/// are the driver-LINQ provider's pipelines, so <see cref="SkipMqlAssertionsFor"/> skips them by default under
-/// <c>NativeOnly</c>. The baselines of stores pinned to <c>Native</c> (<c>pinDefaultQueryProvider</c>) are native pipelines
-/// and are always asserted by default. <c>1</c> skips every baseline and <c>0</c> asserts every baseline; any other
-/// non-empty value throws.</item>
+/// <item><c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c>: the spec MQL baselines are the native translator's pipelines and are asserted
+/// by default. Only a diagnostic <c>DriverLinq</c> run skips them (<see cref="SkipMqlAssertionsFor"/>), and not for stores
+/// pinned to <c>Native</c> (<c>pinDefaultQueryProvider</c>). <c>1</c> skips every baseline and <c>0</c> asserts every
+/// baseline; any other non-empty value throws.</item>
 /// <item><c>MONGODB_EF_NATIVE_ONLY=1</c> is an alias for <c>NativeOnly</c>. Combining it with a
 /// <c>MONGODB_EF_QUERY_PROVIDER</c> other than <c>NativeOnly</c> throws, so an exported alias can never silently
 /// override the mode the differential runner asked for.</item>
@@ -59,10 +58,10 @@ public static class TestQueryProvider
         = ParseSkipMqlAssertions(Environment.GetEnvironmentVariable(SkipMqlAssertionsVariable));
 
     /// <summary>
-    /// Whether the spec MQL baseline assertions are skipped for a store. The baselines of stores that follow the
-    /// process-wide provider are driver-LINQ pipelines, which a native pipeline legitimately differs from, so they are
-    /// skipped by default under <c>NativeOnly</c>. A store pinned to <c>Native</c> has native baselines, which are asserted
-    /// whatever the process-wide provider is. <c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c> overrides both.
+    /// Whether the spec MQL baseline assertions are skipped for a store. The baselines are native pipelines, which a
+    /// driver-LINQ pipeline legitimately differs from, so they are skipped by default only for a store that runs under
+    /// <c>DriverLinq</c>: one that follows the process-wide provider in a diagnostic run. A store pinned to <c>Native</c> is
+    /// asserted whatever the process-wide provider is. <c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c> overrides both.
     /// </summary>
     /// <param name="pinnedToNative">True for a store created with <c>pinDefaultQueryProvider</c>.</param>
     public static bool SkipMqlAssertionsFor(bool pinnedToNative)
@@ -70,7 +69,7 @@ public static class TestQueryProvider
 
     /// <summary>Pure form of <see cref="SkipMqlAssertionsFor"/>, for testing.</summary>
     internal static bool ShouldSkipMqlAssertions(bool? skipOverride, MongoQueryProvider current, bool pinnedToNative)
-        => skipOverride ?? (!pinnedToNative && current == MongoQueryProvider.NativeOnly);
+        => skipOverride ?? (!pinnedToNative && current == MongoQueryProvider.DriverLinq);
 
     /// <summary>Parses <c>MONGODB_EF_SKIP_MQL_ASSERTIONS</c>: unset or empty is no override, <c>1</c> or <c>0</c> an override.</summary>
     internal static bool? ParseSkipMqlAssertions(string? value)
