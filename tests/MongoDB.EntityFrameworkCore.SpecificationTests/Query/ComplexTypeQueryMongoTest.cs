@@ -150,7 +150,7 @@ EntityType.{ "$limit" : 2 }
         // The query embeds a Guid key generated per run, so Guid values are normalized before comparing.
         AssertMqlIgnoringGuids(
             """
-EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "fejqUgYURjy2/6Hzdm188w==", "subType" : "04" } } } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "fejqUgYURjy2/6Hzdm188w==", "subType" : "04" } } } } }, { "$limit" : 2 }
 """);
     }
 
