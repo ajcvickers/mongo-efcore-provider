@@ -425,8 +425,6 @@ class Context:
         env.pop('MONGODB_EF_SKIP_MQL_ASSERTIONS', None)
         if mode == 'native':
             env['MONGODB_EF_QUERY_PROVIDER'] = 'NativeOnly'
-            # The spec MQL baselines are the driver-LINQ provider's; a native pipeline legitimately differs from them.
-            env['MONGODB_EF_SKIP_MQL_ASSERTIONS'] = '1'
         if not self.args.shared_db:
             env.pop('MONGODB_URI', None)  # unset => TestContainers boots a private container per test process
             env.pop('ATLAS_URI', None)
@@ -682,7 +680,6 @@ def build_report(ctx: Context, builds: Dict[str, BuildResult], results: Dict[Tup
         lines += problems
         lines.append('')
 
-
     skipped_warning = []
     for v in ctx.versions:
         for mode in ctx.modes:
@@ -794,7 +791,7 @@ def main() -> int:
             for m in modes:
                 for k in projects:
                     cmd, _, _ = ctx.test_cmd(v, m, k)
-                    env = 'MONGODB_EF_QUERY_PROVIDER=NativeOnly MONGODB_EF_SKIP_MQL_ASSERTIONS=1 ' if m == 'native' else ''
+                    env = 'MONGODB_EF_QUERY_PROVIDER=NativeOnly ' if m == 'native' else ''
                     print(env + subprocess.list2cmdline(cmd))
         return 0
 

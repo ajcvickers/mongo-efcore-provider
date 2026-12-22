@@ -42,11 +42,13 @@ overrides); it pulls the latest Atlas Local image first (`--no-pull` skips).
 Every EF version needs the .NET 11 SDK and runtime to build and run the tests.
 The suites run under one query provider: `NativeOnly` (the native translator with no driver-LINQ fallback). It is what the test helpers
 resolve to when `MONGODB_EF_QUERY_PROVIDER` is unset, it is the only run the script does, and CI runs it (GitHub Actions
-`native-only` job for EF10 and EF11). Driver LINQ is no longer a tested mode; `MONGODB_EF_QUERY_PROVIDER=DriverLinq` or `Native` still
+`native-only` job for EF10 and EF11; GitHub Actions does not run EF8 or EF9, and Evergreen runs EF8, EF9 and EF10 with the variable unset, so
+it resolves to `NativeOnly` too). Driver LINQ is no longer a tested mode; `MONGODB_EF_QUERY_PROVIDER=DriverLinq` or `Native` still
 selects it for a diagnostic run, and a test that pins `DriverLinq` explicitly still runs. A test whose expected outcome differs by mode
 branches on `MongoSpecTestHelpers.IsNativeOnly`. The spec MQL baselines are the driver-LINQ provider's pipelines, so
-`TestQueryProvider.SkipMqlAssertions` skips them by default under `NativeOnly` (`MONGODB_EF_SKIP_MQL_ASSERTIONS=0` forces them on);
-regenerating them for the native pipelines is separate work.
+`TestQueryProvider.SkipMqlAssertionsFor` skips them by default under `NativeOnly` for stores that follow the process-wide provider; stores pinned
+to `Native` (`pinDefaultQueryProvider`) have native baselines and keep asserting them. `MONGODB_EF_SKIP_MQL_ASSERTIONS=1` skips all and `=0`
+asserts all; any other non-empty value throws. Regenerating the driver-shaped baselines is #182.
 
 **EF11 SpecificationTests run through their own executable, not `dotnet test`.** They use xUnit v3 4.x (EF11's
 Specification.Tests package requires it), which only supports Microsoft.Testing.Platform, and `dotnet test` on SDK 10+ rejects that

@@ -24,22 +24,39 @@ public class TestMqlLoggerFactory : ListLoggerFactory
         BuildParseOptions(),
         File.GetLastWriteTimeUtc(typeof(TestMqlLoggerFactory).Assembly.Location));
 
+    private readonly bool _pinnedToNative;
+
     public TestMqlLoggerFactory()
         : this(_ => true)
     {
     }
 
-    public TestMqlLoggerFactory(Func<string, bool> shouldLogCategory)
+    /// <param name="shouldLogCategory">Which log categories are captured besides the database command.</param>
+    /// <param name="pinnedToNative">
+    /// True when the stores this factory serves are pinned to <c>Native</c> (<c>pinDefaultQueryProvider</c>): their
+    /// baselines are native pipelines, so they stay asserted when the process-wide provider is <c>NativeOnly</c>.
+    /// </param>
+    public TestMqlLoggerFactory(Func<string, bool> shouldLogCategory, bool pinnedToNative = false)
         : base(c => shouldLogCategory(c) || c == DbLoggerCategory.Database.Command.Name)
-        => Logger = new TestMqlLogger();
+    {
+        _pinnedToNative = pinnedToNative;
+        Logger = new TestMqlLogger();
+    }
+
+    /// <summary>
+    /// Whether <see cref="AssertBaseline"/> skips its assertions: see <c>TestQueryProvider.SkipMqlAssertionsFor</c>.
+    /// </summary>
+    public bool SkipsMqlAssertions
+        => FunctionalTests.Utilities.TestQueryProvider.SkipMqlAssertionsFor(_pinnedToNative);
 
     public IReadOnlyList<string> MqlStatements
         => ((TestMqlLogger)Logger).MqlStatements;
 
     public void AssertBaseline(string[] expected, bool assertOrder = true)
     {
-        // Differential parity runs only: MQL legitimately differs between the native and driver-LINQ paths.
-        if (FunctionalTests.Utilities.TestQueryProvider.SkipMqlAssertions)
+        // The baselines of stores that follow the process-wide provider are driver-LINQ pipelines, which native
+        // translation legitimately differs from; see TestQueryProvider.SkipMqlAssertionsFor.
+        if (SkipsMqlAssertions)
         {
             return;
         }

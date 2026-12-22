@@ -1,7 +1,7 @@
 ---
 name: test-all
 description: Build and run the tests for EF8, EF9, EF10 and EF11 under the NativeOnly query provider (4 parallel runs, each test process in its own Docker container) via test-all.sh
-argument-hint: "[--versions 10,11] [--mode both|default|native] [--projects unit,functional,spec] [--filter TEXT] [--parallel N] [--no-build]"
+argument-hint: "[--versions 10,11] [--mode native] [--projects unit,functional,spec] [--filter TEXT] [--parallel N] [--no-build]"
 allowed-tools: Bash(bash ./test-all.sh), Bash(bash ./test-all.sh *), Read, Glob, Grep
 ---
 

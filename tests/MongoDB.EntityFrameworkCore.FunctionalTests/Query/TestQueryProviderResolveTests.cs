@@ -44,6 +44,39 @@ public class TestQueryProviderResolveTests
     public void Named_modes_resolve(string value, MongoQueryProvider expected)
         => Assert.Equal(expected, TestQueryProvider.Resolve(null, value));
 
+    [Theory]
+    [InlineData(null, MongoQueryProvider.NativeOnly, false, true)]
+    [InlineData(null, MongoQueryProvider.NativeOnly, true, false)]
+    [InlineData(null, MongoQueryProvider.Native, false, false)]
+    [InlineData(null, MongoQueryProvider.DriverLinq, false, false)]
+    [InlineData(null, MongoQueryProvider.DriverLinq, true, false)]
+    [InlineData(true, MongoQueryProvider.Native, false, true)]
+    [InlineData(true, MongoQueryProvider.NativeOnly, true, true)]
+    [InlineData(false, MongoQueryProvider.NativeOnly, false, false)]
+    [InlineData(false, MongoQueryProvider.NativeOnly, true, false)]
+    public void MQL_assertions_are_skipped_only_for_driver_shaped_baselines_unless_overridden(
+        bool? skipOverride, MongoQueryProvider current, bool pinnedToNative, bool expectedSkip)
+        => Assert.Equal(expectedSkip, TestQueryProvider.ShouldSkipMqlAssertions(skipOverride, current, pinnedToNative));
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("1", true)]
+    [InlineData("0", false)]
+    public void Skip_MQL_assertions_variable_parses(string? value, bool? expected)
+        => Assert.Equal(expected, TestQueryProvider.ParseSkipMqlAssertions(value));
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("yes")]
+    [InlineData("2")]
+    [InlineData(" 1")]
+    public void Unrecognised_skip_MQL_assertions_value_throws(string value)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => TestQueryProvider.ParseSkipMqlAssertions(value));
+        Assert.Contains("MONGODB_EF_SKIP_MQL_ASSERTIONS", ex.Message);
+    }
+
     [Fact]
     public void Alias_alone_resolves_to_NativeOnly()
         => Assert.Equal(MongoQueryProvider.NativeOnly, TestQueryProvider.Resolve("1", null));

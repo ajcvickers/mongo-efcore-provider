@@ -25,7 +25,7 @@ public class QueryProviderOptionTests
     [Fact]
     public void QueryProvider_on_fresh_extension_defaults_to_the_process_default()
     {
-        // DriverLinq unless MONGODB_EF_QUERY_PROVIDER / MONGODB_EF_NATIVE_ONLY overrides the process-wide default.
+        // The process-wide default TestQueryProvider sets (NativeOnly unless MONGODB_EF_QUERY_PROVIDER / MONGODB_EF_NATIVE_ONLY say otherwise).
         var ext = new MongoOptionsExtension();
         Assert.Equal(TestQueryProvider.Current, ext.QueryProvider);
     }
