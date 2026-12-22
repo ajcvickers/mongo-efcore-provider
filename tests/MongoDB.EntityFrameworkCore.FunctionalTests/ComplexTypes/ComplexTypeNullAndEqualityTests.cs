@@ -99,9 +99,9 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     /// element, Work the same but Zip BSON null; cid: Home "paris" (lower case), Work Rome; dee: Home (Paris, 7, 1/9, High),
     /// Work Zip 8. Pins: ann 1/2, bob 3/4, cid 1/2, dee 1/9.
     /// </summary>
-    private IMongoCollection<EqCustomer> SeedEq(string name)
+    private TestCollection<EqCustomer> SeedEq(string name)
     {
-        var collection = database.CreateCollection<EqCustomer>(Unique(name));
+        var collection = database.NewCollection<EqCustomer>(Unique(name));
         Raw(collection).InsertMany(
         [
             Customer("ann", Home("Paris", 7, Geo(1, 2), Grade.High), Work("Paris", 7, Geo(1, 2), Grade.High), Geo(1, 2)),
@@ -324,7 +324,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     private Func<MongoQueryProvider, List<string>> Typed(
         Func<IQueryable<TypedHolder>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<TypedHolder>(Unique(name));
+        var collection = database.NewCollection<TypedHolder>(Unique(name));
         using (var db = Context(collection, MongoQueryProvider.NativeOnly, ConfigureTyped))
         {
             // x: A = B = C. y: B's Code differs from A's.
@@ -381,7 +381,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     {
         // `{ Box.Labels: [..] }` would also match an array CONTAINING the value, and C# compares lists by reference: no
         // member-wise answer, so the comparison declines and the fallback refuses it.
-        var collection = database.CreateCollection<LabelHolder>(Unique(nameof(Primitive_collection_leaf_declines)));
+        var collection = database.NewCollection<LabelHolder>(Unique(nameof(Primitive_collection_leaf_declines)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Box", new BsonDocument { { "Name", "n" }, { "Labels", new BsonArray { "a" } } } }
@@ -411,7 +411,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     {
         // EF8/EF9 allow a shadow leaf on a complex type (EF10 rejects it). A captured instance has no value for it, so a
         // member-wise comparison can't be built: it declines and the fallback refuses. Against null no leaf is read.
-        var collection = database.CreateCollection<ShadowHolder>(Unique(nameof(Shadow_leaf_declines_against_an_instance_but_not_against_null)));
+        var collection = database.NewCollection<ShadowHolder>(Unique(nameof(Shadow_leaf_declines_against_an_instance_but_not_against_null)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Name", "s" }, { "Address", new BsonDocument { { "City", "c" }, { "Hidden", "h" } } }
@@ -493,9 +493,9 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     /// a-missing, BSON null on b-null, missing elsewhere. OptPin: c-empty 9,9; d-paris 1,2; f-oslo 5,6; b-null BSON null;
     /// missing elsewhere.
     /// </summary>
-    private IMongoCollection<OptCustomer> SeedOpt(string name)
+    private TestCollection<OptCustomer> SeedOpt(string name)
     {
-        var collection = database.CreateCollection<OptCustomer>(Unique(name));
+        var collection = database.NewCollection<OptCustomer>(Unique(name));
         var paris = new BsonDocument
         {
             { "City", "Paris" }, { "Zip", 7 }, { "Geo", Geo(1, 2) }, { "Inner", new BsonDocument { { "Text", "t" }, { "Num", 1 } } },
@@ -726,7 +726,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     [MemberData(nameof(SymPairs))]
     public void Stored_pair_through_complex_slots_is_symmetric(string pair, string form)
     {
-        var collection = database.CreateCollection<SymComplexHolder>(Unique(nameof(Stored_pair_through_complex_slots_is_symmetric) + pair + form));
+        var collection = database.NewCollection<SymComplexHolder>(Unique(nameof(Stored_pair_through_complex_slots_is_symmetric) + pair + form));
         Raw(collection).InsertMany(SymRows.Select((row, i) =>
         {
             var doc = new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", row } };
@@ -779,7 +779,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
         // L and R are required; Mid is optional; Mid.Deep is required. A present Mid whose Deep is MISSING reads Deep as null
         // (Deep has an optional ancestor). m1: L.Mid {Deep:{}} vs R.Mid {} → Deep value vs Deep null: not equal.
         // m2: both Mid {} → equal. m3: both Mid {Deep:{N:1}} → equal. m4: L.Mid missing, R.Mid {} → null vs value: not equal.
-        var collection = database.CreateCollection<OuterHolder>(Unique(nameof(Optional_intermediate_reaches_grandchildren_on_either_side)));
+        var collection = database.NewCollection<OuterHolder>(Unique(nameof(Optional_intermediate_reaches_grandchildren_on_either_side)));
         BsonDocument Box(BsonValue? mid)
         {
             var box = new BsonDocument("City", "c");
@@ -948,7 +948,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     private Func<MongoQueryProvider, List<string>> Notes(
         Func<IQueryable<NoteHolder>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<NoteHolder>(Unique(name + Guid.NewGuid().ToString("N")[..4]));
+        var collection = database.NewCollection<NoteHolder>(Unique(name + Guid.NewGuid().ToString("N")[..4]));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "o-missing" } },
@@ -1009,7 +1009,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Stored_pair_with_different_mapped_members_declines_in_both_operand_orders()
     {
-        var collection = database.CreateCollection<ScratchHolder>(Unique(nameof(Stored_pair_with_different_mapped_members_declines_in_both_operand_orders)));
+        var collection = database.NewCollection<ScratchHolder>(Unique(nameof(Stored_pair_with_different_mapped_members_declines_in_both_operand_orders)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Home", new BsonDocument("City", "c") },
@@ -1051,7 +1051,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Stored_pair_with_different_mapped_nested_complex_properties_declines_in_both_operand_orders()
     {
-        var collection = database.CreateCollection<GeoScratchHolder>(Unique(nameof(Stored_pair_with_different_mapped_nested_complex_properties_declines_in_both_operand_orders)));
+        var collection = database.NewCollection<GeoScratchHolder>(Unique(nameof(Stored_pair_with_different_mapped_nested_complex_properties_declines_in_both_operand_orders)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Home", new BsonDocument("City", "c") },
@@ -1105,7 +1105,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     private Func<MongoQueryProvider, List<string>> Items(
         Func<IQueryable<ItemHolder>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<ItemHolder>(Unique(name + Guid.NewGuid().ToString("N")[..4]));
+        var collection = database.NewCollection<ItemHolder>(Unique(name + Guid.NewGuid().ToString("N")[..4]));
         var home = new BsonDocument { { "Zip", 1 }, { "Tag", "t" } };
         Raw(collection).InsertMany(
         [
@@ -1302,7 +1302,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     private Func<MongoQueryProvider, List<string>> SymOwned(
         Func<IQueryable<SymOwnedHolder>, IEnumerable<string>> query, string name)
     {
-        var collection = database.CreateCollection<SymOwnedHolder>(Unique(name));
+        var collection = database.NewCollection<SymOwnedHolder>(Unique(name));
         // A slot state applies to Box; the owner element is present except M/N, which apply to the owner itself.
         Raw(collection).InsertMany(SymRows.Select((row, i) =>
         {
@@ -1373,7 +1373,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     // ── Plumbing ───────────────────────────────────────────────────────────────────────────────────────────────
 
     private static List<string> Run<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
+        TestCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         Func<IQueryable<TEntity>, IEnumerable<string>> query)
         where TEntity : class
     {
@@ -1382,7 +1382,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     }
 
     private static SingleEntityDbContext<TEntity> Context<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure)
+        TestCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure)
         where TEntity : class
         => SingleEntityDbContext.Create(collection, configure, null, b =>
         {
@@ -1390,7 +1390,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
             new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
-    private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
+    private static IMongoCollection<BsonDocument> Raw<T>(TestCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     private static string Unique(string name)

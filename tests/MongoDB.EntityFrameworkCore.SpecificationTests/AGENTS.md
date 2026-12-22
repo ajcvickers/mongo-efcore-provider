@@ -40,14 +40,16 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   collection API's class-map fallback (and, with it, driver LINQ), so a test says what it stores. `FunctionalTests` has
   `TemporaryDatabaseFixtureBase.NewCollection(...)` returning a `TestCollection` (name, database, `Insert(BsonDocument...)`,
   `FindAll()`/`Single()`/`First()`/`Count()`, and `Raw` for what those don't cover), and `SingleEntityDbContext.Create<TEntity>(testCollection)`
-  takes the entity type explicitly. To store an entity through the provider, seed with a context over the collection (`Add` + `SaveChanges`);
+  takes the entity type explicitly. `NewCollection<TEntity>()` returns a `TestCollection<TEntity>` that only remembers the entity type, so
+  `SingleEntityDbContext.Create(collection)` and generic helpers infer it as they did from the driver's typed collection (`As<T>()` reopens the
+  same collection for another entity type). To store an entity through the provider, seed with a context over the collection (`Add` + `SaveChanges`);
   to store or read a particular shape, write the document out: `new BsonDocument { { "_id", id }, { "aDictionary", new BsonDocument() } }`.
   Seed through EF when the test only needs a row and the entity maps the same way on both sides; write the document when the test is about
   reading a shape the model would not write itself (a converter, a legacy layout, a different CLR type). `BsonShape.Of(value)` gives the
   shape the driver's typed collections used to write for a CLR value (small integers as `Int32`, `decimal` as `Decimal128`, `Guid` as
   standard binary, an enum as its `Int32`, ...), so a test does not hand-write it for every property.
   Don't write `CreateCollection<T>`/`GetCollection<T>`/`InsertOne(new T ...)`/`Find(x => ...)`/`AsQueryable()` in a new test. The
-  namespaces converted so far have none of them left (`Serialization`, `Update`, `Mapping`); the rest are converted one namespace per change, each green under
+  namespaces converted so far have none of them left (`Serialization`, `Update`, `Mapping`, `ComplexTypes`); the rest are converted one namespace per change, each green under
   every EF version and under `DriverLinq`, `Native` and `NativeOnly`.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
 - With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `DriverLinq`, the product default; the spec MQL baselines

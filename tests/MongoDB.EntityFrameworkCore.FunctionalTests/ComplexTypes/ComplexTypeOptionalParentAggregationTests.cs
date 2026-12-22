@@ -54,9 +54,9 @@ public class ComplexTypeOptionalParentAggregationTests(TemporaryDatabaseFixture 
 
     private static readonly DateTimeOffset Cut = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private IMongoCollection<Plain> Seed(string name)
+    private TestCollection<Plain> Seed(string name)
     {
-        var collection = database.CreateCollection<Plain>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<Plain>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..6]);
         using (var db = Context(collection, MongoQueryProvider.Native))
         {
             db.Entities.Add(new Plain { Name = "a", Opt = new Inner { I = 1, E = Col.Green, D = new DateTimeOffset(2021, 6, 1, 0, 0, 0, TimeSpan.Zero), M = 10m } });
@@ -71,7 +71,7 @@ public class ComplexTypeOptionalParentAggregationTests(TemporaryDatabaseFixture 
         return collection;
     }
 
-    private static SingleEntityDbContext<Plain> Context(IMongoCollection<Plain> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Plain> Context(TestCollection<Plain> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, mb => mb.Entity<Plain>().ComplexProperty(p => p.Opt), null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));

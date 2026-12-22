@@ -66,14 +66,14 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
 #endif
         });
 
-    private IMongoCollection<T> Collection<T>([CallerMemberName] string name = "")
-        => database.CreateCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
+    private TestCollection<T> Collection<T>([CallerMemberName] string name = "")
+        => database.NewCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
 
-    private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
+    private static IMongoCollection<BsonDocument> Raw<T>(TestCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     private static SingleEntityDbContext<T> Context<T>(
-        IMongoCollection<T> collection,
+        TestCollection<T> collection,
         Action<ModelBuilder> configure,
         MongoQueryProvider mode = MongoQueryProvider.Native,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
@@ -103,7 +103,7 @@ public class ComplexTypeRobustnessUpdateTests(TemporaryDatabaseFixture database)
 #endif
         ;
 
-    private IMongoCollection<Person> SeedPeople([CallerMemberName] string name = "")
+    private TestCollection<Person> SeedPeople([CallerMemberName] string name = "")
     {
         var collection = Collection<Person>(name);
         using var db = Context(collection, ConfigurePerson);

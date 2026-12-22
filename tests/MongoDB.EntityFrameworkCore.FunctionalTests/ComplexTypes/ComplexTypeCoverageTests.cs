@@ -35,7 +35,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
     private static readonly MongoQueryProvider[] AllModes = [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq];
 
     private static SingleEntityDbContext<TEntity> Context<TEntity>(
-        IMongoCollection<TEntity> collection,
+        TestCollection<TEntity> collection,
         MongoQueryProvider mode,
         Action<ModelBuilder> configure,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
@@ -47,7 +47,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
             new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
-    private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
+    private static IMongoCollection<BsonDocument> Raw<T>(TestCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     private static string Unique(string name)
@@ -82,7 +82,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
     [Fact]
     public void Complex_property_with_field_access_round_trips_and_detects_a_leaf_change()
     {
-        var collection = database.CreateCollection<FieldHolder>(Unique(nameof(Complex_property_with_field_access_round_trips_and_detects_a_leaf_change)));
+        var collection = database.NewCollection<FieldHolder>(Unique(nameof(Complex_property_with_field_access_round_trips_and_detects_a_leaf_change)));
         using (var db = Context(collection, MongoQueryProvider.Native, ConfigureFieldHolder))
         {
             db.Entities.Add(new FieldHolder { Name = "a", Address = new FieldAddress { City = "Oslo", Floor = 2 } });
@@ -151,7 +151,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
     [Fact]
     public void Tph_complex_collection_on_a_derived_type_round_trips_reads_queries_and_edits()
     {
-        var collection = database.CreateCollection<Pet>(Unique(nameof(Tph_complex_collection_on_a_derived_type_round_trips_reads_queries_and_edits)));
+        var collection = database.NewCollection<Pet>(Unique(nameof(Tph_complex_collection_on_a_derived_type_round_trips_reads_queries_and_edits)));
         using (var db = Context(collection, MongoQueryProvider.Native, ConfigurePets))
         {
             db.Entities.Add(new Dog { Name = "rex", Toys = [new Toy { Name = "ball", Price = 3 }, new Toy { Name = "bone", Price = 1 }] });
@@ -217,7 +217,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
     [Fact]
     public void Optional_nullable_struct_complex_property_null_to_value_to_null_and_bulk_set_to_null()
     {
-        var collection = database.CreateCollection<PinHolder>(Unique(nameof(Optional_nullable_struct_complex_property_null_to_value_to_null_and_bulk_set_to_null)));
+        var collection = database.NewCollection<PinHolder>(Unique(nameof(Optional_nullable_struct_complex_property_null_to_value_to_null_and_bulk_set_to_null)));
         BsonValue Pin() => Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).Single()["Pin"];
 
         using (var db = Context(collection, MongoQueryProvider.Native, ConfigurePinHolder))
@@ -302,7 +302,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
     [Fact]
     public void Primitive_collection_inside_a_complex_collection_element_contains_runs_in_every_mode()
     {
-        var collection = database.CreateCollection<VariantHolder>(Unique(nameof(Primitive_collection_inside_a_complex_collection_element_contains_runs_in_every_mode)));
+        var collection = database.NewCollection<VariantHolder>(Unique(nameof(Primitive_collection_inside_a_complex_collection_element_contains_runs_in_every_mode)));
         BsonDocument Element(string label, params int[] nums) => new() { { "Label", label }, { "Nums", new BsonArray(nums) } };
         Raw(collection).InsertMany(
         [
@@ -363,7 +363,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
     [Fact]
     public void Query_filter_on_a_complex_leaf_combines_with_a_complex_collection_predicate()
     {
-        var collection = database.CreateCollection<FilteredOrder>(Unique(nameof(Query_filter_on_a_complex_leaf_combines_with_a_complex_collection_predicate)));
+        var collection = database.NewCollection<FilteredOrder>(Unique(nameof(Query_filter_on_a_complex_leaf_combines_with_a_complex_collection_predicate)));
         BsonDocument Doc(string name, string city, params int[] qtys)
             => new()
             {

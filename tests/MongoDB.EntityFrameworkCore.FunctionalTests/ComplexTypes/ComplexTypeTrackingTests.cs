@@ -46,7 +46,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
             }
         };
 
-    private BsonDocument ReadSingleRaw<T>(IMongoCollection<T> collection)
+    private BsonDocument ReadSingleRaw<T>(TestCollection<T> collection)
         => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
             .Find(FilterDefinition<BsonDocument>.Empty).Single();
 
@@ -66,7 +66,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     public void Mutating_complex_leaf_rewrites_whole_subdocument_and_leaves_other_fields()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
@@ -107,7 +107,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Leaf_IsModified_reflects_change_via_complex_property_entry()
     {
-        var collection = database.CreateCollection<CustomerWithAddress>();
+        var collection = database.NewCollection<CustomerWithAddress>();
         var customer = NewCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
@@ -133,7 +133,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     public void Replacing_complex_instance_marks_changed_leaves_and_rewrites_subdocument()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
@@ -164,7 +164,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     public void Replacing_complex_instance_with_equal_values_is_not_a_change()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
@@ -187,7 +187,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     public void Mutating_nested_struct_leaf_rewrites_whole_parent_subdocument()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
@@ -220,7 +220,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void DetectChanges_picks_up_nested_leaf_change_on_tracked_entity()
     {
-        var collection = database.CreateCollection<CustomerWithAddress>();
+        var collection = database.NewCollection<CustomerWithAddress>();
         var customer = NewCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
@@ -241,7 +241,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     public void Second_SaveChanges_without_changes_issues_no_update()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
@@ -262,7 +262,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     public void Delete_removes_document_with_complex_property()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
         var other = NewCustomer();
         other.Name = "Bob";
@@ -290,7 +290,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     {
         // Attach + Entry.State = Modified marks every property, including complex leaves, as modified.
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureCustomer))
@@ -322,7 +322,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
         // Disconnected update (no query load): DbSet.Update marks the entry Modified with every property, complex
         // leaves included, modified, so the changed subdocument must be written.
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureCustomer))
@@ -353,7 +353,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Mutating_complex_leaf_on_owned_entity_rewrites_owned_subdocument()
     {
-        var collection = database.CreateCollection<ComplexTypeWriteTests.EntityWithOwnedHoldingComplex>();
+        var collection = database.NewCollection<ComplexTypeWriteTests.EntityWithOwnedHoldingComplex>();
         var entity = new ComplexTypeWriteTests.EntityWithOwnedHoldingComplex
         {
             Owned = new ComplexTypeWriteTests.OwnedWithComplex
@@ -391,7 +391,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     {
         // (d) EF10 rejects shadow properties on complex types at model building; EF8/EF9 accept them. The writer
         // reads leaves off the CLR instance, so on EF8/EF9 the shadow leaf's value comes from the entry instead.
-        var collection = database.CreateCollection<EntityWithShadowedComplex>();
+        var collection = database.NewCollection<EntityWithShadowedComplex>();
         var entity = new EntityWithShadowedComplex { Details = new ComplexWithShadow { Value = "v" } };
 
         using var db = SingleEntityDbContext.Create(collection,
@@ -426,7 +426,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
     public void Complex_leaf_with_empty_element_name_is_not_written()
     {
         // Consistent with top-level scalars (WriteNonKeyProperties): an empty element name means "not stored".
-        var collection = database.CreateCollection<EntityWithEmptyNamedComplexLeaf>();
+        var collection = database.NewCollection<EntityWithEmptyNamedComplexLeaf>();
 
         using var db = SingleEntityDbContext.Create(collection,
             mb => mb.Entity<EntityWithEmptyNamedComplexLeaf>().ComplexProperty(e => e.Details,

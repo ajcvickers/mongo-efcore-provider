@@ -27,7 +27,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 /// To store through the provider, use a <see cref="SingleEntityDbContext{T}"/> over this collection; to store or read a
 /// specific shape, use <see cref="Insert"/> and <see cref="FindAll"/>.
 /// </remarks>
-public sealed class TestCollection
+public class TestCollection
 {
     private readonly IMongoCollection<BsonDocument> _collection;
 
@@ -38,6 +38,10 @@ public sealed class TestCollection
     }
 
     public IMongoDatabase Database { get; }
+
+    /// <summary>The same collection, as one a test opens a context over for entity type <typeparamref name="T"/>.</summary>
+    public TestCollection<T> As<T>()
+        => new(Database, Name);
 
     public CollectionNamespace CollectionNamespace => _collection.CollectionNamespace;
 
@@ -60,4 +64,15 @@ public sealed class TestCollection
 
     public long Count()
         => _collection.CountDocuments(FilterDefinition<BsonDocument>.Empty);
+}
+
+/// <summary>
+/// A <see cref="TestCollection"/> that remembers the entity type a test uses it for, so a helper or
+/// <see cref="SingleEntityDbContext"/> can infer it. It only names the type: nothing about the stored shape comes from the class.
+/// </summary>
+public sealed class TestCollection<T> : TestCollection
+{
+    internal TestCollection(IMongoDatabase database, string name) : base(database, name)
+    {
+    }
 }

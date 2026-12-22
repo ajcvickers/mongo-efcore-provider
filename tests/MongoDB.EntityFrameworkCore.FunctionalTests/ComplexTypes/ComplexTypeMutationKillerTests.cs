@@ -97,7 +97,7 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
     private static void ConfigureOrder(ModelBuilder mb) => mb.Entity<KOrder>().OwnsMany(o => o.Lines);
 
     private static SingleEntityDbContext<T> Context<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.NoTracking)
         where T : class
         => SingleEntityDbContext.Create(collection, configure, null, b =>
@@ -107,11 +107,11 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
             new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
-    private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
+    private static IMongoCollection<BsonDocument> Raw<T>(TestCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
-    private IMongoCollection<T> Create<T>(string name)
-        => database.CreateCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..6]);
+    private TestCollection<T> Create<T>(string name)
+        => database.NewCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..6]);
 
     private static readonly MongoQueryProvider[] Modes = [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq];
 
@@ -187,7 +187,7 @@ public class ComplexTypeMutationKillerTests(TemporaryDatabaseFixture database) :
         }
     }
 
-    private IMongoCollection<KDoc> SeedDoc(string name)
+    private TestCollection<KDoc> SeedDoc(string name)
     {
         var collection = Create<KDoc>(name);
         Raw(collection).InsertOne(new BsonDocument
