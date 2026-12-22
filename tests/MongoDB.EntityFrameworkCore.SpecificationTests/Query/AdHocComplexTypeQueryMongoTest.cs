@@ -157,7 +157,7 @@ EntityType.{ "$limit" : 2 }
         // The query embeds a Guid key generated per run, so Guid values are normalized before comparing.
         AssertMqlIgnoringGuids(
             """
-EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "+5NAsgL6SdGhPRHD2HGA3w==", "subType" : "04" } } } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "+5NAsgL6SdGhPRHD2HGA3w==", "subType" : "04" } } } } }, { "$limit" : 2 }
 """);
     }
 
@@ -168,7 +168,7 @@ EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "+5NAsgL6SdGhPRHD2H
         // The query embeds a Guid key generated per run, so Guid values are normalized before comparing.
         AssertMqlIgnoringGuids(
             """
-EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "cmMgCGFVS6aOJOJfovJw8g==", "subType" : "04" } } } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "cmMgCGFVS6aOJOJfovJw8g==", "subType" : "04" } } } } }, { "$limit" : 2 }
 """);
     }
 
