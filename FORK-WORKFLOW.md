@@ -1,13 +1,13 @@
 # Fork workflow
 
-How to work with this fork (`prolepsis-dotnet/mongo-efcore-provider`). `release` publishes nothing (#157); packages are built from the `prolepsis` branch. The fork is
+How to work with this fork (`prolepsis-dotnet/mongo-efcore-provider`). `future` publishes nothing (#157); packages are built from the `prolepsis` branch. The fork is
 expected to stay well ahead of upstream (`mongodb/mongo-efcore-provider`), because much of the work stacks on EF-322d, which may never
 be merged there. See `FORK.md` for the branch model.
 
 Remotes: `origin` = the fork, `upstream` = mongodb/mongo-efcore-provider.
 
-The model in one paragraph: **`release` is the trunk.** Fork-only work branches from `release`, is PR'd inside the fork, and merges back.
-Work that does not depend on fork-only code branches from `upstream/main` instead, goes upstream as a PR, and is then merged into `release`.
+The model in one paragraph: **`future` is the trunk.** Fork-only work branches from `future`, is PR'd inside the fork, and merges back.
+Work that does not depend on fork-only code branches from `upstream/main` instead, goes upstream as a PR, and is then merged into `future`.
 `main` only mirrors upstream.
 
 ---
@@ -19,8 +19,10 @@ git config rerere.enabled true      # remember conflict resolutions and replay t
 ```
 
 Already done on GitHub (listed here for reference if the fork is ever recreated):
-- `release` is the fork's default branch, so it is where PRs and visitors land.
-- `.github/workflows/github-actions-atlastest.yml` runs on PRs to `release` (it originally listed only `main` and `release/*`).
+- `future` is the fork's default branch, so it is where PRs and visitors land.
+  It was named `release` until December 2026 (#201). Never create or push a branch named `release` again: old links redirect only
+  while that name is unused. `release/<version>` names are fine.
+- `.github/workflows/github-actions-atlastest.yml` runs on PRs to `future` (it originally listed only `main` and `release/*`).
 
 ---
 
@@ -28,22 +30,22 @@ Already done on GitHub (listed here for reference if the fork is ever recreated)
 
 | The change... | Branch from | Goes to |
 |---|---|---|
-| does not depend on fork-only code (bug fix, small feature that also makes sense on upstream) | `upstream/main` | upstream PR, **and** merge into `release` |
-| depends on fork-only code (EF-322d or anything built on it) | `release` | in-fork PR into `release` only |
+| does not depend on fork-only code (bug fix, small feature that also makes sense on upstream) | `upstream/main` | upstream PR, **and** merge into `future` |
+| depends on fork-only code (EF-322d or anything built on it) | `future` | in-fork PR into `future` only |
 
 If in doubt, try the upstream-bound route first: write the change on `upstream/main`. If it won't compile or work without fork-only
 code, it is fork-only.
 
-### 1.1 While upstream `main` is not taking changes: `release` first
+### 1.1 While upstream `main` is not taking changes: `future` first
 
 When nothing can be approved into `main` for a while, every change, including one that does not depend on fork-only code, is built
-the fork-only way (section 2) so that work on `release` is not held up:
+the fork-only way (section 2) so that work on `future` is not held up:
 
-- File an issue in the fork first. The branch is `issue-<n>-<short-name>`, cut from `release`.
-- Open an in-fork PR into `release` titled in plain words and ending `(Fixes #<n>)`. Merge it into `release` with `--no-ff` (2.3).
+- File an issue in the fork first. The branch is `issue-<n>-<short-name>`, cut from `future`.
+- Open an in-fork PR into `future` titled in plain words and ending `(Fixes #<n>)`. Merge it into `future` with `--no-ff` (2.3).
 - A change that has an upstream PR open for it (an `EF-nnnn` number) says so in the issue and the PR. The two copies meet when `main`
-  is merged into `release` (section 4).
-- Everything on `release` is expected to reach `main` eventually, so there is no label for "upstream-bound". The `--no-ff` merge
+  is merged into `future` (section 4).
+- Everything on `future` is expected to reach `main` eventually, so there is no label for "upstream-bound". The `--no-ff` merge
   commit is what lets us lift a change out later (section 5).
 - Several commits that must land separately are separate issues and PRs. If one depends on another, say so in the PR and merge
   them in order.
@@ -56,37 +58,37 @@ the fork-only way (section 2) so that work on `release` is not held up:
 
 ```
 git fetch origin
-git switch -c EF-nnnn release          # use fork-<name> if there is no JIRA number
+git switch -c EF-nnnn future          # use fork-<name> if there is no JIRA number
 ```
 
 - Commit messages start with the JIRA number: `EF-nnnn: Description`.
 - Keep the branch **linear and focused on one feature**, with meaningful commits. You may want to extract those commits later
   (section 5).
-- If `release` moves while you work, `git rebase release` is fine on this branch, because it is private to you and the fork.
+- If `future` moves while you work, `git rebase future` is fine on this branch, because it is private to you and the fork.
 - Build and test: `dotnet build MongoDB.EFCoreProvider.sln -c "Debug EF10"`, or run `test-all.cmd` / `./test-all.sh` (or `/test-all`) for EF8, EF9, EF10 and EF11 in both query providers.
 
 ### 2.2 In-fork PR
 
 ```
 git push -u origin EF-nnnn
-gh pr create --repo prolepsis-dotnet/mongo-efcore-provider --base release --head EF-nnnn
+gh pr create --repo prolepsis-dotnet/mongo-efcore-provider --base future --head EF-nnnn
 ```
 
 Use the PR for the record and for CI. Review is optional if it is only you.
 
-### 2.3 Merge into `release`
+### 2.3 Merge into `future`
 
 ```
-git switch release
-git pull --ff-only origin release
+git switch future
+git pull --ff-only origin future
 git merge --no-ff EF-nnnn -m "Merge EF-nnnn: Description"
 ```
 
 `--no-ff` keeps a merge commit. That marks where the feature starts and ends, which makes it easy to revert or to extract later:
 `git log --oneline <merge>^1..<merge>^2` lists exactly its commits.
 
-Then add or update the row in "Changes not in upstream" in `FORK.md`, build and test on `release` (`/test-all`) and
-`git push origin release`.
+Then add or update the row in "Changes not in upstream" in `FORK.md`, build and test on `future` (`/test-all`) and
+`git push origin future`.
 
 To ship, see section 6.
 
@@ -112,22 +114,22 @@ git push -u origin EF-nnnn
 gh pr create --repo mongodb/mongo-efcore-provider --base main --head prolepsis-dotnet:EF-nnnn --title "EF-nnnn: Description"
 ```
 
-### 3.3 Bring it into `release`
+### 3.3 Bring it into `future`
 
 ```
-git switch release
+git switch future
 git merge --no-ff EF-nnnn -m "Merge EF-nnnn: Description"
 ```
 
-This is where conflicts with fork-only rewrites (EF-322d) show up. Resolve them here, in `release`, then build and test. rerere
+This is where conflicts with fork-only rewrites (EF-322d) show up. Resolve them here, in `future`, then build and test. rerere
 remembers the resolution if the branch is merged again. List the change in `FORK.md` and push.
 
 The **same fix often has to be done twice**: once the way upstream's code looks, once adjusted to the fork's. That is the price of
-a PR that upstream can take. Put the adjustment in the merge resolution, or in a small fork-only commit on `release` straight after the merge.
+a PR that upstream can take. Put the adjustment in the merge resolution, or in a small fork-only commit on `future` straight after the merge.
 
 ### 3.4 Review feedback on the open PR
 
-Commit to `EF-nnnn`, push it, then `git switch release && git merge EF-nnnn && git push origin release`.
+Commit to `EF-nnnn`, push it, then `git switch future && git merge EF-nnnn && git push origin future`.
 
 If upstream moved and the PR now conflicts, **merge** upstream into the branch and push:
 
@@ -137,7 +139,7 @@ git merge upstream/main
 git push origin EF-nnnn
 ```
 
-Don't rebase a branch that is already merged into `release`: it would get new commit hashes, and the next merge would
+Don't rebase a branch that is already merged into `future`: it would get new commit hashes, and the next merge would
 conflict with the old ones. Upstream squashes PRs, so the PR branch's history doesn't matter to them.
 
 ---
@@ -158,10 +160,10 @@ git push origin main
 
 If `--ff-only` fails, something was committed to `main` by mistake. Move it to a branch, then reset `main` to `upstream/main`.
 
-### 4.2 Merge into `release`
+### 4.2 Merge into `future`
 
 ```
-git switch release
+git switch future
 git merge main
 ```
 
@@ -173,17 +175,17 @@ Record any regression that the tests find and that also affects upstream in `doc
 
 The merge usually conflicts, because upstream squashed your commits and often edited them in review. Git doesn't match
 commits up, not even identical patches: it compares both tips with their last common commit, which is older than both copies of
-the work. Wherever `release` has moved on since the copy was taken, that shows up as a conflict. The same happens when upstream
-takes a whole block of `release` history, as `upstream/dev` was doing in November 2026.
+the work. Wherever `future` has moved on since the copy was taken, that shows up as a conflict. The same happens when upstream
+takes a whole block of `future` history, as `upstream/dev` was doing in November 2026.
 
 Below, `M` is the commit on `main` that brings your work back (use its SHA).
 
 **First, sync up to just before it** as in 4.2 (`git merge M^` for a squashed PR; for a block of commits, the last `main`
 commit before the block), so that what is left is only the returning work. Then try `git merge M`.
 
-**A few small conflicts:** resolve them by hand. Don't use `git checkout --theirs <file>` unless `release` has exactly what you
+**A few small conflicts:** resolve them by hand. Don't use `git checkout --theirs <file>` unless `future` has exactly what you
 sent upstream, that is, `git diff <your PR branch> HEAD -- <file>` prints nothing. Otherwise it replaces the whole file and
-discards whatever `release` has changed in it, with no further warning.
+discards whatever `future` has changed in it, with no further warning.
 
 **Many conflicts:** run `git merge --abort`, then give git a better common commit, `C`, by temporarily recording it as a second
 parent of `M`:
@@ -199,17 +201,17 @@ git replace -d M                 # always, also if you abort
 The merge commit records the real `M` as its parent; the graft only changes how the conflicts are computed. While it is in
 place, `git log` shows the false parent too.
 
-`C` must already be in `release`'s history, and **everything in `C` must be something upstream was offered**. Git takes every
-difference from `C` to `M` as a change that `main` made, and applies it to `release` **without a conflict** wherever `release`
+`C` must already be in `future`'s history, and **everything in `C` must be something upstream was offered**. Git takes every
+difference from `C` to `M` as a change that `main` made, and applies it to `future` **without a conflict** wherever `future`
 still matches `C`. That includes removing whatever `main` never had.
 
 - **An upstream PR (section 3):** `C` is the tip of your PR branch. It was cut from `upstream/main`, so it holds no fork-only
-  work. A cherry-picked branch from section 5 is *not* in `release`'s history, so it can't be used this way.
-- **A block of `release` history:** `C` is the `release` commit that upstream copied up to. To find candidates, list the
-  `release` commits whose files are closest to `M` (slow, and only a heuristic: confirm against the commit subjects):
+  work. A cherry-picked branch from section 5 is *not* in `future`'s history, so it can't be used this way.
+- **A block of `future` history:** `C` is the `future` commit that upstream copied up to. To find candidates, list the
+  `future` commits whose files are closest to `M` (slow, and only a heuristic: confirm against the commit subjects):
 
   ```
-  for c in $(git rev-list M..release); do
+  for c in $(git rev-list M..future); do
     echo "$(git diff --numstat --no-renames $c M | awk '{n+=$1+$2} END {print n+0}') $(git log -1 --format='%h %s' $c)"
   done | sort -n | head -5
   ```
@@ -223,11 +225,11 @@ Checks before committing a grafted merge:
 - `git diff --diff-filter=D --name-only --no-renames C M` lists the files `main` is taken to have deleted. Each one should be a
   real upstream deletion or rename.
 - `git diff C M` is everything `main` is taken to have changed. Look for removed or reverted lines. If upstream dropped part of
-  your PR in review, it shows up here, and the merge removes it from `release` too. Restore it if the fork wants to keep it.
+  your PR in review, it shows up here, and the merge removes it from `future` too. Restore it if the fork wants to keep it.
 - `git diff HEAD^1 --stat` (after committing, or `git diff --cached --stat HEAD` before) should only touch what you expect.
 
 For scale, in a trial merge of `upstream/dev` on 2026-11-27 (not resolved or built), the plain merge had 331 conflicted files
-and a graft of `f193daea`, which predates the fork's own files, had 23. With a recent `release` commit as `C` instead, a trial
+and a graft of `f193daea`, which predates the fork's own files, had 23. With a recent `future` commit as `C` instead, a trial
 merge of `upstream/main` would have deleted 675 files, including `FORK.md` and the publish workflow.
 
 **Afterwards:**
@@ -246,7 +248,7 @@ Only possible when upstream has what the change depends on: EF-322d has landed, 
 ```
 git fetch upstream
 git switch -c EF-nnnn-upstream upstream/main
-git cherry-pick <merge>^1..<merge>^2        # the feature's commits, found from its merge commit on release
+git cherry-pick <merge>^1..<merge>^2        # the feature's commits, found from its merge commit on future
 ```
 
 Resolve, build, test, then open the PR as in 3.2. Once upstream has merged it, section 4.3 applies.
@@ -260,7 +262,7 @@ If EF-322d itself lands upstream: sync (4.1–4.3), then take the pending fork-o
 
 ## 6. Shipping a package
 
-Not from `release`. It has no publish workflow (#157). Packages are built and published from the `prolepsis` branch; see that branch's
+Not from `future`. It has no publish workflow (#157). Packages are built and published from the `prolepsis` branch; see that branch's
 `FORK-WORKFLOW.md`.
 
 ---
@@ -303,10 +305,10 @@ New checkout: `git clone https://github.com/prolepsis-dotnet/mongo-efcore-provid
 
 | I want to... | Do |
 |---|---|
-| Start a fork-only change | `git switch -c EF-nnnn release` |
+| Start a fork-only change | `git switch -c EF-nnnn future` |
 | Start an upstream-bound change | `git fetch upstream; git switch -c EF-nnnn upstream/main` |
 | Open an upstream PR | `gh pr create --repo mongodb/mongo-efcore-provider --base main --head prolepsis-dotnet:EF-nnnn` |
-| Land a change in the fork | `git switch release; git merge --no-ff EF-nnnn`; update `FORK.md`; push |
-| Sync with upstream | ff-only `main` from `upstream/main`; `git merge main` on `release` |
+| Land a change in the fork | `git switch future; git merge --no-ff EF-nnnn`; update `FORK.md`; push |
+| Sync with upstream | ff-only `main` from `upstream/main`; `git merge main` on `future` |
 | Find a feature's commits | `git log --oneline <merge>^1..<merge>^2` |
 | Check upstream's latest versions | `gh release list --repo mongodb/mongo-efcore-provider` |

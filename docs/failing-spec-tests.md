@@ -18,7 +18,7 @@ that currently lack a ticket. Counts are sourced from `tests/MongoDB.EntityFrame
 Regenerate every figure below (and the `Count` column in the tables) with
 `python tests/tools/count-spec-fails.py` (add `--by-file <ticket>` to see which files carry a ticket).
 
-| | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `release`) |
+| | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
 | `// Fails:` tag lines | 1,206 | 5,016 |
 | Distinct tagged test methods, any EF version | 1,175 | 3,666 |
@@ -32,9 +32,9 @@ Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF v
 EF9 20,060 passed / 80 skipped, EF10 19,700 passed / 84 skipped, no failures; EF11 (xUnit v3) 19,840 passed / 87 skipped, no failures. These
 counts are xunit test cases (theory rows included), unlike the method counts in this file.
 
-The port was first written against `main` and then rebuilt on `release`. `release`'s native query pipeline already fixed a lot: about
+The port was first written against `main` and then rebuilt on `future`. `future`'s native query pipeline already fixed a lot: about
 700 version-cases that asserted a failure on `main` now pass, and the tag count dropped from 4,261 to 3,467 methods as a result. The other direction
-matters more: a few tests that passed on `main` fail on `release`; see "Regressions on `release`" below.
+matters more: a few tests that passed on `main` fail on `future`; see "Regressions on `future`" below.
 
 The spec port (#35) took 85 test bases off the ignore list. The jump in tags is the point of the exercise: the newly
 ported suites were never exercised before, so their failures were invisible. A tagged method asserts today's failure and
@@ -90,9 +90,9 @@ native-only coverage.
 relational provider. A test whose `SaveChanges` succeeds where the relational provider throws (no foreign keys, no unique constraint) leaves rows behind and
 changes the results of later tests, in an order dependent way. EF-X700 was this. Before treating a "wrong results" ticket as a provider bug, run the test on its own.
 
-## Regressions on `release` (passed on `main`, fail on `release`)
+## Regressions on `future` (passed on `main`, fail on `future`)
 
-The spec port was first written against `main` (the upstream mirror). Re-baselining it against `release` (the fork's trunk, which has
+The spec port was first written against `main` (the upstream mirror). Re-baselining it against `future` (the fork's trunk, which has
 the native query pipeline) turned up tests that passed on `main` as a plain `base` call and now fail. They are asserted as today's
 failure, tagged `// Fails: REGRESSION vs main: ...`, so any change is noticed. Wrong data and broken common scenarios matter most.
 
@@ -242,7 +242,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X208 | `Include` of a many-to-many skip navigation is not supported | 87 |
 | EF-X209 | Many-to-many skip navigation `Load`/`Query` (`SelectMany` + `NotQuiteInclude`) not translated | 44 |
 | EF-X211 | Owned-collection ordinal keys are not generated for some owned shapes (duplicate `{Id: 0}` on `Add`); ported fixtures work around it with a counter generator | 0 |
-| EF-X212 | **Mostly withdrawn.** Reading a document with nested owned types reported "Document element is missing for required non-nullable property" in 59 of 61 lazy-load tests. That was reseed pollution, not a provider bug: before release made `MongoTestStore.Clean` drop the database, `Fixture.Reseed()` stacked a second copy of the seed data on the previous test's rows. After release's isolation change the 59 no longer fail; 2 tests still carry the tag | 3 |
+| EF-X212 | **Mostly withdrawn.** Reading a document with nested owned types reported "Document element is missing for required non-nullable property" in 59 of 61 lazy-load tests. That was reseed pollution, not a provider bug: before `future` made `MongoTestStore.Clean` drop the database, `Fixture.Reseed()` stacked a second copy of the seed data on the previous test's rows. After `future`'s isolation change the 59 no longer fail; 2 tests still carry the tag | 3 |
 | EF-X213 | A type reached only through a navigation is auto-owned, so `Set<T>()` for it is rejected | 14 |
 | EF-X214 | Concurrency token on an owned type is rejected by model validation (F1 test model); ported fixture drops them | 0 |
 | EF-X215 | **Fixed (#66).** `UseSeeding`/`UseAsyncSeeding` delegates were not run by `EnsureCreated`; the ported fixtures seeded explicitly and no longer do | 0 |
@@ -312,7 +312,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X538 | Fixed (#65). A type deriving from a root entity type that was first reached through a navigation (the base type's navigation to its derived type, with no `DbSet` for the derived type) was owned by convention, which cut it off from its base type's hierarchy and broke the explicit one-to-one between the two ("the dependent side could not be determined"). Such a type is no longer auto-owned, so `InheritanceRelationshipsQueryMongoFixture` no longer needs `DoNotOwnTypes` | 0 |
 | EF-X548 | `JsonQueryTestBase<>`: saving a `uint[]`, `List<uint>` or `ulong[]` property holding a value above `Int32.MaxValue` / `Int64.MaxValue` throws `OverflowException` (`UInt32Serializer` goes through `RepresentationConverter.ToInt32`). The fixture clamps those seed values so the rest of the suite runs; the tests that compare them with the expected data (the `TestUnsignedInt32Collection` family) still fail with a value mismatch | 34 |
 | EF-X549 | A JSON-owned collection that is indexed (`ElementAt`/indexer), projected or composed in a subquery is not translated (`The LINQ expression 'EF.Property<List<JsonOwned...>>(...)' could not be translated`) | 81 |
-| EF-X600 | Query translates natively but returns different data than the expected result (found when re-baselining the port against `release`; not yet triaged) | 204 |
+| EF-X600 | Query translates natively but returns different data than the expected result (found when re-baselining the port against `future`; not yet triaged) | 204 |
 | EF-X601 | The server rejects the generated pipeline (`MongoCommandException`) | 5 |
 | EF-X602 | Serialization/format error (`FormatException`) while translating or materializing | 38 |
 | EF-X603 | `ArgumentException` / `ArgumentNullException` while translating or materializing | 67 |
@@ -364,7 +364,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X866 | Owned associate comparison with inline/parameter value does not throw as expected | 2 |
 | EF-X867 | **Wrong results, not yet run in isolation (see the test pollution warning).** Associate/collection equality or Distinct returns the wrong number of rows (`NavigationsStructuralEquality.Two_nested_associates` 7 instead of 1, `Two_nested_collections` 1 instead of 2, `OwnedNavigationsCollection.Distinct_over_projected_filtered_nested_collection` 3 instead of 5) | 3 |
 | EF-X900 | Ad hoc JSON data for MongoDB not ported: the abstract `Seed*` methods write raw relational JSON column values and are no-ops here (EF10 AdHocJson, and the AdHocJson tests merged into `JsonQueryTestBase<>` on EF11), so those tests find no or incomplete data | 48 |
-| EF-X901 | **Regression vs `release` @ `1299dcd6`.** An alternate-key Include chain (`GraphUpdatesMongoTest`, `ProxyGraphUpdatesMongoTest`) has more joins than join-replacing lookups, so the bridge's join-strip guard (from upstream, sync to `a7be50f7`) refuses it with EF's "could not be translated"; the join used to be dropped silently | 11 |
+| EF-X901 | **Regression vs `future` @ `1299dcd6`.** An alternate-key Include chain (`GraphUpdatesMongoTest`, `ProxyGraphUpdatesMongoTest`) has more joins than join-replacing lookups, so the bridge's join-strip guard (from upstream, sync to `a7be50f7`) refuses it with EF's "could not be translated"; the join used to be dropped silently | 11 |
 | EF-X902 | `DriverLinq` only: a subquery over a second `DbSet` (`Unsupported cross-DbSet query`) is supported only by the native translator (Northwind Include/Navigations/Miscellaneous/Select) | 26 |
 | EF-X903 | `DriverLinq` only: the driver cannot compare a whole complex type (`Comparing complex type ... as a whole value is not supported`) | 4 |
 | EF-X904 | `DriverLinq` only: driver `ExpressionNotSupportedException` comparing two complex properties (`ComplexTypeQueryMongoTest`) | 1 |

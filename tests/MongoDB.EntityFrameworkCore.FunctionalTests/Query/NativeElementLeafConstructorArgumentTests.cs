@@ -165,7 +165,7 @@ public class NativeElementLeafConstructorArgumentTests(TemporaryDatabaseFixture 
 
     /// <summary>
     /// A whole navigation list with no selector as a constructor argument reads the element entities through their own serializer, so
-    /// there is no selector to ignore: it is not refused, and works natively as on release. DriverLinq never supported it (the driver-LINQ
+    /// there is no selector to ignore: it is not refused, and works natively as on future. DriverLinq never supported it (the driver-LINQ
     /// bridge's cross-DbSet refusal, unchanged).
     /// </summary>
     [Theory]

@@ -1418,7 +1418,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     // empty byte[] Length that returns NO ROWS: Jira candidate, wrong rows on the driver path for root and leaf alike).
     private static readonly Dictionary<string, string[]> LeafPredicateOutcomes = new()
     {
-        // datetime-utc, dto, dateonly and timeonly are served natively on release, for root scalars and complex leaves alike.
+        // datetime-utc, dto, dateonly and timeonly are served natively on future, for root scalars and complex leaves alike.
         ["list-count"] = ["NativeOnly=a", "Native=a", "DriverLinq=a"],
         ["array-length"] = ["NativeOnly=b", "Native=b", "DriverLinq=b"],
         ["bytes-length"] = [NativeOnlyDecline, "Native=", "DriverLinq="],

@@ -33,7 +33,7 @@ Claude Code registers a `.claude/agents/*.md` file as a subagent type only if it
 
 ## Review modes
 
-`/review-provider` with no refs reviews the branch's commits since it left `release` **plus staged, unstaged and untracked files**; `--uncommitted` reviews only the uncommitted part. An explicit head ref restricts it to committed history. The default base is `release` (falling back to `origin/release`, then `main`) because `main` mirrors upstream in this fork. The built-in `/code-review` is the generic alternative; this skill earns its keep through the per-area briefs, cross-cutting lenses and repro-before-reporting rule.
+`/review-provider` with no refs reviews the branch's commits since it left `future` **plus staged, unstaged and untracked files**; `--uncommitted` reviews only the uncommitted part. An explicit head ref restricts it to committed history. The default base is `future` (falling back to `origin/future`, then `main`) because `main` mirrors upstream in this fork. The built-in `/code-review` is the generic alternative; this skill earns its keep through the per-area briefs, cross-cutting lenses and repro-before-reporting rule.
 
 ## Adding an area
 
