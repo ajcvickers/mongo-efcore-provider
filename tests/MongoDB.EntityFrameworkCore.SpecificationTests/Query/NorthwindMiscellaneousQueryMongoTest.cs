@@ -2267,7 +2267,7 @@ Customers.{ "$project" : { "CustomerID" : "$_id", "CompanyName" : "$CompanyName"
 #if EF8
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : ["$CompanyName", "$ContactName"] }, "The Big Cheese"] } } }
+Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : ["$CompanyName", "$ContactName"] }, { "$literal" : "The Big Cheese" }] } } }
 """);
 #else
         AssertMql(
@@ -2671,11 +2671,11 @@ Orders.{ "$match" : { "_id" : { "$type" : -1 } } }
 #if EF8
         AssertMql(
             """
-Orders.{ "$match" : { "$or" : [{ "_id" : { "$lt" : 10400 } }, { "$and" : [{ "OrderDate" : { "$ne" : null } }, { "$expr" : { "$eq" : [{ "$month" : "$OrderDate" }, 7] } }, { "$expr" : { "$eq" : [{ "$year" : "$OrderDate" }, 1996] } }] }] } }
+Orders.{ "$match" : { "$or" : [{ "_id" : { "$lt" : 10400 } }, { "_id" : { "$type" : -1 } }, { "$and" : [{ "OrderDate" : { "$ne" : null } }, { "$expr" : { "$eq" : [{ "$month" : "$OrderDate" }, { "$literal" : 7 }] } }, { "$expr" : { "$eq" : [{ "$year" : "$OrderDate" }, { "$literal" : 1996 }] } }] }] } }
 """,
             //
             """
-Orders.
+Orders.{ "$match" : { } }
 """);
     #else
         AssertMql(
