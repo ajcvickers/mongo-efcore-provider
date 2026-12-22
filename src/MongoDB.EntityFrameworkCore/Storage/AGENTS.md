@@ -102,9 +102,14 @@ Only Storage may call the driver client/collection/session types directly.
   replica set even for a single-root seed. The delegate's `SaveChanges` takes its own implicit transaction. The creator needs
   `IDbContextOptions` and `ICurrentDbContext` for this, so it has a second public constructor taking them; the original one
   stays (a creator built with it runs no delegates) so the public constructor is not a break.
-- **Query → Storage seam is `MongoClientWrapper.Execute(MongoExecutableQuery)`**; the wrapper doesn't translate.
+- **Query → Storage seam is `MongoClientWrapper.Execute(MongoExecutableQuery)`**; the wrapper doesn't translate. A native pipeline
+  (`NativePipeline`) runs through `Aggregate` and its `MongoExecutableQuery.Provider` is null: no driver LINQ object is created for it. Only a
+  driver-LINQ query (`DriverLinq`, or a `Native` fallback) carries a provider, and `ExecuteScalar` serves only those; under `NativeOnly`
+  nothing reaches it except a query opted into `DriverLinq` one query at a time (`NativeOnlyUsesNoDriverLinqTests` pins the native side).
   Bulk `ExecuteUpdate`/`ExecuteDelete` crosses as behavior: `MongoBulkOperationExecutor` runs a `MongoBulkPlan` whose
-  translation delegates are invoked per execution (translation is parameter-value-dependent);
+  translation delegates are invoked per execution (translation is parameter-value-dependent). The filter is a `BsonDocument`, the update a
+  `MongoBulkUpdate` (a `$set` document or an update pipeline; only `ToDefinition()` makes the driver's `UpdateDefinition`, at the call) and the
+  phase-1 query a `MongoBulkTargetQuery` (a native pipeline run with `Aggregate`, or the driver's LINQ query under `DriverLinq`);
   `TranslateBulkOrThrow` maps failures to EF's canonical "could not be translated".
 - **Complex properties are written by `ComplexValueWriter`, beside (not inside) `WriteOwnedEntities`**
   (`WriteEntity` calls both). A change to any member at any depth rewrites the whole TOP-LEVEL complex property in `$set`

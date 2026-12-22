@@ -288,7 +288,7 @@ public class Ef479LazyBatchMaterializationTests(TemporaryDatabaseFixture databas
     private SingleEntityDbContext<Item> SeedItems(
         bool malformedLast = false, bool malformedMiddle = false, [CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Item>(name);
+        var collection = database.NewCollection<Item>(name);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         raw.InsertMany([
             new BsonDocument { { "_id", 1 }, { "Value", 1 } },

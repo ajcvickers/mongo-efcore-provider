@@ -22,6 +22,13 @@ themselves live in Storage/ValueConversion.
   `BsonClassMap.LookupClassMap` for an unregistered type: it freezes a map in the driver's global registry and a
   later application `RegisterClassMap<T>` would throw. The factory has no model, so it can't reject EF entity types:
   callers must use `GetEntitySerializer` for those. Tuples (`ITuple`) throw `NotSupportedException`.
+  **A class map's members that are POCOs get the factory's serializer too** (`UseOwnSerializersForClassMapMembers`, also
+  through `Nullable<>`, arrays, `List<>`-like collections and string-keyed dictionary values), not the driver registry's, whose
+  last-resort fallback registers a global class map. A member keeps the driver's own serializer when it has `[BsonSerializer]`,
+  is `object`/`BsonValue`/an enum/an interface, or is a type under construction (a recursive POCO is left to the registry).
+  Known limit: a serializer an application registered with `BsonSerializer.RegisterSerializer` for such a nested POCO is no
+  longer consulted there (a registered class map and the attribute still are). `CreateTupleSerializer` builds tuple
+  serializers from factory item serializers for a needle of tuples; the registry is never asked for one.
 - **Converter vs comparer vs serializer**: a `ValueConverter` is a pure model↔provider transform, a `ValueComparer`
   is equality/snapshot semantics, `ValueConverterSerializer` runs the converter at BSON time. Don't mix them.
 - **`ValueConverterSerializer` rejects `TActual = Nullable<>`** — wrap the storage type in `NullableSerializer<>`

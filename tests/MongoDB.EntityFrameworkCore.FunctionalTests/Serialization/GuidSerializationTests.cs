@@ -27,10 +27,10 @@ public class GuidSerializationTests(TemporaryDatabaseFixture database)
     public void Guid_round_trips(string expectedString)
     {
         var expected = Guid.Parse(expectedString);
-        var collection = Database.CreateCollection<GuidEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<GuidEntity>(collection);
             db.Entities.Add(new GuidEntity
             {
                 aGuid = expected
@@ -39,7 +39,7 @@ public class GuidSerializationTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<GuidEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aGuid);
@@ -50,7 +50,7 @@ public class GuidSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_guid_throws()
     {
         var collection = SetupIdOnlyCollection<GuidEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<GuidEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -70,10 +70,10 @@ public class GuidSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_guid_round_trips(string? expectedString)
     {
         Guid? expected = expectedString == null ? null : Guid.Parse(expectedString);
-        var collection = Database.CreateCollection<NullableGuidEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableGuidEntity>(collection);
             db.Entities.Add(new NullableGuidEntity
             {
                 aNullableGuid = expected
@@ -82,7 +82,7 @@ public class GuidSerializationTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableGuidEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableGuid);
@@ -93,7 +93,7 @@ public class GuidSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_guid_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableGuidEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableGuidEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

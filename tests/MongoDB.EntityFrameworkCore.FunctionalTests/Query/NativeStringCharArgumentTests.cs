@@ -52,9 +52,9 @@ public class NativeStringCharArgumentTests(TemporaryDatabaseFixture database) : 
 
     private SingleEntityDbContext<Row> CreateSeededContext(string testName)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Label = "dot", Text = "end." },
             new Row { Label = "any", Text = "endX" },

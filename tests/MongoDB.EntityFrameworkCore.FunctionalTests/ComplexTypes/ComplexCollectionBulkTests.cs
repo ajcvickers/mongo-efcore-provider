@@ -134,9 +134,11 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
 
     private static readonly string[] AllRows = ["r-empty", "r-emptyelem", "r-full", "r-missing", "r-mixed", "r-null", "r-nullarr"];
 
-    private sealed class Store(IMongoCollection<Route> collection, BsonDocument[] seed)
+    private sealed class Store(TestCollection<Route> collection, BsonDocument[] seed)
     {
         public BsonDocument[] Seed { get; } = seed;
+
+        public TestCollection<Route> Collection => collection;
 
         public IMongoCollection<BsonDocument> Raw { get; }
             = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
@@ -159,7 +161,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
 
     private Store Seed([CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<Route>(name + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<Route>(name + Guid.NewGuid().ToString("N")[..6]);
         var seed = SeedDocs();
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertMany(seed.Select(d => d.DeepClone().AsBsonDocument));
         return new Store(collection, seed);
@@ -804,7 +806,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
     private (IMongoCollection<BsonDocument> Raw, SingleEntityDbContext<T> Db, BsonDocument[] Seed) Crates<T>(string name, Action<ModelBuilder> configure)
         where T : class
     {
-        var collection = database.CreateCollection<T>(name + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<T>(name + Guid.NewGuid().ToString("N")[..6]);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         var seed = CrateSeed();
         raw.InsertMany(seed.Select(d => d.DeepClone().AsBsonDocument));
@@ -898,7 +900,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
 
     private SingleEntityDbContext<Route> FilteredContext(Store store, Expression<Func<Route, bool>> filter, MongoQueryProvider mode = MongoQueryProvider.Native)
         => SingleEntityDbContext.Create(
-            store.Raw.Database.GetCollection<Route>(store.Raw.CollectionNamespace.CollectionName),
+            store.Collection,
             mb => { Configure(mb); mb.Entity<Route>().HasQueryFilter(filter); }, null, b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -1024,14 +1026,14 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
 
         void Check(Expression<Func<HopRoute, bool>> predicate, string[] expected)
         {
-            IMongoCollection<HopRoute> New()
+            TestCollection<HopRoute> New()
             {
-                var collection = database.CreateCollection<HopRoute>("hop" + Guid.NewGuid().ToString("N")[..8]);
+                var collection = database.NewCollection<HopRoute>("hop" + Guid.NewGuid().ToString("N")[..8]);
                 collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertMany(Seed());
                 return collection;
             }
 
-            SingleEntityDbContext<HopRoute> Ctx(IMongoCollection<HopRoute> c, MongoQueryProvider mode)
+            SingleEntityDbContext<HopRoute> Ctx(TestCollection<HopRoute> c, MongoQueryProvider mode)
                 => SingleEntityDbContext.Create(c, mb => mb.Entity<HopRoute>().ComplexProperty(r => r.Opt, o => o.ComplexCollection(x => x.Stops, st =>
                 {
                     st.Property(x => x.City).Metadata.SetElementName("city");

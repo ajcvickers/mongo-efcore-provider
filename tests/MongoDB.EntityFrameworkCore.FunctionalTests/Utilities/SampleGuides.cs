@@ -27,11 +27,31 @@ public static class SampleGuides
         mongoDatabase.CreateCollection("moons");
 
         using var session = mongoDatabase.Client.StartSession();
-        mongoDatabase.GetCollection<Planet>("planets")
-            .BulkWrite(session, PlanetData.Select(p => new InsertOneModel<Planet>(p)));
-        mongoDatabase.GetCollection<InternalMoon>("moons")
-            .BulkWrite(session, MoonData.Select(m => new InsertOneModel<InternalMoon>(m)));
+        mongoDatabase.GetCollection<BsonDocument>("planets").InsertMany(session, PlanetData.Select(ToDocument));
+        mongoDatabase.GetCollection<BsonDocument>("moons").InsertMany(session, MoonData.Select(ToDocument));
     }
+
+    // The documents are written out here, as the driver's typed collection wrote these classes, so the data does not depend on
+    // class maps: a null reference as null, an empty list as an empty array, a null array as null.
+    private static BsonDocument ToDocument(Planet planet)
+        => new()
+        {
+            { "_id", planet._id },
+            { "name", planet.name },
+            { "orderFromSun", planet.orderFromSun },
+            { "hasRings", planet.hasRings },
+            { "mainAtmosphere", planet.mainAtmosphere is null ? BsonNull.Value : new BsonArray(planet.mainAtmosphere) },
+            { "parkingCar", BsonNull.Value },
+            { "parkingCars", new BsonArray() }
+        };
+
+    private static BsonDocument ToDocument(InternalMoon moon)
+        => new()
+        {
+            { "_id", new BsonDocument { { "planetId", moon._id.planetId }, { "label", moon._id.label } } },
+            { "name", moon.name },
+            { "yearOfDiscovery", moon.yearOfDiscovery is { } year ? year : BsonNull.Value }
+        };
 
     private static readonly Planet[] PlanetData =
     [

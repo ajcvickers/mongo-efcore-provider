@@ -77,19 +77,19 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_strings_write_read_with_items()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfStrings>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, string> { { "a", "1" }, { "b", "2" }, { "c", "3" } };
 
         {
             var item = new EntityWithDictionaryOfStrings { _id = ObjectId.GenerateNewId(), aDictionary = expected };
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStrings>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aDictionary);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStrings>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);
@@ -99,13 +99,10 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_strings_read_empty()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfStrings>();
-        collection.InsertOne(new EntityWithDictionaryOfStrings
-        {
-            _id = ObjectId.GenerateNewId(), aDictionary = new Dictionary<string, string>()
-        });
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(ObjectId.GenerateNewId())}, {"aDictionary", BsonShape.Of(new Dictionary<string, string>())}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStrings>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -116,10 +113,10 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_strings_read_null()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfStrings>();
-        collection.InsertOne(new EntityWithDictionaryOfStrings { _id = ObjectId.GenerateNewId(), aDictionary = null });
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(ObjectId.GenerateNewId())}, {"aDictionary", BsonShape.Of(null)}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStrings>(collection);
         var actual = db.Entities.FirstOrDefault();
 
         Assert.NotNull(actual);
@@ -129,13 +126,13 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_strings_update_items()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfStrings>();
+        var collection = database.NewCollection();
         var id = ObjectId.GenerateNewId();
         var initial = new Dictionary<string, string> { { "key1", "value1" } };
-        collection.InsertOne(new EntityWithDictionaryOfStrings { _id = id, aDictionary = initial });
+        collection.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}, {"aDictionary", BsonShape.Of(initial)}});
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStrings>(collection);
             var entity = db.Entities.First(e => e._id == id);
             entity.aDictionary!["key1"] = "updated1";
             entity.aDictionary!["key2"] = "value2";
@@ -143,7 +140,7 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStrings>(collection);
             var entity = db.Entities.First(e => e._id == id);
             Assert.Equal(2, entity.aDictionary!.Count);
             Assert.Equal("updated1", entity.aDictionary["key1"]);
@@ -154,19 +151,19 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void IDictionary_strings_write_read_with_items()
     {
-        var collection = database.CreateCollection<EntityWithIDictionaryOfStrings>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, int> { { "a", 1 }, { "b", 2 }, { "c", 3 } };
 
         {
             var item = new EntityWithIDictionaryOfStrings { _id = ObjectId.GenerateNewId(), aDictionary = expected };
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithIDictionaryOfStrings>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aDictionary);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithIDictionaryOfStrings>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionary);
@@ -176,7 +173,7 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_list_strings_write_read_with_items()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfListOfStrings>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, List<string>>
         {
             { "vowels", ["a", "e", "i", "o", "u"] }, { "consonants", ["b", "c", "d"] }
@@ -184,14 +181,14 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
 
         {
             var item = new EntityWithDictionaryOfListOfStrings { _id = ObjectId.GenerateNewId(), aNestedDictionary = expected };
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfListOfStrings>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aNestedDictionary);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfListOfStrings>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aNestedDictionary);
@@ -201,7 +198,7 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_dictionary_strings_write_read_with_items()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfDictionaryOfStrings>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, Dictionary<string, string>>
         {
             { "english", new Dictionary<string, string> { { "one", "1" }, { "two", "2" } } },
@@ -213,14 +210,14 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             {
                 _id = ObjectId.GenerateNewId(), aDictionaryOfLists = expected
             };
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfDictionaryOfStrings>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aDictionaryOfLists);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfDictionaryOfStrings>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionaryOfLists);
@@ -230,7 +227,7 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_dictionary_structs_write_read_with_items()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfDictionaryOfStructs>();
+        var collection = database.NewCollection();
         var expected = new Dictionary<string, Dictionary<string, Point>>
         {
             { "set1", new Dictionary<string, Point> { { "p1", new Point { X = 1, Y = 1 } }, { "p2", new Point { X = 2, Y = 2 } } } },
@@ -242,14 +239,14 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
             {
                 _id = ObjectId.GenerateNewId(), aDictionaryOfLists = expected
             };
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfDictionaryOfStructs>(collection);
             db.Entities.Add(item);
             db.SaveChanges();
             Assert.Equal(expected, item.aDictionaryOfLists);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfDictionaryOfStructs>(collection);
             var actual = db.Entities.FirstOrDefault();
             Assert.NotNull(actual);
             Assert.Equal(expected, actual.aDictionaryOfLists);
@@ -259,13 +256,16 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_struct_add_delete_update()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfStructs>();
+        var collection = database.NewCollection();
         var id = ObjectId.GenerateNewId();
-        var initial = new Dictionary<string, Point> { { "A", new Point { X = 1, Y = 1 } }, { "B", new Point { X = 2, Y = 2 } } };
-        collection.InsertOne(new EntityWithDictionaryOfStructs { _id = id, Points = initial });
+        collection.Insert(new BsonDocument
+        {
+            {"_id", id},
+            {"Points", new BsonDocument {{"A", new BsonDocument {{"X", 1}, {"Y", 1}}}, {"B", new BsonDocument {{"X", 2}, {"Y", 2}}}}}
+        });
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStructs>(collection);
             var entity = db.Entities.First(e => e._id == id);
             entity.Points!["A"] = new Point { X = 10, Y = 10 }; // Update
             entity.Points!.Remove("B"); // Delete
@@ -274,7 +274,7 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStructs>(collection);
             var actual = db.Entities.First(e => e._id == id);
             Assert.Equal(2, actual.Points!.Count);
             Assert.Equal(10, actual.Points["A"].X);
@@ -286,20 +286,19 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_struct_update_only()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfStructs>();
+        var collection = database.NewCollection();
         var id = ObjectId.GenerateNewId();
-        var initial = new Dictionary<string, Point> { { "A", new Point { X = 1, Y = 1 } } };
-        collection.InsertOne(new EntityWithDictionaryOfStructs { _id = id, Points = initial });
+        collection.Insert(new BsonDocument {{"_id", id}, {"Points", new BsonDocument {{"A", new BsonDocument {{"X", 1}, {"Y", 1}}}}}});
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStructs>(collection);
             var entity = db.Entities.First(e => e._id == id);
             entity.Points!["A"] = new Point { X = 20, Y = 20 };
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfStructs>(collection);
             var actual = db.Entities.First(e => e._id == id);
             Assert.Equal(20, actual.Points!["A"].X);
         }
@@ -308,9 +307,9 @@ public class DictionaryTypeMappingTests(AtlasTemporaryDatabaseFixture database)
     [Fact]
     public void Dictionary_entity_currently_throws_model_validation_error()
     {
-        var collection = database.CreateCollection<EntityWithDictionaryOfClasses>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<EntityWithDictionaryOfClasses>(collection);
         var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
         Assert.Contains("Unable to determine the relationship represented by navigation 'EntityWithDictionaryOfClasses.Addresses'",
             ex.Message);

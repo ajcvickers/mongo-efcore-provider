@@ -51,7 +51,7 @@ public class NativeBoolBitwiseTests(TemporaryDatabaseFixture database) : IClassF
         public bool Other { get; set; }
     }
 
-    private IMongoCollection<Item> Seed(string name)
+    private TestCollection<Item> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -62,7 +62,7 @@ public class NativeBoolBitwiseTests(TemporaryDatabaseFixture database) : IClassF
             Doc("r4", 4, 5, false, false, true),
             Doc("r5", 0, 0, false, false, false),
         ]);
-        return database.MongoDatabase.GetCollection<Item>(collectionName);
+        return database.OpenCollection<Item>(collectionName);
 
         static BsonDocument Doc(string label, int a, int b, bool flag, bool other, bool? nullable)
             => new()
@@ -72,7 +72,7 @@ public class NativeBoolBitwiseTests(TemporaryDatabaseFixture database) : IClassF
             };
     }
 
-    private IMongoCollection<ConvertedItem> SeedConverted(string name)
+    private TestCollection<ConvertedItem> SeedConverted(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -83,7 +83,7 @@ public class NativeBoolBitwiseTests(TemporaryDatabaseFixture database) : IClassF
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "c3" }, { "Flag", "N" }, { "Other", false } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "c4" }, { "Flag", "Y" }, { "Other", false } },
         ]);
-        return database.MongoDatabase.GetCollection<ConvertedItem>(collectionName);
+        return database.OpenCollection<ConvertedItem>(collectionName);
     }
 
     private static void Configure(DbContextOptionsBuilder b, MongoQueryProvider mode)
@@ -93,11 +93,11 @@ public class NativeBoolBitwiseTests(TemporaryDatabaseFixture database) : IClassF
         new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
     }
 
-    private static SingleEntityDbContext<Item> Create(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> Create(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b => Configure(b, mode));
 
     private static SingleEntityDbContext<ConvertedItem> CreateConverted(
-        IMongoCollection<ConvertedItem> collection, MongoQueryProvider mode)
+        TestCollection<ConvertedItem> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb => mb.Entity<ConvertedItem>().Property(x => x.Flag)

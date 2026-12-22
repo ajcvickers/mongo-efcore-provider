@@ -14,7 +14,6 @@
  */
 
 using MongoDB.Bson;
-using MongoDB.Driver;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
 
@@ -24,10 +23,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_insert_empty_owned_navigation_property()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCity>(collection);
             var person = new PersonWithCity {Id = 1, Name = "John"};
 
             db.Entities.Add(person);
@@ -35,10 +34,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCity>.Filter.Empty)
-                .Project(Builders<PersonWithCity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John', City: null }");
             Assert.Equal(expected, actual);
@@ -48,10 +44,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_insert_owned_navigation_property()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCity>(collection);
             var person = new PersonWithCity {Id = 1, Name = "John", City = new City {Id = 1, Name = "New York"}};
 
             db.Entities.Add(person);
@@ -59,10 +55,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCity>.Filter.Empty)
-                .Project(Builders<PersonWithCity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John', City: { Id: 1, Name: 'New York' } }");
             Assert.Equal(expected, actual);
@@ -72,10 +65,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_owned_navigation_property_with_null()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCity>(collection);
             var person = new PersonWithCity {Id = 1, Name = "John", City = new City {Id = 1, Name = "New York"}};
 
             db.Entities.Add(person);
@@ -86,10 +79,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCity>.Filter.Empty)
-                .Project(Builders<PersonWithCity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John', City: null }");
             Assert.Equal(expected, actual);
@@ -99,10 +89,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_owned_navigation_property_with_new_value()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCity>(collection);
             var person = new PersonWithCity {Id = 1, Name = "John", City = new City {Id = 1, Name = "New York"}};
 
             db.Entities.Add(person);
@@ -113,10 +103,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCity>.Filter.Empty)
-                .Project(Builders<PersonWithCity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John',  City: { Id: 2, Name: 'Washington' } }");
             Assert.Equal(expected, actual);
@@ -126,10 +113,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_owned_navigation_property_fields()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCity>(collection);
             var person = new PersonWithCity {Id = 1, Name = "John", City = new City {Id = 1, Name = "New York"}};
 
             db.Entities.Add(person);
@@ -140,10 +127,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCity>.Filter.Empty)
-                .Project(Builders<PersonWithCity>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John',  City: { Id: 1, Name: 'Washington' } }");
             Assert.Equal(expected, actual);
@@ -153,10 +137,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_insert_empty_owned_navigation_collection()
     {
-        var collection = database.CreateCollection<PersonWithCities>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCities>(collection);
             var person = new PersonWithCities {Id = 1, Name = "John"};
 
             db.Entities.Add(person);
@@ -164,10 +148,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCities>.Filter.Empty)
-                .Project(Builders<PersonWithCities>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John', Cities: null }");
             Assert.Equal(expected, actual);
@@ -177,10 +158,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_insert_owned_navigation_collection()
     {
-        var collection = database.CreateCollection<PersonWithCities>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCities>(collection);
             var person = new PersonWithCities
             {
                 Id = 1,
@@ -197,10 +178,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCities>.Filter.Empty)
-                .Project(Builders<PersonWithCities>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected =
                 BsonDocument.Parse(
@@ -212,10 +190,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_owned_navigation_collection_with_null()
     {
-        var collection = database.CreateCollection<PersonWithCities>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCities>(collection);
             var person = new PersonWithCities
             {
                 Id = 1,
@@ -236,10 +214,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCities>.Filter.Empty)
-                .Project(Builders<PersonWithCities>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John', Cities: null }");
             Assert.Equal(expected, actual);
@@ -249,10 +224,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_owned_navigation_collection_adding_new_value()
     {
-        var collection = database.CreateCollection<PersonWithCities>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCities>(collection);
             var person = new PersonWithCities
             {
                 Id = 1,
@@ -274,10 +249,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCities>.Filter.Empty)
-                .Project(Builders<PersonWithCities>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected =
                 BsonDocument.Parse(
@@ -289,10 +261,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_owned_navigation_collection_remove_value()
     {
-        var collection = database.CreateCollection<PersonWithCities>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCities>(collection);
             var person = new PersonWithCities
             {
                 Id = 1,
@@ -312,10 +284,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCities>.Filter.Empty)
-                .Project(Builders<PersonWithCities>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected = BsonDocument.Parse("{ _id : 1, Name: 'John',  Cities: [{ Id: 1, Name: 'New York' }] }");
             Assert.Equal(expected, actual);
@@ -325,9 +294,9 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_reload_changed_values_correctly()
     {
-        var collection = database.CreateCollection<PersonWithCountries>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<PersonWithCountries>(collection);
         var person = new PersonWithCountries()
         {
             Id = 1,
@@ -349,10 +318,10 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_update_owned_navigation_collection_update_value()
     {
-        var collection = database.CreateCollection<PersonWithCities>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCities>(collection);
             var person = new PersonWithCities
             {
                 Id = 1,
@@ -372,10 +341,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         }
 
         {
-            var actual = collection
-                .Find(Builders<PersonWithCities>.Filter.Empty)
-                .Project(Builders<PersonWithCities>.Projection.As<BsonDocument>())
-                .Single();
+            var actual = collection.Single();
 
             var expected =
                 BsonDocument.Parse(
@@ -388,13 +354,13 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_reorder_owned_navigation_collection_ordinals()
     {
-        var collection = database.CreateCollection<PersonWithCountries>();
+        var collection = database.NewCollection();
         var unitedKingdom = new Country {Name = "United Kingdom"};
         var newZealand = new Country {Name = "New Zealand"};
         var france = new Country {Name = "France"};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCountries>(collection);
             var person = new PersonWithCountries {Id = 1, Name = "Sally", Countries = [unitedKingdom, newZealand]};
 
             db.Entities.Add(person);
@@ -415,7 +381,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
 
         {
             // Test on-disk state via new context
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithCountries>(collection);
             var person = db.Entities.First();
 
             Assert.Equal(unitedKingdom.Name, person.Countries[0].Name);
@@ -427,7 +393,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Should_reorder_owned_navigation_collection_ordinals_nested()
     {
-        var collection = database.CreateCollection<PersonWithPhoneNumbers>();
+        var collection = database.NewCollection();
 
         var ukWorkPhone = new Phone {Description = "Work", Number = "123"};
 
@@ -461,7 +427,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithPhoneNumbers>(collection);
             var person = new PersonWithPhoneNumbers {Id = 1, Name = "Simon", PhonesByCountry = [unitedKingdom, newZealand]};
 
             db.Entities.Add(person);
@@ -487,7 +453,7 @@ public class OwnedNavigationPropertyCrudTests(TemporaryDatabaseFixture database)
 
         {
             // Test on-disk state via new context
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<PersonWithPhoneNumbers>(collection);
             var person = db.Entities.First();
 
             Assert.Equal(ukHomePhone.Description, person.PhonesByCountry[0].Phones[0].Description);

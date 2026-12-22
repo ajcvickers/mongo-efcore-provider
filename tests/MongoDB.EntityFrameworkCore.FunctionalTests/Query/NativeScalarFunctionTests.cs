@@ -152,7 +152,7 @@ public class NativeScalarFunctionTests(TemporaryDatabaseFixture database) : ICla
             driverKnownWrong: true);
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -161,7 +161,7 @@ public class NativeScalarFunctionTests(TemporaryDatabaseFixture database) : ICla
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Row> Seed()
+    private TestCollection<Row> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("scalarfn") + Guid.NewGuid().ToString("N")[..8];
         var utc = (int day) => new DateTime(2024, 5, day, 12, 8, 9, DateTimeKind.Utc);
@@ -173,6 +173,6 @@ public class NativeScalarFunctionTests(TemporaryDatabaseFixture database) : ICla
             new BsonDocument { { "_id", 3 }, { "L", 0L }, { "Name", "xab" }, { "When", utc(8) } },
             new BsonDocument { { "_id", 4 }, { "N", 12 }, { "L", 12L }, { "Name", "abz" }, { "When", utc(9) } }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(name);
+        return database.OpenCollection<Row>(name);
     }
 }

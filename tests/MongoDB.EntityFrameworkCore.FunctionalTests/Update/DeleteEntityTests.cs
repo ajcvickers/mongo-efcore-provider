@@ -14,7 +14,6 @@
  */
 
 using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
 
@@ -39,14 +38,6 @@ public class DeleteEntityTests(TemporaryDatabaseFixture database)
         public string name { get; set; }
     }
 
-    class BsonSimpleEntityWithGuidId
-    {
-        [BsonGuidRepresentation(GuidRepresentation.Standard)]
-        public Guid _id { get; set; }
-
-        public string name { get; set; }
-    }
-
     class SimpleEntityWithIntId
     {
         public int _id { get; set; }
@@ -56,10 +47,10 @@ public class DeleteEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Entity_delete_with_string_id()
     {
-        var collection = database.CreateCollection<SimpleEntityWithStringId>();
-        collection.InsertOne(new SimpleEntityWithStringId {_id = ObjectId.GenerateNewId().ToString(), name = "DeleteMe"});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId().ToString()}, {"name", "DeleteMe"}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<SimpleEntityWithStringId>(collection);
         var entity = db.Entities.Single();
 
         db.Remove(entity);
@@ -71,10 +62,10 @@ public class DeleteEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Entity_delete_with_objectid_id()
     {
-        var collection = database.CreateCollection<SimpleEntityWithObjectIdId>();
-        collection.InsertOne(new SimpleEntityWithObjectIdId {_id = ObjectId.GenerateNewId(), name = "DeleteMe"});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"name", "DeleteMe"}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<SimpleEntityWithObjectIdId>(collection);
         var entity = db.Entities.Single();
 
         db.Remove(entity);
@@ -86,13 +77,13 @@ public class DeleteEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Entity_delete_with_guid_id()
     {
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument
         {
-            var collection = database.CreateCollection<BsonSimpleEntityWithGuidId>();
-            collection.InsertOne(new BsonSimpleEntityWithGuidId {_id = Guid.NewGuid(), name = "DeleteMe"});
-        }
+            {"_id", new BsonBinaryData(Guid.NewGuid(), GuidRepresentation.Standard)}, {"name", "DeleteMe"}
+        });
 
-        var collectionEf = database.GetCollection<SimpleEntityWithGuidId>();
-        using var db = SingleEntityDbContext.Create(collectionEf);
+        using var db = SingleEntityDbContext.Create<SimpleEntityWithGuidId>(collection);
         var entity = db.Entities.Single();
 
         db.Remove(entity);
@@ -104,10 +95,10 @@ public class DeleteEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Entity_delete_with_int_id()
     {
-        var collection = database.CreateCollection<SimpleEntityWithIntId>();
-        collection.InsertOne(new SimpleEntityWithIntId {_id = new Random().Next(), name = "DeleteMe"});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", new Random().Next()}, {"name", "DeleteMe"}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<SimpleEntityWithIntId>(collection);
         var entity = db.Entities.Single();
 
         db.Remove(entity);

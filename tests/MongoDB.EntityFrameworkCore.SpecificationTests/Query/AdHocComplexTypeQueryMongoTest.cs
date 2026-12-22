@@ -50,7 +50,7 @@ public class AdHocComplexTypeQueryMongoTest : AdHocComplexTypeQueryTestBase
 
         AssertMql(
 """
-EntityType.
+EntityType.{ "$project" : { "Complex" : "$Complex", "_id" : 0 } }
 """);
     }
 
@@ -60,7 +60,7 @@ EntityType.
 
         AssertMql(
 """
-EntityType.{ "$match" : { "AllOptionalsComplexType" : null } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "$or" : [{ "AllOptionalsComplexType" : null }, { "AllOptionalsComplexType.Discriminator" : null }] } }, { "$limit" : 2 }
 """,
             //
 """
@@ -97,7 +97,7 @@ EntityType.{ "$limit" : 2 }
 
         AssertMql(
 """
-Parent.{ "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }, { "$limit" : 2 }
+Parent.{ "$limit" : 2 }, { "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }
 """);
     }
 
@@ -157,7 +157,7 @@ EntityType.{ "$limit" : 2 }
         // The query embeds a Guid key generated per run, so Guid values are normalized before comparing.
         AssertMqlIgnoringGuids(
             """
-EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "+5NAsgL6SdGhPRHD2HGA3w==", "subType" : "04" } } } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "+5NAsgL6SdGhPRHD2HGA3w==", "subType" : "04" } } } } }, { "$limit" : 2 }
 """);
     }
 
@@ -168,7 +168,7 @@ EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "+5NAsgL6SdGhPRHD2H
         // The query embeds a Guid key generated per run, so Guid values are normalized before comparing.
         AssertMqlIgnoringGuids(
             """
-EntityType.{ "$match" : { "_id" : { "$binary" : { "base64" : "cmMgCGFVS6aOJOJfovJw8g==", "subType" : "04" } } } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "cmMgCGFVS6aOJOJfovJw8g==", "subType" : "04" } } } } }, { "$limit" : 2 }
 """);
     }
 
@@ -192,7 +192,7 @@ EntityType.{ "$limit" : 2 }
     private void AssertMqlIgnoringGuids(params string[] expected)
     {
         // The native and driver-LINQ MQL legitimately differ, as in TestMqlLoggerFactory.AssertBaseline.
-        if (Environment.GetEnvironmentVariable("MONGODB_EF_SKIP_MQL_ASSERTIONS") == "1")
+        if (TestMqlLoggerFactory.SkipsMqlAssertions)
         {
             TestMqlLoggerFactory.Clear();
             return;

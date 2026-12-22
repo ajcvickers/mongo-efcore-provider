@@ -165,7 +165,7 @@ public class ComplexTypeNullPropagationTests(TemporaryDatabaseFixture database) 
         using var capture = new CommandCapture(database);
         capture.Clear();
         Run(collection, MongoQueryProvider.NativeOnly, db => [.. filter(db.People).Select(p => p.Name)],
-            capture.Collection(database.MongoDatabase.GetCollection<BsonDocument>(collection)).Database.Client);
+            capture.Collection(database.OpenCollection<Person>(collection)).Database.Client);
         return Assert.Single(capture.Named("aggregate"))["pipeline"].ToJson();
     }
 

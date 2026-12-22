@@ -466,6 +466,111 @@ public class MongoSelectLowererTests
             s => Assert.IsType<MongoProjectStage>(s));
     }
 
+    // A query whose sort had to wait for a reference join, with a collection Include that only pads the rows it finds.
+    private static (MongoQueryExpression Query, LookupExpression Reference, LookupExpression Collection) TestIncludeWithPostJoinOps()
+    {
+        var (query, navigation) = TestReferenceSelect();
+        var reference = new LookupExpression(
+            navigation.DeclaringEntityType, "Owners", localField: "OwnerId", foreignField: "_id", alias: "_lookup_Owner", forceUnwind: false);
+        var collection = new LookupExpression(navigation);
+        query.AddLookup(reference);
+        query.AddLookup(collection);
+        query.Select.MarkJoinInnerAccessConfirmed();
+        return (query, reference, collection);
+    }
+
+    [Fact]
+    public void A_collection_lookup_that_no_later_op_reads_runs_after_the_post_join_paging()
+    {
+        var (query, reference, collection) = TestIncludeWithPostJoinOps();
+        query.Select.StartOrReplaceSort(new MongoOrdering(
+            new MongoConditionalExpression(
+                new MongoLookupNullCheckExpression("_lookup_Owner", isNotNull: true),
+                new MongoElementRefExpression("_lookup_Owner.Name", typeof(string)),
+                new MongoConstantExpression("", null)),
+            Ascending: true));
+        query.Select.AppendLimit(new MongoConstantExpression(2, null));
+
+        var stages = new MongoSelectLowerer().Lower(query);
+
+        Assert.Collection(stages,
+            s => Assert.Same(reference, Assert.IsType<MongoLookupStage>(s).Lookup),
+            s => Assert.Same(reference, Assert.IsType<MongoUnwindStage>(s).Lookup),
+            s => Assert.IsType<MongoAddFieldsStage>(s),
+            s => Assert.IsType<MongoSortStage>(s),
+            s => Assert.IsType<MongoUnsetStage>(s),
+            s => Assert.IsType<MongoLimitStage>(s),
+            s => Assert.Same(collection, Assert.IsType<MongoLookupStage>(s).Lookup));
+    }
+
+    public static TheoryData<string> OpsThatReadTheCollectionLookup
+        => new() { "size", "field", "null check", "nested", "unrecognised node" };
+
+    [Theory]
+    [MemberData(nameof(OpsThatReadTheCollectionLookup))]
+    public void A_collection_lookup_that_a_post_join_op_may_read_stays_ahead_of_it(string kind)
+    {
+        var (query, _, collection) = TestIncludeWithPostJoinOps();
+        MongoExpression key = kind switch
+        {
+            "size" => new MongoSizeExpression(collection.As, typeof(int)),
+            "field" => new MongoElementRefExpression(collection.As + ".Total", typeof(decimal)),
+            "null check" => new MongoLookupNullCheckExpression(collection.As, isNotNull: true),
+            "nested" => new MongoCoalesceExpression(
+                new MongoElementRefExpression("Name", typeof(string)), new MongoElementRefExpression(collection.As, typeof(string))),
+            // Reads nothing of the lookup, but the check has no rule for it, so it must not assume that.
+            _ => new MongoStringLengthExpression(new MongoElementRefExpression("Name", typeof(string)))
+        };
+        query.Select.StartOrReplaceSort(new MongoOrdering(key, Ascending: true));
+        query.Select.AppendLimit(new MongoConstantExpression(2, null));
+
+        var stages = new MongoSelectLowerer().Lower(query).ToList();
+
+        Assert.True(
+            stages.FindIndex(s => s is MongoLookupStage l && l.Lookup == collection) < stages.FindIndex(s => s is MongoSortStage));
+    }
+
+    [Fact]
+    public void A_collection_lookup_stays_ahead_of_a_post_join_sort_without_paging()
+    {
+        var (query, _, collection) = TestIncludeWithPostJoinOps();
+        query.Select.StartOrReplaceSort(new MongoOrdering(new MongoElementRefExpression("_lookup_Owner.Name", typeof(string)), Ascending: true));
+
+        var stages = new MongoSelectLowerer().Lower(query);
+
+        Assert.IsType<MongoSortStage>(stages[^1]);
+        Assert.Same(collection, Assert.IsType<MongoLookupStage>(stages[^2]).Lookup);
+    }
+
+    [Fact]
+    public void A_collection_lookup_stays_ahead_of_a_post_join_distinct()
+    {
+        // Distinct compares whole documents, so the array is part of what it compares.
+        var (query, _, collection) = TestIncludeWithPostJoinOps();
+        query.Select.AppendDistinct();
+        query.Select.AppendLimit(new MongoConstantExpression(2, null));
+
+        var stages = new MongoSelectLowerer().Lower(query).ToList();
+
+        Assert.True(
+            stages.FindIndex(s => s is MongoLookupStage l && l.Lookup == collection)
+            < stages.FindIndex(s => s is MongoGroupByRootStage));
+    }
+
+    [Fact]
+    public void A_collection_lookup_that_another_lookup_reads_stays_ahead_of_the_post_join_paging()
+    {
+        var (query, _, collection) = TestIncludeWithPostJoinOps();
+        query.AddLookup(new LookupExpression(
+            query.CollectionExpression.EntityType, "Others", localField: collection.As + ".OtherId", foreignField: "_id", alias: "_lookup_Other",
+            forceUnwind: false));
+        query.Select.AppendLimit(new MongoConstantExpression(2, null));
+
+        var stages = new MongoSelectLowerer().Lower(query);
+
+        Assert.IsType<MongoLimitStage>(stages[^1]);
+    }
+
     [Fact]
     public void UnwindSource_lowers_to_unwind_then_project_stage_in_order()
     {

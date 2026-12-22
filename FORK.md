@@ -11,12 +11,13 @@ Day-to-day steps are in [FORK-WORKFLOW.md](FORK-WORKFLOW.md).
 
 | Branch | Purpose |
 |---|---|
-| `release` | The trunk. `upstream/main` + all fork changes + fork-only files (these docs, the publish workflow). Fork-only work is branched from and merged into it. Packages are built from it. |
+| `future` | The trunk (named `release` until December 2026). `upstream/main` + all fork changes + fork-only files (these docs). Fork-only work is branched from and merged into it. Nothing is published from it. |
+| `prolepsis` | `future` without EF8 and EF9, plus the publish workflow. Packages are built from it. `future` is merged into it, never the reverse. |
 | `main` | Exact mirror of `upstream/main`. Fast-forward only; never commit here. |
 | `EF-nnnn` (upstream-bound) | A change that does not depend on fork-only work. Cut from `upstream/main`; becomes an upstream PR. |
-| `EF-nnnn` (fork-only) | A change that depends on fork-only work, such as EF-322d. Cut from `release`; PR'd and merged inside the fork. |
+| `EF-nnnn` (fork-only) | A change that depends on fork-only work, such as EF-322d. Cut from `future`; PR'd and merged inside the fork. |
 
-Every change lives on its own branch and reaches `release` by merge. Nothing is committed straight to `release`,
+Every change lives on its own branch and reaches `future` by merge. Nothing is committed straight to `future`,
 except the fork-only files and the occasional merge-conflict resolution. This is what makes it possible to extract a change for
 upstream later.
 
@@ -38,6 +39,7 @@ username). No API key is stored.
 
 | Change | State |
 |---|---|
-| EF-322d | Foundation for most other fork work. Merged into `release` (PR #8). Not offered upstream. |
-| EF11 GroupBy whole-entity projections (#16) | `GroupBy(k).Select(g => g.First()/FirstOrDefault()/OrderBy(..).First()/MinBy/MaxBy)` translate natively. In PR #30 into `release`; #16 stays open for the result-selector overload and the navigation/`Join` cases. Not offered upstream. |
-| No `.github/CODEOWNERS` (#150) | Deleted on `release` so PRs into the fork do not request anyone's review. Fork-only: keep it deleted when merging `main`. Not for `main`. |
+| EF-322d | Foundation for most other fork work. Merged into `future` (PR #8). Not offered upstream. |
+| EF11 GroupBy whole-entity projections (#16) | `GroupBy(k).Select(g => g.First()/FirstOrDefault()/OrderBy(..).First()/MinBy/MaxBy)` translate natively. In PR #30 into `future`; #16 stays open for the result-selector overload and the navigation/`Join` cases. Not offered upstream. |
+| No `.github/workflows/publish-nuget.yml` (#157) | Removed on `future`; publishing lives on the `prolepsis` branch. Fork-only: `main` never had it. |
+| No `.github/CODEOWNERS` (#150) | Deleted on `future` so PRs into the fork do not request anyone's review. Fork-only: keep it deleted when merging `main`. Not for `main`. |

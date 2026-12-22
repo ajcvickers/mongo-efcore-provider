@@ -40,7 +40,7 @@ public class NullSourceStringFunctionTests(TemporaryDatabaseFixture database)
         db.Set<Row>().AddRange(new Row { S = "ab" }, new Row { S = null });
         db.SaveChanges();
         db.ChangeTracker.Clear();
-        database.GetCollection<BsonDocument>(db.CollectionNamespace)
+        database.OpenCollection(db.CollectionNamespace.CollectionName).Raw
             .InsertOne(new BsonDocument("_id", ObjectId.GenerateNewId()));
         return db;
     }

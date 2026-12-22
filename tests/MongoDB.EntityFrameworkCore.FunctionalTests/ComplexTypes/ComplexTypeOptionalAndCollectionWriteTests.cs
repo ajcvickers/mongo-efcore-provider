@@ -34,12 +34,12 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
-    private BsonDocument ReadSingleRaw<T>(IMongoCollection<T> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+    private BsonDocument ReadSingleRaw<T>(TestCollection<T> collection)
+        => collection.Raw
             .Find(FilterDefinition<BsonDocument>.Empty).Single();
 
-    private long CountRaw<T>(IMongoCollection<T> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+    private long CountRaw<T>(TestCollection<T> collection)
+        => collection.Raw
             .CountDocuments(FilterDefinition<BsonDocument>.Empty);
 
     private static IUpdateEntry UpdateEntry(DbContext db, object entity)
@@ -67,7 +67,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     [Fact]
     public void Optional_complex_property_null_is_stored_as_bson_null()
     {
-        var collection = database.CreateCollection<CustomerWithOptionalAddress>();
+        var collection = database.NewCollection<CustomerWithOptionalAddress>();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureOptional))
         {
@@ -86,7 +86,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     [Fact]
     public void Optional_complex_property_with_value_is_stored_as_subdocument()
     {
-        var collection = database.CreateCollection<CustomerWithOptionalAddress>();
+        var collection = database.NewCollection<CustomerWithOptionalAddress>();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureOptional))
         {
@@ -101,7 +101,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Optional_complex_property_value_to_null_sets_null()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithOptionalAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithOptionalAddress>());
         var customer = new CustomerWithOptionalAddress { Name = "N", Address = NewAddress("S", "C") };
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureOptional);
@@ -129,7 +129,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Optional_complex_property_null_to_value_sets_whole_subdocument()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithOptionalAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithOptionalAddress>());
         var customer = new CustomerWithOptionalAddress { Name = "N", Address = null };
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureOptional);
@@ -151,7 +151,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     {
         // A value whose leaves equal the CLR defaults must still count as a change from null.
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithOptionalAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithOptionalAddress>());
         var customer = new CustomerWithOptionalAddress { Name = "N", Address = null };
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureOptional);
@@ -174,7 +174,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Optional_complex_property_null_to_null_sends_no_update()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithOptionalAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithOptionalAddress>());
         var customer = new CustomerWithOptionalAddress { Name = "N", Address = null };
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureOptional);
@@ -193,7 +193,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Optional_complex_property_scalar_update_does_not_touch_null_subdocument()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithOptionalAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithOptionalAddress>());
         var customer = new CustomerWithOptionalAddress { Name = "N", Address = null };
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureOptional);
@@ -237,7 +237,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Nested_optional_complex_property_round_trips_null_and_value_through_updates()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<EntityWithNestedOptional>());
+        var collection = capture.Collection(database.NewCollection<EntityWithNestedOptional>());
         var entity = new EntityWithNestedOptional { Outer = new OuterWithOptional { Label = "L", Extra = null } };
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureNestedOptional);
@@ -267,7 +267,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Optional_complex_property_inside_collection_element_writes_null_or_subdocument()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<EntityWithNestedOptional>());
+        var collection = capture.Collection(database.NewCollection<EntityWithNestedOptional>());
         var entity = new EntityWithNestedOptional
         {
             Outer = new OuterWithOptional { Label = "O" },
@@ -325,7 +325,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     [Fact]
     public void Collection_of_N_elements_is_stored_as_array_of_N_subdocuments_in_list_order()
     {
-        var collection = database.CreateCollection<CustomerWithAddressList>();
+        var collection = database.NewCollection<CustomerWithAddressList>();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureList))
         {
@@ -341,7 +341,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     [Fact]
     public void Required_null_complex_collection_is_rejected_by_EF_on_save()
     {
-        var collection = database.CreateCollection<CustomerWithAddressList>();
+        var collection = database.NewCollection<CustomerWithAddressList>();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureList);
         db.Entities.Add(new CustomerWithAddressList { Name = "N", Addresses = null! });
@@ -354,7 +354,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     [Fact]
     public void Null_element_in_complex_collection_is_stored_as_bson_null()
     {
-        var collection = database.CreateCollection<CustomerWithAddressList>();
+        var collection = database.NewCollection<CustomerWithAddressList>();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureList))
         {
@@ -375,7 +375,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Optional_complex_collection_null_is_stored_as_null_and_round_trips_through_updates()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithOptionalAddressList>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithOptionalAddressList>());
         var entity = new CustomerWithOptionalAddressList { Addresses = null };
 
         using var db = SingleEntityDbContext.Create(collection,
@@ -409,7 +409,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
         // would silently drop the change). Measured: EF10 moves the root to Modified and reports the collection as
         // modified through IUpdateEntry.IsModified(IComplexProperty).
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddressList>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddressList>());
         var customer = NewListCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureList);
@@ -453,7 +453,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Editing_a_nested_struct_leaf_inside_an_element_rewrites_whole_array()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddressList>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddressList>());
         var customer = NewListCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureList);
@@ -477,7 +477,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Collection_structure_change_rewrites_whole_array(string mutation)
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddressList>(nameof(Collection_structure_change_rewrites_whole_array), mutation));
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddressList>(nameof(Collection_structure_change_rewrites_whole_array), mutation));
         var customer = NewListCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureList);
@@ -532,7 +532,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Replacing_collection_with_equal_elements_is_not_a_change()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddressList>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddressList>());
         var customer = NewListCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureList);
@@ -554,7 +554,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     {
         // Replaces the guard that rejected every update of an entity with a complex collection.
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddressList>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddressList>());
         var customer = NewListCustomer();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureList);
@@ -577,7 +577,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Insert_update_and_delete_of_entity_with_complex_collection()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddressList>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddressList>());
         var customer = NewListCustomer();
         var other = new CustomerWithAddressList { Name = "Other", Addresses = [NewAddress("O", "O")] };
 
@@ -589,7 +589,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
         customer.Addresses.Add(NewAddress("D", "W"));
         customer.Name = "Carla";
         Assert.Equal(1, db.SaveChanges());
-        var stored = database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+        var stored = collection.Raw
             .Find(Builders<BsonDocument>.Filter.Eq("_id", customer.Id)).Single();
         Assert.Equal("Carla", stored["Name"].AsString);
         Assert.Equal(
@@ -639,7 +639,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     {
         using var capture = new CommandCapture(database);
         var collection = capture.Collection(
-            database.CreateCollection<CustomerWithAddressList>(nameof(Whole_entry_modified_entity_writes_its_complex_collection), shape));
+            database.NewCollection<CustomerWithAddressList>(nameof(Whole_entry_modified_entity_writes_its_complex_collection), shape));
         var customer = NewListCustomer();
 
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureList))
@@ -677,7 +677,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Whole_entry_modified_entity_writes_optional_complex_property_value_and_null(string shape)
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithOptionalAddress>(
+        var collection = capture.Collection(database.NewCollection<CustomerWithOptionalAddress>(
             nameof(Whole_entry_modified_entity_writes_optional_complex_property_value_and_null), shape));
         var customer = new CustomerWithOptionalAddress { Name = "N", Address = NewAddress("S", "C", 1, 2) };
 
@@ -744,7 +744,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Collection_nested_in_complex_property_change_rewrites_parent_subdocument_only()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<EntityWithNestedCollections>());
+        var collection = capture.Collection(database.NewCollection<EntityWithNestedCollections>());
         var entity = new EntityWithNestedCollections
         {
             Wrap = new Wrapper { Label = "w", Inners = [new Inner { Value = "1" }] },
@@ -772,7 +772,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Collection_nested_in_collection_element_change_rewrites_whole_outer_array()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<EntityWithNestedCollections>());
+        var collection = capture.Collection(database.NewCollection<EntityWithNestedCollections>());
         var entity = new EntityWithNestedCollections
         {
             Wrap = new Wrapper { Label = "w" },
@@ -822,7 +822,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     public void Complex_collection_on_owned_entity_is_written_whole_inside_owned_subdocument()
     {
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<EntityWithOwnedHoldingCollection>());
+        var collection = capture.Collection(database.NewCollection<EntityWithOwnedHoldingCollection>());
         var entity = new EntityWithOwnedHoldingCollection
         {
             Name = "E",

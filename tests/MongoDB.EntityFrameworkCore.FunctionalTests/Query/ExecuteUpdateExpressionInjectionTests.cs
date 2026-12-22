@@ -46,7 +46,7 @@ public class ExecuteUpdateExpressionInjectionTests(TemporaryDatabaseFixture data
     private (IMongoCollection<BsonDocument> Raw, SingleEntityDbContext<Account> Db) CreateSeeded(
         string caseName = "", [CallerMemberName] string? collectionName = null)
     {
-        var collection = database.CreateCollection<Account>(collectionName, caseName);
+        var collection = database.NewCollection<Account>(collectionName, caseName);
 
         using (var seedDb = SingleEntityDbContext.Create(collection))
         {

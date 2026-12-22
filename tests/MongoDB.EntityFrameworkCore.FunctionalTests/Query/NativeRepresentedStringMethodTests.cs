@@ -50,7 +50,7 @@ public class NativeRepresentedStringMethodTests(TemporaryDatabaseFixture databas
     private static readonly ObjectId Oid1 = ObjectId.Parse("507f1f77bcf86cd799439011");
     private static readonly ObjectId Oid2 = ObjectId.Parse("607f1f77bcf86cd799439022");
 
-    private IMongoCollection<Doc> Seed()
+    private TestCollection<Doc> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName(Guid.NewGuid().ToString("N")[..8]);
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
@@ -58,10 +58,10 @@ public class NativeRepresentedStringMethodTests(TemporaryDatabaseFixture databas
             new BsonDocument { { "_id", Oid1 }, { "Code", "Alpha" } },
             new BsonDocument { { "_id", Oid2 }, { "Code", "beta" } }
         ]);
-        return database.MongoDatabase.GetCollection<Doc>(name);
+        return database.OpenCollection<Doc>(name);
     }
 
-    private static SingleEntityDbContext<Doc> Create(IMongoCollection<Doc> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Doc> Create(TestCollection<Doc> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

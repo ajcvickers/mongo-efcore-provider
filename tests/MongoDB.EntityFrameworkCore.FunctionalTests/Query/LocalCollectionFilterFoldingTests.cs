@@ -56,8 +56,8 @@ public class LocalCollectionFilterFoldingTests(TemporaryDatabaseFixture database
 
     private (SingleEntityDbContext<Row> Db, Func<int> Compilations) CreateContext(MongoQueryProvider mode, string name)
     {
-        var collection = database.CreateCollection<Row>(name);
-        collection.InsertMany(
+        var collection = database.NewCollection<Row>(name);
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Region = "WA" },
             new Row { Id = ObjectId.GenerateNewId(), Foo = 2, Region = "OR" },

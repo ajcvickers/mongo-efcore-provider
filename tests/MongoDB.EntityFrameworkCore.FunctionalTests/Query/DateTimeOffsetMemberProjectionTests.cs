@@ -41,10 +41,10 @@ public class DateTimeOffsetMemberProjectionTests(TemporaryDatabaseFixture databa
     private static void PinDefaultQueryProvider(DbContextOptionsBuilder optionsBuilder)
         => new MongoDbContextOptionsBuilder(optionsBuilder).UseQueryProvider(MongoQueryProvider.Native);
 
-    private IMongoCollection<DateTimeOffsetEntity> CreateSeededCollection([System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    private TestCollection<DateTimeOffsetEntity> CreateSeededCollection([System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<DateTimeOffsetEntity>(name);
-        collection.InsertOne(SeedEntity);
+        var collection = database.NewCollection<DateTimeOffsetEntity>(name);
+        collection.Seed(SeedEntity);
         return collection;
     }
 
@@ -126,8 +126,8 @@ public class DateTimeOffsetMemberProjectionTests(TemporaryDatabaseFixture databa
             DateTimeOffset = TestValue,
             OptionalDateTimeOffset = null
         };
-        var collection = database.CreateCollection<DateTimeOffsetEntity>();
-        collection.InsertOne(entityWithNull);
+        var collection = database.NewCollection<DateTimeOffsetEntity>();
+        collection.Seed(entityWithNull);
         using var db = SingleEntityDbContext.Create(collection);
 
         var result = db.Entities
@@ -140,8 +140,8 @@ public class DateTimeOffsetMemberProjectionTests(TemporaryDatabaseFixture databa
     [Fact]
     public void Select_DateTimeOffset_DateTime_component_with_string_representation_throws()
     {
-        var collection = database.CreateCollection<DateTimeOffsetEntity>();
-        collection.InsertOne(SeedEntity);
+        var collection = database.NewCollection<DateTimeOffsetEntity>();
+        collection.Seed(SeedEntity);
         using var db = SingleEntityDbContext.Create(collection, modelBuilderAction: mb =>
             mb.Entity<DateTimeOffsetEntity>().Property(e => e.DateTimeOffset).HasBsonRepresentation(BsonType.String));
 
@@ -151,8 +151,8 @@ public class DateTimeOffsetMemberProjectionTests(TemporaryDatabaseFixture databa
     [Fact]
     public void Select_DateTimeOffset_DateTime_component_with_value_converter_throws()
     {
-        var collection = database.CreateCollection<DateTimeOffsetEntity>();
-        collection.InsertOne(SeedEntity);
+        var collection = database.NewCollection<DateTimeOffsetEntity>();
+        collection.Seed(SeedEntity);
         using var db = SingleEntityDbContext.Create(collection, modelBuilderAction: mb =>
             mb.Entity<DateTimeOffsetEntity>().Property(e => e.DateTimeOffset)
                 .HasConversion(v => v.Ticks, v => new DateTimeOffset(v, TimeSpan.Zero)));
@@ -431,8 +431,8 @@ public class DateTimeOffsetMemberProjectionTests(TemporaryDatabaseFixture databa
         // A July value: hosts in zones observing DST (e.g. London, New York) have a non-zero UTC offset here, so an
         // Unspecified-kind comparison constant mistakenly converted with the host zone would not match (EF-473).
         var value = new DateTimeOffset(2024, 7, 15, 13, 45, 30, 250, TimeSpan.FromHours(1));
-        var collection = database.CreateCollection<DateTimeOffsetEntity>();
-        collection.InsertOne(new DateTimeOffsetEntity { Id = ObjectId.GenerateNewId(), DateTimeOffset = value });
+        var collection = database.NewCollection<DateTimeOffsetEntity>();
+        collection.Seed(new DateTimeOffsetEntity { Id = ObjectId.GenerateNewId(), DateTimeOffset = value });
         using var db = SingleEntityDbContext.Create(collection, optionsBuilderAction: PinDefaultQueryProvider);
 
         Assert.Single(db.Entities.Where(e => e.DateTimeOffset.DateTime == value.DateTime));
@@ -446,7 +446,7 @@ public class DateTimeOffsetMemberProjectionTests(TemporaryDatabaseFixture databa
     public void Select_and_Where_DateTimeOffset_component_of_composite_key()
     {
         var value = new DateTimeOffset(2024, 3, 15, 13, 45, 30, 250, TimeSpan.FromHours(-5));
-        var collection = database.CreateCollection<CompositeKeyDateTimeOffsetEntity>();
+        var collection = database.NewCollection<CompositeKeyDateTimeOffsetEntity>();
         using var db = SingleEntityDbContext.Create(collection,
             modelBuilderAction: mb => mb.Entity<CompositeKeyDateTimeOffsetEntity>().HasKey(e => new { e.K1, e.K2 }));
         db.Entities.AddRange(

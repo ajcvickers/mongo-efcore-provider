@@ -50,7 +50,7 @@ public class ComplexTypeDiscriminatorTests(TemporaryDatabaseFixture database) : 
         e.ComplexProperty(p => p.Prop).HasDiscriminator();
     }
 
-    private static SingleEntityDbContext<Ent> Context(IMongoCollection<Ent> collection, MongoQueryProvider mode, QueryTrackingBehavior tracking)
+    private static SingleEntityDbContext<Ent> Context(TestCollection<Ent> collection, MongoQueryProvider mode, QueryTrackingBehavior tracking)
         => SingleEntityDbContext.Create(collection, Configure, null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -61,7 +61,7 @@ public class ComplexTypeDiscriminatorTests(TemporaryDatabaseFixture database) : 
     [Fact]
     public void Loaded_entity_carries_its_discriminator_so_update_keeps_the_property_present()
     {
-        var collection = database.CreateCollection<Ent>(
+        var collection = database.NewCollection<Ent>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Loaded_entity_carries_its_discriminator_so_update_keeps_the_property_present))
             + Guid.NewGuid().ToString("N")[..6]);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
@@ -100,7 +100,7 @@ public class ComplexTypeDiscriminatorTests(TemporaryDatabaseFixture database) : 
     [Fact]
     public void Null_missing_or_value_discriminator_decides_whether_the_property_is_null()
     {
-        var collection = database.CreateCollection<Ent>(
+        var collection = database.NewCollection<Ent>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Null_missing_or_value_discriminator_decides_whether_the_property_is_null))
             + Guid.NewGuid().ToString("N")[..6]);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
@@ -144,9 +144,9 @@ public class ComplexTypeDiscriminatorTests(TemporaryDatabaseFixture database) : 
         }
     }
 
-    private (IMongoCollection<Ent> Collection, Guid Present, Guid[] NullIds) SeedNullCheckRows(string name)
+    private (TestCollection<Ent> Collection, Guid Present, Guid[] NullIds) SeedNullCheckRows(string name)
     {
-        var collection = database.CreateCollection<Ent>(
+        var collection = database.NewCollection<Ent>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..6]);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         Guid present, discriminatorNulled, clrNull;

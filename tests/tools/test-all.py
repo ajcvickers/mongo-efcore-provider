@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build and test the provider on EF10 and EF11, in both query providers, as many runs in parallel as the machine can take.
+"""Build and test the provider on EF10 and EF11 under the NativeOnly query provider, as many runs in parallel as the machine can take.
 
-By default this is FOUR runs: {EF10, EF11} x {Default, NativeOnly}. Each run executes UnitTests, FunctionalTests
+By default this is TWO runs: {EF10, EF11} x NativeOnly, the only query provider the suites are tested with. Each run executes UnitTests, FunctionalTests
 and SpecificationTests one after the other, and every test process starts its own MongoDB Atlas Local Docker container
 (TestContainers, random port), so no two runs ever share a database. MONGODB_URI / ATLAS_URI are cleared for the children
 for that reason (use --shared-db to keep them; the runs are then serialised).
@@ -52,8 +52,8 @@ PROJECTS = {
     'spec': 'MongoDB.EntityFrameworkCore.SpecificationTests',
 }
 PROJECT_ORDER = ['unit', 'functional', 'spec']
-MODE_LABEL = {'default': 'Default', 'native': 'NativeOnly'}
-MODE_ORDER = ['default', 'native']
+MODE_LABEL = {'native': 'NativeOnly'}
+MODE_ORDER = ['native']
 ATLAS_IMAGE = 'mongodb/mongodb-atlas-local:latest'  # the image MongoDbAtlasBuilder starts (both copies)
 # Rough per-container memory budget used to pick the default parallelism. An Atlas Local container runs mongod + mongot
 # with its data on tmpfs. CPUs are deliberately not considered. This is a heuristic, not a measurement; --parallel
@@ -425,8 +425,6 @@ class Context:
         env.pop('MONGODB_EF_SKIP_MQL_ASSERTIONS', None)
         if mode == 'native':
             env['MONGODB_EF_QUERY_PROVIDER'] = 'NativeOnly'
-            # The spec MQL baselines are the default (driver-LINQ) provider's; a native pipeline legitimately differs from them.
-            env['MONGODB_EF_SKIP_MQL_ASSERTIONS'] = '1'
         if not self.args.shared_db:
             env.pop('MONGODB_URI', None)  # unset => TestContainers boots a private container per test process
             env.pop('ATLAS_URI', None)
@@ -682,22 +680,6 @@ def build_report(ctx: Context, builds: Dict[str, BuildResult], results: Dict[Tup
         lines += problems
         lines.append('')
 
-    if 'default' in ctx.modes and 'native' in ctx.modes:
-        native_only: List[str] = []
-        for v in ctx.versions:
-            d = {(r.project, n) for r in results.get((v, 'default'), []) for n in r.failed_tests}
-            nat = {(r.project, n) for r in results.get((v, 'native'), []) for n in r.failed_tests}
-            only = sorted(nat - d)
-            if only:
-                native_only.append(f'- {v}: {len(only)} fail only under NativeOnly (a test needing an `IsNativeOnly` '
-                                   f'branch, or a translator gap), {len(nat & d)} fail in both (plain failures)')
-                native_only += [f'    - {p}: {n}' for p, n in only[:25]]
-        if native_only:
-            lines.append('## NativeOnly-only failures')
-            lines.append('')
-            lines += native_only
-            lines.append('')
-
     skipped_warning = []
     for v in ctx.versions:
         for mode in ctx.modes:
@@ -739,17 +721,17 @@ def main() -> int:
 
     ap = argparse.ArgumentParser(
         prog='test-all', formatter_class=argparse.RawDescriptionHelpFormatter,
-        description='Build and test EF10 and EF11 in Default and NativeOnly query providers, as many runs in parallel as the machine can take, each test '
+        description='Build and test EF10 and EF11 under the NativeOnly query provider, as many runs in parallel as the machine can take, each test '
                     'process with its own Docker container.',
         epilog='Examples:\n'
-               '  test-all                                  all 4 runs (2 EF versions x 2 modes)\n'
+               '  test-all                                  both runs (EF10 and EF11, NativeOnly)\n'
                '  test-all --mode native --versions 10,11   NativeOnly on EF10 and EF11\n'
                '  test-all --projects unit,functional       skip the (long) SpecificationTests\n'
                '  test-all --filter ConferencePlanner       tests whose fully qualified name contains the text\n'
                '  test-all --filter "FullyQualifiedName~A|FullyQualifiedName~B"   any VSTest filter expression')
-    ap.add_argument('--versions', default='8,9,10,11', help='EF versions to run (default: 8,9,10,11)')
-    ap.add_argument('--mode', choices=['both', 'default', 'native'], default='both',
-                    help='query providers: default, native (MONGODB_EF_QUERY_PROVIDER=NativeOnly) or both (default)')
+    ap.add_argument('--versions', default='10,11', help='EF versions to run (default: 10,11)')
+    ap.add_argument('--mode', choices=['native'], default='native',
+                    help='query provider: native (MONGODB_EF_QUERY_PROVIDER=NativeOnly), the only one the suites are tested with')
     ap.add_argument('--projects', default='unit,functional,spec', help='unit, functional, spec (default: all three)')
     ap.add_argument('--filter', help='bare text = fully qualified name contains it; or a VSTest filter expression')
     ap.add_argument('--parallel', type=int, default=0, metavar='N',
@@ -772,7 +754,7 @@ def main() -> int:
 
     versions = parse_list(args.versions, VERSIONS, 'version', lambda s: 'EF' + re.sub(r'^(?i:ef)', '', s))
     projects = [p for p in PROJECT_ORDER if p in parse_list(args.projects, PROJECT_ORDER, 'project', str.lower)]
-    modes = MODE_ORDER if args.mode == 'both' else [args.mode]
+    modes = [args.mode]
     dotnet = shutil.which('dotnet')
     if not dotnet:
         fail('`dotnet` was not found on PATH.')
@@ -809,7 +791,7 @@ def main() -> int:
             for m in modes:
                 for k in projects:
                     cmd, _, _ = ctx.test_cmd(v, m, k)
-                    env = 'MONGODB_EF_QUERY_PROVIDER=NativeOnly MONGODB_EF_SKIP_MQL_ASSERTIONS=1 ' if m == 'native' else ''
+                    env = 'MONGODB_EF_QUERY_PROVIDER=NativeOnly ' if m == 'native' else ''
                     print(env + subprocess.list2cmdline(cmd))
         return 0
 

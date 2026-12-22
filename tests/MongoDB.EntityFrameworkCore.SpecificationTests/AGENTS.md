@@ -36,12 +36,28 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   (`evergreen/run-tests.sh`), because overlapping writes cause `Unable to read from a snapshot due to pending
   collection catalog changes` (code 246); don't run the projects concurrently against such a server. Heavy fixtures
   use `[CollectionDefinition]` + `[XUnitCollection]`; encryption and compatibility tests get their own collections.
+- **Functional tests seed and read `BsonDocument`, not the driver's typed collections (#163).** The driver is dropping the typed
+  collection API's class-map fallback (and, with it, driver LINQ), so a test says what it stores. `FunctionalTests` has
+  `TemporaryDatabaseFixtureBase.NewCollection(...)` returning a `TestCollection` (name, database, `Insert(BsonDocument...)`,
+  `FindAll()`/`Single()`/`First()`/`Count()`, and `Raw` for what those don't cover), and `SingleEntityDbContext.Create<TEntity>(testCollection)`
+  takes the entity type explicitly. `NewCollection<TEntity>()` returns a `TestCollection<TEntity>` that only remembers the entity type, so
+  `SingleEntityDbContext.Create(collection)` and generic helpers infer it as they did from the driver's typed collection (`As<T>()` reopens the
+  same collection for another entity type). To store entities through the provider, use `collection.Seed(entities)`, or
+  `collection.Seed(mb => ..., entities)` when the conventions' model does not fit (a composite key, ambiguous cross-collection navigations);
+  to store or read a particular shape, write the document out: `new BsonDocument { { "_id", id }, { "aDictionary", new BsonDocument() } }`.
+  Seed through EF when the test only needs a row and the entity maps the same way on both sides; write the document when the test is about
+  reading a shape the model would not write itself (a converter, a legacy layout, a different CLR type). `BsonShape.Of(value)` gives the
+  shape the driver's typed collections used to write for a CLR value (small integers as `Int32`, `decimal` as `Decimal128`, `Guid` as
+  standard binary, an enum as its `Int32`, ...), so a test does not hand-write it for every property.
+  Every namespace is converted and the typed helpers are gone, so don't bring the driver's typed API (`MongoDatabase.GetCollection<T>`,
+  `InsertOne(new T ...)`, `Find(x => ...)`, `AsQueryable()`) back into a test.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
-- With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `DriverLinq`, the product default; the spec MQL baselines
-  are therefore driver-shaped. A test the driver's LINQ provider cannot run asserts that failure under
-  `MongoSpecTestHelpers.IsDriverLinq` and keeps its native expectation for the native modes. Running a spec suite under
-  `Native` or `NativeOnly` needs `MONGODB_EF_SKIP_MQL_ASSERTIONS=1` (the differential runner sets it), because the
-  baselines no longer match the native pipelines.
+- With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `NativeOnly`, the only tested mode. The spec MQL baselines are native
+  pipelines and are asserted by default; only a diagnostic `DriverLinq` run skips them (`TestQueryProvider.SkipMqlAssertionsFor`),
+  except for stores pinned to `Native` (`pinDefaultQueryProvider`). `MONGODB_EF_SKIP_MQL_ASSERTIONS=1` skips all of them
+  (the differential runner sets it) and `=0` asserts all of them; any other non-empty value throws. A test the driver's LINQ
+  provider cannot run asserts that failure under `MongoSpecTestHelpers.IsDriverLinq`, which is true only in a diagnostic
+  `DriverLinq` run, and keeps its native expectation otherwise.
 - `MONGODB_EF_QUERY_PROVIDER=Native|NativeOnly|DriverLinq` (case-insensitive) sets the query provider for every spec and
   functional context (`TestQueryProvider`, the single resolver); `NativeOnly` makes any fallback throw.
   `MONGODB_EF_NATIVE_ONLY=1` is an alias for `NativeOnly`. An unrecognised value, or the alias combined with a
@@ -82,9 +98,10 @@ in behavior (including the test starting to pass) is detected.
 - **On EF11 (xUnit v3) a `new` hiding method is rejected** ("has overloads, which is not supported"). The hides are wrapped in `#if !EF11`,
   and an inherited test that fails as base is skipped at run time by `Ef11TestSkips.SkipIfListed(...)` from a field initializer in the test
   class (EF-X711). Upstream tests that exist only on some versions are wrapped the same way.
-- **Pin the default query provider for a ported suite.** CI runs the specification tests again with `MONGODB_EF_QUERY_PROVIDER=NativeOnly`. Ported
-  suites are baselined in the default mode only, so build their store with `new MongoTestStoreFactory(server, pinDefaultQueryProvider: true)`
-  (or a fixture that does). Without the pin, every test whose fallback is refused fails in that CI job.
+- **Pin the default query provider for a ported suite.** CI runs the specification tests under `NativeOnly` (no fallback). Ported
+  suites are baselined in the default `Native` mode, so build their store with `new MongoTestStoreFactory(server, pinDefaultQueryProvider: true)`
+  (or a fixture that does). Without the pin, every test whose fallback is refused fails in that CI job. A pinned store keeps
+  asserting its MQL baselines; moving the pinned suites to `NativeOnly` is part of #183.
 - **Time zone dependent assertions.** CI runs in UTC; a developer machine often does not. A `DateTime` of kind Unspecified is treated as local
   time (EF-X006), so some known failures only appear outside UTC. `SpecFails.Either`/`EitherAsync` require a pass in a UTC environment and accept the
   known failure elsewhere (see EF-X720). To reproduce CI on Linux/WSL, run with `TZ=UTC`.
@@ -121,7 +138,12 @@ var to confirm green.
   current build's `EF8`..`EF11` symbol, so run it once per EF version to fill each `#if` arm (EF11: the spec exe). Repeat build+run until no
   empty `AssertMql();` remains in an arm the build compiles. Skipped tests never run, so leave them without `AssertMql`.
 - MQL that embeds a client-generated integer key (`TestIntegerValueGenerator`, process-wide counter) is not stable; normalize it before
-  comparing (see `AssertMqlIgnoringGeneratedKeys` in `FiltersInheritanceQueryMongoTest`).
+  comparing (see `AssertMqlIgnoringGeneratedKeys` in `FiltersInheritanceQueryMongoTest`). The rewriter does not update such a baseline, nor
+  one asserted through `AssertMqlIgnoringGuids`: edit it by hand.
+- An `AssertMql` whose argument is an expression (`method switch { ... }`, one baseline per theory row) is replaced by the first failing
+  row's baseline. Restore the expression and edit its arms by hand.
+- Review what a rewrite records: a longer pipeline, a stage moved behind a `$lookup` or a filter turned into `$expr` may be a translation
+  regression. The pipeline alone does not prove one: the cursor drops rows for a required reference Include, and the server reorders some stages.
 - Ported suites are pinned to the default query provider, so `NativeOnly` does not reveal fallbacks. To find them, temporarily set
   `pinDefaultQueryProvider: false`, run with `MONGODB_EF_QUERY_PROVIDER=NativeOnly`, note the failing tests in a comment, then restore the pin.
 - Always scope with a tight `--filter`, then `git diff` and rebuild before trusting it. The rewriter (`Utilities/QueryBaselineRewriter`,

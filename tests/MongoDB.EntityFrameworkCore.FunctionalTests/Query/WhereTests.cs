@@ -258,7 +258,7 @@ public class WhereTests(ReadOnlySampleGuidesFixture database)
     [Fact]
     public void Where_string_list_contains()
     {
-        using var db = SingleEntityDbContext.Create(_mongoDatabase.GetCollection<PlanetListVersion>("planets"));
+        using var db = SingleEntityDbContext.Create(database.OpenCollection<PlanetListVersion>("planets"));
         var results = db.Entities.Where(p => p.mainAtmosphere!.Contains("H2")).ToArray();
         Assert.Equal(4, results.Length);
         Assert.All(results, p => Assert.Contains("H2", p.mainAtmosphere!));
@@ -267,7 +267,7 @@ public class WhereTests(ReadOnlySampleGuidesFixture database)
     [Fact]
     public void Where_string_list_not_contains()
     {
-        using var db = SingleEntityDbContext.Create(_mongoDatabase.GetCollection<PlanetListVersion>("planets"));
+        using var db = SingleEntityDbContext.Create(database.OpenCollection<PlanetListVersion>("planets"));
         var results = db.Entities.Where(p => !p.mainAtmosphere!.Contains("H2")).ToArray();
         Assert.Equal(4, results.Length);
         Assert.All(results, p => Assert.DoesNotContain("H2", p.mainAtmosphere!));
@@ -276,7 +276,7 @@ public class WhereTests(ReadOnlySampleGuidesFixture database)
     [Fact]
     public void Where_string_list_count()
     {
-        using var db = SingleEntityDbContext.Create(_mongoDatabase.GetCollection<PlanetListVersion>("planets"));
+        using var db = SingleEntityDbContext.Create(database.OpenCollection<PlanetListVersion>("planets"));
         var results = db.Entities.Where(p => p.mainAtmosphere!.Count == 2).ToArray();
         Assert.Single(results);
         Assert.Equal(2, results[0].mainAtmosphere!.Count);
@@ -285,7 +285,7 @@ public class WhereTests(ReadOnlySampleGuidesFixture database)
     [Fact]
     public void Where_string_list_any()
     {
-        using var db = SingleEntityDbContext.Create(_mongoDatabase.GetCollection<PlanetListVersion>("planets"));
+        using var db = SingleEntityDbContext.Create(database.OpenCollection<PlanetListVersion>("planets"));
         var results = db.Entities.Where(p => p.mainAtmosphere!.Any()).ToArray();
         Assert.Equal(7, results.Length);
         Assert.All(results, p => Assert.NotEmpty(p.mainAtmosphere!));

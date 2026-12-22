@@ -68,7 +68,7 @@ public class SharedClrTypeProjectionTests(TemporaryDatabaseFixture database)
     private (ObjectId Id, string Collection) Seed()
     {
         var collectionName = nameof(SharedClrTypeProjectionTests) + Guid.NewGuid().ToString("N");
-        var collection = database.MongoDatabase.GetCollection<MultiSameTypeOwner>(collectionName);
+        var collection = database.OpenCollection<MultiSameTypeOwner>(collectionName);
         var id = ObjectId.GenerateNewId();
         using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
         db.Entities.Add(new MultiSameTypeOwner
@@ -86,7 +86,7 @@ public class SharedClrTypeProjectionTests(TemporaryDatabaseFixture database)
     public void Collection_alias_projection_from_secondary_uses_its_own_serializer_member_access()
     {
         var (id, collectionName) = Seed();
-        var collection = database.MongoDatabase.GetCollection<MultiSameTypeOwner>(collectionName);
+        var collection = database.OpenCollection<MultiSameTypeOwner>(collectionName);
         using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
 
         var found = db.Entities.AsNoTracking()
@@ -105,7 +105,7 @@ public class SharedClrTypeProjectionTests(TemporaryDatabaseFixture database)
     public void Collection_alias_projection_from_secondary_uses_its_own_serializer_bare_scalar()
     {
         var (id, collectionName) = Seed();
-        var collection = database.MongoDatabase.GetCollection<MultiSameTypeOwner>(collectionName);
+        var collection = database.OpenCollection<MultiSameTypeOwner>(collectionName);
         using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
 
         var found = db.Entities.AsNoTracking()
@@ -133,7 +133,7 @@ public class SharedClrTypeProjectionTests(TemporaryDatabaseFixture database)
     {
         var collectionName = nameof(Control_nested_ef_property_in_collection_select_is_unsupported_even_single_owned)
             + Guid.NewGuid().ToString("N");
-        var collection = database.MongoDatabase.GetCollection<SingleOwner>(collectionName);
+        var collection = database.OpenCollection<SingleOwner>(collectionName);
         var id = ObjectId.GenerateNewId();
         Action<ModelBuilder> configure = mb =>
             mb.Entity<SingleOwner>().OwnsMany(e => e.points, o => o.Property(p => p.lng).HasElementName("lng"));
@@ -155,7 +155,7 @@ public class SharedClrTypeProjectionTests(TemporaryDatabaseFixture database)
     public void Collection_alias_projection_from_primary_uses_its_own_serializer_member_access()
     {
         var (id, collectionName) = Seed();
-        var collection = database.MongoDatabase.GetCollection<MultiSameTypeOwner>(collectionName);
+        var collection = database.OpenCollection<MultiSameTypeOwner>(collectionName);
         using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
 
         var found = db.Entities.AsNoTracking()

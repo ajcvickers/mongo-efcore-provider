@@ -564,7 +564,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
 
     private static readonly string[] ExpectedPosts = ["h1|h2", "<empty>", "<empty>", "<empty>", "h9"];
 
-    private IMongoCollection<Blog> SeedRagged(string name)
+    private TestCollection<Blog> SeedRagged(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -588,7 +588,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
         Assert.False(stored["p2_empty"].Contains("Note"));
         Assert.Single(stored["p5_one"]["Posts"].AsBsonArray);
 
-        return database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName);
     }
 
     // null `tags`/`posts` omits the element; BsonNull.Value writes explicit null. Note/Score are omitted when
@@ -627,7 +627,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
 
     // Two distinct documents share Title "p2" (different Rank): whole-entity dedup (test 8) keeps both, value
     // dedup (test 15) collapses them, so the shapes give different answers.
-    private IMongoCollection<Blog> SeedSetOps(string name)
+    private TestCollection<Blog> SeedSetOps(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -643,7 +643,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
         Assert.Equal(2, stored.Count(d => d["Title"].AsString == "p2"));
         Assert.Equal(2, stored.Where(d => d["Title"].AsString == "p2").Select(d => d["Rank"].AsInt32).Distinct().Count());
 
-        return database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument SetOpRow(string title, int rank)
@@ -653,7 +653,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
             {"Tags", new BsonArray()}, {"Posts", new BsonArray()}
         };
 
-    private IMongoCollection<HopBlog> SeedHop(string name)
+    private TestCollection<HopBlog> SeedHop(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -669,10 +669,10 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
                 {"Home", new BsonDocument {{"City", "Cardiff"}}}
             }
         ]);
-        return database.MongoDatabase.GetCollection<HopBlog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<HopBlog>(raw.CollectionNamespace.CollectionName);
     }
 
-    private IMongoCollection<FlatBlog> SeedFlat(string name)
+    private TestCollection<FlatBlog> SeedFlat(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -681,7 +681,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
             new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Title", "b"}, {"Rank", 2}},
             new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Title", "c"}, {"Rank", 3}}
         ]);
-        return database.MongoDatabase.GetCollection<FlatBlog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<FlatBlog>(raw.CollectionNamespace.CollectionName);
     }
 
     private static List<string> Sorted(IQueryable<string> query)
@@ -697,7 +697,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
                 ? "<empty>"
                 : string.Join("|", posts.Select(p => p.Heading ?? "<nullheading>"));
 
-    private static SingleEntityDbContext<Blog> CreateContext(IMongoCollection<Blog> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Blog> CreateContext(TestCollection<Blog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: BlogModel,
@@ -708,7 +708,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
             });
 
     private static SingleEntityDbContext<HopBlog> CreateHopContext(
-        IMongoCollection<HopBlog> collection, MongoQueryProvider mode)
+        TestCollection<HopBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: HopModel,
@@ -719,7 +719,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
             });
 
     private static SingleEntityDbContext<FlatBlog> CreateFlatContext(
-        IMongoCollection<FlatBlog> collection, MongoQueryProvider mode)
+        TestCollection<FlatBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: FlatModel,
@@ -730,7 +730,7 @@ public class NativeBareProjectionTests(TemporaryDatabaseFixture database) : ICla
             });
 
     private static SingleEntityDbContext<Blog> CreateContextWithLogging(
-        IMongoCollection<Blog> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger)
+        TestCollection<Blog> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger)
     {
         var (loggerFactory, provider) = SpyLoggerProvider.Create();
         spyLogger = provider;

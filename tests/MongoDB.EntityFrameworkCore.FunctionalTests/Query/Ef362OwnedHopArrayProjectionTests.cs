@@ -256,7 +256,7 @@ public class Ef362OwnedHopArrayProjectionTests(TemporaryDatabaseFixture database
         Assert.Equal(new[] {"n1", "n2"}, rows[1].Notes.Select(n => n.Text));
     }
 
-    private IMongoCollection<NestedOwnerBlog> Seed(string name)
+    private TestCollection<NestedOwnerBlog> Seed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
@@ -269,7 +269,7 @@ public class Ef362OwnedHopArrayProjectionTests(TemporaryDatabaseFixture database
             Row("d_null", "DC", BsonNull.Value)
         ]);
 
-        return database.MongoDatabase.GetCollection<NestedOwnerBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<NestedOwnerBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument Row(string title, string city, BsonValue? notes)
@@ -287,7 +287,7 @@ public class Ef362OwnedHopArrayProjectionTests(TemporaryDatabaseFixture database
         => new() {{"NoteId", noteId}, {"Text", text}};
 
     private static SingleEntityDbContext<NestedOwnerBlog> CreateContext(
-        IMongoCollection<NestedOwnerBlog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode)
+        TestCollection<NestedOwnerBlog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: modelBuilderAction,
@@ -298,7 +298,7 @@ public class Ef362OwnedHopArrayProjectionTests(TemporaryDatabaseFixture database
             });
 
     private static SingleEntityDbContext<NestedOwnerBlog> CreateContextWithLogging(
-        IMongoCollection<NestedOwnerBlog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode,
+        TestCollection<NestedOwnerBlog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode,
         out SpyLoggerProvider spyLogger)
     {
         var (loggerFactory, provider) = SpyLoggerProvider.Create();

@@ -201,8 +201,8 @@ internal static class MongoBulkOperationExecutor
         try
         {
             result = session == null
-                ? collection.UpdateMany(filter, update)
-                : collection.UpdateMany(session, filter, update);
+                ? collection.UpdateMany(filter, update.ToDefinition())
+                : collection.UpdateMany(session, filter, update.ToDefinition());
         }
         catch (Exception exception)
         {
@@ -228,8 +228,8 @@ internal static class MongoBulkOperationExecutor
         try
         {
             result = session == null
-                ? await collection.UpdateManyAsync(filter, update, options: null, cancellationToken).ConfigureAwait(false)
-                : await collection.UpdateManyAsync(session, filter, update, options: null, cancellationToken).ConfigureAwait(false);
+                ? await collection.UpdateManyAsync(filter, update.ToDefinition(), options: null, cancellationToken).ConfigureAwait(false)
+                : await collection.UpdateManyAsync(session, filter, update.ToDefinition(), options: null, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -306,6 +306,10 @@ internal static class MongoBulkOperationExecutor
     // Test seam: the ceiling currently in force.
     internal static int CurrentMaxIdsPerBulkCommand => MaxIdsPerBulkCommand;
 
+    // { _id: { $in: [ids] } }, the filter of one phase-2 batch.
+    private static BsonDocument IdsFilter(List<BsonValue> ids)
+        => new("_id", new BsonDocument("$in", new BsonArray(ids)));
+
     internal static IEnumerable<List<BsonValue>> BatchIds(List<BsonValue> ids, int batchSize)
     {
         if (batchSize <= 0)
@@ -343,7 +347,7 @@ internal static class MongoBulkOperationExecutor
     // Phase 1: the round trip that reads the _id of every target. It has no command to report up front (the pipeline is only known once
     // the query has run, and is part of the phase-2 command), so its Executing event carries none. By now the query has been built, so a
     // failure here is the driver's lazy translation or the read itself.
-    private static List<BsonValue> ReadTargets(QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery)
+    private static List<BsonValue> ReadTargets(QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery targetIdQuery)
     {
         var (collection, _) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
         var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.ReadTargets, targetCount: null);
@@ -365,7 +369,7 @@ internal static class MongoBulkOperationExecutor
     }
 
     private static async Task<List<BsonValue>> ReadTargetsAsync(
-        QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery)
+        QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery targetIdQuery)
     {
         var (collection, _) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
         var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.ReadTargets, targetCount: null);
@@ -388,14 +392,14 @@ internal static class MongoBulkOperationExecutor
 
     // Phase 2: one round trip (one Executing/Executed pair) per batch of ids.
     private static int DeleteByIds(
-        QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery, List<BsonValue> ids)
+        QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery targetIdQuery, List<BsonValue> ids)
     {
         var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
 
         long deleted = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery));
 
@@ -418,7 +422,7 @@ internal static class MongoBulkOperationExecutor
     }
 
     private static async Task<int> DeleteByIdsAsync(
-        QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery, List<BsonValue> ids)
+        QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery targetIdQuery, List<BsonValue> ids)
     {
         var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
         var cancellationToken = queryContext.CancellationToken;
@@ -426,7 +430,7 @@ internal static class MongoBulkOperationExecutor
         long deleted = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update: null, targetIdQuery));
 
@@ -451,15 +455,15 @@ internal static class MongoBulkOperationExecutor
     }
 
     private static int UpdateByIds(
-        QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery, List<BsonValue> ids,
-        UpdateDefinition<BsonDocument> update)
+        QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery targetIdQuery, List<BsonValue> ids,
+        MongoBulkUpdate update)
     {
         var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
 
         long matched = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery));
 
@@ -467,8 +471,8 @@ internal static class MongoBulkOperationExecutor
             try
             {
                 result = session == null
-                    ? collection.UpdateMany(filter, update)
-                    : collection.UpdateMany(session, filter, update);
+                    ? collection.UpdateMany(filter, update.ToDefinition())
+                    : collection.UpdateMany(session, filter, update.ToDefinition());
             }
             catch (Exception exception)
             {
@@ -484,8 +488,8 @@ internal static class MongoBulkOperationExecutor
     }
 
     private static async Task<int> UpdateByIdsAsync(
-        QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> targetIdQuery, List<BsonValue> ids,
-        UpdateDefinition<BsonDocument> update)
+        QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery targetIdQuery, List<BsonValue> ids,
+        MongoBulkUpdate update)
     {
         var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
         var cancellationToken = queryContext.CancellationToken;
@@ -493,7 +497,7 @@ internal static class MongoBulkOperationExecutor
         long matched = 0;
         foreach (var batch in BatchIds(ids, MaxIdsPerBulkCommand))
         {
-            var filter = Builders<BsonDocument>.Filter.In("_id", batch);
+            var filter = IdsFilter(batch);
             var roundTrip = new RoundTrip(queryContext, plan, collection.CollectionNamespace, MongoBulkPhase.WriteTargets, batch.Count);
             roundTrip.Executing(() => RenderBulkCommand(roundTrip.Logger, filter, update, targetIdQuery));
 
@@ -501,8 +505,8 @@ internal static class MongoBulkOperationExecutor
             try
             {
                 result = session == null
-                    ? await collection.UpdateManyAsync(filter, update, options: null, cancellationToken).ConfigureAwait(false)
-                    : await collection.UpdateManyAsync(session, filter, update, options: null, cancellationToken).ConfigureAwait(false);
+                    ? await collection.UpdateManyAsync(filter, update.ToDefinition(), options: null, cancellationToken).ConfigureAwait(false)
+                    : await collection.UpdateManyAsync(session, filter, update.ToDefinition(), options: null, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception)
             {
@@ -520,8 +524,24 @@ internal static class MongoBulkOperationExecutor
     // The driver translates the phase-1 LINQ query lazily, when it is first enumerated, so a source it cannot translate surfaces here.
     // ONLY ExpressionNotSupportedException is mapped to EF's canonical translation failure: this is an I/O site, so a broad filter
     // would relabel cancellation and server or network errors (write conflicts, timeouts) as "could not be translated".
-    private static List<BsonValue> MaterializeIds(QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> documents)
+    private static List<BsonValue> MaterializeIds(QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery target)
     {
+        if (target.Pipeline is { } pipeline)
+        {
+            // A native pipeline: the server runs it as an aggregate, and no LINQ provider is involved.
+            var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
+            PipelineDefinition<BsonDocument, BsonDocument> definition = pipeline;
+            using var cursor = session == null ? collection.Aggregate(definition) : collection.Aggregate(session, definition);
+            var nativeIds = new List<BsonValue>();
+            foreach (var document in cursor.ToEnumerable())
+            {
+                nativeIds.Add(document["_id"]);
+            }
+
+            return nativeIds;
+        }
+
+        var documents = target.Linq!;
         try
         {
             var ids = new List<BsonValue>();
@@ -543,8 +563,28 @@ internal static class MongoBulkOperationExecutor
     // drained. The narrow catch wraps only ToCursorAsync, where the driver translates the query (synchronously, before any I/O), so a
     // MoveNextAsync failure (cancellation, network, server) is never relabelled as a translation error.
     private static async Task<List<BsonValue>> MaterializeIdsAsync(
-        QueryContext queryContext, MongoBulkPlan plan, IQueryable<BsonDocument> documents, CancellationToken cancellationToken)
+        QueryContext queryContext, MongoBulkPlan plan, MongoBulkTargetQuery target, CancellationToken cancellationToken)
     {
+        if (target.Pipeline is { } pipeline)
+        {
+            var (collection, session) = GetBulkCollectionAndSession(queryContext, plan.CollectionName);
+            PipelineDefinition<BsonDocument, BsonDocument> definition = pipeline;
+            using var nativeCursor = session == null
+                ? await collection.AggregateAsync(definition, options: null, cancellationToken).ConfigureAwait(false)
+                : await collection.AggregateAsync(session, definition, options: null, cancellationToken).ConfigureAwait(false);
+            var nativeIds = new List<BsonValue>();
+            while (await nativeCursor.MoveNextAsync(cancellationToken).ConfigureAwait(false))
+            {
+                foreach (var document in nativeCursor.Current)
+                {
+                    nativeIds.Add(document["_id"]);
+                }
+            }
+
+            return nativeIds;
+        }
+
+        var documents = target.Linq!;
         IAsyncCursor<BsonDocument> cursor;
         try
         {
@@ -741,31 +781,29 @@ internal static class MongoBulkOperationExecutor
     // gated on ShouldLogSensitiveData() exactly like MQL is on the read path (Diagnostics/AGENTS.md: redaction is single-pointed).
     private static string RenderBulkCommand(
         IDiagnosticsLogger<DbLoggerCategory.Update> logger,
-        FilterDefinition<BsonDocument> filter,
-        UpdateDefinition<BsonDocument>? update,
-        IQueryable<BsonDocument>? targetIdQuery)
+        BsonDocument filter,
+        MongoBulkUpdate? update,
+        MongoBulkTargetQuery? targetIdQuery)
     {
         if (!logger.ShouldLogSensitiveData())
         {
             return "?";
         }
 
-        var registry = BsonSerializer.SerializerRegistry;
-        var renderArgs = new RenderArgs<BsonDocument>(registry.GetSerializer<BsonDocument>(), registry);
         var rendered = new BsonDocument();
         if (targetIdQuery != null)
         {
             // Phase 1: the pipeline the aggregate command actually carried (the driver's LoggedStages; it is populated once the query has
             // executed, which it has by the time phase 2 logs). JSON null rather than a throw if it is unavailable. Rendered here, behind
             // the one redaction gate above, so it is never disclosed with sensitive-data logging off.
-            var stages = (targetIdQuery.Provider as IMongoQueryProvider)?.LoggedStages;
+            var stages = targetIdQuery.Pipeline ?? (targetIdQuery.Linq?.Provider as IMongoQueryProvider)?.LoggedStages?.ToArray();
             rendered.Add("phase1Pipeline", stages == null ? BsonNull.Value : new BsonArray(stages));
         }
 
-        rendered.Add("filter", filter.Render(renderArgs));
+        rendered.Add("filter", filter);
         if (update != null)
         {
-            rendered.Add("update", update.Render(renderArgs));
+            rendered.Add("update", update.ToBson());
         }
 
         return rendered.ToJson();

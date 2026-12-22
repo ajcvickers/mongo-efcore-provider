@@ -30,7 +30,7 @@ public class TransactionRollbackManagerTests(TemporaryDatabaseFixture database)
     [Fact]
     public void RollbackTransaction_via_database_facade_discards_changes()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         db.Database.BeginTransaction();
@@ -46,7 +46,7 @@ public class TransactionRollbackManagerTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task RollbackTransactionAsync_via_database_facade_discards_changes()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
         await db.Database.BeginTransactionAsync();
@@ -62,7 +62,7 @@ public class TransactionRollbackManagerTests(TemporaryDatabaseFixture database)
     [Fact]
     public void RollbackTransaction_then_new_transaction_can_commit()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
 
@@ -85,7 +85,7 @@ public class TransactionRollbackManagerTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task RollbackTransactionAsync_then_new_transaction_can_commit()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
 
@@ -108,7 +108,7 @@ public class TransactionRollbackManagerTests(TemporaryDatabaseFixture database)
     [Fact]
     public void RollbackTransaction_clears_current_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         db.Database.BeginTransaction();
@@ -121,7 +121,7 @@ public class TransactionRollbackManagerTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task RollbackTransactionAsync_clears_current_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
         await db.Database.BeginTransactionAsync();

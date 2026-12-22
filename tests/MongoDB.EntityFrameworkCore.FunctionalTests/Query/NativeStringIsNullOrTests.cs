@@ -109,11 +109,11 @@ public class NativeStringIsNullOrTests(TemporaryDatabaseFixture database) : ICla
     private SingleEntityDbContext<Row> CreateSeededContext(string testName)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Row>(collectionName);
+        var collection = database.OpenCollection<Row>(collectionName);
 
         // "missing" is seeded separately below via a raw BsonDocument, bypassing the POCO mapping so its field
         // is absent entirely, not merely null.
-        collection.InsertMany(
+        collection.Seed(
             Rows.Where(r => r.Label != "missing").Select(r => new Row { Label = r.Label, Text = r.Text }).ToList());
 
         var rawCollection = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);

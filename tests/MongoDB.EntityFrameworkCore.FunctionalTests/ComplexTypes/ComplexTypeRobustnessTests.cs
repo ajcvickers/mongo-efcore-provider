@@ -35,14 +35,14 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
 {
     private static readonly MongoQueryProvider[] AllModes = [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq];
 
-    private IMongoCollection<T> Collection<T>([CallerMemberName] string name = "")
-        => database.CreateCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
+    private TestCollection<T> Collection<T>([CallerMemberName] string name = "")
+        => database.NewCollection<T>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
 
-    private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
+    private static IMongoCollection<BsonDocument> Raw<T>(TestCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     private static SingleEntityDbContext<T> Context<T>(
-        IMongoCollection<T> collection,
+        TestCollection<T> collection,
         Action<ModelBuilder> configure,
         MongoQueryProvider mode = MongoQueryProvider.Native,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll,
@@ -56,7 +56,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         });
 
     private static List<TResult> Query<T, TResult>(
-        IMongoCollection<T> collection,
+        TestCollection<T> collection,
         Action<ModelBuilder> configure,
         MongoQueryProvider mode,
         Func<IQueryable<T>, IEnumerable<TResult>> query,
@@ -163,7 +163,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         => $"{r.Name}|{r.One.Rank}|{r.One.Two.Name}|{r.One.Two.Three.Code}|{r.One.Two.Three.Four.Tag}|"
            + $"{r.One.Two.Three.Four.Five.Weight}|{r.One.Two.Three.Four.Five.Six.Leaf}|{r.One.Two.Three.Four.Five.Six.Depth}";
 
-    private IMongoCollection<DeepRoot> SeedDeep([CallerMemberName] string name = "")
+    private TestCollection<DeepRoot> SeedDeep([CallerMemberName] string name = "")
     {
         var collection = Collection<DeepRoot>(name);
         using var db = Context(collection, ConfigureDeep);
@@ -445,7 +445,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
 
     // Each read is run so that NativeOnly ToList takes the one-pass streaming materializer (the entity is streaming
     // eligible), First takes the native DOM shaper, and DriverLinq takes the driver DOM path.
-    private static IEnumerable<(string Read, MongoQueryProvider Mode, Func<IMongoCollection<MRoot>, List<string>> Run)> MalformedReads()
+    private static IEnumerable<(string Read, MongoQueryProvider Mode, Func<TestCollection<MRoot>, List<string>> Run)> MalformedReads()
     {
         foreach (var mode in AllModes)
         {
@@ -457,7 +457,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         }
     }
 
-    private IMongoCollection<MRoot> SeedRaw(string name, params BsonDocument[] documents)
+    private TestCollection<MRoot> SeedRaw(string name, params BsonDocument[] documents)
     {
         var collection = Collection<MRoot>(name);
         Raw(collection).InsertMany(documents);
@@ -701,7 +701,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
 
     private static Spot S(string city, int code) => new() { City = city, Code = code };
 
-    private IMongoCollection<Shipper> SeedShippers([CallerMemberName] string name = "")
+    private TestCollection<Shipper> SeedShippers([CallerMemberName] string name = "")
     {
         var collection = Collection<Shipper>(name);
         using var db = Context(collection, ConfigureShipper);
@@ -1110,7 +1110,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             Counts = a ? new Dictionary<string, int> { { "k", 1 }, { "m", 2 } } : new Dictionary<string, int> { { "k", 5 } }
         };
 
-    private IMongoCollection<TypedRoot> SeedTyped([CallerMemberName] string name = "")
+    private TestCollection<TypedRoot> SeedTyped([CallerMemberName] string name = "")
     {
         var collection = Collection<TypedRoot>(name);
         using var db = Context(collection, ConfigureTyped);
@@ -1208,7 +1208,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         Assert.Equal(0, Raw(complex).CountDocuments(FilterDefinition<BsonDocument>.Empty));
     }
 
-    private static BsonDocument StoredSingleDocument<T>(IMongoCollection<T> collection)
+    private static BsonDocument StoredSingleDocument<T>(TestCollection<T> collection)
         => Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).Single();
 
     [Theory]
@@ -1379,7 +1379,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     // empty byte[] Length that returns NO ROWS: Jira candidate, wrong rows on the driver path for root and leaf alike).
     private static readonly Dictionary<string, string[]> LeafPredicateOutcomes = new()
     {
-        // datetime-utc, dto, dateonly and timeonly are served natively on release, for root scalars and complex leaves alike.
+        // datetime-utc, dto, dateonly and timeonly are served natively on future, for root scalars and complex leaves alike.
         ["list-count"] = ["NativeOnly=a", "Native=a", "DriverLinq=a"],
         ["array-length"] = ["NativeOnly=b", "Native=b", "DriverLinq=b"],
         ["bytes-length"] = [NativeOnlyDecline, "Native=", "DriverLinq="],
@@ -1581,7 +1581,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
             e.ComplexProperty(r => r.Optional, v => v.ComplexProperty(x => x.Geo));
         });
 
-    private IMongoCollection<ARoot> SeedAudit(string name)
+    private TestCollection<ARoot> SeedAudit(string name)
     {
         var collection = Collection<ARoot>(name);
         static BsonDocument Value(string city, int floor, BsonValue zip, double lat)

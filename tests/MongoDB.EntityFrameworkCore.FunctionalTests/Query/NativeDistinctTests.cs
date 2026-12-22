@@ -66,15 +66,15 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     private SingleEntityDbContext<Order> CreateContext(Order[] seed, MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Order>(collectionName);
+        var collection = database.OpenCollection<Order>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed);
+            collection.Seed(seed);
 
         return Make(collection, mode, null);
     }
 
     private static SingleEntityDbContext<Order> Make(
-        IMongoCollection<Order> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction)
+        TestCollection<Order> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: modelBuilderAction,
@@ -370,7 +370,7 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
         string name, Func<IQueryable<ConvertedOrder>, List<T>> query, Action<ModelBuilder>? configure = null)
     {
         configure ??= ConfigureConverters;
-        var collection = database.MongoDatabase.GetCollection<ConvertedOrder>(
+        var collection = database.OpenCollection<ConvertedOrder>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
 
         using (var seedDb = MakeConverted(collection, MongoQueryProvider.Native, configure))
@@ -387,7 +387,7 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     private static SingleEntityDbContext<ConvertedOrder> MakeConverted(
-        IMongoCollection<ConvertedOrder> collection, MongoQueryProvider mode, Action<ModelBuilder> configure)
+        TestCollection<ConvertedOrder> collection, MongoQueryProvider mode, Action<ModelBuilder> configure)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: configure,
@@ -1427,7 +1427,7 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
         // NativeGroupByTests.GroupBy_bson_represented_key_falls_back).
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Distinct_bson_represented_projection_key_falls_back)) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Order>(collectionName);
+        var collection = database.OpenCollection<Order>(collectionName);
         Action<ModelBuilder> configure = mb =>
             mb.Entity<Order>().Property(o => o.Status).HasBsonRepresentation(BsonType.String);
 
@@ -2190,8 +2190,8 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
         var ordersName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "O" + suffix;
         var regionsName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "R" + suffix;
 
-        database.MongoDatabase.GetCollection<Order>(ordersName).InsertMany(SeedOrders());
-        database.MongoDatabase.GetCollection<Region>(regionsName).InsertMany(
+        database.OpenCollection<Order>(ordersName).Seed(SeedOrders());
+        database.OpenCollection<Region>(regionsName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Country = "US", Continent = "NA" },
             new() { Id = ObjectId.GenerateNewId(), Country = "UK", Continent = "EU" },

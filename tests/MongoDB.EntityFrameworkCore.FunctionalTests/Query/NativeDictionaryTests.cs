@@ -194,7 +194,7 @@ public class NativeDictionaryTests(TemporaryDatabaseFixture database) : IClassFi
     public void Owned_element_dictionary_equality_with_operator_shaped_parameter_matches_nothing()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("dictOwned") + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Owner>(name);
+        var collection = database.OpenCollection<Owner>(name);
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
         [
             new BsonDocument
@@ -253,7 +253,7 @@ public class NativeDictionaryTests(TemporaryDatabaseFixture database) : IClassFi
         Assert.Equal(0, raw.CountDocuments(new BsonDocument("Name", "updated")));
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -262,10 +262,10 @@ public class NativeDictionaryTests(TemporaryDatabaseFixture database) : IClassFi
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Row> Seed()
+    private TestCollection<Row> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("dict") + Guid.NewGuid().ToString("N")[..8];
-        var typed = database.MongoDatabase.GetCollection<Row>(name);
+        var typed = database.OpenCollection<Row>(name);
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
         [
             new BsonDocument

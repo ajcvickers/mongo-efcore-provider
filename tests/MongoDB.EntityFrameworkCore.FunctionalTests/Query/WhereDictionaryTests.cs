@@ -47,7 +47,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Dictionary_contains_key()
     {
-        var collection = database.CreateCollection<DictionaryEntity>();
+        var collection = database.NewCollection<DictionaryEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -75,7 +75,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Dictionary_key_equals_value()
     {
-        var collection = database.CreateCollection<DictionaryEntity>();
+        var collection = database.NewCollection<DictionaryEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -105,7 +105,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Dictionary_key_equals_null()
     {
-        var collection = database.CreateCollection<DictionaryEntity>();
+        var collection = database.NewCollection<DictionaryEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -133,7 +133,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Dictionary_key_not_equals_null()
     {
-        var collection = database.CreateCollection<DictionaryEntity>();
+        var collection = database.NewCollection<DictionaryEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -162,7 +162,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Dictionary_value_in_range()
     {
-        var collection = database.CreateCollection<DictionaryIntEntity>();
+        var collection = database.NewCollection<DictionaryIntEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -193,7 +193,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_IDictionary_contains_key()
     {
-        var collection = database.CreateCollection<IDictionaryIntEntity>();
+        var collection = database.NewCollection<IDictionaryIntEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -213,7 +213,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_IDictionary_key_equals_value()
     {
-        var collection = database.CreateCollection<IDictionaryIntEntity>();
+        var collection = database.NewCollection<IDictionaryIntEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -236,7 +236,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_IDictionary_value_in_range()
     {
-        var collection = database.CreateCollection<IDictionaryIntEntity>();
+        var collection = database.NewCollection<IDictionaryIntEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -267,7 +267,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_ReadOnlyDictionary_contains_key()
     {
-        var collection = database.CreateCollection<IReadOnlyDictionaryIntEntity>();
+        var collection = database.NewCollection<IReadOnlyDictionaryIntEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -293,7 +293,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_ReadOnlyDictionary_key_equals_value()
     {
-        var collection = database.CreateCollection<IReadOnlyDictionaryIntEntity>();
+        var collection = database.NewCollection<IReadOnlyDictionaryIntEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -322,7 +322,7 @@ public class WhereDictionaryTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_ReadOnlyDictionary_value_in_range()
     {
-        var collection = database.CreateCollection<IReadOnlyDictionaryIntEntity>();
+        var collection = database.NewCollection<IReadOnlyDictionaryIntEntity>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);

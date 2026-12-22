@@ -114,16 +114,16 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private void SaveChanges_throws_DbUpdateConcurrencyException_when_modifying_entity_already_modified<T>(Action<ModelBuilder>? mb = null)
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Modifying " + typeof(T).Name);
+        var collection = database.NewCollection("Modifying " + typeof(T).Name);
 
-        using var db1 = SingleEntityDbContext.Create(collection, mb);
+        using var db1 = SingleEntityDbContext.Create<T>(collection, mb);
         var entityInstance1 = new T {Text = "Initial state on instance 1"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
         var firstVersion = db1.Entry(entityInstance1).Property("Version").CurrentValue;
 
         {
-            using var db2 = SingleEntityDbContext.Create(collection, mb);
+            using var db2 = SingleEntityDbContext.Create<T>(collection, mb);
             var entityInstance2 = db2.Entities.First();
             entityInstance2.Text = "New state on instance 2";
             db2.SaveChanges();
@@ -164,16 +164,16 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_modifying_entity_already_modified<T>()
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Modifying async " + typeof(T).Name);
+        var collection = database.NewCollection("Modifying async " + typeof(T).Name);
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance1 = new T {Text = "Initial state on instance 1"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
         var firstVersion = db1.Entry(entityInstance1).Property("Version").CurrentValue;
 
         {
-            await using var db2 = SingleEntityDbContext.Create(collection);
+            await using var db2 = SingleEntityDbContext.Create<T>(collection);
             var entityInstance2 = await db2.Entities.FirstAsync();
             entityInstance2.Text = "New state on instance 2";
             await db2.SaveChangesAsync();
@@ -209,15 +209,15 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private void SaveChanges_throws_DbUpdateConcurrencyException_when_modifying_missing_entity<T>()
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Missing " + typeof(T).Name);
+        var collection = database.NewCollection("Missing " + typeof(T).Name);
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance1 = new T {Text = "Initial state on instance 1"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
         {
-            using var db2 = SingleEntityDbContext.Create(collection);
+            using var db2 = SingleEntityDbContext.Create<T>(collection);
             var entityInstance2 = db2.Entities.First();
             db2.Remove(entityInstance2);
             db2.SaveChanges();
@@ -250,16 +250,16 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_modifying_missing_entity<T>()
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Missing async " + typeof(T).Name);
+        var collection = database.NewCollection("Missing async " + typeof(T).Name);
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance1 = new T {Text = "Initial state on instance 1"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
         var firstVersion = db1.Entry(entityInstance1).Property("Version").CurrentValue;
 
         {
-            await using var db2 = SingleEntityDbContext.Create(collection);
+            await using var db2 = SingleEntityDbContext.Create<T>(collection);
             var entityInstance2 = await db2.Entities.FirstAsync();
             db2.Remove(entityInstance2);
             await db2.SaveChangesAsync();
@@ -292,14 +292,14 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private void SaveChanges_throws_DbUpdateConcurrencyException_when_deleting_missing_entity<T>()
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Deleting " + typeof(T).Name);
+        var collection = database.NewCollection("Deleting " + typeof(T).Name);
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance1 = new T {Text = "I will be gone"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
-        using var db2 = SingleEntityDbContext.Create(collection);
+        using var db2 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance2 = db2.Entities.First();
 
         db1.Remove(entityInstance1);
@@ -330,14 +330,14 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_deleting_missing_entity<T>()
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Deleting async " + typeof(T).Name);
+        var collection = database.NewCollection("Deleting async " + typeof(T).Name);
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance1 = new T {Text = "I will be gone"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
 
-        await using var db2 = SingleEntityDbContext.Create(collection);
+        await using var db2 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance2 = db2.Entities.First();
 
         db1.Remove(entityInstance1);
@@ -367,14 +367,14 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private void SaveChanges_throws_DbUpdateConcurrencyException_when_deleting_modified_entity<T>()
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Deleting modified " + typeof(T).Name);
+        var collection = database.NewCollection("Deleting modified " + typeof(T).Name);
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance1 = new T {Text = "Original"};
         db1.Entities.Add(entityInstance1);
         db1.SaveChanges();
 
-        using var db2 = SingleEntityDbContext.Create(collection);
+        using var db2 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance2 = db2.Entities.First();
 
         entityInstance1.Text = "Modified";
@@ -408,14 +408,14 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     private async Task SaveChangesAsync_throws_DbUpdateConcurrencyException_when_deleting_modified_entity<T>()
         where T : BasicEntity, new()
     {
-        var collection = database.CreateCollection<T>("Deleting modified async " + typeof(T).Name);
+        var collection = database.NewCollection("Deleting modified async " + typeof(T).Name);
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance1 = new T {Text = "Original"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
 
-        await using var db2 = SingleEntityDbContext.Create(collection);
+        await using var db2 = SingleEntityDbContext.Create<T>(collection);
         var entityInstance2 = db2.Entities.First();
 
         entityInstance1.Text = "Modified";
@@ -429,14 +429,14 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task SaveChangesAsync_succeeds_after_rollback_by_setting_rowversion_original_value_to_latest()
     {
-        var collection = database.CreateCollection<TimestampedULongEntity>("Applying rollbacked TimestampedULongEntity");
+        var collection = database.NewCollection("Applying rollbacked TimestampedULongEntity");
 
-        await using var db1 = SingleEntityDbContext.Create(collection);
+        await using var db1 = SingleEntityDbContext.Create<TimestampedULongEntity>(collection);
         var entityInstance1 = new TimestampedULongEntity {Text = "Original"};
         await db1.Entities.AddAsync(entityInstance1);
         await db1.SaveChangesAsync();
 
-        await using var db2 = SingleEntityDbContext.Create(collection);
+        await using var db2 = SingleEntityDbContext.Create<TimestampedULongEntity>(collection);
         var entityInstance2 = db2.Entities.First();
 
         entityInstance1.Text = "Modified 1";
@@ -449,9 +449,8 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
         await db2.SaveChangesAsync();
     }
 
-    private static BsonDocument ReadRaw<T>(IMongoCollection<T> collection)
-        => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
-            .Find(FilterDefinition<BsonDocument>.Empty).Single();
+    private static BsonDocument ReadRaw(TestCollection collection)
+        => collection.Single();
 
     private static byte[] Counter(ulong value)
     {
@@ -463,9 +462,9 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_row_version_is_stored_as_an_8_byte_big_endian_counter_in__version()
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>();
+        var collection = database.NewCollection();
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection))
         {
             var entity = new TimestampedByteArrayEntity {Text = "one"};
             db.Entities.Add(entity);
@@ -484,7 +483,7 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(Counter(2), ReadRaw(collection)["_version"].AsBsonBinaryData.Bytes);
 
-        using (var db = SingleEntityDbContext.Create(collection))
+        using (var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection))
         {
             var loaded = db.Entities.Single();
             Assert.Equal(Counter(2), loaded.Version);
@@ -494,9 +493,9 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_and_converted_ulong_row_versions_store_the_same_shape()
     {
-        var collection = database.CreateCollection<ConvertedULongEntity>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection, ConfigureConvertedULong);
+        using var db = SingleEntityDbContext.Create<ConvertedULongEntity>(collection, ConfigureConvertedULong);
         var entity = new ConvertedULongEntity {Text = "one"};
         db.Entities.Add(entity);
         db.SaveChanges();
@@ -514,11 +513,10 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_row_version_counts_on_from_the_stored_value()
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>();
-        var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
-        raw.InsertOne(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "seeded"}, {"_version", new BsonBinaryData(Counter(0x01FF))}});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "seeded"}, {"_version", new BsonBinaryData(Counter(0x01FF))}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection);
         var entity = db.Entities.Single();
         entity.Text = "changed";
         db.SaveChanges();
@@ -530,11 +528,10 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Document_without_a_stored_byte_array_row_version_cannot_be_materialized()
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>();
-        var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
-        raw.InsertOne(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "legacy"}, {"Version", new BsonBinaryData(Counter(7))}});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "legacy"}, {"Version", new BsonBinaryData(Counter(7))}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection);
         var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.Single());
         Assert.Contains("Version", ex.Message);
     }
@@ -543,11 +540,10 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_row_version_mapped_to_its_old_element_name_reads_and_counts_on_from_legacy_documents()
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>();
-        var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
-        raw.InsertOne(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "legacy"}, {"Version", new BsonBinaryData(Counter(7))}});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "legacy"}, {"Version", new BsonBinaryData(Counter(7))}});
 
-        using var db = SingleEntityDbContext.Create(
+        using var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(
             collection, mb => mb.Entity<TimestampedByteArrayEntity>().Property(e => e.Version).HasElementName("Version"));
         var entity = db.Entities.Single();
         Assert.Equal(Counter(7), entity.Version);
@@ -567,23 +563,23 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [InlineData(16)]
     public void Byte_array_row_version_of_the_wrong_length_is_rejected_on_insert(int length)
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>("Insert wrong length " + length);
+        var collection = database.NewCollection("Insert wrong length " + length);
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection);
         db.Entities.Add(new TimestampedByteArrayEntity {Text = "bad", Version = new byte[length]});
 
         var ex = Assert.Throws<InvalidOperationException>(() => db.SaveChanges());
         Assert.Contains($"{length} bytes", ex.Message);
         Assert.Contains("Version", ex.Message);
-        Assert.Equal(0, collection.CountDocuments(FilterDefinition<TimestampedByteArrayEntity>.Empty));
+        Assert.Equal(0, collection.Count());
     }
 
     [Fact]
     public void Byte_array_row_version_of_the_wrong_length_is_rejected_on_update()
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>();
+        var collection = database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection);
         var entity = new TimestampedByteArrayEntity {Text = "one"};
         db.Entities.Add(entity);
         db.SaveChanges();
@@ -600,14 +596,14 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_row_version_is_not_written_by_a_delete_but_guards_it()
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection);
+        using var db1 = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection);
         var entity1 = new TimestampedByteArrayEntity {Text = "one"};
         db1.Entities.Add(entity1);
         db1.SaveChanges();
 
-        using (var db2 = SingleEntityDbContext.Create(collection))
+        using (var db2 = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection))
         {
             var entity2 = db2.Entities.Single();
             entity2.Text = "changed elsewhere";
@@ -616,7 +612,7 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
 
         db1.Entities.Remove(entity1);
         Assert.Throws<DbUpdateConcurrencyException>(() => db1.SaveChanges());
-        Assert.Equal(1, collection.CountDocuments(FilterDefinition<TimestampedByteArrayEntity>.Empty));
+        Assert.Equal(1, collection.Count());
     }
 
     public class NullableByteArrayEntity : BasicEntity
@@ -628,11 +624,10 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Document_without_a_stored_byte_array_row_version_loads_as_null_and_is_stamped_when_the_property_is_nullable()
     {
-        var collection = database.CreateCollection<NullableByteArrayEntity>();
-        var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
-        raw.InsertOne(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "legacy"}, {"Version", BsonNull.Value}});
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Text", "legacy"}, {"Version", BsonNull.Value}});
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableByteArrayEntity>(collection);
         var entity = db.Entities.Single();
         Assert.Null(entity.Version);
         entity.Text = "changed";
@@ -647,14 +642,13 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_row_version_at_its_maximum_throws_OverflowException()
     {
-        var collection = database.CreateCollection<TimestampedByteArrayEntity>();
-        var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
-        raw.InsertOne(new BsonDocument
+        var collection = database.NewCollection();
+        collection.Insert(new BsonDocument
         {
             {"_id", ObjectId.GenerateNewId()}, {"Text", "full"}, {"_version", new BsonBinaryData(Counter(ulong.MaxValue))}
         });
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<TimestampedByteArrayEntity>(collection);
         var entity = db.Entities.Single();
         entity.Text = "changed";
 
@@ -670,16 +664,16 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Shadow_byte_array_row_version_is_generated_and_detects_conflicts()
     {
-        var collection = database.CreateCollection<ShadowVersionEntity>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection, ConfigureShadowByteArray);
+        using var db1 = SingleEntityDbContext.Create<ShadowVersionEntity>(collection, ConfigureShadowByteArray);
         var entity1 = new ShadowVersionEntity {Text = "one"};
         db1.Entities.Add(entity1);
         db1.SaveChanges();
         Assert.Equal(Counter(1), db1.Entry(entity1).Property<byte[]>("Version").CurrentValue);
         Assert.Equal(Counter(1), ReadRaw(collection)["_version"].AsBsonBinaryData.Bytes);
 
-        using (var db2 = SingleEntityDbContext.Create(collection, ConfigureShadowByteArray))
+        using (var db2 = SingleEntityDbContext.Create<ShadowVersionEntity>(collection, ConfigureShadowByteArray))
         {
             var entity2 = db2.Entities.Single();
             entity2.Text = "two";
@@ -707,9 +701,9 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_row_version_on_a_derived_type_is_generated_and_detects_conflicts()
     {
-        var collection = database.CreateCollection<VersionedAnimal>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection, mb => mb.Entity<VersionedDog>());
+        using var db1 = SingleEntityDbContext.Create<VersionedAnimal>(collection, mb => mb.Entity<VersionedDog>());
         var animal = new VersionedAnimal {Text = "plain"};
         var dog1 = new VersionedDog {Text = "dog"};
         db1.AddRange(animal, dog1);
@@ -717,8 +711,7 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(Counter(1), dog1.Version);
 
-        var documents = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
-            .Find(FilterDefinition<BsonDocument>.Empty).ToList();
+        var documents = collection.FindAll();
         Assert.Equal(2, documents.Count);
         Assert.Single(documents, d => d["Text"] == "plain" && !d.Contains("_version"));
         Assert.Single(documents, d => d["Text"] == "dog" && d["_version"].AsBsonBinaryData.Bytes.SequenceEqual(Counter(1)));
@@ -728,7 +721,7 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
         db1.SaveChanges();
         Assert.Equal(Counter(1), dog1.Version);
 
-        using (var db2 = SingleEntityDbContext.Create(collection, mb => mb.Entity<VersionedDog>()))
+        using (var db2 = SingleEntityDbContext.Create<VersionedAnimal>(collection, mb => mb.Entity<VersionedDog>()))
         {
             var dog2 = db2.Set<VersionedDog>().Single();
             Assert.Equal(Counter(1), dog2.Version);
@@ -740,7 +733,7 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
         dog1.Text = "stale";
         Assert.Throws<DbUpdateConcurrencyException>(() => db1.SaveChanges());
 
-        var stored = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
+        var stored = collection.Raw
             .Find(new BsonDocument("Text", "dog, changed elsewhere")).Single();
         Assert.Equal(Counter(2), stored["_version"].AsBsonBinaryData.Bytes);
     }
@@ -753,9 +746,9 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Byte_array_row_version_with_a_value_converter_is_generated_and_detects_conflicts()
     {
-        var collection = database.CreateCollection<UnattributedByteArrayEntity>();
+        var collection = database.NewCollection();
 
-        using var db1 = SingleEntityDbContext.Create(collection, ConfigureByteArrayConvertedToString);
+        using var db1 = SingleEntityDbContext.Create<UnattributedByteArrayEntity>(collection, ConfigureByteArrayConvertedToString);
         var entity1 = new UnattributedByteArrayEntity {Text = "one"};
         db1.Entities.Add(entity1);
         db1.SaveChanges();
@@ -763,7 +756,7 @@ public class RowVersionTests(TemporaryDatabaseFixture database)
         Assert.Equal(Counter(1), entity1.Version);
         Assert.Equal(Convert.ToBase64String(Counter(1)), ReadRaw(collection)["_version"].AsString);
 
-        using (var db2 = SingleEntityDbContext.Create(collection, ConfigureByteArrayConvertedToString))
+        using (var db2 = SingleEntityDbContext.Create<UnattributedByteArrayEntity>(collection, ConfigureByteArrayConvertedToString))
         {
             var entity2 = db2.Entities.Single();
             Assert.Equal(Counter(1), entity2.Version);

@@ -120,9 +120,9 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
     private SingleEntityDbContext<Owner> CreateContext(Owner[] seed, MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Owner>(collectionName);
+        var collection = database.OpenCollection<Owner>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed);
+            collection.Seed(seed);
 
         return SingleEntityDbContext.Create(
             collection,
@@ -138,9 +138,9 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
         Owner[] seed, MongoQueryProvider mode, string name, out SpyLoggerProvider spyLogger)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Owner>(collectionName);
+        var collection = database.OpenCollection<Owner>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed);
+            collection.Seed(seed);
 
         var (loggerFactory, provider) = SpyLoggerProvider.Create();
         spyLogger = provider;
@@ -895,7 +895,7 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
             },
         ]);
 
-        var collection = database.MongoDatabase.GetCollection<Owner>(collectionName);
+        var collection = database.OpenCollection<Owner>(collectionName);
         using var db = SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb =>
@@ -1118,9 +1118,9 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
         NestedSubFilterOwner[] seed, MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<NestedSubFilterOwner>(collectionName);
+        var collection = database.OpenCollection<NestedSubFilterOwner>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed);
+            collection.Seed(seed);
 
         return SingleEntityDbContext.Create(
             collection,
@@ -2922,7 +2922,7 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
             },
         ]);
 
-        var collection = database.MongoDatabase.GetCollection<Owner>(collectionName);
+        var collection = database.OpenCollection<Owner>(collectionName);
         using var db = SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb => mb.Entity<Owner>().OwnsMany(o => o.Items),
@@ -3222,8 +3222,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
 
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_with_sentinel_collision_now_goes_native)) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<SentinelOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<SentinelOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3261,8 +3261,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_colliding_with_the_shadow_wrapper_still_declines_cleanly))
             + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ShadowFieldSentinelOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<ShadowFieldSentinelOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3319,8 +3319,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
 
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_with_nested_owned_reference_member_now_goes_native)) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<NestedMemberOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<NestedMemberOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3382,8 +3382,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
 
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_with_complex_property_sentinel_collision_declines_cleanly)) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ComplexSentinelOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<ComplexSentinelOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3437,8 +3437,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
 
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_with_value_converted_owner_key_declines_cleanly)) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ConvertedKeyOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<ConvertedKeyOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3491,8 +3491,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
 
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_with_explicit_owned_key)) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ExplicitKeyOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<ExplicitKeyOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3542,8 +3542,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
 
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_over_shared_clr_type_goes_native)) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<SharedElementOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<SharedElementOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3936,8 +3936,8 @@ public class NativeSelectManyTests(TemporaryDatabaseFixture database) : IClassFi
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Bare_owned_whole_inner_element_with_nested_owned_collection_member_now_goes_native))
             + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<NestedCollOwner>(collectionName);
-        collection.InsertMany(seed);
+        var collection = database.OpenCollection<NestedCollOwner>(collectionName);
+        collection.Seed(seed);
 
         using var db = SingleEntityDbContext.Create(
             collection,

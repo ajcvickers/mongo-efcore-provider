@@ -1332,9 +1332,11 @@ public class NativeGroupByOverJoinTests(TemporaryDatabaseFixture database) : ICl
         var ordersName = prefix + "O" + suffix;
         var linesName = prefix + "L" + suffix;
 
-        database.MongoDatabase.GetCollection<Owner>(ownersName).InsertMany(seed.Owners);
-        database.MongoDatabase.GetCollection<Order>(ordersName).InsertMany(seed.Orders);
-        database.MongoDatabase.GetCollection<OrderLine>(linesName).InsertMany(seed.OrderLines);
+        // The navigations cross collections and are not stored, and two of them to Owner are ambiguous by convention.
+        database.OpenCollection<Owner>(ownersName).Seed(mb => mb.Entity<Owner>().Ignore(o => o.Orders), seed.Owners);
+        database.OpenCollection<Order>(ordersName).Seed(
+            mb => mb.Entity<Order>().Ignore(o => o.Owner).Ignore(o => o.Reviewer).Ignore(o => o.OrderLines), seed.Orders);
+        database.OpenCollection<OrderLine>(linesName).Seed(mb => mb.Entity<OrderLine>().Ignore(l => l.Order), seed.OrderLines);
 
         return new GroupByOverJoinDbContext(database, ownersName, ordersName, linesName, mode);
     }

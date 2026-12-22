@@ -136,15 +136,15 @@ public class NativeFieldToFieldRegexTests(TemporaryDatabaseFixture database) : I
         Assert.Equal(oracle.OrderBy(x => x), driverLinqResult.OrderBy(x => x));
     }
 
-    private IMongoCollection<Row> Seed(Row[] rows)
+    private TestCollection<Row> Seed(Row[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(Guid.NewGuid().ToString("N")[..8]));
-        collection.InsertMany(rows);
+        collection.Seed(rows);
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -285,7 +285,7 @@ public class NativeComputedReceiverRegexTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Ulong_above_long_MaxValue_is_not_storable_so_ToString_is_exact()
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(Guid.NewGuid().ToString("N")[..8]));
         using var db = CreateContext(collection, MongoQueryProvider.Native);
         db.Entities.Add(new Row { UL = (ulong)long.MaxValue + 7 });
@@ -299,7 +299,7 @@ public class NativeComputedReceiverRegexTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Uint_above_int_MaxValue_is_not_storable_so_ToString_is_exact()
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(Guid.NewGuid().ToString("N")[..8]));
         using var db = CreateContext(collection, MongoQueryProvider.Native);
         db.Entities.Add(new Row { U = (uint)int.MaxValue + 7 });
@@ -342,16 +342,16 @@ public class NativeComputedReceiverRegexTests(TemporaryDatabaseFixture database)
     private static List<ObjectId> Oracle(Row[] rows, Expression<Func<Row, bool>> predicate)
         => rows.AsQueryable().Where(predicate).Select(r => r.Id).OrderBy(x => x).ToList();
 
-    private static List<ObjectId> Query(IMongoCollection<Row> collection, MongoQueryProvider mode, Expression<Func<Row, bool>> predicate)
+    private static List<ObjectId> Query(TestCollection<Row> collection, MongoQueryProvider mode, Expression<Func<Row, bool>> predicate)
     {
         using var db = CreateContext(collection, mode);
         return db.Entities.AsNoTracking().Where(predicate).Select(r => r.Id).ToList().OrderBy(x => x).ToList();
     }
 
     // Seeded through EF so the provider's own serializers (not the driver's class map) decide the stored shape.
-    private IMongoCollection<Row> Seed(Row[] rows)
+    private TestCollection<Row> Seed(Row[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(Guid.NewGuid().ToString("N")[..8]));
         using var db = CreateContext(collection, MongoQueryProvider.Native);
         db.Entities.AddRange(rows);
@@ -359,7 +359,7 @@ public class NativeComputedReceiverRegexTests(TemporaryDatabaseFixture database)
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

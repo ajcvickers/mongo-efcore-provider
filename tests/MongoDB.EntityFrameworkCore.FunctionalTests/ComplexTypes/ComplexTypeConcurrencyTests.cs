@@ -45,10 +45,10 @@ public class ComplexTypeConcurrencyTests(TemporaryDatabaseFixture database) : IC
         public VAddr Home { get; set; } = null!;
     }
 
-    private IMongoCollection<VCustomer> Collection([CallerMemberName] string name = "")
-        => database.CreateCollection<VCustomer>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
+    private TestCollection<VCustomer> Collection([CallerMemberName] string name = "")
+        => database.NewCollection<VCustomer>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
 
-    private static SingleEntityDbContext<VCustomer> Context(IMongoCollection<VCustomer> collection, Action<ModelBuilder> configure)
+    private static SingleEntityDbContext<VCustomer> Context(TestCollection<VCustomer> collection, Action<ModelBuilder> configure)
         => SingleEntityDbContext.Create(collection, configure, null,
             b => b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning)));
 

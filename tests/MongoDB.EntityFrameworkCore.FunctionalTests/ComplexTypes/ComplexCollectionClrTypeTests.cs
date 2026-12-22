@@ -70,7 +70,7 @@ public class ComplexCollectionClrTypeTests(TemporaryDatabaseFixture database) : 
 
     private void AssertWorks<TC>(Func<List<PTag>, TC> make, bool bulkServed, bool driverQueryServed) where TC : class, IEnumerable<PTag>
     {
-        var collection = database.CreateCollection<H<TC>>(TemporaryDatabaseFixtureBase.CreateCollectionName(typeof(TC).Name) + Guid.NewGuid().ToString("N")[..8]);
+        var collection = database.NewCollection<H<TC>>(TemporaryDatabaseFixtureBase.CreateCollectionName(typeof(TC).Name) + Guid.NewGuid().ToString("N")[..8]);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         SingleEntityDbContext<H<TC>> Ctx(MongoQueryProvider m) => SingleEntityDbContext.Create(collection, mb => mb.Entity<H<TC>>().ComplexCollection(h => h.Items), null,
             b => { b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning)); new MongoDbContextOptionsBuilder(b).UseQueryProvider(m); });

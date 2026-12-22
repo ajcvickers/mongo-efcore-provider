@@ -51,7 +51,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task ReloadAsync_refreshes_entity_with_array_and_owned_collection_properties()
     {
-        var collection = database.CreateCollection<Owner>();
+        var collection = database.NewCollection<Owner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureOwner);
@@ -67,7 +67,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         await db.SaveChangesAsync();
 
         // Mutate the stored document out-of-band, as a background service would.
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         await raw.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update
@@ -92,7 +92,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task ReloadAsync_refreshes_entity_with_primitive_list()
     {
-        var collection = database.CreateCollection<PrimitiveListOwner>();
+        var collection = database.NewCollection<PrimitiveListOwner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -100,7 +100,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         await db.SaveChangesAsync();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         await raw.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("numbers", new BsonArray(new[] { 4, 5, 6, 7 })));
@@ -119,7 +119,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task ReloadAsync_refreshes_entity_with_primitive_array()
     {
-        var collection = database.CreateCollection<PrimitiveArrayOwner>();
+        var collection = database.NewCollection<PrimitiveArrayOwner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -127,7 +127,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         await db.SaveChangesAsync();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         await raw.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("tags", new BsonArray(new[] { "p", "q" })));
@@ -148,7 +148,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     {
         // EF Core does not refresh owned-entity values on Reload — only the root entity's
         // scalar properties are updated. This test verifies Reload does not throw.
-        var collection = database.CreateCollection<OwnedCollectionOwner>();
+        var collection = database.NewCollection<OwnedCollectionOwner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection,
@@ -173,7 +173,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Reload_refreshes_entity_with_array_and_owned_collection_properties()
     {
-        var collection = database.CreateCollection<Owner>();
+        var collection = database.NewCollection<Owner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureOwner);
@@ -188,7 +188,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         db.SaveChanges();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.UpdateOne(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update
@@ -206,7 +206,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Reload_refreshes_entity_with_primitive_list()
     {
-        var collection = database.CreateCollection<PrimitiveListOwner>();
+        var collection = database.NewCollection<PrimitiveListOwner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -214,7 +214,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         db.SaveChanges();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.UpdateOne(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("numbers", new BsonArray(new[] { 4, 5, 6, 7 })));
@@ -227,7 +227,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Reload_refreshes_entity_with_primitive_array()
     {
-        var collection = database.CreateCollection<PrimitiveArrayOwner>();
+        var collection = database.NewCollection<PrimitiveArrayOwner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -235,7 +235,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         db.SaveChanges();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.UpdateOne(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("tags", new BsonArray(new[] { "p", "q" })));
@@ -250,7 +250,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
     {
         // EF Core does not refresh owned-entity values on Reload — only the root entity's
         // scalar properties are updated. This test verifies Reload does not throw.
-        var collection = database.CreateCollection<OwnedCollectionOwner>();
+        var collection = database.NewCollection<OwnedCollectionOwner>();
         var id = ObjectId.GenerateNewId();
 
         using var db = SingleEntityDbContext.Create(collection,

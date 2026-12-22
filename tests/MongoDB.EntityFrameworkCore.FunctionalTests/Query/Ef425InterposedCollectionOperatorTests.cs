@@ -58,7 +58,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     private static readonly MongoQueryProvider[] AllModes =
         [MongoQueryProvider.Native, MongoQueryProvider.DriverLinq, MongoQueryProvider.NativeOnly];
 
-    private static SingleEntityDbContext<Blog> CreateContext(IMongoCollection<Blog> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Blog> CreateContext(TestCollection<Blog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: BlogModel,
@@ -73,7 +73,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
 
     // "two" has a duplicate heading and "empty" an empty array, so working Distinct/DefaultIfEmpty would be
     // distinguishable from no-ops.
-    private IMongoCollection<Blog> Seed(string name)
+    private TestCollection<Blog> Seed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -93,7 +93,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
             },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Title", "empty" }, { "Posts", new BsonArray() } }
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     /// <summary>
@@ -103,7 +103,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     /// The operator-name check discriminates: the old <see cref="ArgumentException"/> messages did not name it.
     /// </remarks>
     private void AssertDeclinesCleanlyInEveryMode(
-        IMongoCollection<Blog> collection,
+        TestCollection<Blog> collection,
         string operatorName,
         Func<IQueryable<Blog>, IQueryable<object>> query)
     {
@@ -179,10 +179,10 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     public void Owned_collection_Select_with_no_interposed_operator_still_works()
     {
         // Regression control asserting data: the same Select/ToList without an interposed operator. An "idempotent Add"
-        // fix would pass this while the shapes above silently returned wrong data.
+        // fix would pass this while the shapes above silently returned wrong data. Native as a bare body (#122).
         var collection = Seed(nameof(Owned_collection_Select_with_no_interposed_operator_still_works));
 
-        foreach (var mode in new[] {MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
+        foreach (var mode in new[] {MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
         {
             using var db = CreateContext(collection, mode);
 
@@ -195,17 +195,5 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
             Assert.Empty(rows[0]);                                  // "empty"
             Assert.Equal(new[] { "a", "b", "a" }, rows[1].ToArray());       // "two"
         }
-    }
-
-    [Fact]
-    public void Owned_collection_Select_with_no_interposed_operator_is_a_driver_linq_fallback()
-    {
-        // A bare projected collection body never populates Select.Projection, so NativeOnly throws the gate exception here.
-        var collection = Seed(nameof(Owned_collection_Select_with_no_interposed_operator_is_a_driver_linq_fallback));
-
-        using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
-
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.AsNoTracking().Select(b => b.Posts.Select(p => p.Heading).ToList()).ToList());
     }
 }

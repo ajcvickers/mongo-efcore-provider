@@ -60,11 +60,11 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Update_simple_entity()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection();
         var entity = new SimpleEntity {_id = ObjectId.GenerateNewId(), name = "Before"};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<SimpleEntity>(collection);
             db.Entities.Add(entity);
             db.SaveChanges();
             entity.name = "After";
@@ -72,7 +72,7 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<SimpleEntity>(collection);
             var foundEntity = db.Entities.Single();
             Assert.Equal(entity._id, foundEntity._id);
             Assert.Equal("After", foundEntity.name);
@@ -84,14 +84,14 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Update_dictionary_property_with_struct_value()
     {
-        var collection = database.CreateCollection<DictionaryMoneyEntity>();
+        var collection = database.NewCollection();
         Action<ModelBuilder> config = mb => mb.Entity<DictionaryMoneyEntity>().Property(d => d.dictionary);
         var expectedTotal1 = new MonetaryAmount("USD", 11.6m);
         var expectedTotal2 = new MonetaryAmount("USD", 11m);
         var expectedSubtotal = new MonetaryAmount("USD", 45.6m);
 
         {
-            using var db = SingleEntityDbContext.Create(collection, config);
+            using var db = SingleEntityDbContext.Create<DictionaryMoneyEntity>(collection, config);
             var entity = new DictionaryMoneyEntity
             {
                 _id = ObjectId.GenerateNewId(),
@@ -108,14 +108,14 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, config);
+            using var db = SingleEntityDbContext.Create<DictionaryMoneyEntity>(collection, config);
             var found = db.Entities.First();
             Assert.Equal(expectedTotal1, found.dictionary["Total"]);
             Assert.Equal(expectedSubtotal, found.dictionary["Subtotal"]);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, config);
+            using var db = SingleEntityDbContext.Create<DictionaryMoneyEntity>(collection, config);
             var found = db.Entities.First(e => e.dictionary["Total"].Equals(expectedTotal1));
             Assert.Equal(expectedTotal1, found.dictionary["Total"]);
             found.dictionary["Total"] = expectedTotal2;
@@ -123,7 +123,7 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, config);
+            using var db = SingleEntityDbContext.Create<DictionaryMoneyEntity>(collection, config);
             var found = db.Entities.First(e => e.dictionary["Total"] == expectedTotal2);
             Assert.Equal(expectedTotal2, found.dictionary["Total"]);
         }
@@ -132,17 +132,17 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Unchanged_entity_marked_as_modified_is_processed_but_does_not_change_documents()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection();
         var entity = new SimpleEntity {_id = ObjectId.GenerateNewId(), name = "Modify-"};
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<SimpleEntity>(collection);
             db.Entities.Add(entity);
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<SimpleEntity>(collection);
             var foundEntity = db.Entities.Single();
             db.Entry(foundEntity).State = EntityState.Modified;
 
@@ -155,10 +155,10 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Update_dictionary_entity()
     {
-        var collection = database.CreateCollection<DictionaryEntity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             db.Entities.Add(new DictionaryEntity
             {
                 _id = ObjectId.GenerateNewId(),
@@ -169,47 +169,47 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             var changeDictionaryValue = db.Entities.First();
             changeDictionaryValue.dictionary["author"] = "Bob";
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             Assert.Equal("Bob", Assert.Contains("author", db.Entities.Single().dictionary));
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             db.Entities.First().dictionary.Remove("category");
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             Assert.DoesNotContain("category", db.Entities.Single().dictionary);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             db.Entities.First().dictionary.Add("rating", "5");
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             Assert.Equal("5", Assert.Contains("rating", db.Entities.Single().dictionary));
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             db.Entities.First().dictionary.Clear();
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection);
             Assert.Empty(db.Entities.Single().dictionary);
         }
 
@@ -217,13 +217,13 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
             mb => mb.Entity<DictionaryEntity>().Property(e => e.dictionary).IsRequired(false);
 
         {
-            using var db = SingleEntityDbContext.Create(collection, allowNullModel);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection, allowNullModel);
             db.Entities.First().dictionary = null!;
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, allowNullModel);
+            using var db = SingleEntityDbContext.Create<DictionaryEntity>(collection, allowNullModel);
             Assert.Null(db.Entities.Single().dictionary);
         }
     }
@@ -231,10 +231,10 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Update_dictionary_of_dictionary_entity()
     {
-        var collection = database.CreateCollection<DictionaryOfDictionaryEntity>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             db.Entities.Add(new DictionaryOfDictionaryEntity
             {
                 _id = ObjectId.GenerateNewId(),
@@ -249,13 +249,13 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             db.Entities.First().dictionary["A"] = new Dictionary<string, string> {{"name1", "Damien1"}};
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             var entity = db.Entities.Single();
             Assert.Equal(2, entity.dictionary.Count);
             var a = Assert.Single(Assert.Contains("A", entity.dictionary));
@@ -268,13 +268,13 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             db.Entities.First().dictionary["A"] = new Dictionary<string, string>();
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             var entity = db.Entities.Single();
             Assert.Equal(2, entity.dictionary.Count);
             Assert.Empty(Assert.Contains("A", entity.dictionary));
@@ -285,25 +285,25 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             db.Entities.First().dictionary.Remove("B");
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             var entity = db.Entities.Single();
             Assert.Empty(Assert.Single(entity.dictionary).Value);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             db.Entities.First().dictionary.Add("Z", new Dictionary<string, string> {{"name", "Art"}});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             var entity = db.Entities.Single();
             Assert.Equal(2, entity.dictionary.Count);
             Assert.Empty(Assert.Single(entity.dictionary, x => x.Key == "A").Value);
@@ -312,13 +312,13 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             db.Entities.First().dictionary["Z"] = null!;
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection);
             var entity = db.Entities.Single();
             Assert.Equal(2, entity.dictionary.Count);
             var z = Assert.Contains("Z", entity.dictionary);
@@ -329,13 +329,13 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
             mb => mb.Entity<DictionaryOfDictionaryEntity>().Property(e => e.dictionary).IsRequired(false);
 
         {
-            using var db = SingleEntityDbContext.Create(collection, allowNullModel);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection, allowNullModel);
             db.Entities.First().dictionary = null!;
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, allowNullModel);
+            using var db = SingleEntityDbContext.Create<DictionaryOfDictionaryEntity>(collection, allowNullModel);
             Assert.Null(db.Entities.Single().dictionary);
         }
     }
@@ -343,7 +343,7 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Update_realistic_entity()
     {
-        var collection = database.CreateCollection<RealisticEntity>();
+        var collection = database.NewCollection();
 
         var entity = new RealisticEntity
         {
@@ -354,7 +354,7 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         };
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<RealisticEntity>(collection);
             db.Entities.Add(entity);
             db.SaveChanges();
 
@@ -365,7 +365,7 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<RealisticEntity>(collection);
             var foundEntity = db.Entities.Single();
             Assert.Equal(entity._id, foundEntity._id);
             Assert.Equal(entity.session, foundEntity.session);
@@ -377,12 +377,12 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Update_only_updates_modified_fields()
     {
-        var collection = database.CreateCollection<RealisticEntity>();
+        var collection = database.NewCollection();
 
         var session2 = Guid.NewGuid();
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<RealisticEntity>(collection);
             db.Entities.Add(new RealisticEntity
             {
                 _id = ObjectId.GenerateNewId(),
@@ -395,11 +395,11 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
 
         // Cause two updates to happen interleaved
         {
-            using var db1 = SingleEntityDbContext.Create(collection);
+            using var db1 = SingleEntityDbContext.Create<RealisticEntity>(collection);
             var entity1 = db1.Entities.First();
             entity1.lastCount++;
 
-            using var db2 = SingleEntityDbContext.Create(collection);
+            using var db2 = SingleEntityDbContext.Create<RealisticEntity>(collection);
             var entity2 = db2.Entities.First();
             entity2.session = session2;
 
@@ -411,7 +411,7 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<RealisticEntity>(collection);
             var entity = db.Entities.First();
 
             // Ensure we have data from two interleaved updates
@@ -441,10 +441,10 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
     private void EntityAddTestImpl<TValue>(TValue initialValue, TValue updatedValue)
     {
         var collection =
-            database.CreateCollection<Entity<TValue>>("EntityUpdateTest", typeof(TValue), initialValue, updatedValue);
+            database.NewCollection("EntityUpdateTest", typeof(TValue), initialValue, updatedValue);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<Entity<TValue>>(collection);
             var entity = new Entity<TValue> {_id = ObjectId.GenerateNewId(), Value = initialValue};
             db.Entities.Add(entity);
             db.SaveChanges();
@@ -453,7 +453,7 @@ public class UpdateEntityTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<Entity<TValue>>(collection);
             var foundEntity = db.Entities.Single();
             Assert.Equal(updatedValue, foundEntity.Value);
         }

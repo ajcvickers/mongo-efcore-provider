@@ -28,14 +28,14 @@ public class LoggingMongoTest : LoggingTestBase
 {
     protected override DbContextOptionsBuilder CreateOptionsBuilder(IServiceCollection services)
         => new DbContextOptionsBuilder()
-            .UseMongoDB("mongodb://localhost:27017", "LoggingMongoTest", o => o.UseQueryProvider(global::MongoDB.EntityFrameworkCore.Infrastructure.MongoQueryProvider.Native))
+            .UseMongoDB("mongodb://localhost:27017", "LoggingMongoTest", o => o.UseQueryProvider(global::MongoDB.EntityFrameworkCore.Infrastructure.MongoQueryProvider.NativeOnly))
             .UseInternalServiceProvider(services.AddEntityFrameworkMongoDB().BuildServiceProvider(validateScopes: true));
 
     protected override TestLogger CreateTestLogger()
         => new TestLogger<MongoLoggingDefinitions>();
 
     protected override string DefaultOptions
-        => "DatabaseName=LoggingMongoTest QueryProvider=Native ";
+        => "DatabaseName=LoggingMongoTest QueryProvider=NativeOnly ";
 
     protected override string ProviderName
         => typeof(MongoOptionsExtension).Assembly.GetName().Name!;

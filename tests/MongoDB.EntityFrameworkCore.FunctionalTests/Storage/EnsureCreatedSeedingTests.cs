@@ -39,13 +39,13 @@ public class EnsureCreatedSeedingTests
 
     private static readonly ObjectId ModelDataId = ObjectId.Parse("64b7f0c2a1b2c3d4e5f60718");
 
-    private static async Task<(SingleEntityDbContext<Seeded> Db, IMongoCollection<Seeded> Collection)> CreateContextAsync(
+    private static async Task<(SingleEntityDbContext<Seeded> Db, TestCollection<Seeded> Collection)> CreateContextAsync(
         Action<DbContextOptionsBuilder> configure,
         Action<ModelBuilder>? modelBuilderAction = null)
     {
         // A fresh database for each test: whether it existed decides the argument the delegate receives.
         var database = await TemporaryDatabaseFixture.CreateInitializedAsync();
-        var collection = database.MongoDatabase.GetCollection<Seeded>("seeded");
+        var collection = database.OpenCollection<Seeded>("seeded");
         return (SingleEntityDbContext.Create(collection, modelBuilderAction, optionsBuilderAction: configure), collection);
     }
 
@@ -94,12 +94,12 @@ public class EnsureCreatedSeedingTests
 
         Assert.True(async ? await db.Database.EnsureCreatedAsync() : db.Database.EnsureCreated());
         Assert.Same(db, seen);
-        Assert.Equal("seeded", Assert.Single(collection.AsQueryable().ToList()).name);
+        Assert.Equal("seeded", Assert.Single(collection.FindAll())["name"].AsString);
 
         // The delegate runs again when nothing was created, and is the one that keeps itself idempotent.
         Assert.False(async ? await db.Database.EnsureCreatedAsync() : db.Database.EnsureCreated());
         Assert.Equal([true, false], calls);
-        Assert.Single(collection.AsQueryable().ToList());
+        Assert.Single(collection.FindAll());
     }
 
     [Theory]
@@ -127,7 +127,7 @@ public class EnsureCreatedSeedingTests
         Assert.True(async ? await db.Database.EnsureCreatedAsync() : db.Database.EnsureCreated());
 
         Assert.Equal(["from model"], seenNames);
-        Assert.Equal(["from model"], collection.AsQueryable().Select(e => e.name).ToList());
+        Assert.Equal(["from model"], collection.FindAll().Select(e => e["name"].AsString).ToList());
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public class EnsureCreatedSeedingTests
 
         Assert.True(db.Database.EnsureCreated());
         Assert.False(db.Database.EnsureCreated());
-        Assert.Empty(collection.AsQueryable().ToList());
+        Assert.Empty(collection.FindAll());
     }
 
     [Theory]
@@ -177,7 +177,7 @@ public class EnsureCreatedSeedingTests
 
         Assert.Equal([true], retrying);
         Assert.Equal([false], transactions);
-        Assert.Equal("retried", Assert.Single(collection.AsQueryable().ToList()).name);
+        Assert.Equal("retried", Assert.Single(collection.FindAll())["name"].AsString);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class EnsureCreatedSeedingTests
         Assert.True(creator.EnsureCreated());
         Assert.False(await creator.EnsureCreatedAsync());
         Assert.False(seeded);
-        Assert.Empty(collection.AsQueryable().ToList());
+        Assert.Empty(collection.FindAll());
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class EnsureCreatedSeedingTests
         using var disposable = db;
 
         Assert.Throws<InvalidOperationException>(() => db.Database.EnsureCreated());
-        Assert.Empty(collection.AsQueryable().ToList());
+        Assert.Empty(collection.FindAll());
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public class EnsureCreatedSeedingTests
         using var disposable = db;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.Database.EnsureCreatedAsync());
-        Assert.Empty(collection.AsQueryable().ToList());
+        Assert.Empty(collection.FindAll());
     }
 
     [Theory]
@@ -266,7 +266,7 @@ public class EnsureCreatedSeedingTests
         Assert.True(async ? await db.Database.EnsureCreatedAsync(options) : db.Database.EnsureCreated(options));
 
         Assert.Equal(1, calls);
-        Assert.Single(collection.AsQueryable().ToList());
+        Assert.Single(collection.FindAll());
     }
 }
 

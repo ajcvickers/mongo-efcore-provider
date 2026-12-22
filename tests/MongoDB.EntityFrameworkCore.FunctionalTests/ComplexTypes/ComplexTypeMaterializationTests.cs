@@ -85,9 +85,9 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
 
     // Three well-formed rows. Bob's subdocuments store their elements in a different order (nested document first,
     // leaves reversed) and carry unmapped elements; his Zip is missing and Cid's is BSON null.
-    private IMongoCollection<MCustomer> SeedCustomers(string name)
+    private TestCollection<MCustomer> SeedCustomers(string name)
     {
-        var collection = database.CreateCollection<MCustomer>(Unique(name));
+        var collection = database.NewCollection<MCustomer>(Unique(name));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -148,7 +148,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     private static string Fmt(GeoPoint p) => $"{p.Lat},{p.Lon}";
 
     private List<T> Run<TEntity, T>(
-        IMongoCollection<TEntity> collection,
+        TestCollection<TEntity> collection,
         MongoQueryProvider mode,
         Func<IQueryable<TEntity>, IEnumerable<T>> query,
         Action<ModelBuilder> configure,
@@ -164,7 +164,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     }
 
     private static SingleEntityDbContext<TEntity> Context<TEntity>(
-        IMongoCollection<TEntity> collection,
+        TestCollection<TEntity> collection,
         MongoQueryProvider mode,
         Action<ModelBuilder> configure,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll,
@@ -178,7 +178,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         });
 
     private List<T> Customers<T>(
-        IMongoCollection<MCustomer> collection, MongoQueryProvider mode, Func<IQueryable<MCustomer>, IEnumerable<T>> query,
+        TestCollection<MCustomer> collection, MongoQueryProvider mode, Func<IQueryable<MCustomer>, IEnumerable<T>> query,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.NoTracking, Action<DbContext>? inspect = null)
         => Run(collection, mode, query, ConfigureCustomer, tracking, inspect: inspect);
 
@@ -634,7 +634,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         // HasElementName model with a DECOY: the CLR-named element `Address` holds a different City. A complex leaf under a
         // client method is read by the mixed shaper off the whole document (the read side's segment is
         // the complex property's element name, not its CLR name).
-        var collection = database.CreateCollection<MCustomer>(Unique(nameof(Client_evaluated_leaf_reads_the_stored_element_name_not_the_CLR_name)));
+        var collection = database.NewCollection<MCustomer>(Unique(nameof(Client_evaluated_leaf_reads_the_stored_element_name_not_the_CLR_name)));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -677,9 +677,9 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
 
     // ── Malformed stored data (Review Focus 1) ──────────────────────────────────────────────────────────────────
 
-    private IMongoCollection<MCustomer> SeedOne(string name, BsonDocument document)
+    private TestCollection<MCustomer> SeedOne(string name, BsonDocument document)
     {
-        var collection = database.CreateCollection<MCustomer>(Unique(name));
+        var collection = database.NewCollection<MCustomer>(Unique(name));
         Raw(collection).InsertOne(document);
         return collection;
     }
@@ -705,7 +705,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
 
     // Every read of the row: one pass (NativeOnly ToList), native DOM (First), driver-LINQ DOM, and the whole-value
     // projections. Each must throw `TException` with a message containing `message`.
-    private void AssertEveryReadThrows<TException>(IMongoCollection<MCustomer> collection, string message, bool includeAddressProjection = true)
+    private void AssertEveryReadThrows<TException>(TestCollection<MCustomer> collection, string message, bool includeAddressProjection = true)
         where TException : Exception
     {
         var reads = new List<(string, Func<MongoQueryProvider, object>)>
@@ -827,7 +827,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Same_complex_clr_type_at_two_paths_with_different_element_names()
     {
-        var collection = database.CreateCollection<TwoAddresses>(Unique(nameof(Same_complex_clr_type_at_two_paths_with_different_element_names)));
+        var collection = database.NewCollection<TwoAddresses>(Unique(nameof(Same_complex_clr_type_at_two_paths_with_different_element_names)));
         var billing = GoodAddress();
         billing["City"] = "BillCity";
         billing["bc"] = "BillCity2";
@@ -867,7 +867,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Camel_case_convention_element_names()
     {
-        var collection = database.CreateCollection<MCustomer>(Unique(nameof(Camel_case_convention_element_names)));
+        var collection = database.NewCollection<MCustomer>(Unique(nameof(Camel_case_convention_element_names)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "name", "Ann" }, { "rank", 1 },
@@ -913,7 +913,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Converted_represented_enum_guid_datetime_and_decimal_leaves_round_trip()
     {
-        var collection = database.CreateCollection<TypedHolder>(Unique(nameof(Converted_represented_enum_guid_datetime_and_decimal_leaves_round_trip)));
+        var collection = database.NewCollection<TypedHolder>(Unique(nameof(Converted_represented_enum_guid_datetime_and_decimal_leaves_round_trip)));
 
         static void Configure(ModelBuilder mb)
             => mb.Entity<TypedHolder>().ComplexProperty(h => h.Leaves, l =>
@@ -967,7 +967,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Constructor_bound_complex_type()
     {
-        var collection = database.CreateCollection<CtorHolder>(Unique(nameof(Constructor_bound_complex_type)));
+        var collection = database.NewCollection<CtorHolder>(Unique(nameof(Constructor_bound_complex_type)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() },
@@ -1010,7 +1010,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Entity_with_an_owned_navigation_and_complex_properties_including_complex_inside_owned()
     {
-        var collection = database.CreateCollection<OwnerWithBoth>(Unique(nameof(Entity_with_an_owned_navigation_and_complex_properties_including_complex_inside_owned)));
+        var collection = database.NewCollection<OwnerWithBoth>(Unique(nameof(Entity_with_an_owned_navigation_and_complex_properties_including_complex_inside_owned)));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -1056,7 +1056,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     public void Whole_complex_value_inside_an_owned_reference()
     {
         // owned -> complex: `o.Home.Spot` is a dotted whole value (NativeProjectionBinder gate 1g, under `_v`).
-        var collection = database.CreateCollection<OwnerWithBoth>(Unique(nameof(Whole_complex_value_inside_an_owned_reference)));
+        var collection = database.NewCollection<OwnerWithBoth>(Unique(nameof(Whole_complex_value_inside_an_owned_reference)));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -1100,7 +1100,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         // Each element's complex values are read afresh: the one-pass materializer resets its per-element locals, so a
         // missing element in one line can't inherit the previous line's value. ([ComplexType] classes: an owned type has
         // no ComplexProperty builder and the attribute is class-only.)
-        var collection = database.CreateCollection<Order>(Unique(nameof(Owned_collection_elements_with_complex_properties)));
+        var collection = database.NewCollection<Order>(Unique(nameof(Owned_collection_elements_with_complex_properties)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Name", "o" },
@@ -1131,7 +1131,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         }
 
         // An element missing its required struct complex value throws, in the element as at the root.
-        var broken = database.CreateCollection<Order>(Unique(nameof(Owned_collection_elements_with_complex_properties) + "b"));
+        var broken = database.NewCollection<Order>(Unique(nameof(Owned_collection_elements_with_complex_properties) + "b"));
         Raw(broken).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Name", "o" },
@@ -1166,7 +1166,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void TPH_with_complex_properties_on_base_and_derived_types()
     {
-        var collection = database.CreateCollection<Person>(Unique(nameof(TPH_with_complex_properties_on_base_and_derived_types)));
+        var collection = database.NewCollection<Person>(Unique(nameof(TPH_with_complex_properties_on_base_and_derived_types)));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "_t", "Person" }, { "Name", "Ann" }, { "Address", GoodAddress() } },
@@ -1368,7 +1368,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Optional_complex_property_null_missing_and_empty_document()
     {
-        var collection = database.CreateCollection<OptionalHolder>(Unique(nameof(Optional_complex_property_null_missing_and_empty_document)));
+        var collection = database.NewCollection<OptionalHolder>(Unique(nameof(Optional_complex_property_null_missing_and_empty_document)));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "a-missing" } },
@@ -1410,13 +1410,13 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     {
         // Every row holds a NON-null value, so reading null (optional) or empty (required collection) would be silently
         // wrong rows: the reader's missing-element rule must never answer for a pushed-down operand (review Critical).
-        var optional = database.CreateCollection<OptionalHolder>(Unique(nameof(Operators_over_an_optional_or_collection_complex_value_are_refused_in_every_mode) + shape));
+        var optional = database.NewCollection<OptionalHolder>(Unique(nameof(Operators_over_an_optional_or_collection_complex_value_are_refused_in_every_mode) + shape));
         Raw(optional).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "a" }, { "Bits", new BsonDocument { { "Note", "n1" }, { "Count", 1 } } }, { "Address", GoodAddress() } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "b" }, { "Bits", new BsonDocument { { "Note", "n2" }, { "Count", 2 } } }, { "Address", GoodAddress() } }
         ]);
-        var carts = database.CreateCollection<Cart>(Unique(nameof(Operators_over_an_optional_or_collection_complex_value_are_refused_in_every_mode) + shape + "c"));
+        var carts = database.NewCollection<Cart>(Unique(nameof(Operators_over_an_optional_or_collection_complex_value_are_refused_in_every_mode) + shape + "c"));
         Raw(carts).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "a" }, { "Lines", new BsonArray { new BsonDocument { { "Sku", "s1" }, { "Qty", 1 } } } }, { "Watch", new BsonArray() } },
@@ -1465,13 +1465,13 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     public void Operators_over_a_construction_holding_an_optional_or_collection_complex_value_are_refused_in_every_mode(string construction, string op)
     {
         var name = nameof(Operators_over_a_construction_holding_an_optional_or_collection_complex_value_are_refused_in_every_mode) + construction + op;
-        var optional = database.CreateCollection<OptionalHolder>(Unique(name));
+        var optional = database.NewCollection<OptionalHolder>(Unique(name));
         Raw(optional).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "a" }, { "Bits", new BsonDocument { { "Note", "n1" }, { "Count", 1 } } } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "b" }, { "Bits", new BsonDocument { { "Note", "n2" }, { "Count", 2 } } } }
         ]);
-        var carts = database.CreateCollection<Cart>(Unique(name + "c"));
+        var carts = database.NewCollection<Cart>(Unique(name + "c"));
         Raw(carts).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "a" }, { "Lines", new BsonArray { new BsonDocument { { "Sku", "s1" }, { "Qty", 1 } } } }, { "Watch", new BsonArray() } },
@@ -1496,7 +1496,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     public void Optional_complex_property_present_but_missing_required_leaves_throws()
     {
         // `{}` is a present value: it materializes an instance, and a required leaf it lacks follows the entity-member rule.
-        var collection = database.CreateCollection<OptionalHolder>(Unique(nameof(Optional_complex_property_present_but_missing_required_leaves_throws)));
+        var collection = database.NewCollection<OptionalHolder>(Unique(nameof(Optional_complex_property_present_but_missing_required_leaves_throws)));
         Raw(collection).InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "x" }, { "Address", new BsonDocument() } });
 
         foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
@@ -1511,7 +1511,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     {
         // Whole complex values are read strictly: `h.Address!.Location` is a required struct, and with Address missing
         // its element is missing. (A scalar leaf under the same parent reads default; see ComplexTypeNativeQueryTests.)
-        var collection = database.CreateCollection<OptionalHolder>(Unique(nameof(Required_complex_value_under_a_missing_optional_parent_throws_when_projected_whole)));
+        var collection = database.NewCollection<OptionalHolder>(Unique(nameof(Required_complex_value_under_a_missing_optional_parent_throws_when_projected_whole)));
         Raw(collection).InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "x" } });
 
         foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
@@ -1553,7 +1553,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     {
         // EF's null propagation: `p.Outer!.Inner` and `p.Outer!.Items` are null for a row whose optional Outer is null or
         // missing (was: the value threw "missing for required complex property", the collection read empty).
-        var collection = database.CreateCollection<OptParent>(Unique(nameof(Projecting_a_required_complex_value_or_collection_under_a_missing_optional_parent_reads_null)));
+        var collection = database.NewCollection<OptParent>(Unique(nameof(Projecting_a_required_complex_value_or_collection_under_a_missing_optional_parent_reads_null)));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "present" }, { "Outer", new BsonDocument
@@ -1611,7 +1611,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Complex_collections_empty_null_missing_null_element_and_nested()
     {
-        var collection = database.CreateCollection<Cart>(Unique(nameof(Complex_collections_empty_null_missing_null_element_and_nested)));
+        var collection = database.NewCollection<Cart>(Unique(nameof(Complex_collections_empty_null_missing_null_element_and_nested)));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -1665,7 +1665,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     {
         var name = nameof(Query_loaded_complex_collection_element_change_rewrites_the_whole_array);
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<Cart>(Unique(name)));
+        var collection = capture.Collection(database.NewCollection<Cart>(Unique(name)));
         Raw(collection).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Name", "a" },
@@ -1695,7 +1695,7 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     }
 
 
-    private IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
+    private IMongoCollection<BsonDocument> Raw<T>(TestCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     private static string Unique(string name)

@@ -182,7 +182,7 @@ public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
 
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }
+Entities.{ "$match" : { "_id" : { "$lt" : 4 } } }, { "$project" : { "Id" : "$_id", "OptionalReference" : "$OptionalReference", "RequiredReference" : "$RequiredReference", "Collection" : "$Collection", "_id" : "$_id" } }
 """);
     }
 #endif
@@ -262,7 +262,7 @@ Entities.{ "$match" : { "_id" : { "$eq" : 5 } } }
 
         AssertMql(
             """
-Entities.{ "$match" : { "_id" : 6 } }
+Entities.{ "$match" : { "_id" : { "$eq" : 6 } } }
 """);
     }
 #endif

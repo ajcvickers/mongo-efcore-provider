@@ -117,7 +117,7 @@ public class NativeGroupKeyAccumulatorTests(TemporaryDatabaseFixture database) :
                 .OrderBy(t => t.N * 2).ToList());
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -126,7 +126,7 @@ public class NativeGroupKeyAccumulatorTests(TemporaryDatabaseFixture database) :
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Row> Seed()
+    private TestCollection<Row> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("grpkey") + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
@@ -140,6 +140,6 @@ public class NativeGroupKeyAccumulatorTests(TemporaryDatabaseFixture database) :
             new BsonDocument { { "_id", 6 }, { "B", 3 } },
             new BsonDocument { { "_id", 7 }, { "K", "z" }, { "B", 3 } }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(name);
+        return database.OpenCollection<Row>(name);
     }
 }

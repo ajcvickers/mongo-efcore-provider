@@ -41,8 +41,8 @@ public class NativeAggregateCancellationTests(TemporaryDatabaseFixture database)
     private SingleEntityDbContext<ValueEntity> CreateContext(MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ValueEntity>(collectionName);
-        collection.InsertMany(
+        var collection = database.OpenCollection<ValueEntity>(collectionName);
+        collection.Seed(
             new[] { 1, 2, 3 }.Select(v => new ValueEntity { Id = ObjectId.GenerateNewId(), Value = v }));
 
         return SingleEntityDbContext.Create(

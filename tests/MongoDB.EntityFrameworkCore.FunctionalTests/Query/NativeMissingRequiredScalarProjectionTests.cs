@@ -440,7 +440,7 @@ public class NativeMissingRequiredScalarProjectionTests(TemporaryDatabaseFixture
         };
     }
 
-    private IMongoCollection<Item> Seed(string name, bool nullRow)
+    private TestCollection<Item> Seed(string name, bool nullRow)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         var docs = new List<BsonDocument>
@@ -459,10 +459,10 @@ public class NativeMissingRequiredScalarProjectionTests(TemporaryDatabaseFixture
         }
 
         raw.InsertMany(docs);
-        return database.MongoDatabase.GetCollection<Item>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Item>(raw.CollectionNamespace.CollectionName);
     }
 
-    private static SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

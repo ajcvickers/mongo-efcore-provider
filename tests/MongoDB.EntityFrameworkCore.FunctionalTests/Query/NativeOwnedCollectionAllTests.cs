@@ -37,7 +37,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -50,7 +50,7 @@ public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : 
 
     // MQL is captured via SpyLoggerProvider (TestMqlLoggerFactory/AssertMql exist only in SpecificationTests).
     private SingleEntityDbContext<T> CreateContextWithLogging<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
         out SpyLoggerProvider spyLogger)
         where T : class
     {
@@ -204,45 +204,45 @@ public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : 
             { "Tags", tags }
         };
 
-    private IMongoCollection<Blog> Seed(string name, params BsonDocument[] rows)
+    private TestCollection<Blog> Seed(string name, params BsonDocument[] rows)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(rows);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     // The full matrix: every element state and every array state that changes $elemMatch semantics.
-    private IMongoCollection<Blog> SeedMatrix(string name)
+    private TestCollection<Blog> SeedMatrix(string name)
         => Seed(name, AllPassRow(), OneFailsRow(), MissingFieldRow(), NullFieldRow(),
                       EmptyPostsRow(), MissingPostsRow(), NullPostsRow());
 
     // Rows whose Posts is a real, non-null array. The driver's All translation ($allElementsTrue over $map) only
     // aborts on an array-level missing/null Posts, so element-level missing/null Rank rows belong here and get an
     // independent driver cross-check where a wrong complement would show up.
-    private IMongoCollection<Blog> SeedWellFormed(string name)
+    private TestCollection<Blog> SeedWellFormed(string name)
         => Seed(name, AllPassRow(), OneFailsRow(), MissingFieldRow(), NullFieldRow(), EmptyPostsRow());
 
     private List<string> RunTitles(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, MongoQueryProvider mode)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, MongoQueryProvider mode)
     {
         using var db = CreateContext(collection, mode, BlogModel);
         return query(db.Entities.AsNoTracking()).ToList().Select(b => b.Title).OrderBy(t => t).ToList();
     }
 
     private List<string> AssertNativeAndParity(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => NativeModeAssert.NativeAndParity(mode => RunTitles(collection, query, mode));
 
     // Asserts a clean decline under NativeOnly and that the fallback is correct (Native == DriverLinq); returns
     // the rows for a hand-verified expectation.
     private List<string> AssertDeclinesCleanly(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => NativeModeAssert.DeclinesCleanly(mode => RunTitles(collection, query, mode));
 
     // NativeOnly-only (no driver oracle), for seeds whose missing/null Posts rows abort the driver's
     // $allElementsTrue translation.
     private List<string> AssertNativeOnlyMatches(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => RunTitles(collection, query, MongoQueryProvider.NativeOnly);
 
     [Fact]
@@ -624,7 +624,7 @@ public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : 
         mb.Entity<NestedRefBlog>().OwnsMany(b => b.Posts, p => p.OwnsOne(x => x.Author));
 
     private SingleEntityDbContext<NestedRefBlog> CreateNestedRefContext(
-        IMongoCollection<NestedRefBlog> collection, MongoQueryProvider mode)
+        TestCollection<NestedRefBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: NestedRefBlogModel,
@@ -642,7 +642,7 @@ public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : 
         // a mis-scoped one both.
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(
             UniqueCollectionName(nameof(Quantifier_element_predicate_through_nested_owned_reference_hop_goes_native)));
-        var collection = database.MongoDatabase.GetCollection<NestedRefBlog>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<NestedRefBlog>(raw.CollectionNamespace.CollectionName);
 
         using (var seedDb = CreateNestedRefContext(collection, MongoQueryProvider.DriverLinq))
         {
@@ -694,7 +694,7 @@ public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : 
             p.OwnsOne(x => x.Author, a => a.HasKey(x => new { x.City, x.Country })));
 
     private SingleEntityDbContext<NestedRefKeyedBlog> CreateNestedRefKeyedContext(
-        IMongoCollection<NestedRefKeyedBlog> collection, MongoQueryProvider mode)
+        TestCollection<NestedRefKeyedBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: NestedRefKeyedBlogModel,
@@ -712,7 +712,7 @@ public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : 
         // "Author.City". Dropping either piece silently addresses the wrong field and matches nothing.
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(
             UniqueCollectionName(nameof(Quantifier_element_predicate_through_nested_owned_reference_composite_key_leaf_goes_native)));
-        var collection = database.MongoDatabase.GetCollection<NestedRefKeyedBlog>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<NestedRefKeyedBlog>(raw.CollectionNamespace.CollectionName);
 
         using (var seedDb = CreateNestedRefKeyedContext(collection, MongoQueryProvider.DriverLinq))
         {

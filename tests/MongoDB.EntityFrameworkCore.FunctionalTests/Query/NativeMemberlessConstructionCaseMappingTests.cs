@@ -223,7 +223,7 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
         Assert.Equal(throws ? labels.Select(_ => Throws) : expected, actual);
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(collectionName).InsertMany(
@@ -236,10 +236,10 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "missing" }, { "N", 3 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "accent" }, { "S", "école" }, { "T", "é" }, { "N", 3 } }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(collectionName);
+        return database.OpenCollection<Row>(collectionName);
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

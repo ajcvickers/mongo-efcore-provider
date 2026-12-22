@@ -38,9 +38,9 @@ public class OwnedEntityElementNameTests(TemporaryDatabaseFixture database)
     [Fact]
     public void HasElementName_on_owned_navigation_changes_stored_element_name()
     {
-        var collection = database.CreateCollection<Order>();
+        var collection = database.NewCollection();
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<Order>(collection, mb =>
         {
             mb.Entity<Order>().OwnsOne(o => o.shippingAddress, r => r.HasElementName("addr"));
         }))
@@ -53,8 +53,7 @@ public class OwnedEntityElementNameTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace)
-            .Find(FilterDefinition<BsonDocument>.Empty).First();
+        var raw = collection.First();
 
         Assert.True(raw.Contains("addr"), "Expected element name 'addr' in stored document");
         Assert.False(raw.Contains("shippingAddress"), "Should not contain original property name");
@@ -64,9 +63,9 @@ public class OwnedEntityElementNameTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Owned_entity_with_custom_element_name_round_trips()
     {
-        var collection = database.CreateCollection<Order>();
+        var collection = database.NewCollection();
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<Order>(collection, mb =>
         {
             mb.Entity<Order>().OwnsOne(o => o.shippingAddress, r => r.HasElementName("addr"));
         }))
@@ -79,7 +78,7 @@ public class OwnedEntityElementNameTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<Order>(collection, mb =>
         {
             mb.Entity<Order>().OwnsOne(o => o.shippingAddress, r => r.HasElementName("addr"));
         }))

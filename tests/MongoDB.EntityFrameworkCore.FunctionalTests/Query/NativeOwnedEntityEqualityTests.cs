@@ -116,7 +116,7 @@ public class NativeOwnedEntityEqualityTests(TemporaryDatabaseFixture database) :
         });
     }
 
-    private static SingleEntityDbContext<Person> Create(IMongoCollection<Person> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Person> Create(TestCollection<Person> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb =>
@@ -132,7 +132,7 @@ public class NativeOwnedEntityEqualityTests(TemporaryDatabaseFixture database) :
 
     private static BsonDocument AddrDoc(string city, int zip) => new() { { "City", city }, { "Zip", zip } };
 
-    private IMongoCollection<Person> Seed()
+    private TestCollection<Person> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("ownedeq") + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
@@ -150,6 +150,6 @@ public class NativeOwnedEntityEqualityTests(TemporaryDatabaseFixture database) :
             new BsonDocument { { "_id", "visitsMissing" } },
             new BsonDocument { { "_id", "visitsNull" }, { "Visits", BsonNull.Value } }
         ]);
-        return database.MongoDatabase.GetCollection<Person>(name);
+        return database.OpenCollection<Person>(name);
     }
 }

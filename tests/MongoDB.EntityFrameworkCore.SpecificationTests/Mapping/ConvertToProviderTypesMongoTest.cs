@@ -130,9 +130,9 @@ public class ConvertToProviderTypesMongoTest(ConvertToProviderTypesMongoTest.Con
     public override Task Can_read_back_bool_mapped_as_int_through_navigation()
         => base.Can_read_back_bool_mapped_as_int_through_navigation();
 
-    // Fails: Cross-document navigation access issue EF-216
+    // Fails: FirstOrDefault().Member under an operator is refused, naming why (OrDefaultMemberUnderOperator) EF-216
     public override Task Can_read_back_mapped_enum_from_collection_first_or_default()
-        => SpecFails.Async<global::System.InvalidOperationException>(() => base.Can_read_back_mapped_enum_from_collection_first_or_default(), "The LINQ expression 'DbSet<AnimalIdentification>()' could not be trans");
+        => SpecFails.Async<global::System.InvalidOperationException>(() => base.Can_read_back_mapped_enum_from_collection_first_or_default(), "An OrDefault terminal (FirstOrDefault, SingleOrDefault, LastOrDefault, ElementAtOrDefault) inside an operator");
 
     public override void Equals_method_over_enum_works()
         => base.Equals_method_over_enum_works();

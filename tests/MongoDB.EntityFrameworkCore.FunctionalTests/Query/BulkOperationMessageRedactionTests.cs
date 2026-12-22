@@ -56,7 +56,7 @@ public class BulkOperationMessageRedactionTests(TemporaryDatabaseFixture databas
 
     private SingleEntityDbContext<Account> Context()
     {
-        var collection = database.CreateCollection<Account>(nameof(BulkOperationMessageRedactionTests) + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<Account>(nameof(BulkOperationMessageRedactionTests) + Guid.NewGuid().ToString("N")[..6]);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Name", "ann" }, { "Secret", "s" }, { "Converted", "1" },

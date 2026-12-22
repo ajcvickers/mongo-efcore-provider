@@ -111,7 +111,7 @@ public class ComplexValueConstructorProjectionTests(TemporaryDatabaseFixture dat
 
     private Func<MongoQueryProvider, List<string>> Pair(bool owned, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<PP>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
+        var collection = database.NewCollection<PP>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() }, { "Home", new BsonDocument("City", "H") }, { "Work", new BsonDocument("City", "W") }

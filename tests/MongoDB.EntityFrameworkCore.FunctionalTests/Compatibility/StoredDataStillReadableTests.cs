@@ -27,9 +27,9 @@ public class StoredDataStillReadableTests(TemporaryDatabaseFixture database)
     {
         var nonNullableDoc = BsonDocument.Parse(
             """{"_id":{"$oid":"670d7d952112a60d7fa17d98"},"Array":["A","B","C"],"Bool":true,"Byte":201,"Char":99,"DateTimeLocal":{"$date":"2023-10-14T19:22:45.815Z"},"DateTimeUnspecified":{"$date":"2023-10-14T19:22:45.815Z"},"DateTimeUtc":{"$date":"2024-10-14T20:22:45.815Z"},"Decimal":"123123123","Decimal128":"123456.789","Dictionary":{"A":"B","C":"D"},"Double":123123123.123123,"Enum":5,"EnumAsByte":4,"EnumAsString":"Saturday","Float":-134334.234375,"Guid":{"$binary":{"base64":"G5217JknTWKqQ4qYNSszaw==","subType":"04"}},"Int":-10001,"List":["A","B","C"],"Long":{"$numberLong":"-100001"},"Sbyte":-101,"Short":-1001,"String":"A string","TimeSpan":"1.02:03:04.0050060","Uint":1000001,"Ulong":{"$numberLong":"10000001"},"Ushort":1001,"OwnedMany":[{"Name":"Owned 1"},{"Name":"Owned 2"}],"OwnedSingle":{"Name":"Owned"}}""");
-        database.CreateCollection<BsonDocument>().InsertOne(nonNullableDoc);
+        var collection = database.NewCollection<Nullables>();
+        collection.Insert(nonNullableDoc);
 
-        var collection = database.GetCollection<Nullables>();
         using var db = SingleEntityDbContext.Create(collection, ConfigureDefaults);
 
         var read = db.Entities.First();
@@ -69,9 +69,9 @@ public class StoredDataStillReadableTests(TemporaryDatabaseFixture database)
             """{"_id":{"$oid":"670d7d952112a60d7fa17d98"},"Array":["A","B","C"],"Bool":true,"Byte":201,"Char":99,"DateTimeLocal":{"$date":"2023-10-14T19:22:45.815Z"},"DateTimeUnspecified":{"$date":"2023-10-14T19:22:45.815Z"},"DateTimeUtc":{"$date":"2024-10-14T20:22:45.815Z"},"Decimal":"123123123","Decimal128":"123456.789","Dictionary":{"A":"B","C":"D"},"Double":123123123.123123,"Enum":null,"EnumAsByte":null,"EnumAsString":null,"Float":-134334.234375,"Guid":{"$binary":{"base64":"G5217JknTWKqQ4qYNSszaw==","subType":"04"}},"Int":-10001,"List":["A","B","C"],"Long":{"$numberLong":"-100001"},"ObjectId":{"$oid":"670d7d952112a60d7fa17d9f"},"Sbyte":-101,"Short":-1001,"String":"A string","TimeSpan":"1.02:03:04.0050060","Uint":1000001,"Ulong":{"$numberLong":"10000001"},"Ushort":1001,"OwnedMany":[{"Name":"Owned 1"},{"Name":"Owned 2"}],"OwnedSingle":{"Name":"Owned"}}""");
         var nullDefaultDoc = BsonDocument.Parse(
             """{"_id":{"$oid":"670d7d952112a60d7fa17d99"},"Array":null,"Bool":null,"Byte":null,"Char":null,"DateTimeLocal":null,"DateTimeUnspecified":null,"DateTimeUtc":null,"Decimal":null,"Decimal128":null,"Dictionary":null,"Double":null,"Enum":null,"Float":null,"Guid":null,"Int":null,"List":null,"Long":null,"ObjectId":null,"Sbyte":null,"Short":null,"String":null,"TimeSpan":null,"Uint":null,"Ulong":null,"Ushort":null,"OwnedMany":null,"OwnedSingle":null}""");
-        database.CreateCollection<BsonDocument>().InsertMany([nullCompleteDoc, nullDefaultDoc]);
+        var collection = database.NewCollection<Nullables>();
+        collection.Insert(nullCompleteDoc, nullDefaultDoc);
 
-        var collection = database.GetCollection<Nullables>();
         using var db = SingleEntityDbContext.Create(collection);
 
         CheckNullables(_nullableSet, db.Entities.First(e => e.id == _nullableSet.id));
@@ -112,7 +112,7 @@ public class StoredDataStillReadableTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Can_write_default_clr_types()
     {
-        var collection = database.CreateCollection<NonNullables>();
+        var collection = database.NewCollection<NonNullables>();
         using var db = SingleEntityDbContext.Create(collection, ConfigureDefaults);
         db.Entities.Add(_nonNullables);
         db.SaveChanges();
@@ -121,7 +121,7 @@ public class StoredDataStillReadableTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Can_write_nullable_clr_types()
     {
-        var collection = database.CreateCollection<Nullables>();
+        var collection = database.NewCollection<Nullables>();
         using var db = SingleEntityDbContext.Create(collection);
         db.Entities.Add(_nullableSet);
         db.Entities.Add(_nullableDefault);
@@ -130,13 +130,13 @@ public class StoredDataStillReadableTests(TemporaryDatabaseFixture database)
         db.SaveChanges();
 
         // Assert the persisted bytes: null writes "OwnedMany": null, an empty collection writes [].
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.FindAll();
         Assert.Equal(
             BsonNull.Value,
-            raw.Find(Builders<BsonDocument>.Filter.Eq("_id", _nullableNullCollection.id)).Single()["OwnedMany"]);
+            raw.Single(d => d["_id"] == _nullableNullCollection.id)["OwnedMany"]);
         Assert.Equal(
             new BsonArray(),
-            raw.Find(Builders<BsonDocument>.Filter.Eq("_id", _nullableDefault.id)).Single()["OwnedMany"]);
+            raw.Single(d => d["_id"] == _nullableDefault.id)["OwnedMany"]);
     }
 
     private static void ConfigureDefaults(ModelBuilder mb)

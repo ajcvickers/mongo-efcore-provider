@@ -118,7 +118,7 @@ public class NativeCompositeKeyContainsTests(TemporaryDatabaseFixture database) 
     public void Guid_and_enum_key_components_are_serialized_through_their_key_serializers()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("widekeys") + Guid.NewGuid().ToString("N")[..8];
-        var typed = database.MongoDatabase.GetCollection<WideDoc>(name);
+        var typed = database.OpenCollection<WideDoc>(name);
         var g1 = Guid.NewGuid();
         var g2 = Guid.NewGuid();
         using (var seed = CreateWide(typed, MongoQueryProvider.DriverLinq))
@@ -144,7 +144,7 @@ public class NativeCompositeKeyContainsTests(TemporaryDatabaseFixture database) 
             ["g1-high", "g2-low"]);
     }
 
-    private static SingleEntityDbContext<Doc> Create(IMongoCollection<Doc> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Doc> Create(TestCollection<Doc> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Doc>().HasKey(e => new { e.Key1, e.Key2 }),
@@ -154,7 +154,7 @@ public class NativeCompositeKeyContainsTests(TemporaryDatabaseFixture database) 
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private static SingleEntityDbContext<WideDoc> CreateWide(IMongoCollection<WideDoc> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<WideDoc> CreateWide(TestCollection<WideDoc> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<WideDoc>().HasKey(e => new { e.Key1, e.Key2 }),
@@ -164,10 +164,10 @@ public class NativeCompositeKeyContainsTests(TemporaryDatabaseFixture database) 
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Doc> Seed()
+    private TestCollection<Doc> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("compkeys") + Guid.NewGuid().ToString("N")[..8];
-        var typed = database.MongoDatabase.GetCollection<Doc>(name);
+        var typed = database.OpenCollection<Doc>(name);
         using var db = Create(typed, MongoQueryProvider.DriverLinq);
         db.Entities.AddRange(
             new Doc { Key1 = "one", Key2 = 1, Label = "one" },

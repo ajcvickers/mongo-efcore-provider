@@ -24,12 +24,12 @@ public class CharSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(' ')]
     public void Char_round_trips(char value)
     {
-        var collection = Database.CreateCollection<CharEntity>(values: value);
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection(values: value);
+        using var db = SingleEntityDbContext.Create<CharEntity>(collection);
         db.Entities.Add(new CharEntity { aChar = value });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<CharEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Equal(value, result.aChar);
     }
@@ -37,12 +37,12 @@ public class CharSerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_char_round_trips_null()
     {
-        var collection = Database.CreateCollection<NullableCharEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection();
+        using var db = SingleEntityDbContext.Create<NullableCharEntity>(collection);
         db.Entities.Add(new NullableCharEntity { aChar = null });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<NullableCharEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Null(result.aChar);
     }
@@ -50,12 +50,12 @@ public class CharSerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_char_round_trips_value()
     {
-        var collection = Database.CreateCollection<NullableCharEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection();
+        using var db = SingleEntityDbContext.Create<NullableCharEntity>(collection);
         db.Entities.Add(new NullableCharEntity { aChar = 'X' });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<NullableCharEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Equal('X', result.aChar);
     }

@@ -51,11 +51,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var expectedId = ObjectId.Parse(id);
         var expected = new IdIsString {_id = expectedId.ToString()};
-        var docs = database.CreateCollection<IdIsString>(values: [id, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [id, defaultConverter]);
+        docs.Insert(new BsonDocument {{"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<IdIsObjectId>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultObjectIdToString : ObjectIdToString);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<IdIsObjectId>(collection, defaultConverter ? DefaultObjectIdToString : ObjectIdToString);
 
         var found = db.Entities.First(e => e._id == expectedId);
         Assert.Equal(expectedId, found._id);
@@ -68,15 +68,15 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData("507f191e810c19729de860ea", false)]
     public void ObjectId_can_serialize_to_string(string id, bool defaultConverter)
     {
-        var collection = database.CreateCollection<IdIsObjectId>(values: [id, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultObjectIdToString : ObjectIdToString);
+        var collection = database.NewCollection(values: [id, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<IdIsObjectId>(collection, defaultConverter ? DefaultObjectIdToString : ObjectIdToString);
 
         var original = new IdIsObjectId {_id = ObjectId.Parse(id)};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<IdIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id.ToString(), found._id);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id.ToString()), found["_id"]);
     }
 
     private static readonly Action<ModelBuilder>? StringToObjectId = mb =>
@@ -93,11 +93,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void String_can_deserialize_and_query_from_ObjectId(string id, bool defaultConverter)
     {
         var expected = new IdIsObjectId {_id = ObjectId.Parse(id)};
-        var docs = database.CreateCollection<IdIsObjectId>(values: [id, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [id, defaultConverter]);
+        docs.Insert(new BsonDocument {{"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<IdIsString>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultStringToObjectId : StringToObjectId);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<IdIsString>(collection, defaultConverter ? DefaultStringToObjectId : StringToObjectId);
 
         var found = db.Entities.First(e => e._id == expected._id.ToString());
         Assert.Equal(expected._id.ToString(), found._id);
@@ -110,16 +110,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData("507f191e810c19729de860ea", false)]
     public void String_can_serialize_to_ObjectId(string id, bool defaultConverter)
     {
-        var collection = database.CreateCollection<IdIsString>(values: [id, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = database.NewCollection(values: [id, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<IdIsString>(collection,
             defaultConverter ? DefaultStringToObjectId : StringToObjectId);
 
         var original = new IdIsString {_id = id};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<IdIsObjectId>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id.ToString());
+        var found = collection.First();
+        Assert.Equal(original._id, found["_id"].AsObjectId.ToString());
     }
 
     class ActiveIsBool : IdIsObjectId
@@ -148,11 +148,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
         // EF default uses "0" and "1" not "false" and "true"
         var expectedActive = defaultConverter ? active ? "1" : "0" : active.ToString();
         var expected = new ActiveIsString {active = expectedActive, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<ActiveIsString>(values: [active, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [active, defaultConverter]);
+        docs.Insert(new BsonDocument {{"active", BsonShape.Of(expected.active)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<ActiveIsBool>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultBoolToString : BoolToString);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<ActiveIsBool>(collection, defaultConverter ? DefaultBoolToString : BoolToString);
 
         var found = db.Entities.First(e => e.active == active);
         Assert.Equal(expected._id, found._id);
@@ -166,19 +166,19 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(false, false)]
     public void Bool_can_serialize_to_string(bool active, bool defaultConverter)
     {
-        var collection = database.CreateCollection<ActiveIsBool>(values: [active, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultBoolToString : BoolToString);
+        var collection = database.NewCollection(values: [active, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<ActiveIsBool>(collection, defaultConverter ? DefaultBoolToString : BoolToString);
 
         var original = new ActiveIsBool {active = active};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<ActiveIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
 
         // EF default uses "0" and "1" not "false" and "true"
         var expectedActive = defaultConverter ? active ? "1" : "0" : active.ToString();
-        Assert.Equal(expectedActive, found.active);
+        Assert.Equal(BsonShape.Of(expectedActive), found["active"]);
     }
 
     class DaysIsInt : IdIsObjectId
@@ -207,11 +207,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Int_can_deserialize_and_query_from_string(int days, bool defaultConverter)
     {
         var expected = new DaysIsString {days = days.ToString(), _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DaysIsString>(values: [days, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [days, defaultConverter]);
+        docs.Insert(new BsonDocument {{"days", BsonShape.Of(expected.days)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DaysIsInt>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultIntToString : IntToString);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DaysIsInt>(collection, defaultConverter ? DefaultIntToString : IntToString);
 
         var found = db.Entities.First(e => e.days == days);
         Assert.Equal(expected._id, found._id);
@@ -227,16 +227,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(0, false)]
     public void Int_can_serialize_to_string(int days, bool defaultConverter)
     {
-        var collection = database.CreateCollection<DaysIsInt>(values: [days, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultIntToString : IntToString);
+        var collection = database.NewCollection(values: [days, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<DaysIsInt>(collection, defaultConverter ? DefaultIntToString : IntToString);
 
         var original = new DaysIsInt {days = days};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DaysIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(days.ToString(), found.days);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(days.ToString()), found["days"]);
     }
 
     class DayIsEnum : IdIsObjectId
@@ -267,12 +267,12 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Nullable_int_can_deserialize_and_query_from_string(int? days, bool defaultConverter)
     {
         var expected = new DaysIsString {days = days?.ToString()!, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DaysIsString>(values: [days, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [days, defaultConverter]);
+        docs.Insert(new BsonDocument {{"days", BsonShape.Of(expected.days)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DaysIsNullableInt>(docs.CollectionNamespace);
+        var collection = docs;
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultNullableIntToString : NullableIntToString);
+            SingleEntityDbContext.Create<DaysIsNullableInt>(collection, defaultConverter ? DefaultNullableIntToString : NullableIntToString);
 
         var found = db.Entities.First(e => e.days == days);
         Assert.Equal(expected._id, found._id);
@@ -290,17 +290,17 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(null, false)]
     public void Nullable_int_can_serialize_to_string(int? days, bool defaultConverter)
     {
-        var collection = database.CreateCollection<DaysIsNullableInt>(values: [days, defaultConverter]);
+        var collection = database.NewCollection(values: [days, defaultConverter]);
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultNullableIntToString : NullableIntToString);
+            SingleEntityDbContext.Create<DaysIsNullableInt>(collection, defaultConverter ? DefaultNullableIntToString : NullableIntToString);
 
         var original = new DaysIsNullableInt {days = days};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DaysIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(days?.ToString(), found.days);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(days?.ToString()), found["days"]);
     }
 
     class DaysIsNullableInt : IdIsObjectId
@@ -325,11 +325,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Enum_can_deserialize_and_query_from_string(DayOfWeek day, bool defaultConverter)
     {
         var expected = new DayIsString {day = day.ToString(), _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DayIsString>(values: [day, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [day, defaultConverter]);
+        docs.Insert(new BsonDocument {{"day", BsonShape.Of(expected.day)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DayIsEnum>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultEnumToString : EnumToString);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DayIsEnum>(collection, defaultConverter ? DefaultEnumToString : EnumToString);
 
         var found = db.Entities.First(e => e.day == day);
         Assert.Equal(expected._id, found._id);
@@ -345,16 +345,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(DayOfWeek.Sunday, false)]
     public void Enum_can_serialize_to_string(DayOfWeek day, bool defaultConverter)
     {
-        var collection = database.CreateCollection<DayIsString>(values: [day, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultEnumToString : EnumToString);
+        var collection = database.NewCollection(values: [day, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<DayIsString>(collection, defaultConverter ? DefaultEnumToString : EnumToString);
 
         var original = new DayIsString {day = day.ToString()};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DayIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(day.ToString(), found.day);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(day.ToString()), found["day"]);
     }
 
     private static readonly Action<ModelBuilder>? UnsupportedNullableConverter = mb =>
@@ -373,12 +373,12 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Nullable_enum_can_deserialize_and_query_from_string(DayOfWeek? day, bool defaultConverter)
     {
         var expected = new DayIsString {day = day == null ? null! : day.ToString()!, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DayIsString>(values: [day, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [day, defaultConverter]);
+        docs.Insert(new BsonDocument {{"day", BsonShape.Of(expected.day)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DayIsNullableEnum>(docs.CollectionNamespace);
+        var collection = docs;
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultNullableEnumToString : NullableEnumToString);
+            SingleEntityDbContext.Create<DayIsNullableEnum>(collection, defaultConverter ? DefaultNullableEnumToString : NullableEnumToString);
 
         var found = db.Entities.First(e => e.day == day);
         Assert.Equal(expected._id, found._id);
@@ -396,17 +396,17 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(null, false)]
     public void Nullable_enum_can_serialize_to_string(DayOfWeek? day, bool defaultConverter)
     {
-        var collection = database.CreateCollection<DayIsNullableEnum>(values: [day, defaultConverter]);
+        var collection = database.NewCollection(values: [day, defaultConverter]);
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultNullableEnumToString : NullableEnumToString);
+            SingleEntityDbContext.Create<DayIsNullableEnum>(collection, defaultConverter ? DefaultNullableEnumToString : NullableEnumToString);
 
         var original = new DayIsNullableEnum {day = day};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DayIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(day?.ToString(), found.day);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(day?.ToString()), found["day"]);
     }
 
     class DayIsNullableInt : IdIsObjectId
@@ -428,11 +428,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Enum_can_deserialize_and_query_from_string_global(DayOfWeek day)
     {
         var expected = new DayIsString {day = day.ToString(), _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DayIsString>(values: [day]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [day]);
+        docs.Insert(new BsonDocument {{"day", BsonShape.Of(expected.day)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DayIsEnum>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, null, ConfigDefaultEnumToString);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DayIsEnum>(collection, null, ConfigDefaultEnumToString);
 
         var found = db.Entities.First(e => e.day == day);
         Assert.Equal(expected._id, found._id);
@@ -445,16 +445,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(DayOfWeek.Sunday)]
     public void Enum_can_serialize_to_string_global(DayOfWeek day)
     {
-        var collection = database.CreateCollection<DayIsNullableEnum>(values: [day]);
-        using var db = SingleEntityDbContext.Create(collection, null, ConfigDefaultEnumToString);
+        var collection = database.NewCollection(values: [day]);
+        using var db = SingleEntityDbContext.Create<DayIsNullableEnum>(collection, null, ConfigDefaultEnumToString);
 
         var original = new DayIsNullableEnum {day = day};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DayIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(day.ToString(), found.day);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(day.ToString()), found["day"]);
     }
 
     private static readonly Action<ModelConfigurationBuilder>? ConfigDefaultEnumToString = cb =>
@@ -468,11 +468,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Nullable_enum_can_deserialize_and_query_from_string_global(DayOfWeek? day)
     {
         var expected = new DayIsString {day = day == null ? null! : day.ToString()!, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DayIsString>(values: [day]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [day]);
+        docs.Insert(new BsonDocument {{"day", BsonShape.Of(expected.day)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DayIsNullableEnum>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, null, ConfigDefaultNullableEnumToString);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DayIsNullableEnum>(collection, null, ConfigDefaultNullableEnumToString);
 
         var found = db.Entities.First(e => e.day == day);
         Assert.Equal(expected._id, found._id);
@@ -486,16 +486,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(null)]
     public void Nullable_enum_can_serialize_to_string_global(DayOfWeek? day)
     {
-        var collection = database.CreateCollection<DayIsNullableEnum>(values: [day]);
-        using var db = SingleEntityDbContext.Create(collection, null, ConfigDefaultNullableEnumToString);
+        var collection = database.NewCollection(values: [day]);
+        using var db = SingleEntityDbContext.Create<DayIsNullableEnum>(collection, null, ConfigDefaultNullableEnumToString);
 
         var original = new DayIsNullableEnum {day = day};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DayIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(day?.ToString(), found.day);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(day?.ToString()), found["day"]);
     }
 
     private static readonly Action<ModelConfigurationBuilder>? ConfigDefaultNullableEnumToString = cb =>
@@ -513,11 +513,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Nullable_enum_can_deserialize_and_query_from_nullable_int(DayOfWeek? day, bool defaultConverter)
     {
         var expected = new DayIsNullableInt {day = day == null ? null : (int)day, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DayIsNullableInt>(values: [day, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [day, defaultConverter]);
+        docs.Insert(new BsonDocument {{"day", BsonShape.Of(expected.day)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DayIsNullableEnum>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DayIsNullableEnum>(collection,
             defaultConverter ? DefaultNullableEnumToNullableInt : NullableEnumToNullableInt);
 
         var found = db.Entities.First(e => e.day == day);
@@ -536,18 +536,17 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(null, false)]
     public void Nullable_enum_can_serialize_to_nullable_int(DayOfWeek? day, bool defaultConverter)
     {
-        var collection = database.CreateCollection<DayIsNullableEnum>(values: [day, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = database.NewCollection(values: [day, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<DayIsNullableEnum>(collection,
             defaultConverter ? DefaultNullableEnumToNullableInt : NullableEnumToNullableInt);
 
         var original = new DayIsNullableEnum {day = day};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DayIsNullableInt>(collection.CollectionNamespace)
-            .AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(day, (DayOfWeek?)found.day);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(day), found["day"]);
     }
 
     class DayIsInt : IdIsObjectId
@@ -571,11 +570,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Enum_can_deserialize_and_query_from_int(DayOfWeek day, bool defaultConverter)
     {
         var expected = new DayIsInt {day = (int)day, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DayIsInt>(values: [day, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [day, defaultConverter]);
+        docs.Insert(new BsonDocument {{"day", BsonShape.Of(expected.day)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DayIsEnum>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultEnumToInt : EnumToInt);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DayIsEnum>(collection, defaultConverter ? DefaultEnumToInt : EnumToInt);
 
         var found = db.Entities.First(e => e.day == day);
         Assert.Equal(expected._id, found._id);
@@ -591,16 +590,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(DayOfWeek.Sunday, false)]
     public void Enum_can_serialize_to_int(DayOfWeek day, bool defaultConverter)
     {
-        var collection = database.CreateCollection<DayIsInt>(values: [day, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultEnumToInt : EnumToInt);
+        var collection = database.NewCollection(values: [day, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<DayIsInt>(collection, defaultConverter ? DefaultEnumToInt : EnumToInt);
 
         var original = new DayIsInt {day = (int)day};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DayIsInt>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal((int)day, found.day);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of((int)day), found["day"]);
     }
 
     class DaysIsTimeSpan : IdIsObjectId
@@ -618,11 +617,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void TimeSpan_can_deserialize_and_query_from_int(int days)
     {
         var expected = new DaysIsInt {days = days, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DaysIsInt>(values: days);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: days);
+        docs.Insert(new BsonDocument {{"days", BsonShape.Of(expected.days)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DaysIsTimeSpan>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, TimeSpanToInt);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DaysIsTimeSpan>(collection, TimeSpanToInt);
 
         var found = db.Entities.First(e => e.days == TimeSpan.FromDays(days));
         Assert.Equal(expected._id, found._id);
@@ -635,16 +634,18 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(0)]
     public void TimeSpan_can_serialize_to_int(int days)
     {
-        var collection = database.CreateCollection<DaysIsTimeSpan>(values: days);
-        using var db = SingleEntityDbContext.Create(collection, TimeSpanToInt);
+        var collection = database.NewCollection(values: days);
+        using var db = SingleEntityDbContext.Create<DaysIsTimeSpan>(collection, TimeSpanToInt);
 
         var original = new DaysIsTimeSpan {days = TimeSpan.FromDays(days)};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DaysIsInt>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(days, found.days);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+
+        // The converter stores TotalDays, a double; the driver's typed read as int used to coerce it.
+        Assert.Equal(BsonShape.Of((double)days), found["days"]);
     }
 
     private static readonly Action<ModelBuilder>? StringToInt = mb =>
@@ -663,11 +664,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void String_can_deserialize_and_query_from_int(int days, bool defaultConverter)
     {
         var expected = new DaysIsInt {days = days, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<DaysIsInt>(values: [days, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [days, defaultConverter]);
+        docs.Insert(new BsonDocument {{"days", BsonShape.Of(expected.days)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<DaysIsString>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultStringToInt : StringToInt);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<DaysIsString>(collection, defaultConverter ? DefaultStringToInt : StringToInt);
 
         var found = db.Entities.First(e => e.days == days.ToString());
         Assert.Equal(expected._id, found._id);
@@ -683,16 +684,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(0, false)]
     public void String_can_serialize_to_int(int days, bool defaultConverter)
     {
-        var collection = database.CreateCollection<DaysIsString>(values: [days, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultStringToInt : StringToInt);
+        var collection = database.NewCollection(values: [days, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<DaysIsString>(collection, defaultConverter ? DefaultStringToInt : StringToInt);
 
         var original = new DaysIsString {days = days.ToString()};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<DaysIsInt>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(days, found.days);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(days), found["days"]);
     }
 
     class AmountIsDecimal : IdIsObjectId
@@ -728,12 +729,12 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var amount = decimal.Parse(amountString, CultureInfo.InvariantCulture);
         var expected = new AmountIsDecimal128 {amount = new Decimal128(amount), _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<AmountIsDecimal128>(values: [amount, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [amount, defaultConverter]);
+        docs.Insert(new BsonDocument {{"amount", BsonShape.Of(expected.amount)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<AmountIsDecimal>(docs.CollectionNamespace);
+        var collection = docs;
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultDecimalToDecimal128 : DecimalToDecimal128);
+            SingleEntityDbContext.Create<AmountIsDecimal>(collection, defaultConverter ? DefaultDecimalToDecimal128 : DecimalToDecimal128);
 
         var found = db.Entities.First(e => e.amount == amount);
         Assert.Equal(expected._id, found._id);
@@ -750,17 +751,17 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Decimal_can_serialize_to_Decimal128(string amountString, bool defaultConverter)
     {
         var amount = decimal.Parse(amountString, CultureInfo.InvariantCulture);
-        var collection = database.CreateCollection<AmountIsDecimal>(values: [amount, defaultConverter]);
+        var collection = database.NewCollection(values: [amount, defaultConverter]);
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultDecimalToDecimal128 : DecimalToDecimal128);
+            SingleEntityDbContext.Create<AmountIsDecimal>(collection, defaultConverter ? DefaultDecimalToDecimal128 : DecimalToDecimal128);
 
         var original = new AmountIsDecimal {amount = amount};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<AmountIsDecimal128>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(amount, found.amount);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(amount), found["amount"]);
     }
 
     private static readonly Action<ModelBuilder>? Decimal128ToDecimal = mb =>
@@ -780,12 +781,12 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var amount = decimal.Parse(amountString, CultureInfo.InvariantCulture);
         var expected = new AmountIsDecimal {amount = amount, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<AmountIsDecimal>(values: [amount, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [amount, defaultConverter]);
+        docs.Insert(new BsonDocument {{"amount", BsonShape.Of(expected.amount)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<AmountIsDecimal>(docs.CollectionNamespace);
+        var collection = docs;
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultDecimal128ToDecimal : Decimal128ToDecimal);
+            SingleEntityDbContext.Create<AmountIsDecimal>(collection, defaultConverter ? DefaultDecimal128ToDecimal : Decimal128ToDecimal);
 
         var found = db.Entities.First(e => e.amount == amount);
         Assert.Equal(expected._id, found._id);
@@ -803,18 +804,22 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var amount = decimal.Parse(amountString, CultureInfo.InvariantCulture);
         var collection =
-            database.CreateCollection<AmountIsDecimal128>(values: [amount, defaultConverter]);
+            database.NewCollection(values: [amount, defaultConverter]);
         using var db =
-            SingleEntityDbContext.Create(collection, defaultConverter ? DefaultDecimal128ToDecimal : Decimal128ToDecimal);
+            SingleEntityDbContext.Create<AmountIsDecimal128>(collection, defaultConverter ? DefaultDecimal128ToDecimal : Decimal128ToDecimal);
 
         var original = new AmountIsDecimal128 {amount = amount};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<AmountIsDecimal>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(amount, found.amount);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(amount), found["amount"]);
     }
+
+    // The decimal a document stores as a string.
+    private static decimal StoredDecimal(BsonDocument document)
+        => Decimal128.ToDecimal(Decimal128.Parse(document["amount"].AsString));
 
     class AmountIsString : IdIsObjectId
     {
@@ -838,11 +843,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Decimal_can_deserialize_and_query_from_string(string amount, bool defaultConverter)
     {
         var expected = new AmountIsString {amount = amount, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<AmountIsString>(values: [amount, defaultConverter]);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: [amount, defaultConverter]);
+        docs.Insert(new BsonDocument {{"amount", BsonShape.Of(expected.amount)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<AmountIsDecimal>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultDecimalToString : DecimalToString);
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<AmountIsDecimal>(collection, defaultConverter ? DefaultDecimalToString : DecimalToString);
 
         var found = db.Entities.First(e => e.amount == decimal.Parse(amount, CultureInfo.InvariantCulture));
         Assert.Equal(expected._id, found._id);
@@ -858,16 +863,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData("0", false)]
     public void Decimal_can_serialize_to_string(string amount, bool defaultConverter)
     {
-        var collection = database.CreateCollection<AmountIsDecimal>(values: [amount, defaultConverter]);
-        using var db = SingleEntityDbContext.Create(collection, defaultConverter ? DefaultDecimalToString : DecimalToString);
+        var collection = database.NewCollection(values: [amount, defaultConverter]);
+        using var db = SingleEntityDbContext.Create<AmountIsDecimal>(collection, defaultConverter ? DefaultDecimalToString : DecimalToString);
 
         var original = new AmountIsDecimal {amount = decimal.Parse(amount, CultureInfo.InvariantCulture)};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<AmountIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(amount, found.amount);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(amount), found["amount"]);
     }
 
     class AmountIsDouble : IdIsObjectId
@@ -882,11 +887,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Double_can_deserialize_and_query_from_string_default(string amount)
     {
         var expected = new AmountIsString {amount = amount, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<AmountIsString>(values: amount);
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: amount);
+        docs.Insert(new BsonDocument {{"amount", BsonShape.Of(expected.amount)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<AmountIsDouble>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<AmountIsDouble>(collection,
             mb => mb.Entity<AmountIsDouble>().Property(e => e.amount).HasConversion<string>());
 
         var found = db.Entities.First(e => e.amount.ToString() == amount);
@@ -902,12 +907,12 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var amount = decimal.Parse(stringAmount, CultureInfo.InvariantCulture);
 
-        var docs = database.CreateCollection<AmountIsDecimal128AsString>(values: amount);
+        var docs = database.NewCollection(values: amount);
         var expected = new AmountIsDecimal {amount = decimal.Parse(stringAmount, CultureInfo.InvariantCulture)};
 
         {
-            var collection = database.GetCollection<AmountIsDecimal>(docs.CollectionNamespace);
-            using var db = SingleEntityDbContext.Create(collection,
+            var collection = docs;
+            using var db = SingleEntityDbContext.Create<AmountIsDecimal>(collection,
                 mb => mb.Entity<AmountIsDecimal>().Property(e => e.amount)
                     .HasConversion<Decimal128>()
                     .HasBsonRepresentation(BsonType.String));
@@ -915,8 +920,8 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        var found = docs.AsQueryable().Where(d => d.amount == amount).ToList();
-        Assert.Single(found, f => f._id == expected._id && f.amount == decimal.Parse(stringAmount, CultureInfo.InvariantCulture));
+        var found = docs.FindAll().Where(d => StoredDecimal(d) == amount).ToList();
+        Assert.Single(found, f => f["_id"] == expected._id && StoredDecimal(f) == decimal.Parse(stringAmount, CultureInfo.InvariantCulture));
     }
 
     [Fact]
@@ -924,20 +929,20 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var dateTime = DateTime.Now;
 
-        var docs = database.CreateCollection<WhenIsAString>(values: dateTime);
+        var docs = database.NewCollection(values: dateTime);
         var expected = new WhenIsDateAsString {when = dateTime, _id = ObjectId.GenerateNewId()};
 
         {
-            var collection = database.GetCollection<WhenIsDateAsString>(docs.CollectionNamespace);
-            using var db = SingleEntityDbContext.Create(collection,
+            var collection = docs;
+            using var db = SingleEntityDbContext.Create<WhenIsDateAsString>(collection,
                 mb => mb.Entity<WhenIsDateAsString>().Property(e => e.when)
                     .HasConversion<DateTimeToTicksConverter>());
             db.Entities.Add(expected);
             db.SaveChanges();
         }
 
-        var found = docs.AsQueryable().Where(d => d.when == dateTime.Ticks.ToString()).ToList();
-        Assert.Single(found, f => f._id == expected._id && f.when == dateTime.Ticks.ToString());
+        var found = docs.FindAll().Where(d => d["when"] == dateTime.Ticks.ToString()).ToList();
+        Assert.Single(found, f => f["_id"] == expected._id && f["when"] == dateTime.Ticks.ToString());
     }
 
     class WhenIsAString : IdIsObjectId
@@ -957,17 +962,17 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData(0f)]
     public void Double_can_serialize_to_string_default(double amount)
     {
-        var collection = database.CreateCollection<AmountIsDouble>(values: amount);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = database.NewCollection(values: amount);
+        using var db = SingleEntityDbContext.Create<AmountIsDouble>(collection,
             mb => mb.Entity<AmountIsDouble>().Property(e => e.amount).HasConversion<string>());
 
         var original = new AmountIsDouble {amount = amount};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<AmountIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(amount.ToString(CultureInfo.InvariantCulture), found.amount);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(amount.ToString(CultureInfo.InvariantCulture)), found["amount"]);
     }
 
     class AmountIsGuid : IdIsObjectId
@@ -983,11 +988,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Guid_can_deserialize_and_query_from_string_default(string amount)
     {
         var expected = new AmountIsString {amount = amount, _id = ObjectId.GenerateNewId()};
-        var docs = database.CreateCollection<AmountIsString>(values: amount.Substring(6));
-        docs.InsertOne(expected);
+        var docs = database.NewCollection(values: amount.Substring(6));
+        docs.Insert(new BsonDocument {{"amount", BsonShape.Of(expected.amount)}, {"_id", BsonShape.Of(expected._id)}});
 
-        var collection = database.GetCollection<AmountIsGuid>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<AmountIsGuid>(collection,
             mb => mb.Entity<AmountIsGuid>().Property(e => e.amount).HasConversion<string>());
 
         var found = db.Entities.First(e => e.amount.ToString() == amount);
@@ -1003,17 +1008,17 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Guid_can_serialize_to_string_default(string amountString)
     {
         var amount = Guid.Parse(amountString);
-        var collection = database.CreateCollection<AmountIsGuid>(values: amountString.Substring(6));
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = database.NewCollection(values: amountString.Substring(6));
+        using var db = SingleEntityDbContext.Create<AmountIsGuid>(collection,
             mb => mb.Entity<AmountIsGuid>().Property(e => e.amount).HasConversion<string>());
 
         var original = new AmountIsGuid {amount = amount};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<AmountIsString>(collection.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id);
-        Assert.Equal(amount.ToString(), found.amount);
+        var found = collection.First();
+        Assert.Equal(BsonShape.Of(original._id), found["_id"]);
+        Assert.Equal(BsonShape.Of(amount.ToString()), found["amount"]);
     }
 
     [Theory]
@@ -1021,11 +1026,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData("507f191e810c19729de860ea")]
     public void String_can_deserialize_and_query_from_ObjectId_default(string id)
     {
-        var docs = database.CreateCollection<IdIsObjectId>(values: id.Substring(6));
-        docs.InsertOne(new IdIsObjectId {_id = ObjectId.Parse(id)});
+        var docs = database.NewCollection(values: id.Substring(6));
+        docs.Insert(new BsonDocument {{"_id", BsonShape.Of(ObjectId.Parse(id))}});
 
-        var collection = database.GetCollection<IdIsString>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<IdIsString>(collection,
             mb => mb.Entity<IdIsString>().Property(e => e._id).HasConversion<ObjectId>());
 
         var found = db.Entities.First(e => e._id == id);
@@ -1037,15 +1042,15 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData("507f191e810c19729de860ea")]
     public void String_can_serialize_to_ObjectId_default(string id)
     {
-        var docs = database.CreateCollection<IdIsString>(values: id.Substring(6));
+        var docs = database.NewCollection(values: id.Substring(6));
         using var db =
-            SingleEntityDbContext.Create(docs, mb => mb.Entity<IdIsString>().Property(e => e._id).HasConversion<ObjectId>());
+            SingleEntityDbContext.Create<IdIsString>(docs, mb => mb.Entity<IdIsString>().Property(e => e._id).HasConversion<ObjectId>());
         var original = new IdIsString {_id = id};
         db.Entities.Add(original);
         db.SaveChanges();
 
-        var found = database.GetCollection<IdIsObjectId>(docs.CollectionNamespace).AsQueryable().First();
-        Assert.Equal(original._id, found._id.ToString());
+        var found = docs.First();
+        Assert.Equal(original._id, found["_id"].AsObjectId.ToString());
     }
 
     [Theory]
@@ -1053,11 +1058,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [InlineData("507f191e810c19729de860ea")]
     public void ObjectId_can_deserialize_and_query_from_string_default(string id)
     {
-        var docs = database.CreateCollection<IdIsString>(values: id.Substring(6));
-        docs.InsertOne(new IdIsString {_id = id});
+        var docs = database.NewCollection(values: id.Substring(6));
+        docs.Insert(new BsonDocument {{"_id", BsonShape.Of(id)}});
 
-        var collection = database.GetCollection<IdIsObjectId>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection,
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<IdIsObjectId>(collection,
             mb => mb.Entity<IdIsObjectId>().Property(e => e._id).HasConversion<string>());
 
         var found = db.Entities.First(e => e._id == ObjectId.Parse(id));
@@ -1069,11 +1074,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var idValue = HexStruct.Create();
         const string expectedName = "Any Name Works";
-        var docs = database.CreateCollection<IdIsStringWithName>();
-        docs.InsertOne(new IdIsStringWithName {_id = idValue.ToString(), name = expectedName});
+        var docs = database.NewCollection();
+        docs.Insert(new BsonDocument {{"_id", BsonShape.Of(idValue.ToString())}, {"name", BsonShape.Of(expectedName)}});
 
-        var collection = database.GetCollection<IdGenericEntity<HexStruct>>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<IdGenericEntity<HexStruct>>(collection, mb =>
         {
             mb.Entity<IdGenericEntity<HexStruct>>(e =>
             {
@@ -1096,11 +1101,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     {
         var idValue = HexClass.Create();
         const string expectedName = "Any Name Works";
-        var docs = database.CreateCollection<IdIsStringWithName>();
-        docs.InsertOne(new IdIsStringWithName {_id = idValue.ToString(), name = expectedName});
+        var docs = database.NewCollection();
+        docs.Insert(new BsonDocument {{"_id", BsonShape.Of(idValue.ToString())}, {"name", BsonShape.Of(expectedName)}});
 
-        var collection = database.GetCollection<IdGenericEntity<HexClass>>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<IdGenericEntity<HexClass>>(collection, mb =>
         {
             mb.Entity<IdGenericEntity<HexClass>>(e =>
             {
@@ -1134,11 +1139,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Custom_struct_can_be_used_as_property()
     {
         var propertyValue = HexStruct.Create();
-        var docs = database.CreateCollection<GenericPropertyEntity<string>>();
-        docs.InsertOne(new GenericPropertyEntity<string> {value = propertyValue.ToString()});
+        var docs = database.NewCollection();
+        docs.Insert(new BsonDocument {{"value", BsonShape.Of(propertyValue.ToString())}});
 
-        var collection = database.GetCollection<GenericPropertyEntity<HexStruct>>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<GenericPropertyEntity<HexStruct>>(collection, mb =>
         {
             mb.Entity<GenericPropertyEntity<HexStruct>>(e =>
             {
@@ -1157,11 +1162,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Custom_class_can_be_used_as_property()
     {
         var propertyValue = HexClass.Create();
-        var docs = database.CreateCollection<GenericPropertyEntity<string>>();
-        docs.InsertOne(new GenericPropertyEntity<string> {value = propertyValue.ToString()});
+        var docs = database.NewCollection();
+        docs.Insert(new BsonDocument {{"value", BsonShape.Of(propertyValue.ToString())}});
 
-        var collection = database.GetCollection<GenericPropertyEntity<HexClass>>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<GenericPropertyEntity<HexClass>>(collection, mb =>
         {
             mb.Entity<GenericPropertyEntity<HexClass>>(e =>
             {
@@ -1188,15 +1193,11 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
         var expectedId = new AId(Guid.NewGuid());
         var expectedCustom1 = new ACustom("my-custom-1");
 
-        var docs = database.CreateCollection<AEntityStorage>();
-        docs.InsertOne(new AEntityStorage
-        {
-            Id = expectedId.Value,
-            Custom1 = expectedCustom1.Value,
-        });
+        var docs = database.NewCollection();
+        docs.Insert(new BsonDocument {{"_id", BsonShape.Of(expectedId.Value)}, {"Custom1", BsonShape.Of(expectedCustom1.Value)}});
 
-        var collection = database.GetCollection<AEntity>(docs.CollectionNamespace);
-        using var db = SingleEntityDbContext.Create(collection, mb =>
+        var collection = docs;
+        using var db = SingleEntityDbContext.Create<AEntity>(collection, mb =>
         {
             mb.Entity<AEntity>(e =>
             {
@@ -1229,8 +1230,8 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Unsupported_nullable_value_conversion_throws()
     {
-        var collection = database.GetCollection<DaysIsNullableInt>();
-        using var db = SingleEntityDbContext.Create(collection, UnsupportedNullableConverter);
+        var collection = database.NewCollection();
+        using var db = SingleEntityDbContext.Create<DaysIsNullableInt>(collection, UnsupportedNullableConverter);
 
         var ex = Assert.Throws<NotSupportedException>(() => db.Entities.First(e => e.days == null));
         Assert.Contains(nameof(DaysIsNullableInt), ex.Message);
@@ -1254,16 +1255,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Custom_struct_can_be_used_in_an_array()
     {
         var arrayValues = Enumerable.Range(0, 5).Select(_ => HexStruct.Create()).ToArray();
-        var collection = database.CreateCollection<ValueArrayGenericEntity<HexStruct>>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            using var db = SingleEntityDbContext.Create<ValueArrayGenericEntity<HexStruct>>(collection, ConfigureModel);
             db.Add(new ValueArrayGenericEntity<HexStruct> {values = arrayValues});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            using var db = SingleEntityDbContext.Create<ValueArrayGenericEntity<HexStruct>>(collection, ConfigureModel);
             var found = db.Entities.First();
             Assert.Equal(arrayValues, found.values);
         }
@@ -1284,16 +1285,16 @@ public class ValueConverterTests(TemporaryDatabaseFixture database)
     public void Custom_class_can_be_used_in_an_array()
     {
         var arrayValues = Enumerable.Range(0, 5).Select(_ => HexClass.Create()).ToArray();
-        var collection = database.CreateCollection<ValueArrayGenericEntity<HexClass>>();
+        var collection = database.NewCollection();
 
         {
-            using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            using var db = SingleEntityDbContext.Create<ValueArrayGenericEntity<HexClass>>(collection, ConfigureModel);
             db.Add(new ValueArrayGenericEntity<HexClass> {values = arrayValues});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection, ConfigureModel);
+            using var db = SingleEntityDbContext.Create<ValueArrayGenericEntity<HexClass>>(collection, ConfigureModel);
             var found = db.Entities.First();
             Assert.Equal(arrayValues, found.values);
         }

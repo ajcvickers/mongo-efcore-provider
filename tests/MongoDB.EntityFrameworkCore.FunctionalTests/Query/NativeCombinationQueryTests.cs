@@ -51,7 +51,7 @@ public class NativeCombinationQueryTests(TemporaryDatabaseFixture database)
     //   A=2: B=15 "a2b15", B=5  "a2b5"
     //   A=3: B=7  "a3b7"
     // Plus inactive rows that the predicate must exclude.
-    private IMongoCollection<Item> Seed(string name)
+    private TestCollection<Item> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -72,10 +72,10 @@ public class NativeCombinationQueryTests(TemporaryDatabaseFixture database)
             Row("a2b15", 2, 15, true),
             Row("dead2", 2, 99, false), // excluded by predicate
         ]);
-        return database.MongoDatabase.GetCollection<Item>(collectionName);
+        return database.OpenCollection<Item>(collectionName);
     }
 
-    private SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

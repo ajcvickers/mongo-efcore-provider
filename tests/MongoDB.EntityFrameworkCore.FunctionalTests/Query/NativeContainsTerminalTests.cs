@@ -42,11 +42,11 @@ public class NativeContainsTerminalTests(TemporaryDatabaseFixture database) : IC
         public List<string?> Tags { get; set; } = [];
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Name = "a", Value = 1 },
             new Row { Id = ObjectId.GenerateNewId(), Name = "b", Value = 2 },
@@ -55,7 +55,7 @@ public class NativeContainsTerminalTests(TemporaryDatabaseFixture database) : IC
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -152,12 +152,12 @@ public class NativeContainsTerminalTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void Entity_contains_over_navigation_projection_is_not_matched_against_the_root()
     {
-        var collection = database.MongoDatabase.GetCollection<Node>(
+        var collection = database.OpenCollection<Node>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Entity_contains_over_navigation_projection_is_not_matched_against_the_root))
             + Guid.NewGuid().ToString("N")[..8]);
         var root = new Node { Id = ObjectId.GenerateNewId() };
         var leaf = new Node { Id = ObjectId.GenerateNewId(), ParentId = root.Id };
-        collection.InsertMany([root, leaf]);
+        collection.Seed([root, leaf]);
 
         using var db = SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
@@ -181,7 +181,7 @@ public class NativeContainsTerminalTests(TemporaryDatabaseFixture database) : IC
     public void Contains_null_over_array_field_projection_does_not_match_arrays_containing_null()
     {
         var collection = Seed(nameof(Contains_null_over_array_field_projection_does_not_match_arrays_containing_null));
-        collection.InsertOne(new Row { Id = ObjectId.GenerateNewId(), Name = "d", Value = 4, Tags = ["x", null] });
+        collection.Seed(new Row { Id = ObjectId.GenerateNewId(), Name = "d", Value = 4, Tags = ["x", null] });
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
 
         bool? answer = null;
