@@ -94,7 +94,7 @@ public class CompositeKeyQueryTests(TemporaryDatabaseFixture database)
 
     private SingleEntityDbContext<Entity> CreateContext([CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Entity>(name);
+        var collection = database.NewCollection<Entity>(name);
 
         {
             using var db = SingleEntityDbContext.Create(collection, ConfigureContext);

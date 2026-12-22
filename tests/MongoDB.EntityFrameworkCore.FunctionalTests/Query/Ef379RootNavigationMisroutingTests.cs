@@ -323,18 +323,18 @@ public class Ef379RootNavigationMisroutingTests(TemporaryDatabaseFixture databas
         var mid1 = ObjectId.GenerateNewId();
         var mid2 = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<PLeaf>(leaves).InsertMany(
+        database.OpenCollection<PLeaf>(leaves).Seed(
         [
             new() { Id = wrongLeaf, Label = "WRONG" },
             new() { Id = rightLeaf1, Label = "RIGHT1" },
             new() { Id = rightLeaf2, Label = "RIGHT2" },
         ]);
-        database.MongoDatabase.GetCollection<PMid>(mids).InsertMany(
+        database.OpenCollection<PMid>(mids).Seed(
         [
             new() { Id = mid1, Label = "M1", LeafId = rightLeaf1 },
             new() { Id = mid2, Label = "M2", LeafId = rightLeaf2 },
         ]);
-        database.MongoDatabase.GetCollection<PRoot>(roots).InsertMany(
+        database.OpenCollection<PRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "P1", MidId = mid1, LeafId = wrongLeaf },
             new() { Id = ObjectId.GenerateNewId(), Name = "P2", MidId = mid2, LeafId = wrongLeaf },
@@ -365,18 +365,18 @@ public class Ef379RootNavigationMisroutingTests(TemporaryDatabaseFixture databas
         var mid1 = ObjectId.GenerateNewId();
         var mid2 = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<RLeaf>(leaves).InsertMany(
+        database.OpenCollection<RLeaf>(leaves).Seed(
         [
             new() { Id = wrongLeaf, Label = "WRONG" },
             new() { Id = rightLeaf1, Label = "RIGHT1" },
             new() { Id = rightLeaf2, Label = "RIGHT2" },
         ]);
-        database.MongoDatabase.GetCollection<RMid>(mids).InsertMany(
+        database.OpenCollection<RMid>(mids).Seed(
         [
             new() { Id = mid1, Label = "RM1", LeafId = rightLeaf1 },
             new() { Id = mid2, Label = "RM2", LeafId = rightLeaf2 },
         ]);
-        database.MongoDatabase.GetCollection<RRoot>(roots).InsertMany(
+        database.OpenCollection<RRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "S1", MidId = mid1, SideLeafId = wrongLeaf },
             new() { Id = ObjectId.GenerateNewId(), Name = "S2", MidId = mid2, SideLeafId = wrongLeaf },
@@ -408,18 +408,18 @@ public class Ef379RootNavigationMisroutingTests(TemporaryDatabaseFixture databas
         var mid1 = ObjectId.GenerateNewId();
         var mid2 = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<NLeaf>(leaves).InsertMany(
+        database.OpenCollection<NLeaf>(leaves).Seed(
         [
             new() { Id = wrongLeaf, Label = "WRONG" },
             new() { Id = rightLeaf1, Label = "RIGHT1" },
             new() { Id = rightLeaf2, Label = "RIGHT2" },
         ]);
-        database.MongoDatabase.GetCollection<NMid>(mids).InsertMany(
+        database.OpenCollection<NMid>(mids).Seed(
         [
             new() { Id = mid1, Label = "NM1", LeafId = rightLeaf1 },
             new() { Id = mid2, Label = "NM2", LeafId = rightLeaf2 },
         ]);
-        database.MongoDatabase.GetCollection<NRoot>(roots).InsertMany(
+        database.OpenCollection<NRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "N1", MidId = mid1, LeafId = wrongLeaf },
             new() { Id = ObjectId.GenerateNewId(), Name = "N2", MidId = mid2, LeafId = wrongLeaf },
@@ -441,17 +441,17 @@ public class Ef379RootNavigationMisroutingTests(TemporaryDatabaseFixture databas
         var beta1 = ObjectId.GenerateNewId();
         var beta2 = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<SAlpha>(alphas).InsertMany(
+        database.OpenCollection<SAlpha>(alphas).Seed(
         [
             new() { Id = alpha1, Label = "A1" },
             new() { Id = alpha2, Label = "A2" },
         ]);
-        database.MongoDatabase.GetCollection<SBeta>(betas).InsertMany(
+        database.OpenCollection<SBeta>(betas).Seed(
         [
             new() { Id = beta1, Label = "B1" },
             new() { Id = beta2, Label = "B2" },
         ]);
-        database.MongoDatabase.GetCollection<SRoot>(roots).InsertMany(
+        database.OpenCollection<SRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "T1", AlphaId = alpha1, BetaId = beta1 },
             new() { Id = ObjectId.GenerateNewId(), Name = "T2", AlphaId = alpha2, BetaId = beta2 },
@@ -480,7 +480,7 @@ public class Ef379RootNavigationMisroutingTests(TemporaryDatabaseFixture databas
         var f2 = ObjectId.GenerateNewId();
         var f3 = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<FNode>(nodes).InsertMany(
+        database.OpenCollection<FNode>(nodes).Seed(
         [
             new() { Id = f1, Label = "F1", ParentId = f2 },
             new() { Id = f2, Label = "F2", ParentId = f3 },
@@ -506,12 +506,12 @@ public class Ef379RootNavigationMisroutingTests(TemporaryDatabaseFixture databas
         var widget = ObjectId.GenerateNewId();
         var gadget = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<JProduct>(products).InsertMany(
+        database.OpenCollection<JProduct>(products).Seed(
         [
             new() { Id = widget, Name = "Widget" },
             new() { Id = gadget, Name = "Gadget" },
         ]);
-        database.MongoDatabase.GetCollection<JOrder>(orders).InsertMany(
+        database.OpenCollection<JOrder>(orders).Seed(
         [
             new()
             {

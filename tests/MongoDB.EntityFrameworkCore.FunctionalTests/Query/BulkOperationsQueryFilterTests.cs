@@ -44,10 +44,10 @@ public class BulkOperationsQueryFilterTests(TemporaryDatabaseFixture database)
         => mb.Entity<Doc>().HasQueryFilter(d => d.Tenant == "a");
 
     // Two tenant-a documents (one soft-deleted) and one tenant-b document.
-    private IMongoCollection<Doc> Seed(string name)
+    private TestCollection<Doc> Seed(string name)
     {
-        var collection = database.CreateCollection<Doc>(name);
-        collection.InsertMany(
+        var collection = database.NewCollection<Doc>(name);
+        collection.Seed(
         [
             new Doc { _id = ObjectId.GenerateNewId(), Tenant = "a", Deleted = false, Quantity = 1 },
             new Doc { _id = ObjectId.GenerateNewId(), Tenant = "a", Deleted = true, Quantity = 2 },
@@ -65,8 +65,7 @@ public class BulkOperationsQueryFilterTests(TemporaryDatabaseFixture database)
         var deleted = db.Entities.ExecuteDelete();
 
         Assert.Equal(2, deleted);
-        var remaining = collection.Find(FilterDefinition<Doc>.Empty).Single();
-        Assert.True(remaining.Deleted);
+        Assert.True(collection.Single()["Deleted"].AsBoolean);
     }
 
     [Fact]
@@ -79,8 +78,8 @@ public class BulkOperationsQueryFilterTests(TemporaryDatabaseFixture database)
 
         // Quantity >= 2 alone would match the soft-deleted tenant-a document AND the tenant-b one; the filter excludes tenant b.
         Assert.Equal(1, deleted);
-        Assert.Equal(2, collection.CountDocuments(FilterDefinition<Doc>.Empty));
-        Assert.Equal(1, collection.CountDocuments(Builders<Doc>.Filter.Eq(d => d.Tenant, "b")));
+        Assert.Equal(2, collection.Count());
+        Assert.Equal(1, collection.Raw.CountDocuments(new BsonDocument("Tenant", "b")));
     }
 
     [Fact]
@@ -92,7 +91,7 @@ public class BulkOperationsQueryFilterTests(TemporaryDatabaseFixture database)
         var deleted = db.Entities.OrderBy(d => d.Quantity).Take(5).ExecuteDelete();
 
         Assert.Equal(2, deleted);
-        Assert.Equal("b", collection.Find(FilterDefinition<Doc>.Empty).Single().Tenant);
+        Assert.Equal("b", collection.Single()["Tenant"].AsString);
     }
 
     [Fact]
@@ -104,7 +103,7 @@ public class BulkOperationsQueryFilterTests(TemporaryDatabaseFixture database)
         var updated = db.Entities.ExecuteUpdate(s => s.SetProperty(d => d.Quantity, 99));
 
         Assert.Equal(2, updated);
-        Assert.Equal(3, collection.Find(Builders<Doc>.Filter.Eq(d => d.Tenant, "b")).Single().Quantity);
+        Assert.Equal(3, collection.FindAll().Single(d => d["Tenant"] == "b")["Quantity"].AsInt32);
     }
 
     [Fact]
@@ -116,7 +115,7 @@ public class BulkOperationsQueryFilterTests(TemporaryDatabaseFixture database)
         var updated = db.Entities.OrderBy(d => d.Quantity).Take(5).ExecuteUpdate(s => s.SetProperty(d => d.Quantity, 99));
 
         Assert.Equal(2, updated);
-        Assert.Equal(3, collection.Find(Builders<Doc>.Filter.Eq(d => d.Tenant, "b")).Single().Quantity);
+        Assert.Equal(3, collection.FindAll().Single(d => d["Tenant"] == "b")["Quantity"].AsInt32);
     }
 
     [Fact]

@@ -149,10 +149,10 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
             expected.SequenceEqual(collector.Events.Select(e => Short(e.Name))),
             $"expected: {string.Join(", ", expected)}; saw: {Describe(collector)}");
 
-    private IMongoCollection<Order> Seed(string name)
+    private TestCollection<Order> Seed(string name)
     {
-        var collection = database.CreateCollection<Order>(name);
-        collection.InsertMany(
+        var collection = database.NewCollection<Order>(name);
+        collection.Seed(
         [
             new Order { _id = ObjectId.GenerateNewId(), Status = "open", Quantity = 1 },
             new Order { _id = ObjectId.GenerateNewId(), Status = "open", Quantity = 2 }
@@ -161,11 +161,11 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
     }
 
     // A unique index on Quantity: setting Quantity to one value on both documents is rejected by the server.
-    private IMongoCollection<Order> SeedUniqueQuantity(string name)
+    private TestCollection<Order> SeedUniqueQuantity(string name)
     {
         var collection = Seed(name);
         collection.Indexes.CreateOne(
-            new CreateIndexModel<Order>(Builders<Order>.IndexKeys.Ascending(o => o.Quantity), new CreateIndexOptions { Unique = true }));
+            new CreateIndexModel<BsonDocument>(new BsonDocument("Quantity", 1), new CreateIndexOptions { Unique = true }));
         return collection;
     }
 
@@ -196,10 +196,10 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
 
     // Two documents, one with Quantity 0: a predicate that divides by Quantity fails on the server ("can't $divide by zero") as soon as it
     // is evaluated, in whichever round trip evaluates it. Deletes cannot be failed with a unique index the way updates can.
-    private IMongoCollection<Order> SeedDivideByZero(string name)
+    private TestCollection<Order> SeedDivideByZero(string name)
     {
-        var collection = database.CreateCollection<Order>(name);
-        collection.InsertMany(
+        var collection = database.NewCollection<Order>(name);
+        collection.Seed(
         [
             new Order { _id = ObjectId.GenerateNewId(), Status = "open", Quantity = 0 },
             new Order { _id = ObjectId.GenerateNewId(), Status = "open", Quantity = 1 }
@@ -207,17 +207,17 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         return collection;
     }
 
-    private static List<ObjectId> IdsInQuantityOrder(IMongoCollection<Order> collection)
-        => collection.Find(FilterDefinition<Order>.Empty).SortBy(o => o.Quantity).Project(o => o._id).ToList();
+    private static List<ObjectId> IdsInQuantityOrder(TestCollection<Order> collection)
+        => collection.FindAll().OrderBy(o => o["Quantity"].AsInt32).Select(o => o["_id"].AsObjectId).ToList();
 
     // Holds an uncommitted delete of one document in another transaction. Any write to that document by a different transaction then fails
     // at once with a write conflict, which is a way to fail a by-_id write (phase 2) that has no predicate of its own to fail. Disposing the
     // session aborts the transaction.
-    private static IClientSessionHandle HoldWriteLock(IMongoCollection<Order> collection, ObjectId id)
+    private static IClientSessionHandle HoldWriteLock(TestCollection<Order> collection, ObjectId id)
     {
         var session = collection.Database.Client.StartSession();
         session.StartTransaction();
-        collection.DeleteOne(session, Builders<Order>.Filter.Eq(o => o._id, id));
+        collection.Raw.DeleteOne(session, new BsonDocument("_id", id));
         return session;
     }
 
@@ -462,7 +462,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
             Assert.True(failed.Elapsed > TimeSpan.Zero);
 
             // The transaction rolled back, so nothing was written.
-            Assert.Equal([1, 2], collection.AsQueryable().Select(o => o.Quantity).OrderBy(q => q).ToList());
+            Assert.Equal([1, 2], collection.FindAll().Select(o => o["Quantity"].AsInt32).OrderBy(q => q).ToList());
         }
         finally
         {
@@ -490,7 +490,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
             var failed = Assert.IsType<MongoBulkOperationErrorEventData>(collector.Events[1].Data);
             Assert.IsAssignableFrom<OperationCanceledException>(failed.Exception);
             Assert.Equal("Command", failed.Phase);
-            Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
+            Assert.Equal(2, collection.Count());
         }
         finally
         {
@@ -521,7 +521,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         Assert.Null(failed.TargetCount);
         Assert.Equal(collection.CollectionNamespace, failed.CollectionNamespace);
         Assert.True(failed.Elapsed > TimeSpan.Zero);
-        Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
+        Assert.Equal(2, collection.Count());
     }
 
     // The first round trip of a two-phase operation reads the target ids. When it is the one that fails, no write was started.
@@ -547,8 +547,8 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         Assert.Equal("ReadTargets", failed.Phase);
         Assert.Null(failed.TargetCount);
         Assert.True(failed.Elapsed > TimeSpan.Zero);
-        Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
-        Assert.Equal(0, collection.CountDocuments(o => o.Status == "shipped"));
+        Assert.Equal(2, collection.Count());
+        Assert.Equal(0, collection.Raw.CountDocuments(new BsonDocument("Status", "shipped")));
     }
 
     // The driver translates the phase-1 query when it is first enumerated, which is inside the ReadTargets round trip: a shape it rejects is
@@ -570,7 +570,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         {
             // The source is refused when the plan is built, before any round trip, so there is no ReadTargets phase to fail.
             AssertSequence(collector);
-            Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
+            Assert.Equal(2, collection.Count());
             return;
         }
 
@@ -578,7 +578,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         var failed = Failure(collector, 1);
         Assert.Same(thrown, failed.Exception);
         Assert.Equal("ReadTargets", failed.Phase);
-        Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
+        Assert.Equal(2, collection.Count());
     }
 
     // The cancelled token reaches the read after the explicit transaction (which the caller owns, and which was started without it) is joined.
@@ -622,7 +622,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         Assert.IsAssignableFrom<OperationCanceledException>(failed.Exception);
         Assert.Equal("ReadTargets", failed.Phase);
         Assert.Null(db.Database.CurrentTransaction);
-        Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
+        Assert.Equal(2, collection.Count());
     }
 
     // Batch 1 succeeds (its Executed event is raised) and batch 2 fails. The whole transaction rolls back, including the batch that was
@@ -655,7 +655,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         Assert.Same(thrown, failed.Exception);
         Assert.Equal("WriteTargets", failed.Phase);
         Assert.Equal(1, failed.TargetCount);
-        Assert.Equal([1, 2], collection.AsQueryable().Select(o => o.Quantity).OrderBy(q => q).ToList());
+        Assert.Equal([1, 2], collection.FindAll().Select(o => o["Quantity"].AsInt32).OrderBy(q => q).ToList());
     }
 
     // The by-_id write has no predicate of its own that could fail, so it is failed with a write conflict: another transaction holds an
@@ -704,8 +704,8 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
 
         // Everything the operation did was rolled back with its transaction.
         blocker.AbortTransaction();
-        Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
-        Assert.Equal(0, collection.CountDocuments(o => o.Status == "shipped"));
+        Assert.Equal(2, collection.Count());
+        Assert.Equal(0, collection.Raw.CountDocuments(new BsonDocument("Status", "shipped")));
     }
 
     [Theory]
@@ -847,7 +847,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         Assert.Equal(2, updated);
 
         // Not committed yet, so the write is invisible outside the transaction.
-        Assert.Equal(0, collection.CountDocuments(o => o.Status == "shipped"));
+        Assert.Equal(0, collection.Raw.CountDocuments(new BsonDocument("Status", "shipped")));
         if (async)
         {
             await transaction.CommitAsync();
@@ -857,7 +857,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
             transaction.Commit();
         }
 
-        Assert.Equal(2, collection.CountDocuments(o => o.Status == "shipped"));
+        Assert.Equal(2, collection.Raw.CountDocuments(new BsonDocument("Status", "shipped")));
     }
 
     [Theory]
@@ -880,7 +880,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
         Assert.Equal(2, deleted);
 
         // The operation does not commit a transaction it does not own.
-        Assert.Equal(2, collection.CountDocuments(FilterDefinition<Order>.Empty));
+        Assert.Equal(2, collection.Count());
         if (async)
         {
             await transaction.CommitAsync();
@@ -890,7 +890,7 @@ public class BulkOperationsEventDataTests(TemporaryDatabaseFixture database)
             transaction.Commit();
         }
 
-        Assert.Equal(0, collection.CountDocuments(FilterDefinition<Order>.Empty));
+        Assert.Equal(0, collection.Count());
     }
 
     [Theory]

@@ -69,7 +69,7 @@ public class ProjectedCollectionNormalizationTests(TemporaryDatabaseFixture data
         mb.Entity<SetBlog>().OwnsMany(b => b.Posts, p => p.OwnsMany(x => x.Comments));
 
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder> model) where T : class
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder> model) where T : class
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: model,
@@ -101,7 +101,7 @@ public class ProjectedCollectionNormalizationTests(TemporaryDatabaseFixture data
         }));
 
     // Titles sort deterministically: empty < missing < null < two.
-    private IMongoCollection<Blog> Seed(string name)
+    private TestCollection<Blog> Seed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -110,7 +110,7 @@ public class ProjectedCollectionNormalizationTests(TemporaryDatabaseFixture data
             Row("missing", posts: null),
             Row("null", BsonNull.Value)
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -204,8 +204,7 @@ public class ProjectedCollectionNormalizationTests(TemporaryDatabaseFixture data
             Row("missing", posts: null),
             Row("null", BsonNull.Value)
         ]);
-        var collection = database.MongoDatabase
-            .GetCollection<SetBlog>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<SetBlog>(raw.CollectionNamespace.CollectionName);
 
         using var db = CreateContext(collection, MongoQueryProvider.Native, SetBlogModel);
 
@@ -234,7 +233,7 @@ public class ProjectedCollectionNormalizationTests(TemporaryDatabaseFixture data
             new BsonDocument { { "Heading", "null" }, { "Comments", BsonNull.Value } }
         };
         raw.InsertOne(Row("row", posts));
-        var collection = database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName);
 
         using var db = CreateContext(collection, MongoQueryProvider.Native, BlogModel);
 

@@ -28,8 +28,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_materializes_single()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Single();
@@ -42,8 +42,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_materializes_single_get_only()
     {
-        database.CreateCollection<PersonWithLocation>().WriteTestDocs(PersonWithLocation1);
-        using var db = SingleEntityDbContext.Create(database.GetCollection<PersonWithGetOnlyLocation>(),
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
+        using var db = SingleEntityDbContext.Create(collection.As<PersonWithGetOnlyLocation>(),
             mb => { mb.Entity<PersonWithGetOnlyLocation>().OwnsOne(p => p.location); });
 
         var actual = db.Entities.Single();
@@ -56,8 +57,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_where_not_null()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Where(e => e.location != null).First();
@@ -70,8 +71,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_where_null()
     {
-        var collection = database.CreateCollection<PersonWithOptionalLocation>();
-        collection.WriteTestDocs([new PersonWithOptionalLocation { _id = ObjectId.GenerateNewId(), name = "Milton" }]);
+        var collection = database.NewCollection<PersonWithOptionalLocation>();
+        collection.Seed([new PersonWithOptionalLocation { _id = ObjectId.GenerateNewId(), name = "Milton" }]);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Where(e => e.location == null).First();
@@ -83,9 +84,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_first_matching_location()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithLocation1);
-        collection.WriteTestDocs(Person2WithLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
+        collection.Seed(Person2WithLocation1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var location = db.Entities.First(p => p.name == "Carmen").location;
@@ -99,9 +100,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_where_no_matching_location()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithLocation1);
-        collection.WriteTestDocs(Person2WithLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
+        collection.Seed(Person2WithLocation1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var location = db.Entities.First(p => p.name == "Carmen").location;
@@ -113,9 +114,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_first_match_location_property()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithLocation1);
-        collection.WriteTestDocs(Person2WithLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
+        collection.Seed(Person2WithLocation1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var location = db.Entities.First(p => p.name == "Carmen").location;
@@ -127,8 +128,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_collection_match()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
-        collection.WriteTestDocs(PersonWithLocations1);
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
+        collection.Seed(PersonWithLocations1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var location = db.Entities.First().locations[1];
@@ -140,8 +141,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_collection_not_match()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
-        collection.WriteTestDocs(PersonWithLocations1);
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
+        collection.Seed(PersonWithLocations1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var location = db.Entities.First().locations[1];
@@ -153,8 +154,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_collection_any_match()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
-        collection.WriteTestDocs(PersonWithLocations1);
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
+        collection.Seed(PersonWithLocations1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var location = db.Entities.First().locations[1];
@@ -166,8 +167,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_collection_any_not_match()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
-        collection.WriteTestDocs(PersonWithLocations1);
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
+        collection.Seed(PersonWithLocations1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var location = db.Entities.First().locations[1];
@@ -179,12 +180,10 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_missing_document_element_does_not_throw()
     {
-        database.CreateCollection<Person>().WriteTestDocs([
-            new Person { name = "Bill" }
-        ]);
+        var collection = database.NewCollection<Person>();
+        collection.Seed(new Person { name = "Bill" });
 
-        var collection = database.GetCollection<PersonWithOptionalLocation>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create(collection.As<PersonWithOptionalLocation>());
 
         var person = db.Entities.First();
         Assert.NotNull(person);
@@ -195,8 +194,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_allows_nested_where()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.First(e => e.location.latitude > 0.00m);
@@ -209,8 +208,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_two_levels_allows_nested_where()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
-        collection.WriteTestDocs(PersonWithCity1);
+        var collection = database.NewCollection<PersonWithCity>();
+        collection.Seed(PersonWithCity1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.First(e => e.location.city.name == "San Diego");
@@ -223,8 +222,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_materializes_when_null_non_required_owned_entity()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithMissingLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithMissingLocation1);
         using var db = SingleEntityDbContext.Create(collection,
             mb => { mb.Entity<PersonWithLocation>().Navigation(p => p.location).IsRequired(false); });
 
@@ -238,9 +237,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_materializes_when_missing_non_required_owned_entity()
     {
-        var collection = database.CreateCollection<Person>();
-        collection.WriteTestDocs([new Person { name = "Henry" }]);
-        using var db = SingleEntityDbContext.Create(database.GetCollection<PersonWithLocation>(),
+        var collection = database.NewCollection<Person>();
+        collection.Seed([new Person { name = "Henry" }]);
+        using var db = SingleEntityDbContext.Create(collection.As<PersonWithLocation>(),
             mb => { mb.Entity<PersonWithLocation>().Navigation(p => p.location).IsRequired(false); });
 
         var actual = db.Entities.Where(p => p.name == "Henry").ToList();
@@ -253,8 +252,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_throws_when_missing_required_owned_entity()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithMissingLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithMissingLocation1);
         using var db = SingleEntityDbContext.Create(collection,
             mb => { mb.Entity<PersonWithLocation>().Navigation(p => p.location).IsRequired(); });
 
@@ -266,8 +265,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_materializes_many()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
-        collection.WriteTestDocs(PersonWithLocation1);
+        var collection = database.NewCollection<PersonWithLocation>();
+        collection.Seed(PersonWithLocation1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Where(p => p.name != "bob").ToList();
@@ -281,7 +280,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_creates()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
+        var collection = database.NewCollection<PersonWithLocation>();
         var expected =
             new PersonWithLocation { name = "Charlie", location = new Location { latitude = 1.234m, longitude = 1.567m } };
 
@@ -305,7 +304,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     public void OwnedEntity_collection_creates()
     {
         var collection =
-            database.CreateCollection<PersonWithMultipleLocations>();
+            database.NewCollection<PersonWithMultipleLocations>();
 
         PersonWithMultipleLocations expected = new()
         {
@@ -340,7 +339,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_can_set_single_owned_entity_element_name()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
+        var collection = database.NewCollection<PersonWithLocation>();
 
         var id = ObjectId.GenerateNewId();
         var expectedName = Guid.NewGuid().ToString();
@@ -378,7 +377,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_can_set_meta_on_owned_entity_element_name()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
 
         var id = ObjectId.GenerateNewId();
         var expectedName = Guid.NewGuid().ToString();
@@ -418,7 +417,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_projection_alias_with_bson_representation_uses_owned_property_serializer()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
+        var collection = database.NewCollection<PersonWithLocation>();
 
         var id = ObjectId.GenerateNewId();
         var expectedLocation = new Location { latitude = 1.234m, longitude = 1.567m };
@@ -462,7 +461,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_dotted_scalar_leaf_projects_alongside_array_leaf()
     {
-        var collection = database.CreateCollection<BlogWithHome>();
+        var collection = database.NewCollection<BlogWithHome>();
 
         var id = ObjectId.GenerateNewId();
 
@@ -514,7 +513,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_two_level_dotted_scalar_leaf_projects_alongside_array_leaf()
     {
-        var collection = database.CreateCollection<BlogWithNestedHome>();
+        var collection = database.NewCollection<BlogWithNestedHome>();
 
         var id = ObjectId.GenerateNewId();
 
@@ -573,7 +572,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_projection_alias_with_bson_representation_uses_owned_property_serializer()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
 
         var id = ObjectId.GenerateNewId();
         var expectedLocations = new[]
@@ -656,8 +655,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
     public void OwnedEntity_non_nullable_collection_is_empty_when_empty(QueryTrackingBehavior queryTrackingBehavior)
     {
-        var collection = database.CreateCollection<SimpleNonNullableCollection>(values: queryTrackingBehavior);
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<SimpleNonNullableCollection>(values: queryTrackingBehavior);
+        collection.Seed([
             new SimpleNonNullableCollection { children = [] }
         ]);
         using var db = SingleEntityDbContext.Create(
@@ -674,8 +673,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
     public void OwnedEntity_nullable_collection_is_empty_when_empty(QueryTrackingBehavior queryTrackingBehavior)
     {
-        var collection = database.CreateCollection<SimpleNullableCollection>(values: queryTrackingBehavior);
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<SimpleNullableCollection>(values: queryTrackingBehavior);
+        collection.Seed([
             new SimpleNullableCollection { children = [] }
         ]);
         using var db = SingleEntityDbContext.Create(
@@ -696,8 +695,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
     public void OwnedEntity_non_nullable_collection_is_empty_when_null(QueryTrackingBehavior queryTrackingBehavior)
     {
-        var collection = database.CreateCollection<SimpleNonNullableCollection>(values: queryTrackingBehavior);
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<SimpleNonNullableCollection>(values: queryTrackingBehavior);
+        collection.Seed([
             new SimpleNonNullableCollection { children = null! }
         ]);
         using var db = SingleEntityDbContext.Create(
@@ -714,8 +713,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
     public void OwnedEntity_nullable_collection_is_empty_when_null(QueryTrackingBehavior queryTrackingBehavior)
     {
-        var collection = database.CreateCollection<SimpleNullableCollection>(values: queryTrackingBehavior);
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<SimpleNullableCollection>(values: queryTrackingBehavior);
+        collection.Seed([
             new SimpleNullableCollection { children = null }
         ]);
         using var db = SingleEntityDbContext.Create(
@@ -733,8 +732,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
     public void OwnedEntity_non_nullable_collection_is_empty_when_missing(QueryTrackingBehavior queryTrackingBehavior)
     {
-        var collection = database.CreateCollection<MissingNullableCollection>(values: queryTrackingBehavior);
-        collection.WriteTestDocs([new MissingNullableCollection()]);
+        var collection = database.NewCollection<MissingNullableCollection>(values: queryTrackingBehavior);
+        collection.Seed([new MissingNullableCollection()]);
         using var db = SingleEntityDbContext.Create<MissingNullableCollection, SimpleNonNullableCollection>(
             collection,
             optionsBuilderAction: x => x.UseQueryTrackingBehavior(queryTrackingBehavior));
@@ -749,8 +748,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(QueryTrackingBehavior.NoTrackingWithIdentityResolution)]
     public void OwnedEntity_nullable_collection_is_empty_when_missing(QueryTrackingBehavior queryTrackingBehavior)
     {
-        var collection = database.CreateCollection<MissingNullableCollection>(values: queryTrackingBehavior);
-        collection.WriteTestDocs([new MissingNullableCollection()]);
+        var collection = database.NewCollection<MissingNullableCollection>(values: queryTrackingBehavior);
+        collection.Seed([new MissingNullableCollection()]);
         using var db = SingleEntityDbContext.Create<MissingNullableCollection, SimpleNullableCollection>(
             collection,
             optionsBuilderAction: x => x.UseQueryTrackingBehavior(queryTrackingBehavior));
@@ -766,8 +765,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_projection_is_empty_when_missing()
     {
-        var collection = database.CreateCollection<MissingNullableCollection>();
-        collection.WriteTestDocs([new MissingNullableCollection()]);
+        var collection = database.NewCollection<MissingNullableCollection>();
+        collection.Seed([new MissingNullableCollection()]);
         using var db = SingleEntityDbContext.Create<MissingNullableCollection, SimpleNonNullableCollection>(collection);
 
         var actual = db.Entities.AsNoTracking().Select(e => e.children).First();
@@ -778,8 +777,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_projection_is_empty_when_null()
     {
-        var collection = database.CreateCollection<SimpleNonNullableCollection>();
-        collection.WriteTestDocs([new SimpleNonNullableCollection { children = null! }]);
+        var collection = database.NewCollection<SimpleNonNullableCollection>();
+        collection.Seed([new SimpleNonNullableCollection { children = null! }]);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.AsNoTracking().Select(e => e.children).First();
@@ -793,8 +792,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_collection_is_empty_when_grandchild_array_missing()
     {
-        var collection = database.CreateCollection<FirstLevelWithMissingGrandchildren>();
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<FirstLevelWithMissingGrandchildren>();
+        collection.Seed([
             new FirstLevelWithMissingGrandchildren
             {
                 _id = Guid.NewGuid(),
@@ -814,8 +813,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_collection_is_empty_when_grandchild_array_null()
     {
-        var collection = database.CreateCollection<FirstLevelWithNullGrandchildren>();
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<FirstLevelWithNullGrandchildren>();
+        collection.Seed([
             new FirstLevelWithNullGrandchildren
             {
                 _id = Guid.NewGuid(),
@@ -835,8 +834,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_two_levels_materializes_single()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
-        collection.WriteTestDocs(PersonWithCity1);
+        var collection = database.NewCollection<PersonWithCity>();
+        collection.Seed(PersonWithCity1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Single();
@@ -850,8 +849,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_two_levels_materializes_many()
     {
-        var collection = database.CreateCollection<PersonWithCity>();
-        collection.WriteTestDocs(PersonWithCity1);
+        var collection = database.NewCollection<PersonWithCity>();
+        collection.Seed(PersonWithCity1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Where(p => p.name != "bob").ToList();
@@ -867,8 +866,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_with_collection_materializes_many()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
-        collection.WriteTestDocs(PersonWithLocations1);
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
+        collection.Seed(PersonWithLocations1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Where(p => p.name != "bob").ToList();
@@ -886,8 +885,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     public void OwnedEntity_with_ienumerable_collection_materializes_many()
     {
         var expectedLocation = new Location { latitude = 1.01m, longitude = 1.02m };
-        var collection = database.CreateCollection<PersonWithIEnumerableLocations>();
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<PersonWithIEnumerableLocations>();
+        collection.Seed([
             new()
             {
                 _id = ObjectId.GenerateNewId(), name = "IEnumerableRound1", locations = new List<Location> { expectedLocation }
@@ -912,7 +911,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_with_ienumerable_list_serializes()
     {
-        var collection = database.CreateCollection<PersonWithIEnumerableLocations>();
+        var collection = database.NewCollection<PersonWithIEnumerableLocations>();
         var entity = new PersonWithIEnumerableLocations
         {
             _id = ObjectId.GenerateNewId(),
@@ -941,7 +940,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_with_ienumerable_non_list_or_array_throws()
     {
-        var collection = database.CreateCollection<PersonWithIEnumerableLocations>();
+        var collection = database.NewCollection<PersonWithIEnumerableLocations>();
         using var db = SingleEntityDbContext.Create(collection);
 
         var entity = new PersonWithIEnumerableLocations
@@ -961,7 +960,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task OwnedEntity_with_collection_adjusted_correctly(bool async)
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>(values: [async]);
+        var collection = database.NewCollection<PersonWithMultipleLocations>(values: [async]);
 
         {
             await using var db = SingleEntityDbContext.Create(collection);
@@ -1017,7 +1016,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task OwnedEntity_collection_modification_does_not_write_unmodified_root_properties(bool async)
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>(values: [async]);
+        var collection = database.NewCollection<PersonWithMultipleLocations>(values: [async]);
 
         await using var originalDb = SingleEntityDbContext.Create(collection);
         var originalEntity = new PersonWithMultipleLocations
@@ -1056,7 +1055,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task OwnedEntity_with_nested_collection_adjusted_correctly(bool async)
     {
-        var collection = database.CreateCollection<FirstLevel>(values: [async]);
+        var collection = database.NewCollection<FirstLevel>(values: [async]);
 
         {
             await using var db = SingleEntityDbContext.Create(collection);
@@ -1156,9 +1155,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_with_two_owned_entities_materializes()
     {
-        var collection = database.CreateCollection<PersonWithTwoLocations>();
+        var collection = database.NewCollection<PersonWithTwoLocations>();
         var expected = PersonWithTwoLocations1[0];
-        collection.WriteTestDocs(PersonWithTwoLocations1);
+        collection.Seed(PersonWithTwoLocations1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.FirstOrDefault();
@@ -1174,7 +1173,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_with_two_owned_entities_creates()
     {
-        var collection = database.CreateCollection<PersonWithTwoLocations>();
+        var collection = database.NewCollection<PersonWithTwoLocations>();
         PersonWithTwoLocations expected = new() { name = "Elizabeth", first = Location2, second = Location1 };
 
         {
@@ -1199,9 +1198,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_can_be_queried_on()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
+        var collection = database.NewCollection<PersonWithLocation>();
         var expected = PersonWithLocation1[0];
-        collection.WriteTestDocs(PersonWithLocation1);
+        collection.Seed(PersonWithLocation1);
         using var db = SingleEntityDbContext.Create(collection,
             mb => { mb.Entity<PersonWithLocation>().OwnsOne(p => p.location, r => r.HasElementName("location")); });
 
@@ -1213,9 +1212,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_can_be_queried_on()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
         var expected = PersonWithLocations1[0];
-        collection.WriteTestDocs(PersonWithLocations1);
+        collection.Seed(PersonWithLocations1);
 
         using var db = SingleEntityDbContext.Create(collection);
 
@@ -1227,8 +1226,8 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_nested_one_level_allows_list_nested_where()
     {
-        var collection = database.CreateCollection<PersonWithMultipleLocations>();
-        collection.WriteTestDocs(PersonWithLocations1);
+        var collection = database.NewCollection<PersonWithMultipleLocations>();
+        collection.Seed(PersonWithLocations1);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.First(e => e.locations.Any(l => l.latitude == 40.1m && l.longitude != 0m));
@@ -1242,9 +1241,9 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_can_have_element_name_set()
     {
-        var collection = database.CreateCollection<PersonWithLocation>();
+        var collection = database.NewCollection<PersonWithLocation>();
         var expected = PersonWithLocation1[0];
-        collection.WriteTestDocs(PersonWithLocation1);
+        collection.Seed(PersonWithLocation1);
         using var db = SingleEntityDbContext.Create(collection,
             mb => { mb.Entity<PersonWithLocation>().OwnsOne(p => p.location, r => r.HasElementName("location")); });
 
@@ -1261,10 +1260,10 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     {
         var expected = new PersonWithTwoLocationsRemapped { name = "Elizabeth", locationOne = Location1, locationTwo = Location2 };
 
-        database.CreateCollection<PersonWithTwoLocationsRemapped>().WriteTestDocs([expected]);
+        var collection = database.NewCollection<PersonWithTwoLocationsRemapped>();
+        collection.Seed(expected);
 
-        var collection = database.GetCollection<PersonWithTwoLocations>();
-        using var db = SingleEntityDbContext.Create(collection,
+        using var db = SingleEntityDbContext.Create(collection.As<PersonWithTwoLocations>(),
             mb =>
             {
                 mb.Entity<PersonWithTwoLocations>().OwnsOne(p => p.first, r => r.HasElementName("locationOne"));
@@ -1283,7 +1282,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     public void OwnedEntity_can_go_multiple_levels_deep_serializing()
     {
         var expectedName = FirstLevel1.children[0].children[0].name;
-        var collection = database.CreateCollection<FirstLevel>();
+        var collection = database.NewCollection<FirstLevel>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1307,7 +1306,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     public void OwnedEntity_can_go_multiple_levels_deep_querying_collection()
     {
         var expectedName = FirstLevel1.children[0].children[0].name;
-        var collection = database.CreateCollection<FirstLevel>();
+        var collection = database.NewCollection<FirstLevel>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1348,7 +1347,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_leaf_projection_with_nested_collection_element()
     {
-        var collection = database.CreateCollection<Blog>();
+        var collection = database.NewCollection<Blog>();
         var expected = new Blog
         {
             Id = "1",
@@ -1381,7 +1380,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_can_be_tested_for_not_null()
     {
-        var collection = database.CreateCollection<A>();
+        var collection = database.NewCollection<A>();
         var expected = new A { _id = "1", children = [new B { name = "child1" }, new B { name = "child2" }] };
 
         {
@@ -1400,7 +1399,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_field_can_be_tested_for_not_null()
     {
-        var collection = database.CreateCollection<AField>();
+        var collection = database.NewCollection<AField>();
         var expected = new AField { _id = "1", children = [new B { name = "child1" }, new B { name = "child2" }] };
 
         {
@@ -1421,7 +1420,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     {
         // `e.children == null` still matches the row with no stored field, but it materializes as `[]`. Keep
         // `inserted` and `expected` separate: setting `children = []` on `inserted` would seed an empty array.
-        var collection = database.CreateCollection<A>();
+        var collection = database.NewCollection<A>();
         var inserted = new A { _id = "1" };
         var expected = new A { _id = "1", children = [] };
 
@@ -1441,7 +1440,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_field_can_be_tested_for_null()
     {
-        var collection = database.CreateCollection<AField>();
+        var collection = database.NewCollection<AField>();
         var inserted = new AField { _id = "1" };
         var expected = new AField { _id = "1", children = [] };
 
@@ -1471,7 +1470,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
             configBuilderAction = cb => cb.Properties<DayOfWeek>().HaveConversion(storageType);
         }
 
-        var collection = database.CreateCollection<FirstLevel>(values: [storageType]);
+        var collection = database.NewCollection<FirstLevel>(values: [storageType]);
 
         {
             using var db = SingleEntityDbContext.Create(collection, configBuilderAction: configBuilderAction);
@@ -1502,19 +1501,18 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_can_query_owned_entity_collection_with_remapped_name()
     {
-        var docs = database.CreateCollection<BsonDocument>();
+        var docs = database.NewCollection();
         var id = ObjectId.GenerateNewId();
 
         {
-            docs.InsertOne(new BsonDocument("_id", id)
+            docs.Insert(new BsonDocument("_id", id)
             {
                 ["children"] = new BsonArray { new BsonDocument("name", "child1"), new BsonDocument("name", "child2") }
             });
         }
 
         {
-            var collection = database.GetCollection<SimpleOwner>();
-            using var db = SingleEntityDbContext.Create(collection, mb =>
+            using var db = SingleEntityDbContext.Create(docs.As<SimpleOwner>(), mb =>
             {
                 var owned = mb.Entity<SimpleOwner>().OwnsMany(o => o.Children);
                 owned.HasElementName("children");
@@ -1531,7 +1529,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     public void OwnedEntity_can_go_multiple_levels_deep_querying_reference()
     {
         var expectedReference = FirstLevel1.children[0].children[0].reference;
-        var collection = database.CreateCollection<FirstLevel>();
+        var collection = database.NewCollection<FirstLevel>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1555,7 +1553,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_filtered_count_in_projection_translates()
     {
-        var collection = database.CreateCollection<CountBlog>();
+        var collection = database.NewCollection<CountBlog>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1588,7 +1586,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_unfiltered_count_in_projection_translates()
     {
-        var collection = database.CreateCollection<CountBlog>();
+        var collection = database.NewCollection<CountBlog>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1613,7 +1611,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_bare_count_projection_returns_element_count()
     {
-        var collection = database.CreateCollection<A>();
+        var collection = database.NewCollection<A>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1652,7 +1650,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     {
         // A missing array is distinct from BSON null: a null-equality guard doesn't catch it and $size still
         // throws. Only $ifNull handles both.
-        var collection = database.CreateCollection<A>();
+        var collection = database.NewCollection<A>();
         database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertOne(new BsonDocument("_id", "1"));
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -1664,7 +1662,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_count_projection_wrapped_in_arithmetic_returns_element_count()
     {
-        var collection = database.CreateCollection<A>();
+        var collection = database.NewCollection<A>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1685,7 +1683,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_filtered_count_projection_with_null_children_returns_zero()
     {
-        var collection = database.CreateCollection<A>();
+        var collection = database.NewCollection<A>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1706,7 +1704,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_collection_count_projection_over_interface_typed_collections()
     {
-        var collection = database.CreateCollection<InterfaceCountBlog>();
+        var collection = database.NewCollection<InterfaceCountBlog>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);
@@ -1743,7 +1741,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OwnedEntity_entity_and_collection_count_in_same_projection()
     {
-        var collection = database.CreateCollection<CountBlog>();
+        var collection = database.NewCollection<CountBlog>();
 
         {
             using var db = SingleEntityDbContext.Create(collection);

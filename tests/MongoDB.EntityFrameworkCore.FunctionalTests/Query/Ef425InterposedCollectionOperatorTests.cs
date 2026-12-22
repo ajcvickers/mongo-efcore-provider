@@ -58,7 +58,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     private static readonly MongoQueryProvider[] AllModes =
         [MongoQueryProvider.Native, MongoQueryProvider.DriverLinq, MongoQueryProvider.NativeOnly];
 
-    private static SingleEntityDbContext<Blog> CreateContext(IMongoCollection<Blog> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Blog> CreateContext(TestCollection<Blog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: BlogModel,
@@ -73,7 +73,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
 
     // "two" has a duplicate heading and "empty" an empty array, so working Distinct/DefaultIfEmpty would be
     // distinguishable from no-ops.
-    private IMongoCollection<Blog> Seed(string name)
+    private TestCollection<Blog> Seed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -93,7 +93,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
             },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Title", "empty" }, { "Posts", new BsonArray() } }
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     /// <summary>
@@ -103,7 +103,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     /// The operator-name check discriminates: the old <see cref="ArgumentException"/> messages did not name it.
     /// </remarks>
     private void AssertDeclinesCleanlyInEveryMode(
-        IMongoCollection<Blog> collection,
+        TestCollection<Blog> collection,
         string operatorName,
         Func<IQueryable<Blog>, IQueryable<object>> query)
     {

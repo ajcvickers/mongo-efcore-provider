@@ -226,7 +226,7 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
     }
 
     private static SingleEntityDbContext<Root> Create(
-        IMongoCollection<Root> collection, MongoQueryProvider mode, QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
+        TestCollection<Root> collection, MongoQueryProvider mode, QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
         => SingleEntityDbContext.Create(
             collection,
             mb =>
@@ -241,9 +241,9 @@ public class OwnerBesideOwnedArrayLeafTests(TemporaryDatabaseFixture database) :
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Root> Seed()
+    private TestCollection<Root> Seed()
     {
-        var collection = database.MongoDatabase.GetCollection<Root>(
+        var collection = database.OpenCollection<Root>(
             TemporaryDatabaseFixtureBase.CreateCollectionName("ownerBesideLeaf") + Guid.NewGuid().ToString("N")[..8]);
         using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.Add(new Root { Id = 1, Name = "x", Kids = [new Kid { W = 1, Label = "a" }, new Kid { W = 2, Label = "b" }], Address = new Spot { City = "Oslo" } });

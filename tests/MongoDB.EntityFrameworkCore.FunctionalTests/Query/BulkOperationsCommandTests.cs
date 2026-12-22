@@ -42,10 +42,10 @@ public class BulkOperationsCommandTests(TemporaryDatabaseFixture database)
         public int Quantity { get; set; }
     }
 
-    private IMongoCollection<Order> SeedCollection(string name, bool async)
+    private TestCollection<Order> SeedCollection(string name, bool async)
     {
-        var collection = database.CreateCollection<Order>(name, async);
-        collection.InsertMany(
+        var collection = database.NewCollection<Order>(name, async);
+        collection.Seed(
         [
             new Order { _id = ObjectId.GenerateNewId(), Status = "open", Quantity = 10 },
             new Order { _id = ObjectId.GenerateNewId(), Status = "open", Quantity = 20 },
@@ -55,7 +55,7 @@ public class BulkOperationsCommandTests(TemporaryDatabaseFixture database)
     }
 
     private static SingleEntityDbContext<Order> CreateContext(
-        IMongoCollection<Order> collection, Microsoft.Extensions.Logging.LoggerFactory loggerFactory, bool sensitive)
+        TestCollection<Order> collection, Microsoft.Extensions.Logging.LoggerFactory loggerFactory, bool sensitive)
         => SingleEntityDbContext.Create(
             collection, loggerFactory, optionsBuilderAction: sensitive ? o => o.EnableSensitiveDataLogging() : null);
 
@@ -183,7 +183,7 @@ public class BulkOperationsCommandTests(TemporaryDatabaseFixture database)
             var collection = SeedCollection(
                 $"{nameof(Failed_bulk_update_logs_the_server_error_message_only_with_sensitive_logging)}_{sensitive}", async);
             collection.Indexes.CreateOne(
-                new CreateIndexModel<Order>(Builders<Order>.IndexKeys.Ascending(o => o.Quantity), new CreateIndexOptions { Unique = true }));
+                new CreateIndexModel<BsonDocument>(new BsonDocument("Quantity", 1), new CreateIndexOptions { Unique = true }));
             using var db = CreateContext(collection, loggerFactory, sensitive);
 
             await Assert.ThrowsAnyAsync<Exception>(

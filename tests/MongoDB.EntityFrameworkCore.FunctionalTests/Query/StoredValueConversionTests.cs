@@ -49,7 +49,7 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
     private SingleEntityDbContext<Item> CreateDb(Storage storage, string name)
     {
         var db = SingleEntityDbContext.Create(
-            database.CreateCollection<Item>(TemporaryDatabaseFixtureBase.CreateCollectionName($"{name}_{storage}")),
+            database.NewCollection<Item>($"{name}_{storage}"),
             mb =>
             {
                 var e = mb.Entity<Item>();
@@ -218,12 +218,12 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Non_numeric_stored_string_fails_the_query_loudly()
     {
-        var collection = database.CreateCollection<Item>(nameof(Non_numeric_stored_string_fails_the_query_loudly));
-        collection.InsertMany(
+        var collection = database.NewCollection<Item>();
+        collection.Seed(
         [
             new Item { Seq = 1, Price = 9 },
         ]);
-        var raw = database.GetCollection<BsonDocument>(nameof(Non_numeric_stored_string_fails_the_query_loudly));
+        var raw = collection.Raw;
         raw.InsertOne(new BsonDocument { { "Seq", 2 }, { "Group", 1 }, { "Price", "abc" } });
 
         using var db = SingleEntityDbContext.Create(
@@ -241,7 +241,7 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
     public void Converter_with_string_representation_is_converted()
     {
         var db = SingleEntityDbContext.Create(
-            database.CreateCollection<Item>(TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Converter_with_string_representation_is_converted))),
+            database.NewCollection<Item>(),
             mb => mb.Entity<Item>().Property(e => e.Price).HasConversion<long>().HasBsonRepresentation(BsonType.String),
             optionsBuilderAction: PinDefaultQueryProvider);
         db.Entities.AddRange(

@@ -52,8 +52,8 @@ public class PrimitiveCollectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Non_nullable_primitive_list_is_empty_when_bson_empty()
     {
-        var collection = database.CreateCollection<NonNullablePrimitiveList>();
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<NonNullablePrimitiveList>();
+        collection.Seed([
             new NonNullablePrimitiveList
             {
                 items = []
@@ -68,8 +68,8 @@ public class PrimitiveCollectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Non_nullable_primitive_list_throws_when_bson_missing()
     {
-        var collection = database.CreateCollection<MissingPrimitiveList>();
-        collection.WriteTestDocs([new MissingPrimitiveList()]);
+        var collection = database.NewCollection<MissingPrimitiveList>();
+        collection.Seed([new MissingPrimitiveList()]);
         using var db = SingleEntityDbContext.Create<MissingPrimitiveList, NonNullablePrimitiveArray>(collection);
 
         var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.First());
@@ -81,8 +81,8 @@ public class PrimitiveCollectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Non_nullable_primitive_list_throws_when_bson_null()
     {
-        var collection = database.CreateCollection<NonNullablePrimitiveList>();
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<NonNullablePrimitiveList>();
+        collection.Seed([
             new NonNullablePrimitiveList
             {
                 items = null!
@@ -99,8 +99,8 @@ public class PrimitiveCollectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_primitive_list_is_null_when_bson_missing()
     {
-        var collection = database.CreateCollection<MissingPrimitiveList>();
-        collection.WriteTestDocs([new MissingPrimitiveList()]);
+        var collection = database.NewCollection<MissingPrimitiveList>();
+        collection.Seed([new MissingPrimitiveList()]);
         var db = SingleEntityDbContext.Create<MissingPrimitiveList, NullablePrimitiveArray>(collection);
 
         var actual = db.Entities.First();
@@ -110,8 +110,8 @@ public class PrimitiveCollectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_primitive_list_is_empty_when_bson_empty()
     {
-        var collection = database.CreateCollection<NullablePrimitiveList>();
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<NullablePrimitiveList>();
+        collection.Seed([
             new NullablePrimitiveList
             {
                 items = []
@@ -127,8 +127,8 @@ public class PrimitiveCollectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_primitive_list_is_null_when_bson_null()
     {
-        var collection = database.CreateCollection<NullablePrimitiveList>();
-        collection.WriteTestDocs([
+        var collection = database.NewCollection<NullablePrimitiveList>();
+        collection.Seed([
             new NullablePrimitiveList
             {
                 items = null

@@ -38,8 +38,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
 
     private SingleEntityDbContext<Row> CreateContext(MongoQueryProvider mode, string name)
     {
-        var collection = database.CreateCollection<Row>(name);
-        collection.InsertMany(
+        var collection = database.NewCollection<Row>(name);
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
             new Row { Id = ObjectId.GenerateNewId(), Foo = 2, Created = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
@@ -147,7 +147,7 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
     [Theory, InlineData(MongoQueryProvider.Native), InlineData(MongoQueryProvider.NativeOnly), InlineData(MongoQueryProvider.DriverLinq)]
     public async Task UtcNow_add_receiver_is_evaluated_per_execution_not_baked_into_the_cached_plan(MongoQueryProvider mode)
     {
-        var collection = database.CreateCollection<Row>($"st_{mode}");
+        var collection = database.NewCollection<Row>($"st_{mode}");
 
         // ONE context for both executions: SingleEntityDbContext's IgnoreCacheKeyFactory gives every instance its own
         // model, so separate instances would each compile the query and could never observe a stale cached plan.
@@ -158,7 +158,7 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
         // eat into the margin; then a row slightly in the future, re-read until the clock passes it.
         Assert.Equal(0, CountRecent(db));
         var due = DateTime.UtcNow.AddSeconds(FutureSeconds);
-        collection.InsertOne(new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = due });
+        collection.Seed(new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = due });
         AssertWhileBefore(due, 0, CountRecent(db)); // the row is in the future
         Assert.Equal(1, await PollUntil(() => CountRecent(db), n => n == 1)); // a baked first reading keeps answering 0
 
@@ -172,9 +172,9 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
     [Theory, InlineData(MongoQueryProvider.Native), InlineData(MongoQueryProvider.NativeOnly), InlineData(MongoQueryProvider.DriverLinq)]
     public void Local_Now_add_receiver_compares_instants_in_any_time_zone(MongoQueryProvider mode)
     {
-        var collection = database.CreateCollection<Row>($"lz_{mode}");
+        var collection = database.NewCollection<Row>($"lz_{mode}");
         var now = DateTime.UtcNow;
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = now.AddMinutes(-30) },
             new Row { Id = ObjectId.GenerateNewId(), Foo = 2, Created = now.AddMinutes(30) },
@@ -193,8 +193,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
     [Theory, InlineData(MongoQueryProvider.Native), InlineData(MongoQueryProvider.NativeOnly), InlineData(MongoQueryProvider.DriverLinq)]
     public async Task Closed_clock_predicate_is_evaluated_per_execution(MongoQueryProvider mode)
     {
-        var collection = database.CreateCollection<Row>($"cp_{mode}");
-        collection.InsertOne(new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = DateTime.UtcNow });
+        var collection = database.NewCollection<Row>($"cp_{mode}");
+        collection.Seed(new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = DateTime.UtcNow });
 
         var compilations = 0;
         using var db = CreateClockContext(collection, mode, () => compilations++);
@@ -221,8 +221,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
     [Theory, InlineData(MongoQueryProvider.Native), InlineData(MongoQueryProvider.NativeOnly), InlineData(MongoQueryProvider.DriverLinq)]
     public void Projected_clock_is_evaluated_per_execution(MongoQueryProvider mode)
     {
-        var collection = database.CreateCollection<Row>($"pj_{mode}");
-        collection.InsertOne(new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = DateTime.UtcNow });
+        var collection = database.NewCollection<Row>($"pj_{mode}");
+        collection.Seed(new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = DateTime.UtcNow });
 
         var compilations = 0;
         using var db = CreateClockContext(collection, mode, () => compilations++);
@@ -268,7 +268,7 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
     }
 
     private static SingleEntityDbContext<Row> CreateClockContext(
-        IMongoCollection<Row> collection, MongoQueryProvider mode, Action? onCompilation = null)
+        TestCollection<Row> collection, MongoQueryProvider mode, Action? onCompilation = null)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -289,7 +289,7 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
     {
         static DateTime Ms(DateTime d) => new(d.Ticks - d.Ticks % TimeSpan.TicksPerMillisecond, DateTimeKind.Utc);
 
-        var collection = database.CreateCollection<Row>($"fc_{mode}");
+        var collection = database.NewCollection<Row>($"fc_{mode}");
         var compilations = 0;
         using var db = CreateClockContext(collection, mode, () => compilations++);
 
@@ -300,7 +300,7 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
         var now = Ms(DateTime.UtcNow);
         var past = now.AddSeconds(-5);
         var soon = now.AddSeconds(FutureSeconds);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = past },
             new Row { Id = ObjectId.GenerateNewId(), Foo = 2, Created = soon },
@@ -338,8 +338,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
         var now = DateTime.UtcNow;
         var past = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerMillisecond, DateTimeKind.Utc).AddSeconds(-5);
         var soon = past.AddSeconds(5 + FutureSeconds);
-        var collection = database.CreateCollection<Row>($"fk_{mode}");
-        collection.InsertMany(
+        var collection = database.NewCollection<Row>($"fk_{mode}");
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Foo = 1, Created = past },
             new Row { Id = ObjectId.GenerateNewId(), Foo = 2, Created = soon },

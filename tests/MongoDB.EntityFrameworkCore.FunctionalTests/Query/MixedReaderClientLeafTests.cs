@@ -434,7 +434,7 @@ public class MixedReaderClientLeafTests(TemporaryDatabaseFixture database) : ICl
         }
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(collectionName).InsertMany(
@@ -461,10 +461,10 @@ public class MixedReaderClientLeafTests(TemporaryDatabaseFixture database) : ICl
                 { "e_t", "b" }, { "C", "pre:b" }, { "O", new BsonDocument("W", "b") }
             }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(collectionName);
+        return database.OpenCollection<Row>(collectionName);
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb =>

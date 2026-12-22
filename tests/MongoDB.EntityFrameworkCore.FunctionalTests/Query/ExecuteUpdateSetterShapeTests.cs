@@ -43,13 +43,13 @@ public class ExecuteUpdateSetterShapeTests(TemporaryDatabaseFixture database)
         public int Quantity { get; set; }
     }
 
-    private IMongoCollection<BsonDocument> Raw(IMongoCollection<RichOrder> collection)
+    private IMongoCollection<BsonDocument> Raw(TestCollection<RichOrder> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     [Fact]
     public void Setting_null_writes_an_explicit_null()
     {
-        var collection = database.CreateCollection<RichOrder>();
+        var collection = database.NewCollection<RichOrder>();
         using (var seed = SingleEntityDbContext.Create(collection))
         {
             seed.Add(new RichOrder { _id = ObjectId.GenerateNewId(), Status = "open" });
@@ -70,7 +70,7 @@ public class ExecuteUpdateSetterShapeTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Setting_enum_Guid_and_DateTime_stores_the_same_BSON_as_SaveChanges()
     {
-        var collection = database.CreateCollection<RichOrder>();
+        var collection = database.NewCollection<RichOrder>();
         var correlation = Guid.NewGuid();
         var occurredAt = new DateTime(2026, 7, 30, 12, 0, 0, DateTimeKind.Utc);
         var viaSaveChanges = ObjectId.GenerateNewId();
@@ -111,7 +111,7 @@ public class ExecuteUpdateSetterShapeTests(TemporaryDatabaseFixture database)
     {
         // A pipeline-form $set evaluates $add over a missing field as null, so the property becomes null rather than staying absent. This
         // is document-model behaviour that callers should know about; the test pins it rather than blessing it.
-        var collection = database.CreateCollection<RichOrder>();
+        var collection = database.NewCollection<RichOrder>();
         Raw(collection).InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Status", "open" } });
 
         using var db = SingleEntityDbContext.Create(collection);

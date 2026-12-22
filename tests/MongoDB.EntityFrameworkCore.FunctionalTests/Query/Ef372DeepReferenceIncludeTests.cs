@@ -432,31 +432,31 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         var leafIds = new[] { ObjectId.GenerateNewId(), ObjectId.GenerateNewId(), ObjectId.GenerateNewId() };
         var midIds = new[] { ObjectId.GenerateNewId(), ObjectId.GenerateNewId(), ObjectId.GenerateNewId() };
 
-        database.MongoDatabase.GetCollection<Nub>(nubs).InsertMany(
+        database.OpenCollection<Nub>(nubs).Seed(
         [
             new() { Id = nubIds[0], Label = "N1" },
             new() { Id = nubIds[1], Label = "N2" },
             new() { Id = nubIds[2], Label = "N3" },
         ]);
-        database.MongoDatabase.GetCollection<Tip>(tips).InsertMany(
+        database.OpenCollection<Tip>(tips).Seed(
         [
             new() { Id = tipIds[0], Label = "T1", NubId = nubIds[0] },
             new() { Id = tipIds[1], Label = "T2", NubId = nubIds[1] },
             new() { Id = tipIds[2], Label = "T3", NubId = nubIds[2] },
         ]);
-        database.MongoDatabase.GetCollection<Leaf>(leaves).InsertMany(
+        database.OpenCollection<Leaf>(leaves).Seed(
         [
             new() { Id = leafIds[0], Label = "L1", TipId = tipIds[0] },
             new() { Id = leafIds[1], Label = "L2", TipId = tipIds[1] },
             new() { Id = leafIds[2], Label = "L3", TipId = tipIds[2] },
         ]);
-        database.MongoDatabase.GetCollection<Mid>(mids).InsertMany(
+        database.OpenCollection<Mid>(mids).Seed(
         [
             new() { Id = midIds[0], Label = "M1", LeafId = leafIds[0] },
             new() { Id = midIds[1], Label = "M2", LeafId = leafIds[1] },
             new() { Id = midIds[2], Label = "M3", LeafId = leafIds[2] },
         ]);
-        database.MongoDatabase.GetCollection<Root>(roots).InsertMany(
+        database.OpenCollection<Root>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "R1", MidId = midIds[0] },
             new() { Id = ObjectId.GenerateNewId(), Name = "R2", MidId = midIds[1] },
@@ -487,17 +487,17 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         var mid1 = ObjectId.GenerateNewId();
         var mid2 = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<AmbLeaf>(leaves).InsertMany(
+        database.OpenCollection<AmbLeaf>(leaves).Seed(
         [
             new() { Id = leafA, Label = "A" },
             new() { Id = leafB, Label = "B" },
         ]);
-        database.MongoDatabase.GetCollection<AmbMid>(mids).InsertMany(
+        database.OpenCollection<AmbMid>(mids).Seed(
         [
             new() { Id = mid1, Label = "AM1", LeafId = leafA },
             new() { Id = mid2, Label = "AM2", LeafId = leafB },
         ]);
-        database.MongoDatabase.GetCollection<AmbRoot>(roots).InsertMany(
+        database.OpenCollection<AmbRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "AR1", PrimaryMidId = mid1, SecondaryMidId = mid2 },
         ]);
@@ -528,22 +528,22 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         var leafIds = new[] { ObjectId.GenerateNewId(), ObjectId.GenerateNewId() };
         var midIds = new[] { ObjectId.GenerateNewId(), ObjectId.GenerateNewId() };
 
-        database.MongoDatabase.GetCollection<AltTip>(tips).InsertMany(
+        database.OpenCollection<AltTip>(tips).Seed(
         [
             new() { Id = tipIds[0], Label = "AT1" },
             new() { Id = tipIds[1], Label = "AT2" },
         ]);
-        database.MongoDatabase.GetCollection<AltLeaf>(leaves).InsertMany(
+        database.OpenCollection<AltLeaf>(leaves).Seed(
         [
             new() { Id = leafIds[0], Label = "XL1", TipId = tipIds[0] },
             new() { Id = leafIds[1], Label = "XL2", TipId = tipIds[1] },
         ]);
-        database.MongoDatabase.GetCollection<AltMid>(mids).InsertMany(
+        database.OpenCollection<AltMid>(mids).Seed(
         [
             new() { Id = midIds[0], Label = "XM1", NextId = leafIds[0] },
             new() { Id = midIds[1], Label = "XM2", NextId = leafIds[1] },
         ]);
-        database.MongoDatabase.GetCollection<AltRoot>(roots).InsertMany(
+        database.OpenCollection<AltRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "XR1", MidId = midIds[0] },
             new() { Id = ObjectId.GenerateNewId(), Name = "XR2", MidId = midIds[1] },
@@ -570,11 +570,11 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         var leafId = ObjectId.GenerateNewId();
         var midId = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<NoNavLeaf>(leaves).InsertMany(
+        database.OpenCollection<NoNavLeaf>(leaves).Seed(
             [new() { Id = leafId, Label = "ZL1" }]);
-        database.MongoDatabase.GetCollection<NoNavMid>(mids).InsertMany(
+        database.OpenCollection<NoNavMid>(mids).Seed(
             [new() { Id = midId, Label = "ZM1", LeafId = leafId }]);
-        database.MongoDatabase.GetCollection<NoNavRoot>(roots).InsertMany(
+        database.OpenCollection<NoNavRoot>(roots).Seed(
             [new() { Id = ObjectId.GenerateNewId(), Name = "ZR1", MidKey = midId }]);
 
         return new NavlessChainDbContext(database, roots, mids, leaves, mode, loggerFactory);
@@ -595,25 +595,25 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         var leafIds = new[] { ObjectId.GenerateNewId(), ObjectId.GenerateNewId(), ObjectId.GenerateNewId() };
         var midIds = new[] { ObjectId.GenerateNewId(), ObjectId.GenerateNewId(), ObjectId.GenerateNewId() };
 
-        database.MongoDatabase.GetCollection<OptTip>(tips).InsertMany(
+        database.OpenCollection<OptTip>(tips).Seed(
         [
             new() { Id = tipIds[0], Label = "OT1" },
             new() { Id = tipIds[1], Label = "OT2" },
             new() { Id = tipIds[2], Label = "OT3" },
         ]);
-        database.MongoDatabase.GetCollection<OptLeaf>(leaves).InsertMany(
+        database.OpenCollection<OptLeaf>(leaves).Seed(
         [
             new() { Id = leafIds[0], Label = "OL1", TipId = tipIds[0] },
             new() { Id = leafIds[1], Label = "OL2", TipId = tipIds[1] },
             new() { Id = leafIds[2], Label = "OL3", TipId = tipIds[2] },
         ]);
-        database.MongoDatabase.GetCollection<OptMid>(mids).InsertMany(
+        database.OpenCollection<OptMid>(mids).Seed(
         [
             new() { Id = midIds[0], Label = "OM1", LeafId = leafIds[0] },
             new() { Id = midIds[1], Label = "OM2", LeafId = leafIds[1] },
             new() { Id = midIds[2], Label = "OM3", LeafId = leafIds[2] },
         ]);
-        database.MongoDatabase.GetCollection<OptRoot>(roots).InsertMany(
+        database.OpenCollection<OptRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "OR1", MidId = midIds[0] },
             new() { Id = ObjectId.GenerateNewId(), Name = "OR2", MidId = midIds[1] },
@@ -646,17 +646,17 @@ public class Ef372DeepReferenceIncludeTests(TemporaryDatabaseFixture database)
         var mid1 = ObjectId.GenerateNewId();
         var mid2 = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<OptAmbLeaf>(leaves).InsertMany(
+        database.OpenCollection<OptAmbLeaf>(leaves).Seed(
         [
             new() { Id = leafA, Label = "OA" },
             new() { Id = leafB, Label = "OB" },
         ]);
-        database.MongoDatabase.GetCollection<OptAmbMid>(mids).InsertMany(
+        database.OpenCollection<OptAmbMid>(mids).Seed(
         [
             new() { Id = mid1, Label = "OAM1", LeafId = leafA },
             new() { Id = mid2, Label = "OAM2", LeafId = leafB },
         ]);
-        database.MongoDatabase.GetCollection<OptAmbRoot>(roots).InsertMany(
+        database.OpenCollection<OptAmbRoot>(roots).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Name = "OAR1", PrimaryMidId = mid1, SecondaryMidId = mid2 },
         ]);
