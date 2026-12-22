@@ -1,5 +1,7 @@
 # Transaction Enlistment and Sharing Implementation Plan
 
+> **Note (December 2026):** the branch this document calls `release` is now named `future` (#201). The text below is a dated record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A `DbContext` can enlist in a MongoDB transaction it does not own (a caller-supplied session, or another context's transaction), several contexts can share one transaction, and a transaction that has ended can never be used silently.
