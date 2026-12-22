@@ -2466,7 +2466,7 @@ Orders.{ "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "forei
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }] }, "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$eq" : ["$_id", { "$literal" : "ALFKI" }] }, { "$eq" : ["$_id", { "$literal" : "ANATR" }] }] }, "_id" : 0 } }
 """);
     }
 
@@ -2476,7 +2476,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$or" : [{ "$eq" : ["$_id", { "$literal" : "ALFKI" }] }, { "$eq" : ["$_id", { "$literal" : "ANATR" }] }] }, { "$eq" : ["$_id", { "$literal" : "ANTON" }] }] }, "_id" : 0 } }
 """);
     }
 
@@ -2486,7 +2486,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$and" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }] }, "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$and" : [{ "$eq" : ["$_id", { "$literal" : "ALFKI" }] }, { "$eq" : ["$_id", { "$literal" : "ANATR" }] }] }, "_id" : 0 } }
 """);
     }
 
@@ -2496,7 +2496,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$and" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$and" : [{ "$eq" : ["$_id", { "$literal" : "ALFKI" }] }, { "$eq" : ["$_id", { "$literal" : "ANATR" }] }] }, { "$eq" : ["$_id", { "$literal" : "ANTON" }] }] }, "_id" : 0 } }
 """);
     }
 
@@ -2506,7 +2506,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "
 
         AssertMql(
             """
-Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }, { "_id" : "ANTON" }] } }
+Customers.{ "$match" : { "$or" : [{ "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }, { "_id" : { "$eq" : "ANTON" } }] } }
 """);
     }
 
@@ -2516,7 +2516,7 @@ Customers.{ "$match" : { "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }, { "_
 
         AssertMql(
             """
-Customers.{ "$match" : { "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }, { "_id" : "ANTON" }] } }
+Customers.{ "$match" : { "$and" : [{ "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }, { "_id" : { "$eq" : "ANTON" } }] } }
 """);
     }
 
@@ -2526,7 +2526,7 @@ Customers.{ "$match" : { "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }, { "
 
         AssertMql(
             """
-Customers.{ "$match" : { "$and" : [{ "$or" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] }, { "Country" : "Germany" }] } }
+Customers.{ "$match" : { "$and" : [{ "$or" : [{ "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }] }, { "Country" : { "$eq" : "Germany" } }] } }
 """);
     }
 
@@ -2536,7 +2536,7 @@ Customers.{ "$match" : { "$and" : [{ "$or" : [{ "_id" : "ALFKI" }, { "_id" : "AN
 
         AssertMql(
             """
-Customers.{ "$match" : { "$or" : [{ "$and" : [{ "_id" : "ALFKI" }, { "_id" : "ANATR" }] }, { "_id" : "ANTON" }] } }
+Customers.{ "$match" : { "$or" : [{ "$and" : [{ "_id" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }] }, { "_id" : { "$eq" : "ANTON" } }] } }
 """);
     }
 
@@ -2551,7 +2551,7 @@ Customers.{ "$match" : { "$or" : [{ "$and" : [{ "_id" : "ALFKI" }, { "_id" : "AN
 
         AssertMql(
             """
-Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitNot" : "$_id" }, -10249] } } }
+Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitNot" : "$_id" }, { "$literal" : -10249 }] } } }
 """);
     }
 
@@ -2567,7 +2567,7 @@ Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitNot" : "$_id" }, -10249] } } }
 
         AssertMql(
             """
-Orders.{ "$match" : { "_id" : { "$bitsAllSet" : 10248 } } }
+Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : ["$_id", 10248] }, 10248] } } }
 """);
     }
 
@@ -2610,7 +2610,7 @@ Orders.{ "$match" : { "_id" : { "$bitsAllSet" : 10248 } } }
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$or" : [{ "$or" : [{ "$eq" : ["$_id", { "$literal" : "ALFKI" }] }, { "$eq" : ["$_id", { "$literal" : "ANATR" }] }] }, { "$eq" : ["$_id", { "$literal" : "ANTON" }] }] }, "_id" : 0 } }
 """);
     }
 
@@ -2620,7 +2620,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$and" : [{ "$eq" : ["$_id", "ALFKI"] }, { "$eq" : ["$_id", "ANATR"] }, { "$eq" : ["$_id", "ANTON"] }] }, "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "CustomerID" : "$_id", "Value" : { "$and" : [{ "$and" : [{ "$eq" : ["$_id", { "$literal" : "ALFKI" }] }, { "$eq" : ["$_id", { "$literal" : "ANATR" }] }] }, { "$eq" : ["$_id", { "$literal" : "ANTON" }] }] }, "_id" : 0 } }
 """);
     }
 
@@ -5391,7 +5391,7 @@ Customers.{ "$match" : { "$expr" : true } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI", "City" : "Berlin" } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" }, "City" : { "$eq" : "Berlin" } } }
 """);
     }
 
@@ -5401,7 +5401,7 @@ Customers.{ "$match" : { "_id" : "ALFKI", "City" : "Berlin" } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }
 """);
     }
 
@@ -5411,7 +5411,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -5421,7 +5421,7 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0
 
         AssertMql(
             """
-Customers.{ "$sort" : { "_id" : -1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+Customers.{ "$sort" : { "_id" : -1 } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -5442,7 +5442,7 @@ Customers.{ "$sort" : { "_id" : -1 } }, { "$project" : { "_v" : "$_id", "_id" : 
 
         AssertMql(
             """
-Orders.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : 8 } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }
+Orders.{ "$set" : { "__sort0" : { "$literal" : 8 } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }
 """);
     }
 
