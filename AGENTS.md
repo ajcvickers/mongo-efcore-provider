@@ -124,7 +124,7 @@ surface, even though users are warned not to implement these); default-value cha
   operation is contract.
 - **Which internal path a supported LINQ query takes** (native MQL translator vs. driver-LINQ) and **the exact
   MQL emitted**. The **default** is `MongoQueryProvider.Native` (the native translator, with the driver-LINQ
-  fallback for a query it cannot represent), as of #179 on `release`. Released upstream versions run the driver-LINQ path, so against
+  fallback for a query it cannot represent), as of #179 on `future`. Released upstream versions run the driver-LINQ path, so against
   them this is a **major** change to a significant default; `UseQueryProvider(MongoQueryProvider.DriverLinq)` opts back in.
 
 ## Several checkouts at once
@@ -159,7 +159,7 @@ Each area folder has an `AGENTS.md` (auto-loaded in that subtree) and a read-onl
 `security-reviewer` (credential redaction, sensitive-data logging, KMS, TLS). With a PR number,
 `pr-summary-reviewer` also runs ("what does this PR do, and is it a good change?").
 
-Run `/review-provider` with no args to review the branch since `release` plus uncommitted and untracked
+Run `/review-provider` with no args to review the branch since `future` plus uncommitted and untracked
 files, or `--uncommitted` for just the uncommitted part. A reviewer's `description` frontmatter must not contain an unquoted
 `: `, or Claude Code silently skips the agent; see `docs/agents-architecture.md`.
 

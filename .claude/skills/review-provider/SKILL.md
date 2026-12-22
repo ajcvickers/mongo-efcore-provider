@@ -1,6 +1,6 @@
 ---
 name: review-provider
-description: Domain-aware fan-out review of uncommitted work, the current branch, an external PR, or a branch in another clone — routes changed files to the per-area reviewers in .claude/agents, adds three cross-cutting lenses, and aggregates one report. With no args it reviews everything since the branch point from release, including uncommitted and untracked files.
+description: Domain-aware fan-out review of uncommitted work, the current branch, an external PR, or a branch in another clone — routes changed files to the per-area reviewers in .claude/agents, adds three cross-cutting lenses, and aggregates one report. With no args it reviews everything since it branched from the future branch, including uncommitted and untracked files.
 argument-hint: "[--all] [--uncommitted] [--model opus|sonnet|haiku] [<PR#> | <clone-path> [<base-ref> [<head-ref>]] | <base-ref> [<head-ref>]]"
 allowed-tools: Bash, Read, Glob, Grep, Write, Agent
 ---
@@ -42,7 +42,7 @@ Parse `$ARGUMENTS`:
 5. **diff-repo** = `<clone>`. Run every git command as `git -C "<diff-repo>" ...` and pass reviewers absolute paths (`<diff-repo>/<repo-relative-path>`). The parent's working directory stays in the current clone so its `AGENTS.md` files and briefs load; that is the point of the mode.
 
 **Local mode**: tokens are refs in the current repo; **diff-repo** = `git rev-parse --show-toplevel`.
-- **base ref** default: `release` if `git rev-parse --verify -q release` succeeds, else `origin/release`, else `main`. (In this fork `main` mirrors upstream and work targets `release`; diffing against `main` drags in unrelated upstream commits.) An explicit base always wins.
+- **base ref** default: `future` if `git rev-parse --verify -q future` succeeds, else `origin/future`, else `main`. (In this fork `main` mirrors upstream and work targets `future`; diffing against `main` drags in unrelated upstream commits.) An explicit base always wins.
 - **head ref** omitted ⇒ **working-tree mode**. Head ref given ⇒ committed range.
 
 ### Change set
@@ -56,9 +56,9 @@ Parse `$ARGUMENTS`:
 
 Unless `--all`, if the file list is empty, say what was compared (base, `<mb>`, whether the tree is clean) and dispatch nothing. If the tree is clean and the branch is at its base, suggest an explicit base (`/review-provider HEAD~3`) or `--all`.
 
-Before dispatching, print one line stating the scope, e.g. `Reviewing EF-123 against release (merge-base 1a2b3c4): 6 committed files, 2 staged, 1 unstaged, 1 untracked.`
+Before dispatching, print one line stating the scope, e.g. `Reviewing EF-123 against future (merge-base 1a2b3c4): 6 committed files, 2 staged, 1 unstaged, 1 untracked.`
 
-Examples: no args reviews branch + working tree against `release`; `--uncommitted` only the uncommitted work; `297` or `#297` an external PR; `HEAD~3 HEAD` the last three commits only; `release HEAD` this branch's commits without the working tree; `~/code/efcore-pr release/10.0` that clone's work against its `release/10.0`.
+Examples: no args reviews branch + working tree against `future`; `--uncommitted` only the uncommitted work; `297` or `#297` an external PR; `HEAD~3 HEAD` the last three commits only; `future HEAD` this branch's commits without the working tree; `~/code/efcore-pr release/10.0` that clone's work against its `release/10.0`.
 
 ## Step 2: Map changed files to reviewers
 
@@ -108,7 +108,7 @@ In external PR mode also dispatch `pr-summary-reviewer`, in parallel with the re
 
 Emit a **single** assistant message with one `Agent` block per reviewer (matched area + feature reviewers, cross-cutters unless skipped, and `pr-summary-reviewer` in PR mode); only same-message calls run concurrently. Set `model` only as described above.
 
-Substitute `<scope>` (a one-line description such as `branch EF-123 plus uncommitted work, against release (merge-base 1a2b3c4)`), `<diff>` (the command from the table above), `<diff-repo>` (the other clone in clone mode), and file lists as **absolute paths** `<diff-repo>/<repo-relative-path>` with their status (`M`, `A`, `D`, `R`, `U` = untracked) in every template.
+Substitute `<scope>` (a one-line description such as `branch EF-123 plus uncommitted work, against future (merge-base 1a2b3c4)`), `<diff>` (the command from the table above), `<diff-repo>` (the other clone in clone mode), and file lists as **absolute paths** `<diff-repo>/<repo-relative-path>` with their status (`M`, `A`, `D`, `R`, `U` = untracked) in every template.
 
 ### Area / feature reviewer prompt
 

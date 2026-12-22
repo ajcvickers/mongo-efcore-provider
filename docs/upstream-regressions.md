@@ -3,7 +3,7 @@
 The fork has many more tests than upstream. This file records regressions that those tests find and that also affect
 `mongodb/mongo-efcore-provider`, so they can be fixed there. Add to it after each upstream sync (`FORK-WORKFLOW.md` §4.2).
 
-For each failure after a sync: check that `release` without the merge passes, find the cause, and then check whether
+For each failure after a sync: check that `future` without the merge passes, find the cause, and then check whether
 unmodified `upstream/main` has the same problem.
 
 ## Open
