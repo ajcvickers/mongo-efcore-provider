@@ -41,9 +41,9 @@ public class NativeStringJoinNullSeparatorTests(TemporaryDatabaseFixture databas
     [Fact]
     public void Join_with_parameterized_null_separator_matches_dotnet_oracle()
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             UniqueCollectionName(nameof(Join_with_parameterized_null_separator_matches_dotnet_oracle)));
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Label = "one", A = "foo", B = "bar" },
             new Row { Label = "two", A = "baz", B = "qux" }
@@ -79,7 +79,7 @@ public class NativeStringJoinNullSeparatorTests(TemporaryDatabaseFixture databas
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

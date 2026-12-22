@@ -235,7 +235,7 @@ public class NativeStringSequenceProjectionTests(TemporaryDatabaseFixture databa
             new BsonDocument { { "Label", "b" }, { "City", "XBerlin" } }
         ]);
 
-        var collection = database.MongoDatabase.GetCollection<ConvRow>(name);
+        var collection = database.OpenCollection<ConvRow>(name);
 
         foreach (var mode in AllModes)
         {
@@ -256,17 +256,17 @@ public class NativeStringSequenceProjectionTests(TemporaryDatabaseFixture databa
         }
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.CreateCollection<Row>(name);
-        collection.InsertMany(Rows.Select(r => new Row { Label = r.Label, City = r.City }));
+        var collection = database.NewCollection<Row>(name);
+        collection.Seed(Rows.Select(r => new Row { Label = r.Label, City = r.City }));
         return collection;
     }
 
-    private IMongoCollection<Blog> SeedBlogs(string name)
+    private TestCollection<Blog> SeedBlogs(string name)
     {
-        var collection = database.CreateCollection<Blog>(name);
-        collection.InsertMany(
+        var collection = database.NewCollection<Blog>(name);
+        collection.Seed(
         [
             new Blog
             {
@@ -286,7 +286,7 @@ public class NativeStringSequenceProjectionTests(TemporaryDatabaseFixture databa
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -295,7 +295,7 @@ public class NativeStringSequenceProjectionTests(TemporaryDatabaseFixture databa
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private static SingleEntityDbContext<Blog> CreateBlogContext(IMongoCollection<Blog> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Blog> CreateBlogContext(TestCollection<Blog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: BlogModel,
@@ -309,7 +309,7 @@ public class NativeStringSequenceProjectionTests(TemporaryDatabaseFixture databa
     public void FirstOrDefault_over_string_projection_goes_native_in_every_mode()
     {
         var collection = Seed(nameof(FirstOrDefault_over_string_projection_goes_native_in_every_mode));
-        collection.InsertOne(new Row { Id = ObjectId.GenerateNewId(), Label = "c", City = "" });
+        collection.Seed(new Row { Id = ObjectId.GenerateNewId(), Label = "c", City = "" });
 
         foreach (var mode in AllModes)
         {
@@ -329,7 +329,7 @@ public class NativeStringSequenceProjectionTests(TemporaryDatabaseFixture databa
     public void Distinct_over_FirstOrDefault_projection_dedupes_the_characters()
     {
         var collection = Seed(nameof(Distinct_over_FirstOrDefault_projection_dedupes_the_characters));
-        collection.InsertOne(new Row { Id = ObjectId.GenerateNewId(), Label = "c", City = "Lisbon" });
+        collection.Seed(new Row { Id = ObjectId.GenerateNewId(), Label = "c", City = "Lisbon" });
 
         foreach (var mode in AllModes)
         {

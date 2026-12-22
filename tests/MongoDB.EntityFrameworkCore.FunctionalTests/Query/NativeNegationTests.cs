@@ -41,7 +41,7 @@ public class NativeNegationTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     // Row1: A=1, B=1 (A == B)   Row2: A=1, B=2 (A != B)   Row3: A=3, B=2 (A != B)
-    private (IMongoCollection<Entity> collection, List<string> logs) Seed(string name)
+    private (TestCollection<Entity> collection, List<string> logs) Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -50,11 +50,11 @@ public class NativeNegationTests(TemporaryDatabaseFixture database) : IClassFixt
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "A", 1 }, { "B", 2 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "A", 3 }, { "B", 2 } },
         ]);
-        return (database.MongoDatabase.GetCollection<Entity>(collectionName), []);
+        return (database.OpenCollection<Entity>(collectionName), []);
     }
 
     private static SingleEntityDbContext<Entity> CreateContext(
-        IMongoCollection<Entity> collection, List<string> logs, MongoQueryProvider mode)
+        TestCollection<Entity> collection, List<string> logs, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -158,7 +158,7 @@ public class NativeNegationTests(TemporaryDatabaseFixture database) : IClassFixt
         mb => mb.Entity<LogicalFlagItem>().Property(x => x.Flag)
             .HasConversion(v => v ? "Y" : "N", v => v == "Y");
 
-    private (IMongoCollection<LogicalFlagItem> collection, List<string> logs) SeedLogicalFlag(string name)
+    private (TestCollection<LogicalFlagItem> collection, List<string> logs) SeedLogicalFlag(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -171,11 +171,11 @@ public class NativeNegationTests(TemporaryDatabaseFixture database) : IClassFixt
             // p3: Flag=false (stored "N"), Other=false -> Flag&&Other CLR-false -> !(...) = true
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "p3" }, { "Flag", "N" }, { "Other", false } },
         ]);
-        return (database.MongoDatabase.GetCollection<LogicalFlagItem>(collectionName), []);
+        return (database.OpenCollection<LogicalFlagItem>(collectionName), []);
     }
 
     private static SingleEntityDbContext<LogicalFlagItem> CreateLogicalFlagContext(
-        IMongoCollection<LogicalFlagItem> collection, List<string> logs, MongoQueryProvider mode)
+        TestCollection<LogicalFlagItem> collection, List<string> logs, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: LogicalFlagModel,
@@ -270,7 +270,7 @@ public class NativeNegationTests(TemporaryDatabaseFixture database) : IClassFixt
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "null-b" }, { "NullableInt", BsonNull.Value }, { "Name", "b" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "missing-b" }, { "Name", "b" } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<NullableItem>(name);
+        var collection = database.OpenCollection<NullableItem>(name);
 
         using var nativeOnly = SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {

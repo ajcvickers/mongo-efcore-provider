@@ -82,7 +82,7 @@ public class NativeNestedOwnedCollectionStreamingTests(TemporaryDatabaseFixture 
             });
         });
 
-    private static SingleEntityDbContext<Order> CreateContext(IMongoCollection<Order> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Order> CreateContext(TestCollection<Order> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: OrderModel,
@@ -126,7 +126,7 @@ public class NativeNestedOwnedCollectionStreamingTests(TemporaryDatabaseFixture 
     }
 
     // Names sort deterministically: a < b < c < d < e < f.
-    private IMongoCollection<Order> Seed(string name)
+    private TestCollection<Order> Seed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -147,7 +147,7 @@ public class NativeNestedOwnedCollectionStreamingTests(TemporaryDatabaseFixture 
             }),
             Row("f-single", new BsonArray { Line("q1", 9, new BsonDocument("Note", "nq"), new BsonArray { Disc("a", 1), Disc("b", 2), Disc("c", 3) }) })
         ]);
-        return database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName);
     }
 
     private static void AssertStreamingEligible(DbContext db)
@@ -271,7 +271,7 @@ public class NativeNestedOwnedCollectionStreamingTests(TemporaryDatabaseFixture 
         coll.InsertOne(Row("req", new BsonArray { Line("r1", 1, meta: null, discounts: new BsonArray()) }));
 
         using var db = SingleEntityDbContext.Create(
-            database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName),
+            database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName),
             modelBuilderAction: mb => mb.Entity<Order>().OwnsMany(x => x.Lines, l =>
             {
                 l.OwnsOne(x => x.Meta);
@@ -301,7 +301,7 @@ public class NativeNestedOwnedCollectionStreamingTests(TemporaryDatabaseFixture 
             Line("s3", 3, BsonNull.Value, discounts: null)
         }));
 
-        using var db = CreateContext(database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName), mode);
+        using var db = CreateContext(database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName), mode);
 
         Assert.Equal(["stale|c-stale|s1:1:n1:x/5;:2:-:;s3:3:-:"], db.Entities.AsNoTracking().ToList().Select(Describe).ToArray());
     }

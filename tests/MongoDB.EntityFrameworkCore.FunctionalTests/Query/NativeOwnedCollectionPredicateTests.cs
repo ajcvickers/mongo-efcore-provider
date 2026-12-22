@@ -35,7 +35,7 @@ public class NativeOwnedCollectionPredicateTests(TemporaryDatabaseFixture databa
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -179,46 +179,46 @@ public class NativeOwnedCollectionPredicateTests(TemporaryDatabaseFixture databa
             { "Tags", new BsonArray() },
         };
 
-    private IMongoCollection<Blog> Seed(string name, params BsonDocument[] rows)
+    private TestCollection<Blog> Seed(string name, params BsonDocument[] rows)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(rows);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
-    private IMongoCollection<Blog> SeedBlogs(string name)
+    private TestCollection<Blog> SeedBlogs(string name)
         => Seed(name, MatchRow(), NoMatchRow(), EmptyPostsRow(), MissingPostsRow(), NullPostsRow());
 
     // SeedBlogs without the "missing"/"null" rows, on which the DriverLinq oracle crashes (see AssertNativeOnlyMatches).
-    private IMongoCollection<Blog> SeedWellFormedBlogs(string name)
+    private TestCollection<Blog> SeedWellFormedBlogs(string name)
         => Seed(name, MatchRow(), NoMatchRow(), EmptyPostsRow());
 
     private List<string> RunTitles(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, MongoQueryProvider mode)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, MongoQueryProvider mode)
     {
         using var db = CreateContext(collection, mode, BlogModel);
         return query(db.Entities.AsNoTracking()).ToList().Select(b => b.Title).OrderBy(t => t).ToList();
     }
 
     private List<string> AssertNativeAndParity(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, bool allowEmpty = false)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, bool allowEmpty = false)
         => NativeModeAssert.NativeAndParity(mode => RunTitles(collection, query, mode), allowEmpty);
 
     private List<string> AssertDeclinesCleanly(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => NativeModeAssert.DeclinesCleanly(mode => RunTitles(collection, query, mode));
 
     // The driver's Any()/Count() translation ($expr $anyElementTrue/$size) fails the whole aggregate when a document's
     // array is missing or null, so there's no DriverLinq oracle over the full SeedBlogs matrix. Those shapes are proven
     // by NativeOnly succeeding plus hand-verified titles.
     private List<string> AssertNativeOnlyMatches(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => RunTitles(collection, query, MongoQueryProvider.NativeOnly);
 
     // For a declining shape over the full matrix: NativeOnly declines cleanly, and the fallback hits the same
     // driver MongoCommandException described above (asserted by concrete type).
     private void AssertDeclinesCleanlyNoFallbackOracle(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
     {
         using (var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel))
         {

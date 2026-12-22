@@ -555,7 +555,7 @@ public class NativeStringNullPropagationTests(TemporaryDatabaseFixture database)
 
     private static string Show(int? value) => value?.ToString() ?? "<null>";
 
-    private IMongoCollection<Row> SeedWithIndependentNulls(string name)
+    private TestCollection<Row> SeedWithIndependentNulls(string name)
     {
         var collection = Seed(name);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertMany(
@@ -566,7 +566,7 @@ public class NativeStringNullPropagationTests(TemporaryDatabaseFixture database)
         return collection;
     }
 
-    private IMongoCollection<Row> SeedWithEmpty(string name)
+    private TestCollection<Row> SeedWithEmpty(string name)
     {
         var collection = Seed(name);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertOne(
@@ -586,7 +586,7 @@ public class NativeStringNullPropagationTests(TemporaryDatabaseFixture database)
         Assert.Equal(expected, db.Entities.AsNoTracking().Where(predicate).OrderBy(x => x.Label).Select(x => x.Label).ToList());
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(collectionName).InsertMany(
@@ -595,10 +595,10 @@ public class NativeStringNullPropagationTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "missing" }, { "U", BsonNull.Value } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "value" }, { "S", "Abc" }, { "T", "b" }, { "U", "z" } }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(collectionName);
+        return database.OpenCollection<Row>(collectionName);
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

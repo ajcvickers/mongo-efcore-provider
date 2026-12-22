@@ -107,7 +107,7 @@ public class NativeStringConcatTests(TemporaryDatabaseFixture database) : IClass
 
     // `selector` must be Expression<Func<...>>, not Func: a Func binds Select to Enumerable.Select, silently
     // evaluating client-side and never exercising the native $concat path.
-    private static void AssertConcatMatchesOracle(IMongoCollection<Row> collection, Expression<Func<Row, string>> selector)
+    private static void AssertConcatMatchesOracle(TestCollection<Row> collection, Expression<Func<Row, string>> selector)
     {
         using var oracleDb = CreateContext(collection, MongoQueryProvider.Native);
         var oracle = oracleDb.Entities.AsNoTracking().ToList().Select(selector.Compile()).ToList();
@@ -125,7 +125,7 @@ public class NativeStringConcatTests(TemporaryDatabaseFixture database) : IClass
     // bool/DateTime: must go native under NativeOnly, equal the driver-LINQ answer, and differ from the CLR
     // oracle (so the check isn't vacuous).
     private static void AssertConcatMatchesDriverLinqAcceptedDivergence(
-        IMongoCollection<Row> collection, Expression<Func<Row, string>> selector)
+        TestCollection<Row> collection, Expression<Func<Row, string>> selector)
     {
         using var oracleDb = CreateContext(collection, MongoQueryProvider.Native);
         var oracle = oracleDb.Entities.AsNoTracking().ToList().Select(selector.Compile()).ToList();
@@ -140,17 +140,17 @@ public class NativeStringConcatTests(TemporaryDatabaseFixture database) : IClass
         Assert.NotEqual(oracle, nativeOnlyResult);
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(UniqueCollectionName(name));
-        collection.InsertOne(new Row());
+        var collection = database.OpenCollection<Row>(UniqueCollectionName(name));
+        collection.Seed(new Row());
         return collection;
     }
 
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

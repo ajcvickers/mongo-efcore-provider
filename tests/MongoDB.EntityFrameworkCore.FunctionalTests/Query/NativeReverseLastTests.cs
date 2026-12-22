@@ -42,16 +42,16 @@ public class NativeReverseLastTests(TemporaryDatabaseFixture database) : IClassF
         public string Name { get; set; } = "";
     }
 
-    private IMongoCollection<ValueEntity> Seed(int[] values, string name)
+    private TestCollection<ValueEntity> Seed(int[] values, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ValueEntity>(collectionName);
+        var collection = database.OpenCollection<ValueEntity>(collectionName);
         if (values.Length > 0)
-            collection.InsertMany(values.Select(v => new ValueEntity { Id = ObjectId.GenerateNewId(), Value = v, Name = $"n{v}" }));
+            collection.Seed(values.Select(v => new ValueEntity { Id = ObjectId.GenerateNewId(), Value = v, Name = $"n{v}" }));
         return collection;
     }
 
-    private static SingleEntityDbContext<ValueEntity> CreateContext(IMongoCollection<ValueEntity> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<ValueEntity> CreateContext(TestCollection<ValueEntity> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

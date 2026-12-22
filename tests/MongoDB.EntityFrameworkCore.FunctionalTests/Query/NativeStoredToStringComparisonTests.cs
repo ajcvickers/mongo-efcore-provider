@@ -96,7 +96,7 @@ public class NativeStoredToStringComparisonTests(TemporaryDatabaseFixture databa
         Assert.ThrowsAny<Exception>(() => db.Entities.Where(x => x.Plain.ToString() == guid).Select(x => x.Id).ToList());
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb =>
@@ -111,10 +111,10 @@ public class NativeStoredToStringComparisonTests(TemporaryDatabaseFixture databa
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Row> Seed()
+    private TestCollection<Row> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("tostring") + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Row>(name);
+        var collection = database.OpenCollection<Row>(name);
         using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.AddRange(
             new Row { Id = 1, G = FirstGuid, D = 1.5, E = Color.Red, Plain = FirstGuid },

@@ -97,7 +97,7 @@ public class NativeModeAssertTests(TemporaryDatabaseFixture database) : IClassFi
     }
 
     private static List<string> Titles(
-        IMongoCollection<Item> collection, MongoQueryProvider mode, System.Linq.Expressions.Expression<Func<Item, bool>> predicate)
+        TestCollection<Item> collection, MongoQueryProvider mode, System.Linq.Expressions.Expression<Func<Item, bool>> predicate)
     {
         using var db = CreateContext(collection, mode);
         return db.Entities.AsNoTracking().Where(predicate).OrderBy(x => x.Title).Select(x => x.Title).ToList();
@@ -133,7 +133,7 @@ public class NativeModeAssertTests(TemporaryDatabaseFixture database) : IClassFi
         Assert.Equal(1, compilations);
     }
 
-    private IMongoCollection<Item> Seed(string name)
+    private TestCollection<Item> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -145,10 +145,10 @@ public class NativeModeAssertTests(TemporaryDatabaseFixture database) : IClassFi
             new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Title", "missing"}}
         ]);
 
-        return database.MongoDatabase.GetCollection<Item>(collectionName);
+        return database.OpenCollection<Item>(collectionName);
     }
 
-    private static SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

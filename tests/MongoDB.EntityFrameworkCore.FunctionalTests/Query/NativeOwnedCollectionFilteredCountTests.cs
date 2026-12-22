@@ -37,7 +37,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -49,7 +49,7 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
             });
 
     private SingleEntityDbContext<T> CreateContextWithLogging<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
         out SpyLoggerProvider spyLogger)
         where T : class
     {
@@ -210,11 +210,11 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
             { "Tags", new BsonArray(tags) }
         };
 
-    private IMongoCollection<Blog> Seed(string name, params BsonDocument[] rows)
+    private TestCollection<Blog> Seed(string name, params BsonDocument[] rows)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(rows);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     // Rows differ in how many elements satisfy the predicate — the axis LenRow cannot control (its ranks are
@@ -592,7 +592,7 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
     // purpose: a translate-time check on the element predicate hard-fails the leaf in every mode, so the renderer
     // decides and a render-time throw is caught in TryBuildPipeline and becomes a fallback.
     private void AssertElementPredicateGoesNative(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, List<string>> run, string[] expected)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, List<string>> run, string[] expected)
     {
         foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq, MongoQueryProvider.NativeOnly })
         {
@@ -639,7 +639,7 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
                 { "Posts", new BsonArray { new BsonDocument { { "Flag", "N" } }, new BsonDocument { { "Flag", "Y" } }, new BsonDocument { { "Flag", "Y" } } } }
             }
         ]);
-        var collection = database.MongoDatabase.GetCollection<ConvertedFlagOwner>(name);
+        var collection = database.OpenCollection<ConvertedFlagOwner>(name);
 
         // The CLR-correct answer is two-false=2, one-false=1, but the driver's own LINQ provider renders `!p.Flag`
         // as raw-field truthiness too and answers 0 for every row — a driver limitation out of scope here. What is
@@ -1130,7 +1130,7 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
     }
 
     private void AssertDivergesFromLinqOracle(
-        IMongoCollection<Blog> collection, Expression<Func<Blog, TitleCount>> selector, int expectedMultiMixedN)
+        TestCollection<Blog> collection, Expression<Func<Blog, TitleCount>> selector, int expectedMultiMixedN)
     {
         List<(string, int)> linqOracle;
         using (var db = CreateContext(collection, MongoQueryProvider.Native, BlogModel))
@@ -1164,7 +1164,7 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
     }
 
     private void AssertMatchesLinqOracleWhileDriverLinqDiverges(
-        IMongoCollection<Blog> collection, Expression<Func<Blog, TitleCount>> selector,
+        TestCollection<Blog> collection, Expression<Func<Blog, TitleCount>> selector,
         int expectedMultiMixedN, int driverLinqMultiMixedN)
     {
         List<(string, int)> linqOracle;

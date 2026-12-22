@@ -60,7 +60,7 @@ public class NativeSelectCtorProjectionTests(TemporaryDatabaseFixture database) 
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "ANATR" }, { "City", "Mexico" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "AROUT" }, { "City", "London" } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Customer>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Customer>(coll.CollectionNamespace.CollectionName);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -98,7 +98,7 @@ public class NativeSelectCtorProjectionTests(TemporaryDatabaseFixture database) 
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "ANATR" }, { "City", "Mexico" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "AROUT" }, { "City", "London" } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Customer>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Customer>(coll.CollectionNamespace.CollectionName);
 
         using var db = SingleEntityDbContext.Create(
             collection,

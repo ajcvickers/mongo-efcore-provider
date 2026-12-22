@@ -65,7 +65,7 @@ public class NativeSelectManyCtorProjectionTests(TemporaryDatabaseFixture databa
             { "_id", ObjectId.GenerateNewId() }, { "Title", "Alpha" },
             { "Posts", new BsonArray { new BsonDocument("Heading", "First"), new BsonDocument("Heading", "Second") } }
         });
-        var collection = database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
 
         using var db = SingleEntityDbContext.Create(
             collection,

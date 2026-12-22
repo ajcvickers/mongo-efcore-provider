@@ -416,8 +416,8 @@ public class NativeReferenceCollectionCountPredicateTests(TemporaryDatabaseFixtu
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var nodesName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Include_ordered_Take_on_same_self_referencing_nav_as_count_predicate_returns_correct_data) + mode) + suffix;
-        database.MongoDatabase.GetCollection<Node>(nodesName)
-            .InsertMany([rootA, rootB, childA1, childA2, childB1]);
+        database.OpenCollection<Node>(nodesName)
+            .Seed([rootA, rootB, childA1, childA2, childB1]);
 
         using var db = new NodeTestDbContext(database, nodesName, mode);
 
@@ -577,9 +577,9 @@ public class NativeReferenceCollectionCountPredicateTests(TemporaryDatabaseFixtu
         var ordersName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "Orders" + suffix;
 
         if (seed.Owners.Length > 0)
-            database.MongoDatabase.GetCollection<Owner>(ownersName).InsertMany(seed.Owners);
+            database.OpenCollection<Owner>(ownersName).Seed(seed.Owners);
         if (seed.Orders.Length > 0)
-            database.MongoDatabase.GetCollection<Order>(ordersName).InsertMany(seed.Orders);
+            database.OpenCollection<Order>(ordersName).Seed(seed.Orders);
 
         return new CountPredicateTestDbContext(database, ownersName, ordersName, mode);
     }

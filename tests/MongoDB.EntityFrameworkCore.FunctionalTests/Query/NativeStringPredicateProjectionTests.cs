@@ -305,9 +305,9 @@ public class NativeStringPredicateProjectionTests(TemporaryDatabaseFixture datab
     private (SingleEntityDbContext<Row>, Row[]) Seed(string testName, string mode = nameof(MongoQueryProvider.NativeOnly))
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Row>(name);
+        var collection = database.OpenCollection<Row>(name);
         var rows = new[] { new Row { Order = 0, Text = "Seattle" }, new Row { Order = 1, Text = "école" }, new Row { Order = 2, Text = "" } };
-        collection.InsertMany(rows);
+        collection.Seed(rows);
         database.MongoDatabase.GetCollection<BsonDocument>(name)
             .InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Order", 3 } });
 

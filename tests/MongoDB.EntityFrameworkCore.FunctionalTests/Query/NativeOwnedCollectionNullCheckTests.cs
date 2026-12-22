@@ -92,7 +92,7 @@ public class NativeOwnedCollectionNullCheckTests(TemporaryDatabaseFixture databa
         Assert.All(matched, p => Assert.Empty(p.Children));
     }
 
-    private static SingleEntityDbContext<Parent> Create(IMongoCollection<Parent> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Parent> Create(TestCollection<Parent> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Parent>().OwnsMany(p => p.Children),
@@ -103,7 +103,7 @@ public class NativeOwnedCollectionNullCheckTests(TemporaryDatabaseFixture databa
             });
 
     // Stored states: missing, explicit null, empty, one, two.
-    private IMongoCollection<Parent> Seed()
+    private TestCollection<Parent> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("ownednull") + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
@@ -117,6 +117,6 @@ public class NativeOwnedCollectionNullCheckTests(TemporaryDatabaseFixture databa
                 { "_id", "two" }, { "Children", new BsonArray { new BsonDocument("Name", "a"), new BsonDocument("Name", "b") } }
             }
         ]);
-        return database.MongoDatabase.GetCollection<Parent>(name);
+        return database.OpenCollection<Parent>(name);
     }
 }

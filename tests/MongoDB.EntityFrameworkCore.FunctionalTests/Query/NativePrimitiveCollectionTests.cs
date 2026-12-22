@@ -112,7 +112,7 @@ public class NativePrimitiveCollectionTests(TemporaryDatabaseFixture database) :
         Assert.Throws<NotSupportedException>(() => Run(MongoQueryProvider.Native));
     }
 
-    private static SingleEntityDbContext<TagRow> Create(IMongoCollection<TagRow> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<TagRow> Create(TestCollection<TagRow> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -121,10 +121,10 @@ public class NativePrimitiveCollectionTests(TemporaryDatabaseFixture database) :
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<TagRow> Seed()
+    private TestCollection<TagRow> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("tags") + Guid.NewGuid().ToString("N")[..8];
-        var typed = database.MongoDatabase.GetCollection<TagRow>(name);
+        var typed = database.OpenCollection<TagRow>(name);
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "empty" }, { "Tags", new BsonArray() }, { "Nums", new BsonArray() } },

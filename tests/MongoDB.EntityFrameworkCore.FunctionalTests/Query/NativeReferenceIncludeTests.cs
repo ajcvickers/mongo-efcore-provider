@@ -866,12 +866,12 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         var danglingBuyerId = ObjectId.GenerateNewId(); // never inserted: dangling FK.
 
         var regionId = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Region>(regionsName).InsertMany(
+        database.OpenCollection<Region>(regionsName).Seed(
         [
             new() { Id = regionId, Name = "Midwest" },
         ]);
 
-        database.MongoDatabase.GetCollection<Buyer>(buyersName).InsertMany(
+        database.OpenCollection<Buyer>(buyersName).Seed(
         [
             new() { Id = buyer1Id, Name = "Alice", Address = new() { City = "Springfield", RegionId = regionId } },
             new() { Id = buyer2Id, Name = "Bob", Address = new() { City = "Springfield", RegionId = regionId } },
@@ -880,7 +880,7 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         var carrier1Id = ObjectId.GenerateNewId();
         var danglingCarrierId = ObjectId.GenerateNewId(); // never inserted: dangling FK.
 
-        database.MongoDatabase.GetCollection<Carrier>(carriersName).InsertMany(
+        database.OpenCollection<Carrier>(carriersName).Seed(
         [
             new() { Id = carrier1Id, Name = "FastShip" },
         ]);
@@ -890,7 +890,7 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         var order3Id = ObjectId.GenerateNewId();
         var order4Id = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<Order>(ordersName).InsertMany(
+        database.OpenCollection<Order>(ordersName).Seed(
         [
             new() { Id = order1Id, BuyerId = buyer1Id, CarrierId = carrier1Id, Total = 5 },
             new() { Id = order2Id, BuyerId = buyer2Id, CarrierId = null, Total = 15 },
@@ -899,7 +899,7 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         ]);
 
         var product1Id = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Product>(productsName).InsertMany(
+        database.OpenCollection<Product>(productsName).Seed(
         [
             new() { Id = product1Id, Name = "Widget" },
         ]);
@@ -907,7 +907,7 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         var danglingOrderId = ObjectId.GenerateNewId(); // never inserted: dangling FK, Line -> Order side.
         var danglingProductId = ObjectId.GenerateNewId(); // never inserted: dangling FK, Line -> Product side.
 
-        database.MongoDatabase.GetCollection<Line>(linesName).InsertMany(
+        database.OpenCollection<Line>(linesName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), OrderId = order1Id, ProductId = product1Id, Quantity = 2 },
             new() { Id = ObjectId.GenerateNewId(), OrderId = order2Id, ProductId = product1Id, Quantity = 3 },
@@ -916,7 +916,7 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
             new() { Id = ObjectId.GenerateNewId(), OrderId = order1Id, ProductId = danglingProductId, Quantity = 1 },
         ]);
 
-        database.MongoDatabase.GetCollection<Doc>(docsName).InsertMany(
+        database.OpenCollection<Doc>(docsName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), AuthorId = buyer1Id, EditorId = buyer2Id, Title = "Doc1" },
             // Dangling AuthorId and EditorId on separate rows, so _lookup_Author/_lookup_Editor are shown to be
@@ -925,12 +925,13 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
             new() { Id = ObjectId.GenerateNewId(), AuthorId = buyer1Id, EditorId = ObjectId.GenerateNewId(), Title = "Doc3" },
         ]);
 
-        database.MongoDatabase.GetCollection<CompositeOrder>(compositeOrdersName).InsertMany(
+        database.OpenCollection<CompositeOrder>(compositeOrdersName).Seed(
+            mb => mb.Entity<CompositeOrder>().HasKey(o => new { o.Key1, o.Key2 }),
         [
             new() { Key1 = 1, Key2 = 1, Name = "CO1" },
         ]);
 
-        database.MongoDatabase.GetCollection<CompositeLine>(compositeLinesName).InsertMany(
+        database.OpenCollection<CompositeLine>(compositeLinesName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), OrderKey1 = 1, OrderKey2 = 1, Quantity = 5 },
         ]);
@@ -1116,12 +1117,12 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
             nameof(Reference_Include_on_a_unidirectional_model_uses_the_streaming_materializer)) + "C" + suffix;
 
         var customer1Id = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<UniCustomer>(customersName).InsertMany(
+        database.OpenCollection<UniCustomer>(customersName).Seed(
         [
             new() { Id = customer1Id, Name = "Alice" }
         ]);
 
-        database.MongoDatabase.GetCollection<UniOrder>(ordersName).InsertMany(
+        database.OpenCollection<UniOrder>(ordersName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), UniCustomerId = customer1Id, Total = 10 },
             new() { Id = ObjectId.GenerateNewId(), UniCustomerId = customer1Id, Total = 20 }
@@ -1215,12 +1216,12 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         var customersName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "C" + suffix;
 
         var customer1Id = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<UniCustomerWithAddress>(customersName).InsertMany(
+        database.OpenCollection<UniCustomerWithAddress>(customersName).Seed(
         [
             new() { Id = customer1Id, Name = "Alice", Address = new() { City = "Springfield" } }
         ]);
 
-        database.MongoDatabase.GetCollection<UniOrderWithEagerTarget>(ordersName).InsertMany(
+        database.OpenCollection<UniOrderWithEagerTarget>(ordersName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), UniCustomerWithAddressId = customer1Id, Total = 10 },
             new() { Id = ObjectId.GenerateNewId(), UniCustomerWithAddressId = customer1Id, Total = 20 }

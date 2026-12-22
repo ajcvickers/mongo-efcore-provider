@@ -50,7 +50,7 @@ public class NativeNullParameterNonNullablePropertyTests(TemporaryDatabaseFixtur
         public long Big { get; set; }
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -72,10 +72,10 @@ public class NativeNullParameterNonNullablePropertyTests(TemporaryDatabaseFixtur
             new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Title", "c"}, {"Level", 1}, {"Big", 3L}}
         ]);
 
-        return database.MongoDatabase.GetCollection<Row>(collectionName);
+        return database.OpenCollection<Row>(collectionName);
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

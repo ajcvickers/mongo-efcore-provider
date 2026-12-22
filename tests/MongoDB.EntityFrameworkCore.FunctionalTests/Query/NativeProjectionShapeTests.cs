@@ -143,7 +143,7 @@ public class NativeProjectionShapeTests(TemporaryDatabaseFixture database) : ICl
             () => db.Entities.Select(r => new { r.Name, V = Mql.Field(r, "Coded", StringSerializer.Instance) }).ToList());
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -152,7 +152,7 @@ public class NativeProjectionShapeTests(TemporaryDatabaseFixture database) : ICl
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Row> Seed()
+    private TestCollection<Row> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("projshape") + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
@@ -160,6 +160,6 @@ public class NativeProjectionShapeTests(TemporaryDatabaseFixture database) : ICl
             new BsonDocument { { "_id", 1 }, { "A", 1 }, { "B", 2 }, { "Name", "one" }, { "Coded", 5 } },
             new BsonDocument { { "_id", 2 }, { "A", 3 }, { "B", 4 }, { "Name", "two" }, { "Coded", 6 } }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(name);
+        return database.OpenCollection<Row>(name);
     }
 }

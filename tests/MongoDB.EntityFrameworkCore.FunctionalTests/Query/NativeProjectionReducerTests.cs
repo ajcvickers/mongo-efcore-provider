@@ -42,7 +42,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeProjectionReducerTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -85,16 +85,16 @@ public class NativeProjectionReducerTests(TemporaryDatabaseFixture database) : I
             { "Posts", new BsonArray(posts) }
         };
 
-    private IMongoCollection<Blog> Seed(string name, params BsonDocument[] rows)
+    private TestCollection<Blog> Seed(string name, params BsonDocument[] rows)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(rows);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     // One blog with exactly one post ("only") and one with two ("multi"), so First/FirstOrDefault, Single/
     // SingleOrDefault (behind Where(Count == 1)/Where(Count <= 1)) and Any all have results from the same seed.
-    private IMongoCollection<Blog> SeedForReducers(string name)
+    private TestCollection<Blog> SeedForReducers(string name)
         => Seed(
             name,
             Row("only", PostDoc(1, "solo")),
@@ -137,7 +137,7 @@ public class NativeProjectionReducerTests(TemporaryDatabaseFixture database) : I
 
     // Any needs an empty collection in the fixture to distinguish a real Any() from a hardcoded `true` (First
     // would throw on an empty list, and Single is filtered to one row), so it gets its own seed.
-    private IMongoCollection<Blog> SeedForAny(string name)
+    private TestCollection<Blog> SeedForAny(string name)
         => Seed(
             name,
             Row("only", PostDoc(1, "solo")),

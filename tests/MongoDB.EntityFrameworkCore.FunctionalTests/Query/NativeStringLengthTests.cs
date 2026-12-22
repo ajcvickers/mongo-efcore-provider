@@ -85,15 +85,15 @@ public class NativeStringLengthTests(TemporaryDatabaseFixture database) : IClass
         }
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(Rows.Select(r => new Row { Label = r.Label, S = r.S }));
+        collection.Seed(Rows.Select(r => new Row { Label = r.Label, S = r.S }));
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

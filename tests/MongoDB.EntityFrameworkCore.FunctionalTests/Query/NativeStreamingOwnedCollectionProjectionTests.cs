@@ -34,7 +34,7 @@ public class NativeStreamingOwnedCollectionProjectionTests(TemporaryDatabaseFixt
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -89,9 +89,9 @@ public class NativeStreamingOwnedCollectionProjectionTests(TemporaryDatabaseFixt
         };
 
     // Ragged on purpose: full elements, an empty array, an explicit null array and a missing one.
-    private IMongoCollection<Order> SeedOrders([CallerMemberName] string? name = null)
+    private TestCollection<Order> SeedOrders([CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Order>(name);
+        var collection = database.NewCollection<Order>(name);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         raw.InsertMany([
             new BsonDocument

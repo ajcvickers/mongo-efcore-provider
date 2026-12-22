@@ -87,8 +87,8 @@ public class NativeReducerAfterReferenceLookupTests(TemporaryDatabaseFixture dat
     {
         var suffix = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var london = new Customer { Id = ObjectId.GenerateNewId(), City = "London" };
-        database.MongoDatabase.GetCollection<Customer>("C" + suffix).InsertOne(london);
-        database.MongoDatabase.GetCollection<Purchase>("P" + suffix).InsertMany(
+        database.OpenCollection<Customer>("C" + suffix).Seed(london);
+        database.OpenCollection<Purchase>("P" + suffix).Seed(
         [
             new Purchase { Id = ObjectId.GenerateNewId(), Seq = 1, CustomerId = null },
             new Purchase { Id = ObjectId.GenerateNewId(), Seq = 2, CustomerId = ObjectId.GenerateNewId() },
