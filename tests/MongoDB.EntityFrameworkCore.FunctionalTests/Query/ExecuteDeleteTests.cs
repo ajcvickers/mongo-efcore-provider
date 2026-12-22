@@ -56,7 +56,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     private SingleEntityDbContext<Order> CreateSeededContext(
         Microsoft.Extensions.Logging.LoggerFactory? loggerFactory = null, bool async = false, [CallerMemberName] string? collectionName = null)
     {
-        var collection = database.CreateCollection<Order>(collectionName, async);
+        var collection = database.NewCollection<Order>(collectionName, async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
@@ -126,7 +126,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     public async Task ExecuteDelete_logs_ExecutedBulkDelete_event_with_count(bool async)
     {
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
-        var collection = database.CreateCollection<Order>(nameof(ExecuteDelete_logs_ExecutedBulkDelete_event_with_count), async);
+        var collection = database.NewCollection<Order>(nameof(ExecuteDelete_logs_ExecutedBulkDelete_event_with_count), async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
@@ -293,7 +293,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     public async Task ExecuteDelete_two_phase_logs_ExecutingBulkDelete_with_target_count(bool async)
     {
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
-        var collection = database.CreateCollection<Order>(
+        var collection = database.NewCollection<Order>(
             nameof(ExecuteDelete_two_phase_logs_ExecutingBulkDelete_with_target_count), async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
@@ -371,7 +371,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
 
     private SingleEntityDbContext<LineItem> CreateSeededCompositeKeyContext(bool async = false, [CallerMemberName] string? collectionName = null)
     {
-        var collection = database.CreateCollection<LineItem>(collectionName, async);
+        var collection = database.NewCollection<LineItem>(collectionName, async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureCompositeKeyModel))
         {
@@ -481,7 +481,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void ExecuteDelete_two_phase_translation_failure_keeps_the_driver_detail_with_sensitive_logging()
     {
-        var collection = database.CreateCollection<Order>();
+        var collection = database.NewCollection<Order>();
         using var db = SingleEntityDbContext.Create(collection, ConfigureModel, optionsBuilderAction: o => o.EnableSensitiveDataLogging());
         var source = db.Entities
             .Where(o => db.Entities.Where(x => x.Status == "VISIBLE-LITERAL").GroupBy(x => x.Status).Count() > 1)
@@ -532,7 +532,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task ExecuteDeleteAsync_two_phase_cancelled_after_phase_1_still_aborts_the_transaction_on_the_wire()
     {
-        var collection = database.CreateCollection<Order>();
+        var collection = database.NewCollection<Order>();
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
             seed.AddRange(
@@ -577,7 +577,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task ExecuteDelete_two_phase_reads_its_target_ids_inside_the_transaction(bool async)
     {
-        var collection = database.CreateCollection<Order>($"{nameof(ExecuteDelete_two_phase_reads_its_target_ids_inside_the_transaction)}_{async}");
+        var collection = database.NewCollection<Order>($"{nameof(ExecuteDelete_two_phase_reads_its_target_ids_inside_the_transaction)}_{async}");
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
             seed.AddRange(
@@ -685,7 +685,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task ExecuteDeleteAsync_two_phase_streams_every_id_across_multiple_getMore_batches()
     {
-        var collection = database.CreateCollection<Order>();
+        var collection = database.NewCollection<Order>();
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
             for (var i = 0; i < 250; i++)
@@ -717,7 +717,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task ExecuteDelete_two_phase_splits_phase_2_across_batches_inside_one_transaction(bool async)
     {
-        var collection = database.CreateCollection<Order>(nameof(ExecuteDelete_two_phase_splits_phase_2_across_batches_inside_one_transaction), async);
+        var collection = database.NewCollection<Order>(nameof(ExecuteDelete_two_phase_splits_phase_2_across_batches_inside_one_transaction), async);
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
             for (var i = 0; i < 7; i++)
@@ -751,7 +751,7 @@ public class ExecuteDeleteTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task ExecuteUpdate_two_phase_splits_phase_2_across_batches_inside_one_transaction(bool async)
     {
-        var collection = database.CreateCollection<Order>(nameof(ExecuteUpdate_two_phase_splits_phase_2_across_batches_inside_one_transaction), async);
+        var collection = database.NewCollection<Order>(nameof(ExecuteUpdate_two_phase_splits_phase_2_across_batches_inside_one_transaction), async);
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
             for (var i = 0; i < 7; i++)

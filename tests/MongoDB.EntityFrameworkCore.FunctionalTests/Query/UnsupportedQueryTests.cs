@@ -49,7 +49,7 @@ public sealed class UnsupportedQueriesTests(ReadOnlySampleGuidesFixture database
     [Fact]
     public void SelectMany_throws_because_target_is_not_primitive()
     {
-        var collection = database.MongoDatabase.GetCollection<Customer>("Customers");
+        var collection = database.OpenCollection<Customer>("Customers");
         var db = SingleEntityDbContext.Create(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.SelectMany(c => c.aliases).ToList());

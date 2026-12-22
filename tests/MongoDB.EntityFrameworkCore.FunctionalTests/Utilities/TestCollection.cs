@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.Search;
@@ -95,5 +97,36 @@ public sealed class TestCollection<T> : TestCollection
 {
     internal TestCollection(IMongoDatabase database, string name) : base(database, name)
     {
+    }
+}
+
+/// <summary>Stores entities in a <see cref="TestCollection{T}"/> through the provider, for a test that only needs the rows.</summary>
+internal static class TestCollectionSeeding
+{
+    /// <summary>
+    /// Saves <paramref name="entities"/> with a context over the collection whose model is the conventions' one for
+    /// <typeparamref name="T"/>. A test that is about a stored shape writes it with <see cref="TestCollection.Insert(BsonDocument[])"/>.
+    /// </summary>
+    public static void Seed<T>(this TestCollection<T> collection, params IEnumerable<T> entities) where T : class
+        => collection.Seed(null, entities);
+
+    /// <summary>Like <see cref="Seed{T}(TestCollection{T}, IEnumerable{T})"/>, with the model the test's own contexts use.</summary>
+    public static void Seed<T>(
+        this TestCollection<T> collection, Action<ModelBuilder>? modelBuilderAction, params IEnumerable<T> entities) where T : class
+    {
+        // Replacing the service with a type of our own gives these contexts their own EF service provider. Sharing the tests' one would
+        // fill its size-limited cache with the models built here, and evict the compiled queries that tests assert are reused.
+        using var db = SingleEntityDbContext.Create(
+            collection, modelBuilderAction,
+            optionsBuilderAction: b => b.ReplaceService<IModelCacheKeyFactory, SeedModelCacheKeyFactory>());
+        db.Entities.AddRange(entities);
+        db.SaveChanges();
+    }
+
+    private sealed class SeedModelCacheKeyFactory : IModelCacheKeyFactory
+    {
+        // A new key each time, as IgnoreCacheKeyFactory: the model depends on the collection and the model builder action.
+        public object Create(DbContext context, bool designTime)
+            => new();
     }
 }

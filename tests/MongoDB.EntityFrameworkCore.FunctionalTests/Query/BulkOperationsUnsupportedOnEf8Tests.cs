@@ -38,7 +38,7 @@ public class BulkOperationsUnsupportedOnEf8Tests(TemporaryDatabaseFixture databa
     [Fact]
     public void ExecuteDelete_throws_translation_failure()
     {
-        using var db = SingleEntityDbContext.Create(database.CreateCollection<SimpleEntity>());
+        using var db = SingleEntityDbContext.Create(database.NewCollection<SimpleEntity>());
 
         var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.ExecuteDelete());
         Assert.Contains("could not be translated", ex.Message);
@@ -47,7 +47,7 @@ public class BulkOperationsUnsupportedOnEf8Tests(TemporaryDatabaseFixture databa
     [Fact]
     public void ExecuteUpdate_throws_translation_failure()
     {
-        using var db = SingleEntityDbContext.Create(database.CreateCollection<SimpleEntity>());
+        using var db = SingleEntityDbContext.Create(database.NewCollection<SimpleEntity>());
 
         var ex = Assert.Throws<InvalidOperationException>(
             () => db.Entities.ExecuteUpdate(s => s.SetProperty(e => e._id, ObjectId.Empty)));
@@ -71,7 +71,7 @@ public class BulkOperationsUnsupportedOnEf8Tests(TemporaryDatabaseFixture databa
     [Fact]
     public void Bulk_operations_over_complex_properties_throw_translation_failure_and_write_nothing()
     {
-        var collection = database.CreateCollection<WithPlace>();
+        var collection = database.NewCollection<WithPlace>();
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         var seed = new BsonDocument
         {

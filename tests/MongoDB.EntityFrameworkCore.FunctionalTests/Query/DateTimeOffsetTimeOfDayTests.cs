@@ -51,8 +51,8 @@ public class DateTimeOffsetTimeOfDayTests(TemporaryDatabaseFixture database)
     public void Optional_TimeOfDay_is_exact()
     {
         var value = new DateTimeOffset(11, 5, 3, 12, 0, 0, 0, 200, default).Add(TimeSpan.FromTicks(4));
-        var collection = database.CreateCollection<Entity>();
-        collection.InsertOne(new Entity { Id = 1, Value = value, Optional = value });
+        var collection = database.NewCollection<Entity>();
+        collection.Seed(new Entity { Id = 1, Value = value, Optional = value });
 
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
         Assert.Equal(value.TimeOfDay, db.Entities.Select(e => e.Optional!.Value.TimeOfDay).Single());
@@ -60,14 +60,14 @@ public class DateTimeOffsetTimeOfDayTests(TemporaryDatabaseFixture database)
 
     private void AssertTimeOfDay(DateTimeOffset value, MongoQueryProvider mode)
     {
-        var collection = database.CreateCollection<Entity>(name: $"{mode}_{value.Ticks}");
-        collection.InsertOne(new Entity { Id = 1, Value = value });
+        var collection = database.NewCollection<Entity>(prefix: $"{mode}_{value.Ticks}");
+        collection.Seed(new Entity { Id = 1, Value = value });
 
         using var db = CreateContext(collection, mode);
         Assert.Equal(value.TimeOfDay, db.Entities.Select(e => e.Value.TimeOfDay).Single());
     }
 
-    private static SingleEntityDbContext<Entity> CreateContext(IMongoCollection<Entity> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Entity> CreateContext(TestCollection<Entity> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.ManyServiceProvidersCreatedWarning));

@@ -382,7 +382,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
                 { "NPrice", Stored(storage, price) }
             }));
 
-        var collection = database.MongoDatabase.GetCollection<Item>(name);
+        var collection = database.OpenCollection<Item>(name);
 
         // Oracle: materialize through the model (applying the representation/converter), then LINQ-to-objects.
         using (var materializing = CreateContext(collection, storage, MongoQueryProvider.Native))
@@ -399,7 +399,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
         }
     }
 
-    private static SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, Storage storage, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, Storage storage, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb => Configure(mb, storage),
@@ -499,7 +499,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
                 }
             }));
 
-        var collection = database.MongoDatabase.GetCollection<Tagged>(name);
+        var collection = database.OpenCollection<Tagged>(name);
         var shape = TaggedOrderQueries[query];
 
         string oracle;
@@ -555,7 +555,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
     }
 
     private static SingleEntityDbContext<Tagged> CreateTaggedContext(
-        IMongoCollection<Tagged> collection, EnumStorage storage, MongoQueryProvider mode)
+        TestCollection<Tagged> collection, EnumStorage storage, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb =>
@@ -606,7 +606,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
                 { "Lines", new BsonArray { new BsonDocument("Price", price.ToString(CultureInfo.InvariantCulture)) } }
             }));
 
-        var collection = database.MongoDatabase.GetCollection<Order>(name);
+        var collection = database.OpenCollection<Order>(name);
         SingleEntityDbContext<Order> Create(MongoQueryProvider m)
             => SingleEntityDbContext.Create(
                 collection,
@@ -688,7 +688,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
             {
                 { "_id", ObjectId.GenerateNewId() }, { "Seq", v }, { "Big", v }, { "Dec", v }
             }));
-        var collection = database.MongoDatabase.GetCollection<Narrow>(name);
+        var collection = database.OpenCollection<Narrow>(name);
 
         SingleEntityDbContext<Narrow> Create(MongoQueryProvider m)
             => SingleEntityDbContext.Create(
@@ -768,7 +768,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
                 { "_id", ObjectId.GenerateNewId() }, { "Seq", r.Item1 }, { "Name", r.Item2 },
                 { "When", baseDate.AddDays(r.Item3) }, { "Count", r.Item4 }
             }));
-        var collection = database.MongoDatabase.GetCollection<Plain>(name);
+        var collection = database.OpenCollection<Plain>(name);
         using var db = SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb =>
@@ -872,7 +872,7 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
     protected void Stored_value_members_truthiness_and_primitive_collectionsCore(
         string query, bool refused, FlagStorage flag, MongoQueryProvider mode)
     {
-        var collection = database.MongoDatabase.GetCollection<Rich>(
+        var collection = database.OpenCollection<Rich>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Stored_value_members_truthiness_and_primitive_collectionsCore), query, flag, mode)
             + Guid.NewGuid().ToString("N")[..8]);
 

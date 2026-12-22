@@ -50,7 +50,7 @@ public class ElementLeafCoverageGapTests(TemporaryDatabaseFixture database) : IC
     }
 
     private static SingleEntityDbContext<Owner> CreateOwners(
-        IMongoCollection<Owner> collection, MongoQueryProvider mode, QueryTrackingBehavior tracking)
+        TestCollection<Owner> collection, MongoQueryProvider mode, QueryTrackingBehavior tracking)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Owner>().OwnsMany(e => e.Kids, o => o.HasElementName("Kids")),
@@ -85,7 +85,7 @@ public class ElementLeafCoverageGapTests(TemporaryDatabaseFixture database) : IC
         MongoQueryProvider mode, string form, QueryTrackingBehavior tracking)
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("gapWholeDoc") + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Owner>(name);
+        var collection = database.OpenCollection<Owner>(name);
         using (var seed = CreateOwners(collection, MongoQueryProvider.DriverLinq, QueryTrackingBehavior.TrackAll))
         {
             seed.Entities.Add(new Owner { Id = 1, Name = "x", Kids = [new Kid { W = 1 }, new Kid { W = 2 }] });
@@ -144,12 +144,12 @@ public class ElementLeafCoverageGapTests(TemporaryDatabaseFixture database) : IC
         var methods = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "M" + suffix;
         rex = ObjectId.GenerateNewId();
         fido = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(
         [
             new Animal { Id = rex, Name = "Rex", Age = 3, Kind = AnimalKind.Dog },
             new Animal { Id = fido, Name = "Fido", Age = 5 }
         ]);
-        database.MongoDatabase.GetCollection<Method>(methods).InsertMany(
+        database.OpenCollection<Method>(methods).Seed(
         [
             new Method { Id = ObjectId.GenerateNewId(), Name = "Chip", Rank = 1, Active = true, AnimalId = rex },
             new Method { Id = ObjectId.GenerateNewId(), Name = "Tattoo", Rank = 2, Active = false, AnimalId = rex }

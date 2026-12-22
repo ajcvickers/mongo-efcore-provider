@@ -126,7 +126,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     private SingleEntityDbContext<Order> CreateSeededContext(
         bool async = false, bool sensitive = false, [CallerMemberName] string? collectionName = null)
     {
-        var collection = database.CreateCollection<Order>(collectionName, async);
+        var collection = database.NewCollection<Order>(collectionName, async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
@@ -485,7 +485,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     [Fact]
     public void ExecuteUpdate_self_referencing_value_converter_property_throws()
     {
-        var collection = database.CreateCollection<OrderWithConverter>();
+        var collection = database.NewCollection<OrderWithConverter>();
         using var db = SingleEntityDbContext.Create(collection, ConfigureConverterModel);
 
         var ex = Assert.Throws<InvalidOperationException>(
@@ -497,7 +497,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     [Fact]
     public void ExecuteUpdate_constant_set_on_value_converter_property_persists_converted_shape()
     {
-        var collection = database.CreateCollection<OrderWithConverter>();
+        var collection = database.NewCollection<OrderWithConverter>();
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureConverterModel))
         {
             seedDb.AddRange(
@@ -529,7 +529,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     public async Task ExecuteUpdate_logs_ExecutedBulkUpdate_event_with_count(bool async)
     {
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
-        var collection = database.CreateCollection<Order>(nameof(ExecuteUpdate_logs_ExecutedBulkUpdate_event_with_count), async);
+        var collection = database.NewCollection<Order>(nameof(ExecuteUpdate_logs_ExecutedBulkUpdate_event_with_count), async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
@@ -569,7 +569,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     public async Task ExecuteUpdate_event_reports_both_matched_and_modified_counts(bool async)
     {
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
-        var collection = database.CreateCollection<Order>(
+        var collection = database.NewCollection<Order>(
             nameof(ExecuteUpdate_event_reports_both_matched_and_modified_counts), async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
@@ -646,7 +646,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     public async Task ExecuteUpdate_two_phase_logs_ExecutingBulkUpdate_with_target_count(bool async)
     {
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
-        var collection = database.CreateCollection<Order>(
+        var collection = database.NewCollection<Order>(
             nameof(ExecuteUpdate_two_phase_logs_ExecutingBulkUpdate_with_target_count), async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
@@ -691,7 +691,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     public async Task ExecuteUpdate_two_phase_auto_transaction_logs_transaction_lifecycle(bool async)
     {
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
-        var collection = database.CreateCollection<Order>(
+        var collection = database.NewCollection<Order>(
             nameof(ExecuteUpdate_two_phase_auto_transaction_logs_transaction_lifecycle), async);
 
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
@@ -735,7 +735,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     [Fact]
     public void ExecuteUpdate_targeting_the_discriminator_throws_a_translation_failure_and_writes_nothing()
     {
-        var collection = database.CreateCollection<Animal>();
+        var collection = database.NewCollection<Animal>();
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureHierarchyModel))
         {
             seed.AddRange(new Cat { _id = ObjectId.GenerateNewId(), Name = "Tom" }, new Dog { _id = ObjectId.GenerateNewId(), Name = "Rex" });
@@ -762,7 +762,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     public void ExecuteUpdate_can_set_a_concurrency_token()
     {
         // A bulk update neither checks nor protects concurrency tokens, so setting one explicitly is a supported use.
-        var collection = database.CreateCollection<VersionedOrder>();
+        var collection = database.NewCollection<VersionedOrder>();
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureVersionedModel))
         {
             seed.Add(new VersionedOrder { _id = ObjectId.GenerateNewId(), Status = "open" });
@@ -788,7 +788,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     [Fact]
     public void ExecuteUpdate_self_referencing_setter_with_nested_entity_typed_parameter_is_rejected_not_silently_wrong()
     {
-        var collection = database.CreateCollection<Employee>();
+        var collection = database.NewCollection<Employee>();
         var managerId = ObjectId.GenerateNewId();
         using (var seed = SingleEntityDbContext.Create(collection, ConfigureEmployeeModel))
         {

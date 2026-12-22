@@ -26,9 +26,9 @@ public class MqlMethodTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Mql_Exists_does_not_return_entities_with_missing_property()
     {
-        database.CreateCollection<Basic>().InsertOne(_expectedBasicWithNav);
-        var collection = database.GetCollection<Full>();
-        collection.InsertOne(_expectedFull);
+        var collection = database.NewCollection<Full>();
+        collection.As<BasicWithNav>().Seed(_expectedBasicWithNav);
+        collection.Seed(_expectedFull);
         using var db = SingleEntityDbContext.Create(collection);
 
         AssertQuery(db.Entities.Where(p => Mql.Exists(p.AnOptionalString)));
@@ -49,9 +49,10 @@ public class MqlMethodTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Mql_IsMissing_returns_entities_with_missing_property()
     {
-        database.CreateCollection<Full>().InsertOne(_expectedFull);
-        database.GetCollection<Basic>().InsertOne(_expectedBasic);
-        using var db = SingleEntityDbContext.Create(database.GetCollection<BasicWithOptional>());
+        var collection = database.NewCollection<Full>();
+        collection.Seed(_expectedFull);
+        collection.As<Basic>().Seed(_expectedBasic);
+        using var db = SingleEntityDbContext.Create(collection.As<BasicWithOptional>());
 
         AssertExpected(db.Entities.Where(p => Mql.IsMissing(p.AnOptionalString)));
         AssertExpected(db.Entities.Where(p => Mql.IsMissing(EF.Property<string>(p, "AnOptionalString"))));
@@ -70,10 +71,11 @@ public class MqlMethodTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Mql_IsMissingOrNull_returns_entities_with_null_or_missing_property()
     {
-        database.CreateCollection<Basic>().InsertOne(_expectedBasic);
-        database.GetCollection<Full>().InsertOne(_expectedFull);
-        var collection = database.GetCollection<BasicWithOptional>();
-        collection.InsertOne(_expectedOptionalNotSet);
+        var basics = database.NewCollection<Basic>();
+        basics.Seed(_expectedBasic);
+        basics.As<Full>().Seed(_expectedFull);
+        var collection = basics.As<BasicWithOptional>();
+        collection.Seed(_expectedOptionalNotSet);
 
         using var db = SingleEntityDbContext.Create(collection);
 
@@ -99,9 +101,10 @@ public class MqlMethodTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Where_Mql_Exists_does_not_return_entities_with_missing_navigation()
     {
-        database.CreateCollection<Keyed>().InsertOne(new Keyed());
-        var collection = database.GetCollection<Nav>();
-        collection.InsertOne(_expectedNav);
+        var keyed = database.NewCollection<Keyed>();
+        keyed.Seed(new Keyed());
+        var collection = keyed.As<Nav>();
+        collection.Seed(_expectedNav);
         using var db = SingleEntityDbContext.Create(collection);
 
         var actual = db.Entities.Where(p => Mql.Exists(p.AListOfOwnedEntities)).ToList();
