@@ -1,6 +1,6 @@
 # Fork workflow
 
-How to work with this fork (`prolepsis-dotnet/mongo-efcore-provider`). The fork publishes `Prolepsis.MongoDB.EntityFrameworkCore` and is
+How to work with this fork (`prolepsis-dotnet/mongo-efcore-provider`). The fork publishes `Prolepsis.EntityFrameworkCore.MongoDB` and is
 expected to stay well ahead of upstream (`mongodb/mongo-efcore-provider`), because much of the work stacks on EF-322d, which may never
 be merged there. See `FORK.md` for the branch model.
 

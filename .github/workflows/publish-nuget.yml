@@ -3,7 +3,7 @@ name: Publish NuGet
 # Fork-only workflow. Lives on the `prolepsis` branch, never on `main` (which mirrors upstream) or `future`.
 # Push a tag like v10.0.5.1 (upstream base version 10.0.5, fork revision 1) to publish.
 # The first number of the tag selects the EF Core line: 10 -> Release EF10, 11 -> Release EF11. Prolepsis covers supported EF versions only.
-# Not usable yet: the provider still depends on the 3.x MongoDB.Driver, and the Prolepsis package must depend on Prolepsis.MongoDB.Whippet
+# Not usable yet: the provider still depends on the 3.x MongoDB.Driver, and the Prolepsis package must depend on Prolepsis.Whippet
 # instead. The "Refuse to publish" step fails the run until that dependency is gone.
 
 on:
@@ -16,7 +16,7 @@ permissions:
   id-token: write # Required for NuGet trusted publishing (OIDC)
 
 env:
-  PACKAGE_ID: Prolepsis.MongoDB.EntityFrameworkCore
+  PACKAGE_ID: Prolepsis.EntityFrameworkCore.MongoDB
   PACKAGE_DESCRIPTION: Unofficial community build of the MongoDB provider for Entity Framework Core that includes changes not yet merged upstream. Not supported by MongoDB. See https://github.com/prolepsis-dotnet/mongo-efcore-provider/blob/future/FORK.md
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
       - name: Refuse to publish while the provider depends on the 3.x driver
         run: |
           if grep -q 'Include="MongoDB.Driver"' src/MongoDB.EntityFrameworkCore/MongoDB.EntityFrameworkCore.csproj; then
-            echo "The provider still references MongoDB.Driver (3.x). Prolepsis packages must depend on Prolepsis.MongoDB.Whippet."
+            echo "The provider still references MongoDB.Driver (3.x). Prolepsis packages must depend on Prolepsis.Whippet."
             exit 1
           fi
 
