@@ -73,19 +73,9 @@ public abstract class TemporaryDatabaseFixtureBase : IAsyncLifetime
         return $"{prefix}_{valuesSuffix}";
     }
 
-    public IMongoCollection<T> CreateCollection<T>([CallerMemberName] string? prefix = null, params object?[] values) =>
-        CreateCollection<T>(CreateCollectionName(prefix, values));
-
-    public IMongoCollection<T> CreateCollection<T>([CallerMemberName] string? name = null)
-    {
-        name = TransformNameIfNeeded(name);
-        MongoDatabase.CreateCollection(name);
-        return MongoDatabase.GetCollection<T>(name);
-    }
-
     /// <summary>
-    /// Creates a collection the test seeds and reads as <see cref="BsonDocument"/> (see <see cref="TestCollection"/>), named as
-    /// <see cref="CreateCollection{T}(string?, object?[])"/> names its collection.
+    /// Creates a collection the test seeds and reads as <see cref="BsonDocument"/> (see <see cref="TestCollection"/>), named by
+    /// <see cref="CreateCollectionName"/>.
     /// </summary>
     public TestCollection NewCollection([CallerMemberName] string? prefix = null, params object?[] values)
     {
@@ -108,12 +98,6 @@ public abstract class TemporaryDatabaseFixtureBase : IAsyncLifetime
     /// <summary>Like <see cref="OpenCollection(string)"/>, for entity type <typeparamref name="T"/>.</summary>
     public TestCollection<T> OpenCollection<T>(string name)
         => OpenCollection(name).As<T>();
-
-    public IMongoCollection<T> GetCollection<T>([CallerMemberName] string? name = null)
-        => MongoDatabase.GetCollection<T>(TransformNameIfNeeded(name));
-
-    public IMongoCollection<T> GetCollection<T>(CollectionNamespace collectionNamespace)
-        => MongoDatabase.GetCollection<T>(collectionNamespace.CollectionName);
 
     private static string TransformNameIfNeeded(string? name)
     {

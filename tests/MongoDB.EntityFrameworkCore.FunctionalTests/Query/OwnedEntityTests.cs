@@ -1651,7 +1651,7 @@ public class OwnedEntityTests(TemporaryDatabaseFixture database)
         // A missing array is distinct from BSON null: a null-equality guard doesn't catch it and $size still
         // throws. Only $ifNull handles both.
         var collection = database.NewCollection<A>();
-        database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertOne(new BsonDocument("_id", "1"));
+        collection.Raw.InsertOne(new BsonDocument("_id", "1"));
 
         using var db = SingleEntityDbContext.Create(collection);
         var counts = db.Entities.Select(e => e.children.Count).ToList();

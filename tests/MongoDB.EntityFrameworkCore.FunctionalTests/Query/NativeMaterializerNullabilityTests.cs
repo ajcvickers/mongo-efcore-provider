@@ -85,7 +85,7 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     public void Missing_required_scalar_throws_under_native_matching_driver()
     {
         var collection = database.NewCollection<Scored>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() } });
 
         InvalidOperationException driverEx;
@@ -112,7 +112,7 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     public void Explicit_null_on_non_nullable_scalar_materializes_default_matching_driver()
     {
         var collection = database.NewCollection<Scored>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Score", BsonNull.Value } });
 
         int driverScore;
@@ -135,7 +135,7 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     public void Explicit_null_on_non_nullable_scalar_goes_native()
     {
         var collection = database.NewCollection<Scored>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Score", BsonNull.Value } });
 
         using var native = CreateContext(collection, MongoQueryProvider.NativeOnly);
@@ -147,7 +147,7 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     public void Explicit_null_on_nullable_scalar_materializes_null_matching_driver()
     {
         var collection = database.NewCollection<Scored>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Score", 7 }, { "Bonus", BsonNull.Value } });
 
         int? driverBonus;
@@ -174,7 +174,7 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     public void Explicit_null_on_non_nullable_reference_scalar_throws_under_native_matching_driver(string element)
     {
         var collection = database.NewCollection<Named>(values: [element]);
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         // Every other required property is valid, so the materializer reaches `element` rather than throwing
         // "missing" on a sibling first.
         var doc = new BsonDocument
@@ -237,7 +237,7 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     public void Missing_required_scalar_on_owned_subdocument_matches_driver()
     {
         var collection = database.NewCollection<WithOwned>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() },
@@ -271,7 +271,7 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     public void Explicit_null_required_scalar_on_owned_subdocument_matches_driver()
     {
         var collection = database.NewCollection<WithOwned>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.InsertOne(new BsonDocument
         {
             { "_id", ObjectId.GenerateNewId() },

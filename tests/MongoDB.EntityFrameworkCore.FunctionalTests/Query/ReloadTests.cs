@@ -67,7 +67,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         await db.SaveChangesAsync();
 
         // Mutate the stored document out-of-band, as a background service would.
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         await raw.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update
@@ -100,7 +100,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         await db.SaveChangesAsync();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         await raw.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("numbers", new BsonArray(new[] { 4, 5, 6, 7 })));
@@ -127,7 +127,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         await db.SaveChangesAsync();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         await raw.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("tags", new BsonArray(new[] { "p", "q" })));
@@ -188,7 +188,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         db.SaveChanges();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.UpdateOne(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update
@@ -214,7 +214,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         db.SaveChanges();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.UpdateOne(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("numbers", new BsonArray(new[] { 4, 5, 6, 7 })));
@@ -235,7 +235,7 @@ public class ReloadTests(TemporaryDatabaseFixture database)
         db.Entities.Add(owner);
         db.SaveChanges();
 
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         raw.UpdateOne(
             Builders<BsonDocument>.Filter.Eq("_id", id),
             Builders<BsonDocument>.Update.Set("tags", new BsonArray(new[] { "p", "q" })));

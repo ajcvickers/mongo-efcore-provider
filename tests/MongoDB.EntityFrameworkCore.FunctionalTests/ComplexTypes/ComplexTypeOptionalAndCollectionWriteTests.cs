@@ -36,11 +36,11 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private BsonDocument ReadSingleRaw<T>(TestCollection<T> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+        => collection.Raw
             .Find(FilterDefinition<BsonDocument>.Empty).Single();
 
     private long CountRaw<T>(TestCollection<T> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+        => collection.Raw
             .CountDocuments(FilterDefinition<BsonDocument>.Empty);
 
     private static IUpdateEntry UpdateEntry(DbContext db, object entity)
@@ -590,7 +590,7 @@ public class ComplexTypeOptionalAndCollectionWriteTests(TemporaryDatabaseFixture
         customer.Addresses.Add(NewAddress("D", "W"));
         customer.Name = "Carla";
         Assert.Equal(1, db.SaveChanges());
-        var stored = database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+        var stored = collection.Raw
             .Find(Builders<BsonDocument>.Filter.Eq("_id", customer.Id)).Single();
         Assert.Equal("Carla", stored["Name"].AsString);
         Assert.Equal(
