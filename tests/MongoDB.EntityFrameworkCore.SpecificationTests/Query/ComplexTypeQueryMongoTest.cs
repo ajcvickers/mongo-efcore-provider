@@ -39,7 +39,7 @@ public class ComplexTypeQueryMongoTest : ComplexTypeQueryTestBase<ComplexTypeQue
 
         AssertMql(
             """
-EntityType.
+EntityType.{ "$project" : { "Complex" : "$Complex", "_id" : 0 } }
 """);
     }
 
@@ -53,7 +53,7 @@ EntityType.
 
         AssertMql(
             """
-Parent.{ "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }, { "$limit" : 2 }
+Parent.{ "$limit" : 2 }, { "$lookup" : { "from" : "Child", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_Children" } }
 """);
     }
 
@@ -73,7 +73,7 @@ EntityType.
 
         AssertMql(
             """
-EntityType.{ "$match" : { "AllOptionalsComplexType" : null } }, { "$limit" : 2 }
+EntityType.{ "$match" : { "$or" : [{ "AllOptionalsComplexType" : null }, { "AllOptionalsComplexType.Discriminator" : null }] } }, { "$limit" : 2 }
 """,
             //
             """
