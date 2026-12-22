@@ -86,12 +86,12 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
         withMethods = ObjectId.GenerateNewId();
         withoutMethods = ObjectId.GenerateNewId();
 
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(
         [
             new Animal { Id = withMethods, Name = "Rex" },
             new Animal { Id = withoutMethods, Name = "Fido" },
         ]);
-        database.MongoDatabase.GetCollection<IdentificationMethod>(methods).InsertMany(
+        database.OpenCollection<IdentificationMethod>(methods).Seed(
         [
             new IdentificationMethod
             {
@@ -1174,8 +1174,8 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
             out var animals, out var methods);
 
         var animalId = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertOne(new Animal { Id = animalId, Name = "Rex" });
-        database.MongoDatabase.GetCollection<IdentificationMethod>(methods).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(new Animal { Id = animalId, Name = "Rex" });
+        database.OpenCollection<IdentificationMethod>(methods).Seed(
         [
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Microchip", Rank = 1, AnimalId = animalId },
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Tattoo", Rank = 2, AnimalId = animalId },
@@ -1201,9 +1201,9 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
             out var animals, out var methods);
 
         var animalId = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertOne(new Animal { Id = animalId, Name = "Rex" });
+        database.OpenCollection<Animal>(animals).Seed(new Animal { Id = animalId, Name = "Rex" });
         // Inserted out of rank order so a naive "positional first" read would be wrong either way.
-        database.MongoDatabase.GetCollection<IdentificationMethod>(methods).InsertMany(
+        database.OpenCollection<IdentificationMethod>(methods).Seed(
         [
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Tattoo", Rank = 2, AnimalId = animalId },
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Microchip", Rank = 3, AnimalId = animalId },
@@ -1233,8 +1233,8 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
             out var animals, out var methods);
 
         var animalId = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertOne(new Animal { Id = animalId, Name = "Rex" });
-        database.MongoDatabase.GetCollection<IdentificationMethod>(methods).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(new Animal { Id = animalId, Name = "Rex" });
+        database.OpenCollection<IdentificationMethod>(methods).Seed(
         [
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Microchip", Rank = 1, AnimalId = animalId },
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Tattoo", Rank = 2, AnimalId = animalId },
@@ -1265,12 +1265,12 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
 
         var animal1 = ObjectId.GenerateNewId();
         var animal2 = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(
         [
             new Animal { Id = animal1, Name = "Rex" },
             new Animal { Id = animal2, Name = "Fido" },
         ]);
-        database.MongoDatabase.GetCollection<IdentificationMethod>(methods).InsertMany(
+        database.OpenCollection<IdentificationMethod>(methods).Seed(
         [
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Microchip", Rank = 1, AnimalId = animal1 },
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Tattoo", Rank = 2, AnimalId = animal1 },
@@ -1300,8 +1300,8 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
             out var animals, out var methods);
 
         var animalId = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertOne(new Animal { Id = animalId, Name = "Rex" });
-        database.MongoDatabase.GetCollection<IdentificationMethod>(methods).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(new Animal { Id = animalId, Name = "Rex" });
+        database.OpenCollection<IdentificationMethod>(methods).Seed(
         [
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Microchip", Rank = 1, AnimalId = animalId },
             new IdentificationMethod { Id = ObjectId.GenerateNewId(), Method = "Tattoo", Rank = 2, AnimalId = animalId },
@@ -1434,8 +1434,8 @@ public class NativeCorrelatedReducerProjectionTests(TemporaryDatabaseFixture dat
             out var animals, out var methods);
 
         var animalId = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertOne(new Animal { Id = animalId, Name = "Rex" });
-        database.MongoDatabase.GetCollection<IdentificationMethod>(methods).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(new Animal { Id = animalId, Name = "Rex" });
+        database.OpenCollection<IdentificationMethod>(methods).Seed(
         [
             new IdentificationMethod
             {

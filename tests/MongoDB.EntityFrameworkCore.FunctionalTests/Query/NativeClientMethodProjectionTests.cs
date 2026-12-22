@@ -34,7 +34,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeClientMethodProjectionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -57,14 +57,14 @@ public class NativeClientMethodProjectionTests(TemporaryDatabaseFixture database
 
     private static bool ClientMethod(Customer c) => !c.IsLondon;
 
-    private IMongoCollection<Customer> SeedCustomers(string name)
+    private TestCollection<Customer> SeedCustomers(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "ALFKI" }, { "IsLondon", false } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "AROUT" }, { "IsLondon", true } },
         ]);
-        return database.MongoDatabase.GetCollection<Customer>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Customer>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]

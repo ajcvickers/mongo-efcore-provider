@@ -36,7 +36,7 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -48,7 +48,7 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
             });
 
     private static SingleEntityDbContext<T> CreateContextWithLogging<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
         out SpyLoggerProvider spyLogger)
         where T : class
     {
@@ -87,7 +87,7 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
         public string Author { get; set; } = "";
     }
 
-    private IMongoCollection<Book> SeedBooks(string name)
+    private TestCollection<Book> SeedBooks(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -100,7 +100,7 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
                 { "_id", ObjectId.GenerateNewId() }, { "Title", "Beta" }, { "Author", "Bea" }, { "Rank", 5 }
             },
         ]);
-        return database.MongoDatabase.GetCollection<Book>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Book>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
 
     // City is a match, a non-match, BSON null and missing: the last two must take the false branch (C# semantics of
     // `null == "Seattle"`).
-    private IMongoCollection<Place> SeedPlaces(string name)
+    private TestCollection<Place> SeedPlaces(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -304,7 +304,7 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
             },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Delta" }, { "Country", "DE" } },
         ]);
-        return database.MongoDatabase.GetCollection<Place>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Place>(coll.CollectionNamespace.CollectionName);
     }
 
     private static string Show(IdName value)

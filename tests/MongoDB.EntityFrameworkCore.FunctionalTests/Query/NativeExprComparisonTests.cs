@@ -49,7 +49,7 @@ public class NativeExprComparisonTests(TemporaryDatabaseFixture database)
     // Alice: Age=7, Score=2  (7/2 truncates to 3 in C#, but $divide returns 3.5; 7%2=1 in both C# and $mod)
     // Bob:   Age=20, Score=20 (field-to-field equality match)
     // Carol: Age=-7, Score=2 (negative dividend: C# -7/2 = -3 truncated, -7%2 = -1; MongoDB is non-truncating)
-    private (IMongoCollection<Customer> collection, List<string> logs) SeedCustomers(string name)
+    private (TestCollection<Customer> collection, List<string> logs) SeedCustomers(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -58,11 +58,11 @@ public class NativeExprComparisonTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "Age", 20 }, { "Score", 20 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Age", -7 }, { "Score", 2 } },
         ]);
-        return (database.MongoDatabase.GetCollection<Customer>(collectionName), []);
+        return (database.OpenCollection<Customer>(collectionName), []);
     }
 
     private SingleEntityDbContext<Customer> CreateContext(
-        IMongoCollection<Customer> collection, List<string> logs, MongoQueryProvider mode)
+        TestCollection<Customer> collection, List<string> logs, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -451,7 +451,7 @@ public class NativeExprComparisonTests(TemporaryDatabaseFixture database)
     }
 
     // Low: Rank 3 (< Limit 5). High: Rank 10. Null: Rank null. Missing: no Rank element at all.
-    private (IMongoCollection<RankedCustomer> collection, List<string> logs) SeedRanked(string name)
+    private (TestCollection<RankedCustomer> collection, List<string> logs) SeedRanked(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -461,11 +461,11 @@ public class NativeExprComparisonTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Null" }, { "Rank", BsonNull.Value }, { "Limit", 5 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Missing" }, { "Limit", 5 } },
         ]);
-        return (database.MongoDatabase.GetCollection<RankedCustomer>(collectionName), []);
+        return (database.OpenCollection<RankedCustomer>(collectionName), []);
     }
 
     private SingleEntityDbContext<RankedCustomer> CreateRankedContext(
-        IMongoCollection<RankedCustomer> collection, List<string> logs, MongoQueryProvider mode)
+        TestCollection<RankedCustomer> collection, List<string> logs, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

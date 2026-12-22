@@ -61,15 +61,15 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
     private SingleEntityDbContext<Order> CreateContext(Order[] seed, MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Order>(collectionName);
+        var collection = database.OpenCollection<Order>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed);
+            collection.Seed(seed);
 
         return Make(collection, mode, null);
     }
 
     private static SingleEntityDbContext<Order> Make(
-        IMongoCollection<Order> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction)
+        TestCollection<Order> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: modelBuilderAction,
@@ -238,7 +238,7 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
         // reads _id through a CLR-type serializer and would throw at materialization. It falls back instead.
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(GroupBy_bson_represented_key_falls_back))
                              + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Order>(collectionName);
+        var collection = database.OpenCollection<Order>(collectionName);
         Action<ModelBuilder> configure = mb =>
             mb.Entity<Order>().Property(o => o.Status).HasBsonRepresentation(BsonType.String);
 
@@ -347,9 +347,9 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
         var ordersName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "O" + suffix;
         var regionsName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "R" + suffix;
 
-        var orders = database.MongoDatabase.GetCollection<Order>(ordersName);
-        orders.InsertMany(SeedOrders());
-        database.MongoDatabase.GetCollection<Region>(regionsName).InsertMany(
+        var orders = database.OpenCollection<Order>(ordersName);
+        orders.Seed(SeedOrders());
+        database.OpenCollection<Region>(regionsName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Country = "US", Continent = "NA" },
             new() { Id = ObjectId.GenerateNewId(), Country = "UK", Continent = "EU" },
@@ -2985,8 +2985,8 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + mode
             + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<RankedOwner>(collectionName);
-        collection.InsertMany(SeedRankedOwners());
+        var collection = database.OpenCollection<RankedOwner>(collectionName);
+        collection.Seed(SeedRankedOwners());
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -3491,7 +3491,7 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
         var name = nameof(Post_group_where_over_a_nested_alias_never_resolves_an_owned_navigation_of_the_same_name);
         var result = NativeModeAssert.DeclinesCleanly(mode =>
         {
-            var collection = database.MongoDatabase.GetCollection<Parcel>(
+            var collection = database.OpenCollection<Parcel>(
                 TemporaryDatabaseFixtureBase.CreateCollectionName(name) + nullCheck + mode + Guid.NewGuid().ToString("N")[..8]);
             using var db = SingleEntityDbContext.Create(
                 collection,
@@ -3684,8 +3684,8 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
         List<(string, string)> Run(MongoQueryProvider mode)
         {
             var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + mode + Guid.NewGuid().ToString("N")[..8];
-            var collection = database.MongoDatabase.GetCollection<RankedOwner>(collectionName);
-            collection.InsertMany(SeedRankedOwners());
+            var collection = database.OpenCollection<RankedOwner>(collectionName);
+            collection.Seed(SeedRankedOwners());
             database.MongoDatabase.GetCollection<BsonDocument>(collectionName).InsertOne(
                 new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Fay" }, { "Region", "East" } });
 
@@ -3736,7 +3736,7 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
         var name = nameof(Push_list_of_owned_entity_elements_declines);
         List<(string, int)> Run(MongoQueryProvider mode)
         {
-            var collection = database.MongoDatabase.GetCollection<Parcel>(
+            var collection = database.OpenCollection<Parcel>(
                 TemporaryDatabaseFixtureBase.CreateCollectionName(name) + mode + Guid.NewGuid().ToString("N")[..8]);
             using var db = SingleEntityDbContext.Create(
                 collection,
@@ -3787,7 +3787,7 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
         var name = nameof(Push_list_over_a_date_time_kind_configured_property_matches_entity_materialization) + kind;
         List<(string, string)> Run(MongoQueryProvider mode, bool viaEntities)
         {
-            var collection = database.MongoDatabase.GetCollection<Order>(
+            var collection = database.OpenCollection<Order>(
                 TemporaryDatabaseFixtureBase.CreateCollectionName(name) + mode + viaEntities + Guid.NewGuid().ToString("N")[..8]);
             using var db = Make(collection, mode, mb => mb.Entity<Order>().Property(o => o.OrderDate).HasDateTimeKind(kind));
             db.Entities.AddRange(SeedOrders());
@@ -3818,7 +3818,7 @@ public class NativeGroupByTests(TemporaryDatabaseFixture database) : IClassFixtu
         var name = nameof(Push_list_over_a_value_converted_property_declines_cleanly);
         var result = NativeModeAssert.DeclinesCleanly(mode =>
         {
-            var collection = database.MongoDatabase.GetCollection<Order>(
+            var collection = database.OpenCollection<Order>(
                 TemporaryDatabaseFixtureBase.CreateCollectionName(name) + mode + Guid.NewGuid().ToString("N")[..8]);
             using var db = Make(collection, mode, mb => mb.Entity<Order>().Property(o => o.Status).HasConversion<string>());
             db.Entities.AddRange(SeedOrders());

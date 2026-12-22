@@ -79,7 +79,7 @@ public class NativeFieldPresenceTests(TemporaryDatabaseFixture database) : IClas
             driverKnownWrong: shape is "tags_null_or_missing" or "tags_not_null_or_missing");
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -88,7 +88,7 @@ public class NativeFieldPresenceTests(TemporaryDatabaseFixture database) : IClas
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Row> Seed()
+    private TestCollection<Row> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("presence") + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
@@ -99,6 +99,6 @@ public class NativeFieldPresenceTests(TemporaryDatabaseFixture database) : IClas
             new BsonDocument { { "_id", "r4" }, { "S", "y" }, { "Tags", new BsonArray { BsonNull.Value } } },
             new BsonDocument { { "_id", "r5" }, { "S", "z" }, { "Tags", new BsonArray() } }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(name);
+        return database.OpenCollection<Row>(name);
     }
 }

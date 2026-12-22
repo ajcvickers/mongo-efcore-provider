@@ -560,15 +560,15 @@ public class NativeClientEvaluatedLeafTests(TemporaryDatabaseFixture database) :
         Assert.Equal([true], first);
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(Rows.Select(r => new Row { Label = r.Label, N = r.N }));
+        collection.Seed(Rows.Select(r => new Row { Label = r.Label, N = r.N }));
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

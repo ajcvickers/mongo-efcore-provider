@@ -55,9 +55,9 @@ public class NativeCardinalityTests(TemporaryDatabaseFixture database) : IClassF
         TSeed[] seed, Func<TSeed, ValueEntity> project, MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ValueEntity>(collectionName);
+        var collection = database.OpenCollection<ValueEntity>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed.Select(project));
+            collection.Seed(seed.Select(project));
 
         return SingleEntityDbContext.Create(
             collection,
@@ -83,9 +83,9 @@ public class NativeCardinalityTests(TemporaryDatabaseFixture database) : IClassF
     private SingleEntityDbContext<ValueEntity> CreateStringContext(string[] seed, MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<ValueEntity>(collectionName);
+        var collection = database.OpenCollection<ValueEntity>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed.Select(v => new ValueEntity { Id = ObjectId.GenerateNewId(), Name = v }));
+            collection.Seed(seed.Select(v => new ValueEntity { Id = ObjectId.GenerateNewId(), Name = v }));
 
         return SingleEntityDbContext.Create(
             collection,

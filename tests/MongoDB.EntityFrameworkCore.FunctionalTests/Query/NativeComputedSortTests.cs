@@ -451,7 +451,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
     [Fact]
     public void Unfiltered_owned_collection_count_sort_key_goes_native()
     {
-        var collection = database.MongoDatabase.GetCollection<PostOwner>(
+        var collection = database.OpenCollection<PostOwner>(
             UniqueCollectionName(nameof(Unfiltered_owned_collection_count_sort_key_goes_native)));
 
         // Seeded via SaveChanges: the owned collection's shadow owner-key element is written by the provider's
@@ -557,7 +557,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
     [Fact]
     public void Filtered_owned_collection_count_sort_key_over_a_string_represented_operand_is_refused()
     {
-        var collection = database.MongoDatabase.GetCollection<CodeOwner>(
+        var collection = database.OpenCollection<CodeOwner>(
             UniqueCollectionName(nameof(Filtered_owned_collection_count_sort_key_over_a_string_represented_operand_is_refused)));
 
         // Code is stored as a string; for `Code > 5`, "10" < "5" lexically while 10 > 5 numerically, so each
@@ -669,9 +669,9 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
     [Fact]
     public void Computed_sort_key_using_Not_over_a_bool_field_goes_native()
     {
-        var collection = database.MongoDatabase.GetCollection<SortItem>(
+        var collection = database.OpenCollection<SortItem>(
             UniqueCollectionName(nameof(Computed_sort_key_using_Not_over_a_bool_field_goes_native)));
-        collection.InsertMany(
+        collection.Seed(
         [
             new SortItem { A = 1, B = 1, Label = "pX", Flag = true },
             new SortItem { A = 2, B = 2, Label = "pY", Flag = false },
@@ -719,7 +719,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "p3" }, { "Flag", "Y" } }, // true
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "p4" }, { "Flag", "N" } }  // false
         ]);
-        var collection = database.MongoDatabase.GetCollection<ConvertedFlagItem>(name);
+        var collection = database.OpenCollection<ConvertedFlagItem>(name);
 
         // NativeOnly: a clean decline, never silently-wrong data.
         using (var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly, ConvertedFlagModel))
@@ -747,23 +747,23 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
             oracleDb.Entities.AsNoTracking().ToList().OrderBy(x => !x.Flag).ThenBy(x => x.Label).Select(x => x.Label));
     }
 
-    private IMongoCollection<SortItem> Seed(string name)
+    private TestCollection<SortItem> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<SortItem>(UniqueCollectionName(name));
-        collection.InsertMany(MainRows.Select(r => new SortItem { A = r.A, B = r.B, Label = r.Label }));
+        var collection = database.OpenCollection<SortItem>(UniqueCollectionName(name));
+        collection.Seed(MainRows.Select(r => new SortItem { A = r.A, B = r.B, Label = r.Label }));
         return collection;
     }
 
-    private IMongoCollection<SortItem> SeedTies(string name)
+    private TestCollection<SortItem> SeedTies(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<SortItem>(UniqueCollectionName(name));
-        collection.InsertMany(TieRows.Select(r => new SortItem { A = r.A, B = r.B, Label = r.Label }));
+        var collection = database.OpenCollection<SortItem>(UniqueCollectionName(name));
+        collection.Seed(TieRows.Select(r => new SortItem { A = r.A, B = r.B, Label = r.Label }));
         return collection;
     }
 
     // Raw-BSON seed carrying the TPH discriminator ("_t"), mirroring
     // NativeTransactionAndCancellationTests.SeedDiscriminatedRange's pattern.
-    private IMongoCollection<SortDomItem> SeedDom(string name)
+    private TestCollection<SortDomItem> SeedDom(string name)
     {
         var collectionName = UniqueCollectionName(name);
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -772,7 +772,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
             {"_id", ObjectId.GenerateNewId()}, {"A", r.A}, {"B", r.B}, {"Label", r.Label},
             {"_t", nameof(SortDomItem)}
         }));
-        return database.MongoDatabase.GetCollection<SortDomItem>(collectionName);
+        return database.OpenCollection<SortDomItem>(collectionName);
     }
 
     //
@@ -813,7 +813,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
         ]);
 
         using var db = CreateContextWithLogging(
-            database.MongoDatabase.GetCollection<ClashItem>(name), MongoQueryProvider.NativeOnly, out var spy,
+            database.OpenCollection<ClashItem>(name), MongoQueryProvider.NativeOnly, out var spy,
             mb => mb.Entity<ClashItemDerived>().Property(x => x.Special).HasElementName("__sort0"));
 
         // NativeOnly: a fallback would throw here.
@@ -917,7 +917,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -930,7 +930,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
 
     // FunctionalTests has no TestMqlLoggerFactory/AssertMql, so MQL is captured through SpyLoggerProvider.
     private static SingleEntityDbContext<T> CreateContextWithLogging<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger,
+        TestCollection<T> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger,
         Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
     {

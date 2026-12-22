@@ -36,7 +36,7 @@ public class NativeCompositeKeyTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Predicate_over_composite_key_component_goes_native()
     {
-        var collection = database.CreateCollection<Order>();
+        var collection = database.NewCollection<Order>();
         using var db = SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: b => b.Entity<Order>().HasKey(o => new { o.CustomerId, o.OrderNumber }),
@@ -53,7 +53,7 @@ public class NativeCompositeKeyTests(TemporaryDatabaseFixture database)
     [Fact]
     public void OrderBy_composite_key_component_goes_native()
     {
-        var collection = database.CreateCollection<Order>();
+        var collection = database.NewCollection<Order>();
         using var db = SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: b => b.Entity<Order>().HasKey(o => new { o.CustomerId, o.OrderNumber }),

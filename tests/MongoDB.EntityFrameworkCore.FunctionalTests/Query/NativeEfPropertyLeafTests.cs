@@ -196,7 +196,7 @@ public class NativeEfPropertyLeafTests(TemporaryDatabaseFixture database) : ICla
             new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Title", "s_one"}, {"Shadow", 10}},
             new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Title", "s_two"}, {"Shadow", 20}}
         ]);
-        var collection = database.MongoDatabase.GetCollection<ShadowItem>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<ShadowItem>(raw.CollectionNamespace.CollectionName);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -237,9 +237,9 @@ public class NativeEfPropertyLeafTests(TemporaryDatabaseFixture database) : ICla
         }
     }
 
-    private IMongoCollection<Item> Seed(string name)
+    private TestCollection<Item> Seed(string name)
     {
-        var collection = database.CreateCollection<Item>(UniqueCollectionName(name));
+        var collection = database.NewCollection<Item>(UniqueCollectionName(name));
 
         using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -253,9 +253,9 @@ public class NativeEfPropertyLeafTests(TemporaryDatabaseFixture database) : ICla
         return collection;
     }
 
-    private IMongoCollection<CompositeItem> SeedComposite(string name)
+    private TestCollection<CompositeItem> SeedComposite(string name)
     {
-        var collection = database.CreateCollection<CompositeItem>(UniqueCollectionName(name));
+        var collection = database.NewCollection<CompositeItem>(UniqueCollectionName(name));
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureComposite))
         {
@@ -271,7 +271,7 @@ public class NativeEfPropertyLeafTests(TemporaryDatabaseFixture database) : ICla
     private static void ConfigureComposite(ModelBuilder mb)
         => mb.Entity<CompositeItem>().HasKey(x => new {x.KeyA, x.KeyB});
 
-    private static SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -281,7 +281,7 @@ public class NativeEfPropertyLeafTests(TemporaryDatabaseFixture database) : ICla
             });
 
     private static SingleEntityDbContext<CompositeItem> CreateCompositeContext(
-        IMongoCollection<CompositeItem> collection, MongoQueryProvider mode)
+        TestCollection<CompositeItem> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: ConfigureComposite,
