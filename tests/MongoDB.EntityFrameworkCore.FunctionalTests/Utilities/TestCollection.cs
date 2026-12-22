@@ -15,6 +15,7 @@
 
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MongoDB.Driver.Search;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 
@@ -50,8 +51,28 @@ public class TestCollection
     /// <summary>The raw driver collection, for the operations below that do not cover a test's need.</summary>
     public IMongoCollection<BsonDocument> Raw => _collection;
 
+    public IMongoIndexManager<BsonDocument> Indexes => _collection.Indexes;
+
+    public IMongoSearchIndexManager SearchIndexes => _collection.SearchIndexes;
+
     public void Insert(params BsonDocument[] documents)
         => _collection.InsertMany(documents);
+
+    /// <summary>Inserts inside the transaction of <paramref name="session"/>.</summary>
+    public void Insert(IClientSessionHandle session, params BsonDocument[] documents)
+        => _collection.InsertMany(session, documents);
+
+    public Task InsertAsync(params BsonDocument[] documents)
+        => _collection.InsertManyAsync(documents);
+
+    public Task InsertAsync(IClientSessionHandle session, params BsonDocument[] documents)
+        => _collection.InsertManyAsync(session, documents);
+
+    public Task<BsonDocument> SingleAsync()
+        => _collection.Find(FilterDefinition<BsonDocument>.Empty).SingleAsync();
+
+    public Task<long> CountAsync()
+        => _collection.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty);
 
     public List<BsonDocument> FindAll()
         => _collection.Find(FilterDefinition<BsonDocument>.Empty).ToList();
