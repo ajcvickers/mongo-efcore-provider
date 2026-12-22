@@ -1,5 +1,7 @@
 # HANDOFF — EF-361b: revive the bulk ExecuteUpdate/ExecuteDelete remediation on `release`
 
+> **Note (December 2026):** the branch this document calls `release` is now named `future` (#201). The text below is a dated record.
+
 Written 2026-11-10 (provider2 clone). Nothing is ported yet; this branch is `origin/release` (`c8fdd423`) plus these docs.
 
 ## What this is

@@ -1,5 +1,7 @@
 # EF-361 (26-task bulk remediation) — applicability against release `EF-361b` (tip c8fdd423)
 
+> **Note (December 2026):** the branch this document calls `release` is now named `future` (#201). The text below is a dated record.
+
 Investigated 2026-11-10, read-only. Current tree = `EF-361b` == `origin/release`, tip `c8fdd423`.
 Old work: branch `EF-361` (tip `207d47ce`), base `58e05a0e`; plan at `/tmp/ef361-plan.md`; ledger in
 `.superpowers/sdd/2026-07-30-ef-107-bulk-remediation/progress.md`.

@@ -22,7 +22,7 @@ Already done on GitHub (listed here for reference if the fork is ever recreated)
 - `future` is the fork's default branch, so it is where PRs and visitors land.
   It was named `release` until December 2026 (#201). Never create or push a branch named `release` again: old links redirect only
   while that name is unused. `release/<version>` names are fine.
-- `.github/workflows/github-actions-atlastest.yml` runs on PRs to `future` (it originally listed only `main` and `release/*`).
+- `.github/workflows/github-actions-atlastest.yml` runs on PRs to `future` and `prolepsis` (it originally listed only `main` and `release/*`).
 
 ---
 
