@@ -99,7 +99,7 @@ public class TransactionEventDataTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Enlisting_and_detaching_raise_payloads_that_identify_the_transaction_and_the_context(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>($"Enlist_{async}");
+        var collection = database.NewCollection<SimpleEntity>($"Enlist_{async}");
         var collector = new TransactionEventCollector();
         using var subscription = DiagnosticListener.AllListeners.Subscribe(collector);
         try
@@ -165,7 +165,7 @@ public class TransactionEventDataTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Disposing_an_owned_transaction_that_already_ended_raises_a_rollback_skipped_payload(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>($"Skipped_{async}");
+        var collection = database.NewCollection<SimpleEntity>($"Skipped_{async}");
         var collector = new TransactionEventCollector();
         using var subscription = DiagnosticListener.AllListeners.Subscribe(collector);
         try

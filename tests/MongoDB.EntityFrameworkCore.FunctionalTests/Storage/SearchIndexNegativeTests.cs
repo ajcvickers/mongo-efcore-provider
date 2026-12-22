@@ -98,7 +98,7 @@ public class SearchIndexNegativeTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact]
     public async Task Custom_analyzer_does_not_have_a_tokenizer()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Car>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Car>(), modelBuilder =>
         {
             modelBuilder.Entity<Car>().HasSearchIndex().AddCustomAnalyzer("MyAnalyzer");
         });
@@ -111,7 +111,7 @@ public class SearchIndexNegativeTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact]
     public async Task Stored_source_has_both_included_and_excluded_field_names()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Car>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Car>(), modelBuilder =>
         {
             modelBuilder.Entity<Car>().HasSearchIndex("MyIndex", b =>
             {

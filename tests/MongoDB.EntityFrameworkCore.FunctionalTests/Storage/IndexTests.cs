@@ -92,7 +92,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true, false)]
     public async Task Create_vector_index_in_EnsureCreated(bool async, bool useStrings, bool useOptions)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -123,7 +123,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_vector_index_after_EnsureCreated(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b => b.Entity<SimpleEntity>().HasIndex(e => e.Floats).IsVectorIndex(VectorSimilarity.Cosine, 2));
 
@@ -158,7 +158,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true, false)]
     public async Task Create_vector_index_on_nested_entity_in_EnsureCreated(bool async, bool useStrings, bool useOptions)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings, useOptions]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings, useOptions]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -193,7 +193,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_vector_index_on_nested_entity_after_EnsureCreated(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(
             collection,
             b => b.Entity<SimpleEntity>()
@@ -233,7 +233,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Indexes_can_be_created_individually(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(
             collection,
             b => b.Entity<SimpleEntity>(b =>
@@ -323,7 +323,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_vector_index_with_name(bool async, bool useStrings)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -348,7 +348,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, false)]
     public async Task Create_vector_index_with_name_on_nested_entity(bool async, bool useStrings)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -379,7 +379,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true, true)]
     public async Task Create_vector_index_with_options(bool async, bool useStrings, bool useElementNames)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings, useElementNames]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings, useElementNames]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -431,7 +431,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, false, true)]
     public async Task Create_vector_index_with_options_on_nested_entity(bool async, bool useStrings, bool useElementNames)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings, useElementNames]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings, useElementNames]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -489,7 +489,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_vector_index_with_options_and_name(bool async, bool useStrings)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -527,7 +527,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, false)]
     public async Task Create_vector_index_with_options_and_name_on_nested_entity(bool async, bool useStrings)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -567,7 +567,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_vector_index_with_options_and_name_using_nested_builder(bool async, bool useStrings)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -612,7 +612,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, false)]
     public async Task Create_vector_index_with_options_and_name_on_nested_entity_using_nested_builder(bool async, bool useStrings)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async, useStrings]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async, useStrings]);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -658,7 +658,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task CreateMissingVectorIndexes_detects_vector_index_on_second_owned_entity(bool async)
     {
-        var collection = database.CreateCollection<EntityWithTwoOwnedTypes>(values: async);
+        var collection = database.NewCollection<EntityWithTwoOwnedTypes>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b => b.Entity<EntityWithTwoOwnedTypes>(b =>
             {
@@ -669,7 +669,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
             }));
 
         var options = new MongoDatabaseCreationOptions(CreateMissingVectorIndexes: false, WaitForVectorIndexes: false);
-        var bsonCollection = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var bsonCollection = collection;
 
         if (async)
         {
@@ -703,7 +703,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task CreateMissingVectorIndexes_detects_vector_indexes_on_multiple_owned_entities(bool async)
     {
-        var collection = database.CreateCollection<EntityWithTwoOwnedTypes>(values: async);
+        var collection = database.NewCollection<EntityWithTwoOwnedTypes>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b => b.Entity<EntityWithTwoOwnedTypes>(b =>
             {
@@ -716,7 +716,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
             }));
 
         var options = new MongoDatabaseCreationOptions(CreateMissingVectorIndexes: false, WaitForVectorIndexes: false);
-        var bsonCollection = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var bsonCollection = collection;
 
         if (async)
         {
@@ -758,7 +758,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task CreateMissingVectorIndexes_detects_vector_index_on_third_of_three_owned_entities(bool async)
     {
-        var collection = database.CreateCollection<EntityWithThreeOwnedTypes>(values: async);
+        var collection = database.NewCollection<EntityWithThreeOwnedTypes>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b => b.Entity<EntityWithThreeOwnedTypes>(b =>
             {
@@ -770,7 +770,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
             }));
 
         var options = new MongoDatabaseCreationOptions(CreateMissingVectorIndexes: false, WaitForVectorIndexes: false);
-        var bsonCollection = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var bsonCollection = collection;
 
         if (async)
         {
@@ -799,16 +799,16 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
         Assert.Equal("euclidean", fields[0]["similarity"].AsString);
     }
 
-    private int GetIndexCount(IMongoCollection<SimpleEntity> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace).Indexes.List().ToList().Count;
+    private int GetIndexCount(TestCollection<SimpleEntity> collection)
+        => collection.Indexes.List().ToList().Count;
 
-    private int GetVectorIndexCount(IMongoCollection<SimpleEntity> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace).SearchIndexes.List().ToList().Count;
+    private int GetVectorIndexCount(TestCollection<SimpleEntity> collection)
+        => collection.SearchIndexes.List().ToList().Count;
 
-    private BsonDocument ValidateIndex(string indexName, IMongoCollection<SimpleEntity> collection, string? expectedPath,
+    private BsonDocument ValidateIndex(string indexName, TestCollection<SimpleEntity> collection, string? expectedPath,
         int expectedDimensions, string? expectedSimilarity, List<string>? expectedFilterPaths)
     {
-        var indexes = database.GetCollection<BsonDocument>(collection.CollectionNamespace).SearchIndexes.List().ToList();
+        var indexes = collection.SearchIndexes.List().ToList();
         var index = indexes.Single(i => i["name"].AsString == indexName);
 
         var fields = index["latestDefinition"]["fields"].AsBsonArray;
@@ -843,7 +843,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Query_throws_for_vector_index_specified_but_missing(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection, b => b.Entity<SimpleEntity>().Ignore(e => e.Nested));
 
         db.Database.EnsureCreated();
@@ -866,7 +866,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Query_throws_for_vector_index_specified_but_different(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -898,7 +898,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Query_throws_for_no_vector_index_when_not_specified(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection, b => b.Entity<SimpleEntity>().Ignore(e => e.Nested));
 
         db.Database.EnsureCreated();
@@ -918,7 +918,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Query_throws_for_multiple_vector_indexes_when_not_specified(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -952,7 +952,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Query_does_not_throw_when_multiple_vector_indexes_but_one_specified(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection,
             b =>
             {
@@ -997,7 +997,7 @@ public class IndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Query_throws_for_unmapped_member(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: async);
+        var collection = database.NewCollection<SimpleEntity>(values: async);
         using var db = SingleEntityDbContext.Create(collection, b => b.Entity<SimpleEntity>().Ignore(e => e.Nested));
 
         db.Database.EnsureCreated();
