@@ -111,9 +111,9 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         ];
     }
 
-    private sealed class Store(IMongoCollection<BCustomer> collection, BsonDocument[] seed)
+    private sealed class Store(TestCollection<BCustomer> collection, BsonDocument[] seed)
     {
-        public IMongoCollection<BCustomer> Collection { get; } = collection;
+        public TestCollection<BCustomer> Collection { get; } = collection;
 
         public BsonDocument[] Seed { get; } = seed;
 
@@ -174,7 +174,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
 
     private Store Seed([CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<BCustomer>(name + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<BCustomer>(name + Guid.NewGuid().ToString("N")[..6]);
         var seed = SeedDocs();
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertMany(seed.Select(d => d.DeepClone().AsBsonDocument));
         return new Store(collection, seed);
@@ -307,7 +307,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         // Characterization (pre-existing at 6740680c and before this task; unchanged; Jira candidate): a root scalar
         // stored with BsonRepresentation(String) receives the computed value in its own BSON type (int 3, not "3"). Only the
         // complex-leaf case is refused above, so root behaviour is untouched.
-        var collection = database.CreateCollection<RepRoot>(nameof(Self_referencing_setter_on_a_represented_ROOT_scalar_writes_the_computed_type_PRE_EXISTING) + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<RepRoot>(nameof(Self_referencing_setter_on_a_represented_ROOT_scalar_writes_the_computed_type_PRE_EXISTING) + Guid.NewGuid().ToString("N")[..6]);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         var id = ObjectId.GenerateNewId();
         raw.InsertOne(new BsonDocument { { "_id", id }, { "Rank", 3 }, { "Rep", "1" } });
@@ -739,7 +739,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         public OAddr? Opt { get; set; }
     }
 
-    private sealed class OptionalStore(IMongoCollection<OHolder> collection, BsonDocument[] seed)
+    private sealed class OptionalStore(TestCollection<OHolder> collection, BsonDocument[] seed)
     {
         public BsonDocument[] Seed { get; } = seed;
 
@@ -761,7 +761,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
     /// <summary>o-null: Opt BSON null. o-missing: no Opt. o-value: {City X, Zip 5}. o-empty: {} (present, members missing).</summary>
     private OptionalStore SeedOptional([CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<OHolder>(name + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<OHolder>(name + Guid.NewGuid().ToString("N")[..6]);
         BsonDocument Row(string n, BsonValue? opt)
         {
             var d = new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", n }, { "Rank", 0 } };

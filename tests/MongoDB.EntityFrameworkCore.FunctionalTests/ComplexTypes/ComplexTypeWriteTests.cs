@@ -42,14 +42,14 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
             }
         };
 
-    private BsonDocument ReadSingleRaw<T>(IMongoCollection<T> collection)
+    private BsonDocument ReadSingleRaw<T>(TestCollection<T> collection)
         => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
             .Find(FilterDefinition<BsonDocument>.Empty).Single();
 
     [Fact]
     public void Insert_writes_complex_property_as_subdocument_with_nested_struct()
     {
-        var collection = database.CreateCollection<CustomerWithAddress>();
+        var collection = database.NewCollection<CustomerWithAddress>();
         var customer = NewCustomer();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureCustomer))
@@ -83,7 +83,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
         // complex property (not rewrite it), which only the sent $set can show: the stored values are equal either way.
         // (Leaf-change semantics are covered in ComplexTypeTrackingTests.)
         using var capture = new CommandCapture(database);
-        var collection = capture.Collection(database.CreateCollection<CustomerWithAddress>());
+        var collection = capture.Collection(database.NewCollection<CustomerWithAddress>());
         var customer = NewCustomer();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureCustomer))
@@ -110,7 +110,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     {
         // Measured on EF8, EF9 and EF10: EF rejects a null required complex property before the provider runs
         // ("configured as required (non-nullable) but has a null value when saving changes"), so nothing is stored.
-        var collection = database.CreateCollection<CustomerWithAddress>();
+        var collection = database.NewCollection<CustomerWithAddress>();
 
         using var db = SingleEntityDbContext.Create(collection, ConfigureCustomer);
         db.Entities.Add(new CustomerWithAddress { Name = "R", Address = null! });
@@ -124,7 +124,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Insert_with_default_struct_writes_zeroed_subdocument()
     {
-        var collection = database.CreateCollection<CustomerWithAddress>();
+        var collection = database.NewCollection<CustomerWithAddress>();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureCustomer))
         {
@@ -143,7 +143,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void HasElementName_on_complex_property_and_leaf_changes_stored_names()
     {
-        var collection = database.CreateCollection<CustomerWithAddress>();
+        var collection = database.NewCollection<CustomerWithAddress>();
 
         using (var db = SingleEntityDbContext.Create(collection, mb =>
                {
@@ -171,7 +171,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void CamelCase_convention_applies_to_complex_property_and_leaves()
     {
-        var collection = database.CreateCollection<CustomerWithAddress>();
+        var collection = database.NewCollection<CustomerWithAddress>();
 
         using (var db = SingleEntityDbContext.Create(collection, ConfigureCustomer,
                    cb => cb.Conventions.Add(_ => new CamelCaseElementNameConvention())))
@@ -212,7 +212,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Complex_leaves_use_provider_serializers_converters_and_representations()
     {
-        var collection = database.CreateCollection<EntityWithDetails>();
+        var collection = database.NewCollection<EntityWithDetails>();
         var objectId = ObjectId.GenerateNewId();
         var guid = Guid.NewGuid();
         var when = new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);
@@ -272,7 +272,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Deeply_nested_and_sibling_complex_properties_write_independently()
     {
-        var collection = database.CreateCollection<EntityWithDeepNesting>();
+        var collection = database.NewCollection<EntityWithDeepNesting>();
 
         using (var db = SingleEntityDbContext.Create(collection, mb =>
                {
@@ -311,7 +311,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Complex_property_coexists_with_owned_navigation()
     {
-        var collection = database.CreateCollection<OrderWithOwnedAndComplex>();
+        var collection = database.NewCollection<OrderWithOwnedAndComplex>();
 
         using (var db = SingleEntityDbContext.Create(collection, mb =>
                {
@@ -357,7 +357,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Complex_property_on_owned_entity_is_written_inside_owned_subdocument()
     {
-        var collection = database.CreateCollection<EntityWithOwnedHoldingComplex>();
+        var collection = database.NewCollection<EntityWithOwnedHoldingComplex>();
 
         using (var db = SingleEntityDbContext.Create(collection, mb =>
                {
@@ -380,7 +380,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Insert_writes_complex_collection_as_array_of_subdocuments_in_order()
     {
-        var collection = database.CreateCollection<CustomerWithAddressList>();
+        var collection = database.NewCollection<CustomerWithAddressList>();
 
         using (var db = SingleEntityDbContext.Create(collection,
                    mb => mb.Entity<CustomerWithAddressList>().ComplexCollection(c => c.Addresses, a => a.ComplexProperty(x => x.Location))))
@@ -409,7 +409,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Insert_writes_empty_complex_collection_as_empty_array()
     {
-        var collection = database.CreateCollection<CustomerWithAddressList>();
+        var collection = database.NewCollection<CustomerWithAddressList>();
 
         using (var db = SingleEntityDbContext.Create(collection,
                    mb => mb.Entity<CustomerWithAddressList>().ComplexCollection(c => c.Addresses, a => a.ComplexProperty(x => x.Location))))

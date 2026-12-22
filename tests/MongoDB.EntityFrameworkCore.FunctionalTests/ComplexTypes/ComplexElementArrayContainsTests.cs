@@ -77,7 +77,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
 
     private static void Configure(ModelBuilder mb) => mb.Entity<TypedHolder>().ComplexCollection(h => h.Many);
 
-    private static SingleEntityDbContext<TypedHolder> Context(IMongoCollection<TypedHolder> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<TypedHolder> Context(TestCollection<TypedHolder> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, Configure, null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -85,7 +85,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
             new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
-    private static IMongoCollection<BsonDocument> Raw(IMongoCollection<TypedHolder> collection)
+    private static IMongoCollection<BsonDocument> Raw(TestCollection<TypedHolder> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     private static string Unique(string name)
@@ -145,7 +145,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
     ];
 
     // Documents EF cannot write: lists that are missing or BSON null, and a missing root list.
-    private static void InsertMalformed(IMongoCollection<TypedHolder> collection)
+    private static void InsertMalformed(TestCollection<TypedHolder> collection)
         => Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -171,9 +171,9 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
             }
         ]);
 
-    private IMongoCollection<TypedHolder> Seed(string name, bool withNullElements)
+    private TestCollection<TypedHolder> Seed(string name, bool withNullElements)
     {
-        var collection = database.CreateCollection<TypedHolder>(Unique(name));
+        var collection = database.NewCollection<TypedHolder>(Unique(name));
         using (var db = Context(collection, MongoQueryProvider.Native))
         {
             db.Entities.AddRange(CleanData());
@@ -291,7 +291,7 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
     }
 
     private static List<string> Run(
-        IMongoCollection<TypedHolder> collection, MongoQueryProvider mode, Expression<Func<TypedHolder, bool>> query, string label = "")
+        TestCollection<TypedHolder> collection, MongoQueryProvider mode, Expression<Func<TypedHolder, bool>> query, string label = "")
     {
         using var db = Context(collection, mode);
         try

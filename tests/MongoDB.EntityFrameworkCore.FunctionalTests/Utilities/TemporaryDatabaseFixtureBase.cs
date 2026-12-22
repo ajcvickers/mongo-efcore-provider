@@ -94,6 +94,13 @@ public abstract class TemporaryDatabaseFixtureBase : IAsyncLifetime
         return new TestCollection(MongoDatabase, name);
     }
 
+    /// <summary>
+    /// Like <see cref="NewCollection(string?, object?[])"/>, for a test that opens contexts over the collection for entity type
+    /// <typeparamref name="T"/> and wants the type inferred.
+    /// </summary>
+    public TestCollection<T> NewCollection<T>([CallerMemberName] string? prefix = null, params object?[] values)
+        => NewCollection(prefix, values).As<T>();
+
     /// <summary>The collection a test created earlier with <see cref="NewCollection"/>, by name.</summary>
     public TestCollection OpenCollection(string name)
         => new(MongoDatabase, name);

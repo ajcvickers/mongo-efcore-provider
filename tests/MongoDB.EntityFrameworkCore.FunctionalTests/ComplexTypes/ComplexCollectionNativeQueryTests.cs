@@ -115,7 +115,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     private Func<MongoQueryProvider, List<string>> Customers(
         Func<IQueryable<Customer>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<Customer>(Unique(name));
+        var collection = database.NewCollection<Customer>(Unique(name));
         var rome = A("Rome", 0.5, tags: "y");
         rome["Extra"] = new BsonDocument("Unmapped", 1);
         Raw(collection).InsertMany(
@@ -260,7 +260,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     private Func<MongoQueryProvider, List<string>> Routes(
         Func<IQueryable<Route>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<Route>(Unique(name));
+        var collection = database.NewCollection<Route>(Unique(name));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "r-null" }, { "Home", "Oslo" }, { "Stops", new BsonArray { BsonNull.Value } } },
@@ -467,7 +467,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         PerMode(Routes(q => RNames(q.Where(r => r.Stops[0].City == "Oslo"))), ["r-full", "r-mixed"], NotNative, Serves, Serves);
         // (4) the refusal is structural: the same shape over a collection with NO null element is refused too (compile time;
         // the stored data isn't consulted). The cost of the refusal: a loud failure where the rows would have been right.
-        var collection = database.CreateCollection<Route>(Unique(nameof(Null_element_shapes_the_native_path_declines_are_refused_rather_than_served_wrong)));
+        var collection = database.NewCollection<Route>(Unique(nameof(Null_element_shapes_the_native_path_declines_are_refused_rather_than_served_wrong)));
         Raw(collection).InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "r-full" }, { "Home", "Oslo" }, { "Stops", new BsonArray { StopDoc("Oslo", 5, true, "x") } } });
         Refused(m => Run(collection, m, mb => mb.Entity<Route>().ComplexCollection(r => r.Stops, s =>
         {
@@ -495,7 +495,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // The null-element refusal is keyed on a COMPLEX element scope. The same declined shape over an OWNED collection (an entity
         // element; EF never stores a null owned element) keeps its pre-existing per-mode behaviour: declines natively and
         // the fallback serves.
-        var collection = database.CreateCollection<OwnedRoute>(Unique(nameof(Owned_collection_element_shapes_are_not_refused_by_the_null_element_rule)));
+        var collection = database.NewCollection<OwnedRoute>(Unique(nameof(Owned_collection_element_shapes_are_not_refused_by_the_null_element_rule)));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "o-one" }, { "Stops", new BsonArray { new BsonDocument { { "City", "Oslo" }, { "When", May } } } } },
@@ -565,7 +565,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // [2024-05-10, null]; d-full: [2024-05-10]. A null element's At reads null, so every comparison over a member of it
         // is false.
         var at = new DateTimeOffset(2024, 5, 10, 0, 0, 0, TimeSpan.Zero);
-        var collection = database.CreateCollection<Schedule>(Unique(nameof(Null_element_DateTimeOffset_members_read_null)));
+        var collection = database.NewCollection<Schedule>(Unique(nameof(Null_element_DateTimeOffset_members_read_null)));
         static void Configure(ModelBuilder mb) => mb.Entity<Schedule>().ComplexCollection(s => s.Clocks);
         using (var db = Context(collection, MongoQueryProvider.Native, Configure))
         {
@@ -623,7 +623,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     {
         // full [Oslo/Note "lo"/Opt false/Zip 5/Marks A/At 2024-05-10+02:00/Labels [x]], mixed [same, null], null [null].
         // Seeded through SaveChanges (EF10 writes the null element as BSON null).
-        var collection = database.CreateCollection<ProbeHolder>(Unique(nameof(Null_element_remaining_shapes_per_mode)));
+        var collection = database.NewCollection<ProbeHolder>(Unique(nameof(Null_element_remaining_shapes_per_mode)));
         static void Configure(ModelBuilder mb) => mb.Entity<ProbeHolder>().ComplexCollection(h => h.Ps);
         var at = new DateTimeOffset(2024, 5, 10, 0, 0, 0, TimeSpan.FromHours(2));
         Probe P() => new() { City = "Oslo", Note = "lo", Opt = false, Zip = 5, Marks = Mark.A, At = at, Labels = ["x"] };
@@ -710,7 +710,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // `.Value.UtcDateTime < d` match the null and missing rows natively (the root reconstruction is judged
         // non-nullable by its CLR type, so no null guard), where C# would throw and the absent-reads-null rule says false.
         // Driver-LINQ is wrong for DateTime/Year too and right for UtcDateTime. Pinned so it breaks loudly when fixed.
-        var collection = database.CreateCollection<Stamped>(Unique(nameof(Root_nullable_DateTimeOffset_member_comparisons_match_null_rows_PRE_EXISTING)));
+        var collection = database.NewCollection<Stamped>(Unique(nameof(Root_nullable_DateTimeOffset_member_comparisons_match_null_rows_PRE_EXISTING)));
         using (var db = Context(collection, MongoQueryProvider.Native, _ => { }))
         {
             db.Entities.AddRange(new Stamped { Name = "v", Dto = new DateTimeOffset(2024, 5, 1, 0, 0, 0, TimeSpan.Zero) }, new Stamped { Name = "n" });
@@ -832,7 +832,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     private Func<MongoQueryProvider, List<string>> Travellers(
         Func<IQueryable<Traveller>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<Traveller>(Unique(name));
+        var collection = database.NewCollection<Traveller>(Unique(name));
         var zipMissing = S("Rome", null, 3);
         zipMissing.Remove("Zip");
         Raw(collection).InsertMany(
@@ -929,7 +929,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     {
         // `r.Note == new Note()` (all members null): a present Note whose members are null/missing equals it; a NULL
         // element's Note is absent (null propagation) and equals NO instance, however null its members are.
-        var collection = database.CreateCollection<Book>(Unique(nameof(Single_complex_value_inside_an_element_compares_member_wise_and_a_null_element_is_absent)));
+        var collection = database.NewCollection<Book>(Unique(nameof(Single_complex_value_inside_an_element_compares_member_wise_and_a_null_element_is_absent)));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "k-blank" }, { "Reviews", new BsonArray { new BsonDocument { { "Author", "a" }, { "Note", new BsonDocument() } } } } },
@@ -1059,7 +1059,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     {
         // Outbound under `out` with Code under `c`; Inbound under its CLR name with Seats stored as a string
         // (BsonRepresentation). Each path resolves independently; the stored-form comparison is equality only.
-        var collection = database.CreateCollection<Trip>(Unique(nameof(Same_element_type_on_two_collections_with_different_element_names)));
+        var collection = database.NewCollection<Trip>(Unique(nameof(Same_element_type_on_two_collections_with_different_element_names)));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -1105,7 +1105,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     [Fact]
     public void Camel_case_convention_names_the_collection_and_element_leaves()
     {
-        var collection = database.CreateCollection<Traveller>(Unique(nameof(Camel_case_convention_names_the_collection_and_element_leaves)));
+        var collection = database.NewCollection<Traveller>(Unique(nameof(Camel_case_convention_names_the_collection_and_element_leaves)));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -1154,7 +1154,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     [Fact]
     public void Collection_inside_a_complex_property_and_inside_an_owned_type()
     {
-        var collection = database.CreateCollection<Member>(Unique(nameof(Collection_inside_a_complex_property_and_inside_an_owned_type)));
+        var collection = database.NewCollection<Member>(Unique(nameof(Collection_inside_a_complex_property_and_inside_an_owned_type)));
         Raw(collection).InsertMany(
         [
             new BsonDocument
@@ -1285,7 +1285,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     public void Optional_collection_null_check_and_quantifiers()
     {
         // An OPTIONAL collection reads null when its element is null/missing (it is not normalized to empty).
-        var collection = database.CreateCollection<Itinerary>(Unique(nameof(Optional_collection_null_check_and_quantifiers)));
+        var collection = database.NewCollection<Itinerary>(Unique(nameof(Optional_collection_null_check_and_quantifiers)));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "i-one" }, { "Extra", new BsonArray { S("Rome", 1, 1) } } },
@@ -1338,7 +1338,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // Native $ifNull's the null/missing array. The bridge's `?? new List<T>()` normalization only applies to collection
         // types a List<T> is assignable to, so an ObservableCollection<T> property keeps the raw field on driver-LINQ: a
         // server error on a null array (loud, never rows).
-        var collection = database.CreateCollection<Crate>(Unique(nameof(Non_list_collection_quantifiers_are_native_and_the_fallback_stays_loud_on_a_null_array)));
+        var collection = database.NewCollection<Crate>(Unique(nameof(Non_list_collection_quantifiers_are_native_and_the_fallback_stays_loud_on_a_null_array)));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "x" }, { "Items", new BsonArray { new BsonDocument("Label", "l") } } },
@@ -1356,7 +1356,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     [Fact]
     public void Array_typed_collection_is_read_without_tracking_and_its_quantifiers_are_native()
     {
-        var collection = database.CreateCollection<ArrayCrate>(Unique(nameof(Array_typed_collection_is_read_without_tracking_and_its_quantifiers_are_native)));
+        var collection = database.NewCollection<ArrayCrate>(Unique(nameof(Array_typed_collection_is_read_without_tracking_and_its_quantifiers_are_native)));
         static void Configure(ModelBuilder mb) => mb.Entity<ArrayCrate>().ComplexCollection(c => c.Items);
         Raw(collection).InsertMany(
         [
@@ -1387,7 +1387,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "u-nullelem" }, { "Spots", new BsonArray { BsonNull.Value } } }
         ];
 
-        var update = database.CreateCollection<Traveller>(Unique(nameof(ExecuteUpdate_and_ExecuteDelete_filter_on_a_complex_collection_quantifier) + "u"));
+        var update = database.NewCollection<Traveller>(Unique(nameof(ExecuteUpdate_and_ExecuteDelete_filter_on_a_complex_collection_quantifier) + "u"));
         Raw(update).InsertMany(Seed());
         using (var db = Context(update, MongoQueryProvider.Native, ConfigureTraveller))
         {
@@ -1399,7 +1399,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         Assert.Equal(["u-match!", "u-missing?", "u-null?", "u-nullelem"],
             Raw(update).Find(FilterDefinition<BsonDocument>.Empty).ToList().Select(d => d["Name"].AsString).Order().ToArray());
 
-        var delete = database.CreateCollection<Traveller>(Unique(nameof(ExecuteUpdate_and_ExecuteDelete_filter_on_a_complex_collection_quantifier) + "d"));
+        var delete = database.NewCollection<Traveller>(Unique(nameof(ExecuteUpdate_and_ExecuteDelete_filter_on_a_complex_collection_quantifier) + "d"));
         Raw(delete).InsertMany(Seed());
         using (var db = Context(delete, MongoQueryProvider.Native, ConfigureTraveller))
         {
@@ -1420,7 +1420,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     [Fact]
     public void Struct_element_collections_are_rejected_by_EF10_at_model_building()
     {
-        var collection = database.CreateCollection<PointHolder>(Unique(nameof(Struct_element_collections_are_rejected_by_EF10_at_model_building)));
+        var collection = database.NewCollection<PointHolder>(Unique(nameof(Struct_element_collections_are_rejected_by_EF10_at_model_building)));
         var ex = Assert.Throws<InvalidOperationException>(() =>
         {
             using var db = Context(collection, MongoQueryProvider.Native, mb => mb.Entity<PointHolder>().ComplexCollection(h => h.Points));
@@ -1523,7 +1523,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     private Func<MongoQueryProvider, List<string>> AliasedRoutes(
         Func<IQueryable<AliasedRoute>, IEnumerable<string>> query, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<AliasedRoute>(Unique(name));
+        var collection = database.NewCollection<AliasedRoute>(Unique(name));
         Raw(collection).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "r-null" }, { "Alias", BsonNull.Value }, { "Stops", new BsonArray { BsonNull.Value } } },
@@ -1628,7 +1628,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     // ── Plumbing ────────────────────────────────────────────────────────────────────────────────────────────────
 
     private static List<string> Run<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
+        TestCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         Func<IQueryable<TEntity>, IEnumerable<string>> query, Action<ModelConfigurationBuilder>? conventions = null)
         where TEntity : class
     {
@@ -1637,7 +1637,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     }
 
     private static SingleEntityDbContext<TEntity> Context<TEntity>(
-        IMongoCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
+        TestCollection<TEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> configure,
         Action<ModelConfigurationBuilder>? conventions = null)
         where TEntity : class
         => SingleEntityDbContext.Create(collection, configure, conventions, b =>
@@ -1646,7 +1646,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
             new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
-    private static IMongoCollection<BsonDocument> Raw<T>(IMongoCollection<T> collection)
+    private static IMongoCollection<BsonDocument> Raw<T>(TestCollection<T> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
     private static string Unique(string name)

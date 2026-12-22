@@ -53,7 +53,8 @@ internal static class SingleEntityDbContext
         Action<ModelBuilder>? modelBuilderAction = null,
         Action<ModelConfigurationBuilder>? configBuilderAction = null,
         Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T : class =>
-        new(GetOrCreateOptionsBuilder<T>(Tuple.Create(collection.CollectionNamespace, typeof(T)), collection.Database),
+        // The client is part of the key: a collection reached through another client (a command capture) needs its own options.
+        new(GetOrCreateOptionsBuilder<T>(Tuple.Create(collection.CollectionNamespace, typeof(T), collection.Database.Client), collection.Database),
             collection.CollectionNamespace, modelBuilderAction, configBuilderAction, optionsBuilderAction);
 
     public static SingleEntityDbContext<T> Create<T>(
@@ -72,6 +73,28 @@ internal static class SingleEntityDbContext
             modelBuilderAction,
             configBuilderAction,
             optionsBuilderAction);
+
+    public static SingleEntityDbContext<T> Create<T>(
+        TestCollection<T> collection,
+        Action<ModelBuilder>? modelBuilderAction = null,
+        Action<ModelConfigurationBuilder>? configBuilderAction = null,
+        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T : class
+        => Create<T>((TestCollection)collection, modelBuilderAction, configBuilderAction, optionsBuilderAction);
+
+    public static SingleEntityDbContext<T> Create<T>(
+        TestCollection<T> collection,
+        Microsoft.Extensions.Logging.LoggerFactory loggerFactory,
+        Action<ModelBuilder>? modelBuilderAction = null,
+        Action<ModelConfigurationBuilder>? configBuilderAction = null,
+        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T : class
+        => Create<T>((TestCollection)collection, loggerFactory, modelBuilderAction, configBuilderAction, optionsBuilderAction);
+
+    public static SingleEntityDbContext<T2> Create<T1, T2>(
+        TestCollection<T1> collection,
+        Action<ModelBuilder>? modelBuilderAction = null,
+        Action<ModelConfigurationBuilder>? configBuilderAction = null,
+        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T1 : class where T2 : class
+        => Create<T2>((TestCollection)collection, modelBuilderAction, configBuilderAction, optionsBuilderAction);
 
     public static SingleEntityDbContext<T> Create<T>(
         TemporaryDatabaseFixtureBase fixture,
