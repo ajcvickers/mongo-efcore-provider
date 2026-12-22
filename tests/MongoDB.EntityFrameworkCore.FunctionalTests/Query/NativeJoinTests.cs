@@ -406,6 +406,38 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Equal([seed.Owners[0].Name], result.Select(x => x.Name));
     }
 
+    [Fact]
+    public void Paging_a_sorted_required_reference_dereference_sorts_before_the_join_and_pages_after_it_under_NativeOnly()
+    {
+        // The sort runs before the $lookup, so the server joins only until the page is full. The paging stays behind it, so the
+        // dangling order, which sorts first, still takes no place on the page.
+        var seed = SeedDanglingOrderFirstThenMatched();
+        using var db = CreateContext(seed, MongoQueryProvider.NativeOnly,
+            nameof(Paging_a_sorted_required_reference_dereference_sorts_before_the_join_and_pages_after_it_under_NativeOnly), out var spyLogger);
+
+        var result = db.Orders
+            .Include(r => r.Owner)
+            .Where(r => r.Total > 1m)
+            .OrderByDescending(r => r.Total)
+            .Skip(0).Take(1)
+            .Select(r => new { r.Owner!.Name })
+            .ToList();
+
+        Assert.Equal([seed.Owners[0].Name], result.Select(x => x.Name));
+
+        var message = spyLogger.GetLogMessageByEventId(MongoEventId.ExecutedMqlQuery);
+        int[] positions =
+        [
+            message.IndexOf("\"Total\" : { \"$gt\"", StringComparison.Ordinal),
+            message.IndexOf("{ \"$sort\"", StringComparison.Ordinal),
+            message.IndexOf("{ \"$lookup\"", StringComparison.Ordinal),
+            message.IndexOf("{ \"$skip\"", StringComparison.Ordinal),
+            message.IndexOf("{ \"$limit\"", StringComparison.Ordinal)
+        ];
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.Order(), positions);
+    }
+
     // Outer-source paging BEFORE a 1:N join pages the OUTER sequence, so it must stay ahead of the $lookup/$unwind.
     // A navigation-less key-equality join is 1:N like a collection navigation; treating a null navigation as
     // non-multiplying deferred the Take past the $unwind (one row instead of three, silently). Differential against

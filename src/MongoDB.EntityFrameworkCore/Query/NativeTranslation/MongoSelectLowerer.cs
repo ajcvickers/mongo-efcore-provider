@@ -338,16 +338,97 @@ internal sealed class MongoSelectLowerer
     }
 
     // The lookups, then ops that must run after them: a reference-Include null check confirmed from a bare Where
-    // (PostJoinOps), then paging deferred past a join whose $unwind may change row count (PostLookupPagingOps).
+    // (PostJoinOps), then paging deferred past a join whose $unwind may change row count (PostLookupPagingOps). Lookups that
+    // those ops don't need follow the paging.
     private static void AppendLookupAndPostJoinStages(
         MongoQueryExpression query,
         List<MongoPipelineStage> stages,
         SyntheticSortFieldAllocator sortFields)
     {
-        AppendLookupStages(query, stages);
+        var deferred = LookupsToRunAfterPaging(query);
+
+        AppendLookupStages(query, stages, lookup => !deferred.Contains(lookup));
         AppendSelectOpStages(query.Select.PostJoinOps, stages, sortFields);
         AppendSelectOpStages(query.Select.PostLookupPagingOps, stages, sortFields);
+
+        if (deferred.Count > 0)
+        {
+            AppendLookupStages(query, stages, deferred.Contains);
+        }
     }
+
+    // The array lookups (a collection Include) that can wait until the ops held back for some other join have paged the rows, so they run
+    // for the rows returned and not for every row paged over. An array lookup leaves the row count and every other field alone, so it
+    // commutes with $match/$sort/$skip/$limit that don't read its array. The server doesn't make this move itself. Not a Distinct:
+    // it compares whole documents, array included. Without paging there is nothing to gain and the lookups keep their place.
+    private static HashSet<LookupExpression> LookupsToRunAfterPaging(MongoQueryExpression query)
+    {
+        var deferred = new HashSet<LookupExpression>();
+        List<MongoSelectOp> ops = [.. query.Select.PostJoinOps, .. query.Select.PostLookupPagingOps];
+        if (!ops.Exists(op => op is MongoSkipOp or MongoLimitOp) || ops.Exists(op => op is MongoDistinctOp))
+        {
+            return deferred;
+        }
+
+        var lookups = query.Lookups;
+        foreach (var lookup in lookups)
+        {
+            // An alias inside another lookup's document changes that document, which an op may null-check.
+            if (IsArrayLookup(lookup)
+                && !lookup.As.Contains('.')
+                && !ops.Exists(op => MayRead(op, lookup.As))
+                && !lookups.Any(other => other != lookup && MayRead(other, lookup.As)))
+            {
+                deferred.Add(lookup);
+            }
+        }
+
+        return deferred;
+    }
+
+    private static bool MayRead(LookupExpression lookup, string alias)
+        => IsAtOrUnder(lookup.As, alias)
+           || IsAtOrUnder(lookup.LocalField, alias)
+           || lookup.CompositeKey?.Any(key => IsAtOrUnder(key.LocalField, alias)) == true
+           || lookup.OuterConditions.Any(condition => IsAtOrUnder(condition.LocalField, alias));
+
+    private static bool MayRead(MongoSelectOp op, string alias)
+        => op switch
+        {
+            MongoMatchOp match => MayRead(match.Predicate, alias),
+            MongoSortOp sort => sort.Orderings.Any(ordering => MayRead(ordering.KeySelector, alias)),
+            MongoSkipOp or MongoLimitOp => false,
+            _ => true
+        };
+
+    // Whether an expression may read the root field an array lookup fills. Any node without an arm counts as reading it: that only
+    // keeps the lookup where it was, while a wrong "no" would sort or filter on an array that isn't there yet.
+    private static bool MayRead(MongoExpression expression, string alias)
+        => expression switch
+        {
+            MongoConstantExpression or MongoParameterExpression => false,
+            MongoFieldExpression field => IsAtOrUnder(field.ElementName, alias),
+            MongoOuterFieldExpression field => IsAtOrUnder(field.ElementName, alias),
+            MongoElementRefExpression element => element.Path.StartsWith('$') || IsAtOrUnder(element.Path, alias),
+            MongoElementNullCheckExpression check => IsAtOrUnder(check.Path, alias),
+            MongoLookupNullCheckExpression check => IsAtOrUnder(check.LookupAlias, alias),
+            MongoSizeExpression size => IsAtOrUnder(size.FieldName, alias),
+            MongoUnaryExpression unary => MayRead(unary.Operand, alias),
+            MongoConvertExpression convert => MayRead(convert.Operand, alias),
+            MongoBinaryExpression binary => MayRead(binary.Left, alias) || MayRead(binary.Right, alias),
+            MongoCoalesceExpression coalesce => MayRead(coalesce.Left, alias) || MayRead(coalesce.Right, alias),
+            MongoConditionalExpression conditional => MayRead(conditional.Test, alias)
+                                                      || MayRead(conditional.IfTrue, alias)
+                                                      || MayRead(conditional.IfFalse, alias),
+            MongoInExpression contains => MayRead(contains.Field, alias) || MayRead(contains.Values, alias),
+            MongoValueListExpression list => list.Elements.Any(element => MayRead(element, alias)),
+            MongoRegexExpression regex => MayRead(regex.Field, alias) || MayRead(regex.Term, alias),
+            MongoStringCompareExpression compare => MayRead(compare.Left, alias) || MayRead(compare.Right, alias),
+            _ => true
+        };
+
+    private static bool IsAtOrUnder(string path, string alias)
+        => path == alias || path.StartsWith(alias + ".", StringComparison.Ordinal);
 
     // A projected set-op operand's pre-combine stages (source1 or a link's operand): its own $group (projected
     // Distinct only), its $project, then the ops composed on that output.
@@ -498,7 +579,23 @@ internal sealed class MongoSelectLowerer
         stages.Add(new MongoUnsetStage(computed.Select(f => f.Alias).ToList()));
     }
 
-    private static void AppendLookupStages(MongoQueryExpression query, List<MongoPipelineStage> stages)
+    // Whether a lookup that isn't a plain reference is emitted as a bare $lookup whose joined documents stay an array (no $unwind).
+    private static bool IsArrayLookup(LookupExpression lookup)
+        => !(lookup.IsReference && !lookup.HasPipeline)
+           && (lookup.IsNativeCollectionLookup
+               // A renamed lookup must still be non-ForceUnwind and not DiscriminatorNarrowed, or a TPH-derived collection Include
+               // target that collided with a join would render natively and leak sibling-subtype rows.
+               || (lookup.RenamedToAvoidJoinCollision && !lookup.ForceUnwind
+                   && lookup.PipelineKind is LookupPipelineKind.None or LookupPipelineKind.NestedInclude or LookupPipelineKind.FilteredInclude)
+               || (lookup.Navigation is { IsCollection: true } pipelinedNav
+                   && lookup.PipelineKind is LookupPipelineKind.NestedInclude or LookupPipelineKind.FilteredInclude
+                       or LookupPipelineKind.DiscriminatorNarrowed
+                   && !lookup.ForceUnwind
+                   && lookup.As == LookupExpression.GetLookupAlias(pipelinedNav))
+               || lookup.IsTransitiveCollectionLookup);
+
+    private static void AppendLookupStages(
+        MongoQueryExpression query, List<MongoPipelineStage> stages, Func<LookupExpression, bool>? include = null)
     {
         var lookups = query.Lookups;
 
@@ -511,6 +608,11 @@ internal sealed class MongoSelectLowerer
 
         foreach (var lookup in lookups)
         {
+            if (include?.Invoke(lookup) == false)
+            {
+                continue;
+            }
+
             if (lookup.IsReference && !lookup.HasPipeline)
             {
                 // $unwind follows the navigation's requiredness via PreserveNullAndEmptyArrays (inner for required, left-outer for
@@ -522,17 +624,7 @@ internal sealed class MongoSelectLowerer
                     ClientFiltered = query.FiltersReferenceLookupsOnClient && lookup.CanBeFilteredOnClient
                 });
             }
-            else if (lookup.IsNativeCollectionLookup
-                     // A renamed lookup must still be non-ForceUnwind and not DiscriminatorNarrowed, or a TPH-derived collection Include
-                     // target that collided with a join would render natively and leak sibling-subtype rows.
-                     || (lookup.RenamedToAvoidJoinCollision && !lookup.ForceUnwind
-                         && lookup.PipelineKind is LookupPipelineKind.None or LookupPipelineKind.NestedInclude or LookupPipelineKind.FilteredInclude)
-                     || (lookup.Navigation is { IsCollection: true } pipelinedNav
-                         && lookup.PipelineKind is LookupPipelineKind.NestedInclude or LookupPipelineKind.FilteredInclude
-                             or LookupPipelineKind.DiscriminatorNarrowed
-                         && !lookup.ForceUnwind
-                         && lookup.As == LookupExpression.GetLookupAlias(pipelinedNav))
-                     || lookup.IsTransitiveCollectionLookup)
+            else if (IsArrayLookup(lookup))
             {
                 // Collection Include: joined documents stay an array under _lookup_<Nav> (no $unwind), read by the DOM collection materializer.
                 // The pipelined disjunct admits nested ThenInclude, filtered Include and TPH discriminator-narrowed sub-pipelines; it's keyed on

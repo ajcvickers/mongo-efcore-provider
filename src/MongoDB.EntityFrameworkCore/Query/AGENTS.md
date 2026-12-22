@@ -171,6 +171,12 @@ Scope, joins, grouping:
     (`JoinInfo.PagingBeforeItMustStayAhead`): collection/navigation-less joins, inner joins onto optional or
     principal-side references, any lookup with an `InnerPredicate`. Only a REQUIRED dependent-side reference defers it
     (dangling data is the accepted divergence). Paging written AFTER the join applies to joined rows.
+    Deferring moves the first paging op and what follows it; the filters and sorts ahead of it stay before the `$lookup`
+    (`DeferPipelineOpsPastConfirmedJoin`), so they can use an index and the server stops joining once the page is full.
+  - **A collection Include's `$lookup` follows paging that waited for another join** (`MongoSelectLowerer.LookupsToRunAfterPaging`):
+    `OrderBy(o => o.Customer.City).Take(2)` with `Include(o => o.OrderDetails)` joins the details of 2 rows, not of all. Only a root-level array
+    lookup that no held-back op and no other lookup may read moves. `MayRead` answers yes for a node it has no arm for, which keeps the old order;
+    give a new node an arm only if you can name every path it reads.
 - **Aggregates and quantifiers over a referenced (cross-document) collection** (`c.Orders.Any/All/Count(pred)`,
   `.Sum/Min/Max/Average(o => o.Prop)`, GroupJoin aggregates) are projection leaves over the not-unwound `$lookup` array
   `_lookup_<Nav>`. `MongoExpressionTranslator.ReferencedCollectionResolver` (set only on the projection binder's root
