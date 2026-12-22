@@ -1121,7 +1121,7 @@ Customers.{ "$match" : { "_id" : { "$type" : -1 } } }
 """,
             //
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }
 """);
 #else
         AssertMql(
@@ -2157,7 +2157,7 @@ Customers.{ "$match" : { "$expr" : { "$eq" : ["$_id", { "$concat" : [{ "$ifNull"
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }
 """);
     }
 
@@ -2167,7 +2167,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }
 """);
     }
 
@@ -2177,7 +2177,7 @@ Customers.{ "$match" : { "_id" : "ALFKI" } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : "ALFKI" } }
+Customers.{ "$match" : { "$expr" : { "$eq" : ["$_id", { "$concat" : [{ "$literal" : "ALF" }, { "$literal" : "KI" }] }] } } }
 """);
     }
 
