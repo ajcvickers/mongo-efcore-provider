@@ -49,7 +49,7 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   shape the driver's typed collections used to write for a CLR value (small integers as `Int32`, `decimal` as `Decimal128`, `Guid` as
   standard binary, an enum as its `Int32`, ...), so a test does not hand-write it for every property.
   Don't write `CreateCollection<T>`/`GetCollection<T>`/`InsertOne(new T ...)`/`Find(x => ...)`/`AsQueryable()` in a new test. The
-  namespaces converted so far have none of them left (`Serialization`, `Update`, `Mapping`, `ComplexTypes`); the rest are converted one namespace per change, each green under
+  namespaces converted so far have none of them left (`Serialization`, `Update`, `Mapping`, `ComplexTypes`, `Storage`); the rest are converted one namespace per change, each green under
   every EF version and under `DriverLinq`, `Native` and `NativeOnly`.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
 - With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `DriverLinq`, the product default; the spec MQL baselines

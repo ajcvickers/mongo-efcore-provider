@@ -60,7 +60,7 @@ public class MongoDatabaseCreatorTests
 
         await using var db = GuidesDbContext.Create(database.MongoDatabase);
 
-        database.CreateCollection<Planet>(); // Force DB to actually exist
+        database.NewCollection<Planet>(); // Force DB to actually exist
 
         Assert.False(async ? await db.Database.EnsureCreatedAsync() : db.Database.EnsureCreated());
 
@@ -75,7 +75,7 @@ public class MongoDatabaseCreatorTests
 
         await using var db = GuidesDbContext.Create(database.MongoDatabase);
 
-        database.CreateCollection<Planet>(); // Force DB to actually exist
+        database.NewCollection<Planet>(); // Force DB to actually exist
 
         Assert.True(db.Database.EnsureDeleted());
         var databaseNames = database.Client.ListDatabaseNames().ToList();
@@ -99,7 +99,7 @@ public class MongoDatabaseCreatorTests
 
         await using var db = GuidesDbContext.Create(database.MongoDatabase);
 
-        database.CreateCollection<Planet>(); // Force DB to actually exist
+        database.NewCollection<Planet>(); // Force DB to actually exist
 
         Assert.True(await db.Database.EnsureDeletedAsync());
         var databaseNames = (await database.Client.ListDatabaseNamesAsync()).ToList();
@@ -272,7 +272,7 @@ public class MongoDatabaseCreatorTests
     {
         var database = await TemporaryDatabaseFixture.CreateInitializedAsync();
 
-        var collection = database.CreateCollection<Product>(values: async);
+        var collection = database.NewCollection<Product>(values: async);
         var context = SingleEntityDbContext.Create(collection, mb =>
         {
             mb.Entity<Product>(p =>
@@ -301,7 +301,7 @@ public class MongoDatabaseCreatorTests
     {
         var database = await TemporaryDatabaseFixture.CreateInitializedAsync();
 
-        var collection = database.CreateCollection<Product>(values: async);
+        var collection = database.NewCollection<Product>(values: async);
         var context = SingleEntityDbContext.Create(collection, mb =>
         {
             mb.Entity<Product>(p =>
@@ -347,7 +347,7 @@ public class MongoDatabaseCreatorTests
     {
         var database = await TemporaryDatabaseFixture.CreateInitializedAsync();
 
-        var collection = database.CreateCollection<Product>(values: async);
+        var collection = database.NewCollection<Product>(values: async);
         var context = SingleEntityDbContext.Create(collection, mb =>
         {
             mb.Entity<Product>(p =>
@@ -376,7 +376,7 @@ public class MongoDatabaseCreatorTests
     {
         var database = await TemporaryDatabaseFixture.CreateInitializedAsync();
 
-        var collection = database.CreateCollection<Product>(values: async);
+        var collection = database.NewCollection<Product>(values: async);
         var context = SingleEntityDbContext.Create(collection, mb =>
         {
             mb.Entity<Product>(p =>
@@ -422,7 +422,7 @@ public class MongoDatabaseCreatorTests
     {
         var database = await TemporaryDatabaseFixture.CreateInitializedAsync();
 
-        var collection = database.CreateCollection<Product>(values: async);
+        var collection = database.NewCollection<Product>(values: async);
         var context = SingleEntityDbContext.Create(collection, mb =>
         {
             mb.Entity<Product>(p =>
@@ -736,8 +736,8 @@ public class MongoDatabaseCreatorTests
         var database = await TemporaryDatabaseFixture.CreateInitializedAsync();
 
         {
-            var collection = database.MongoDatabase.GetCollection<Customer>("Customers");
-            collection.InsertOne(new Customer { Name = "John Doe" });
+            var collection = database.OpenCollection("Customers");
+            collection.Insert(new BsonDocument("Name", "John Doe"));
             database.MongoDatabase.CreateCollection("Orders",
                 new CreateCollectionOptions { MaxDocuments = expectedMaxDocs, MaxSize = expectedMaxSize, Capped = true });
             database.MongoDatabase.CreateCollection("Orders2");
@@ -764,8 +764,8 @@ public class MongoDatabaseCreatorTests
             Assert.Equal(expectedMaxDocs, customerCollectionOptions["max"].AsInt32);
             Assert.Equal(expectedMaxSize, customerCollectionOptions["size"].AsInt32);
 
-            var collection = database.MongoDatabase.GetCollection<Customer>("Customers");
-            Assert.Equal(1, collection.CountDocuments(FilterDefinition<Customer>.Empty));
+            var collection = database.OpenCollection("Customers");
+            Assert.Equal(1, collection.Count());
         }
     }
 

@@ -105,6 +105,10 @@ public abstract class TemporaryDatabaseFixtureBase : IAsyncLifetime
     public TestCollection OpenCollection(string name)
         => new(MongoDatabase, name);
 
+    /// <summary>Like <see cref="OpenCollection(string)"/>, for entity type <typeparamref name="T"/>.</summary>
+    public TestCollection<T> OpenCollection<T>(string name)
+        => OpenCollection(name).As<T>();
+
     public IMongoCollection<T> GetCollection<T>([CallerMemberName] string? name = null)
         => MongoDatabase.GetCollection<T>(TransformNameIfNeeded(name));
 
