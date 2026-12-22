@@ -58,7 +58,7 @@ public class NativeUntranslatableLeafDeclineTests(TemporaryDatabaseFixture datab
         public Home Home { get; set; } = null!;
     }
 
-    private IMongoCollection<House> Seed(string name)
+    private TestCollection<House> Seed(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
@@ -67,7 +67,7 @@ public class NativeUntranslatableLeafDeclineTests(TemporaryDatabaseFixture datab
             Doc("a", "Bristol", 1.5, "x"),
             Doc("b", "Cardiff", 2.5, "y")
         ]);
-        return database.MongoDatabase.GetCollection<House>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<House>(raw.CollectionNamespace.CollectionName);
 
         static BsonDocument Doc(string title, string city, double lat, string label)
             => new()
@@ -77,7 +77,7 @@ public class NativeUntranslatableLeafDeclineTests(TemporaryDatabaseFixture datab
             };
     }
 
-    private static List<T> Run<T>(IMongoCollection<House> collection, MongoQueryProvider mode, Func<IQueryable<House>, IEnumerable<T>> query)
+    private static List<T> Run<T>(TestCollection<House> collection, MongoQueryProvider mode, Func<IQueryable<House>, IEnumerable<T>> query)
     {
         using var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<House>().OwnsOne(h => h.Home), optionsBuilderAction: b =>
         {

@@ -32,7 +32,7 @@ public class NativeStreamingCompositeKeyTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -55,9 +55,9 @@ public class NativeStreamingCompositeKeyTests(TemporaryDatabaseFixture database)
     private static readonly Action<ModelBuilder> InvoiceModel = mb =>
         mb.Entity<Invoice>().HasKey(i => new { i.Region, i.Number });
 
-    private IMongoCollection<Invoice> SeedInvoices([CallerMemberName] string? name = null)
+    private TestCollection<Invoice> SeedInvoices([CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Invoice>(name);
+        var collection = database.NewCollection<Invoice>(name);
         using var seed = CreateContext(collection, MongoQueryProvider.Native, InvoiceModel);
         seed.Entities.AddRange(
             new Invoice { Region = "eu", Number = 1, Customer = "ann", Total = 10m, City = "Oslo" },

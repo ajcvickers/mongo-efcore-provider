@@ -148,9 +148,9 @@ public class NativeStringDollarLiteralTests(TemporaryDatabaseFixture database) :
 
     private SingleEntityDbContext<Row> CreateContext(string testName)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(Rows.Select(r => new Row { Order = r.Order, Label = r.Label, Text = r.Text }));
+        collection.Seed(Rows.Select(r => new Row { Order = r.Order, Label = r.Label, Text = r.Text }));
 
         return SingleEntityDbContext.Create(
             collection,

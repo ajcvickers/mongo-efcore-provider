@@ -79,7 +79,7 @@ public class NativeRootNullPropagatingOperandGuardTests(TemporaryDatabaseFixture
     /// </summary>
     private Func<MongoQueryProvider, List<string>> Readings(Expression<Func<Reading, bool>> predicate, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<Reading>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
+        var collection = database.NewCollection<Reading>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertMany(
         [
             Doc("v", true, May, 1.0, 2, 2, 2, "ab"),

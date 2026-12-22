@@ -45,7 +45,7 @@ public class NativeNullAbsorbingMathPredicateTests(TemporaryDatabaseFixture data
     }
 
     // Rows: a (D = null), b (D = -1), c (D = 5), d (D missing).
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -57,10 +57,10 @@ public class NativeNullAbsorbingMathPredicateTests(TemporaryDatabaseFixture data
             new BsonDocument {{"_id", ObjectId.GenerateNewId()}, {"Title", "d"}, {"A", 2}}
         ]);
 
-        return database.MongoDatabase.GetCollection<Row>(collectionName);
+        return database.OpenCollection<Row>(collectionName);
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

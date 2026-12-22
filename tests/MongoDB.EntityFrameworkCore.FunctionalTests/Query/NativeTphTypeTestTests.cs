@@ -173,7 +173,7 @@ public class NativeTphTypeTestTests(TemporaryDatabaseFixture database) : IClassF
             () => db.Entities.Where(e => ((Customer)e).CustomerName == "x").ToList());
     }
 
-    private static SingleEntityDbContext<Base> Create(IMongoCollection<Base> collection, MongoQueryProvider mode, string mapping)
+    private static SingleEntityDbContext<Base> Create(TestCollection<Base> collection, MongoQueryProvider mode, string mapping)
         => SingleEntityDbContext.Create(
             collection,
             Map(mapping),
@@ -183,10 +183,10 @@ public class NativeTphTypeTestTests(TemporaryDatabaseFixture database) : IClassF
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Base> Seed(string mapping)
+    private TestCollection<Base> Seed(string mapping)
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("tph" + mapping) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Base>(name);
+        var collection = database.OpenCollection<Base>(name);
         using var db = Create(collection, MongoQueryProvider.DriverLinq, mapping);
         db.AddRange(
             new Base { Label = "b" },

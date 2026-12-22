@@ -240,13 +240,13 @@ public class NativeStringCaseMappingTests(TemporaryDatabaseFixture database) : I
     private (SingleEntityDbContext<Row>, Row[]) SeedCaseVariants(string testName, string mode)
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Row>(name);
+        var collection = database.OpenCollection<Row>(name);
         Row[] rows =
         [
             new() { Order = 0, Text = "Seattle" }, new() { Order = 1, Text = "seattle" }, new() { Order = 2, Text = "SEATTLE" },
             new() { Order = 3, Text = "London" }, new() { Order = 4, Text = "london" }, new() { Order = 5, Text = null }
         ];
-        collection.InsertMany(rows);
+        collection.Seed(rows);
 
         var context = SingleEntityDbContext.Create(
             collection,
@@ -274,13 +274,13 @@ public class NativeStringCaseMappingTests(TemporaryDatabaseFixture database) : I
         string testName, string mode = nameof(MongoQueryProvider.NativeOnly))
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Row>(name);
+        var collection = database.OpenCollection<Row>(name);
         Row[] rows =
         [
             new() { Order = 0, Text = "Seattle" }, new() { Order = 1, Text = " École " }, new() { Order = 2, Text = null },
             new() { Order = 3, Text = "École" }
         ];
-        collection.InsertMany(rows);
+        collection.Seed(rows);
 
         List<string> logs = [];
         var context = SingleEntityDbContext.Create(

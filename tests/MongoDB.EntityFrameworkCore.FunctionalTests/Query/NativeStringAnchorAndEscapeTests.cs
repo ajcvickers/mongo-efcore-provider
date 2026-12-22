@@ -226,7 +226,7 @@ public class NativeStringAnchorAndEscapeTests(TemporaryDatabaseFixture database)
         }
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider provider)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider provider)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -236,12 +236,12 @@ public class NativeStringAnchorAndEscapeTests(TemporaryDatabaseFixture database)
             });
 
 #if !EF8
-    private static string[] Labels(IMongoCollection<Row> collection)
-        => collection.Find(FilterDefinition<Row>.Empty).ToList().Select(x => x.Label).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    private static string[] Labels(TestCollection<Row> collection)
+        => collection.FindAll().Select(x => x["Label"].AsString).OrderBy(x => x, StringComparer.Ordinal).ToArray();
 #endif
 
     private static void AssertBothModes(
-        IMongoCollection<Row> collection,
+        TestCollection<Row> collection,
         System.Linq.Expressions.Expression<Func<Row, bool>> predicate,
         params string[] expectedLabels)
     {
@@ -261,11 +261,11 @@ public class NativeStringAnchorAndEscapeTests(TemporaryDatabaseFixture database)
         }
     }
 
-    private IMongoCollection<Row> Seed(string name, params (string Label, string S)[] rows)
+    private TestCollection<Row> Seed(string name, params (string Label, string S)[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(rows.Select(r => new Row { Label = r.Label, S = r.S }));
+        collection.Seed(rows.Select(r => new Row { Label = r.Label, S = r.S }));
         return collection;
     }
 }

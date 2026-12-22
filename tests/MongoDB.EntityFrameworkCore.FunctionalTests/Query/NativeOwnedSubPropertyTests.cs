@@ -33,7 +33,7 @@ public class NativeOwnedSubPropertyTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -75,7 +75,7 @@ public class NativeOwnedSubPropertyTests(TemporaryDatabaseFixture database)
         mb => mb.Entity<Person>().OwnsOne(p => p.Home, h => h.OwnsOne(x => x.Geo));
 
     // Seeds 3 people: NYC/US/primary, LA/US/non-primary, and one with NO Home element (absent owned ref).
-    private IMongoCollection<Person> SeedPeople(string name)
+    private TestCollection<Person> SeedPeople(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -96,7 +96,7 @@ public class NativeOwnedSubPropertyTests(TemporaryDatabaseFixture database)
             },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Cid" } },
         ]);
-        return database.MongoDatabase.GetCollection<Person>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Person>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public class NativeOwnedSubPropertyTests(TemporaryDatabaseFixture database)
     private static readonly Action<ModelBuilder> CodedModel = mb =>
         mb.Entity<Coded>().OwnsOne(c => c.Home, h => h.Property(x => x.Code).HasConversion(v => v + "!", v => v.TrimEnd('!')));
 
-    private IMongoCollection<Coded> SeedCoded(string name)
+    private TestCollection<Coded> SeedCoded(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -280,7 +280,7 @@ public class NativeOwnedSubPropertyTests(TemporaryDatabaseFixture database)
                 { "Home", new BsonDocument { { "Code", "NYC!" } } } // stored WITH the converter suffix
             },
         ]);
-        return database.MongoDatabase.GetCollection<Coded>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Coded>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]

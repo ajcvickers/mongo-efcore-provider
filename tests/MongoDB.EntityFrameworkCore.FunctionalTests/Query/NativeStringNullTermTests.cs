@@ -187,8 +187,8 @@ public class NativeStringNullTermTests(TemporaryDatabaseFixture database) : ICla
     private SingleEntityDbContext<Row> CreateSeededContext(string testName, MongoQueryProvider mode, out SpyLoggerProvider spy)
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Row>(name);
-        collection.InsertMany([new Row { Text = "abc" }, new Row { Text = null }]);
+        var collection = database.OpenCollection<Row>(name);
+        collection.Seed([new Row { Text = "abc" }, new Row { Text = null }]);
         // A document with no Text element at all (distinct from BSON null).
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertOne(new BsonDocument());
 

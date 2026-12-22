@@ -43,7 +43,7 @@ public class NativeTransactionAndCancellationTests(TemporaryDatabaseFixture data
         public int Value { get; set; }
     }
 
-    private IMongoCollection<Item> SeedRange(string name, int count)
+    private TestCollection<Item> SeedRange(string name, int count)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -52,10 +52,10 @@ public class NativeTransactionAndCancellationTests(TemporaryDatabaseFixture data
             { "_id", ObjectId.GenerateNewId() }, { "Label", $"L{i:D5}" }, { "Value", i }
         }).ToList();
         bson.InsertMany(rows);
-        return database.MongoDatabase.GetCollection<Item>(collectionName);
+        return database.OpenCollection<Item>(collectionName);
     }
 
-    private SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -152,7 +152,7 @@ public class NativeTransactionAndCancellationTests(TemporaryDatabaseFixture data
         public string Note { get; set; } = "";
     }
 
-    private IMongoCollection<DiscriminatedItem> SeedDiscriminatedRange(string name, int count)
+    private TestCollection<DiscriminatedItem> SeedDiscriminatedRange(string name, int count)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -161,11 +161,11 @@ public class NativeTransactionAndCancellationTests(TemporaryDatabaseFixture data
             { "_id", ObjectId.GenerateNewId() }, { "Label", $"L{i:D5}" }, { "Value", i }, { "_t", nameof(DiscriminatedItem) }
         }).ToList();
         bson.InsertMany(rows);
-        return database.MongoDatabase.GetCollection<DiscriminatedItem>(collectionName);
+        return database.OpenCollection<DiscriminatedItem>(collectionName);
     }
 
     private SingleEntityDbContext<DiscriminatedItem> CreateDiscriminatedContext(
-        IMongoCollection<DiscriminatedItem> collection, MongoQueryProvider mode)
+        TestCollection<DiscriminatedItem> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: b => b.Entity<SpecialDiscriminatedItem>(),

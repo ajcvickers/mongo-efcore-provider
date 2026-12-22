@@ -36,7 +36,7 @@ public class NativeStreamingEntityLeafProjectionTests(TemporaryDatabaseFixture d
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -69,9 +69,9 @@ public class NativeStreamingEntityLeafProjectionTests(TemporaryDatabaseFixture d
     private static readonly Action<ModelBuilder> OrderModel = mb =>
         mb.Entity<Order>().OwnsOne(o => o.Shipping, s => s.OwnsOne(x => x.Address));
 
-    private IMongoCollection<Order> SeedOrders([CallerMemberName] string? name = null)
+    private TestCollection<Order> SeedOrders([CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Order>(name);
+        var collection = database.NewCollection<Order>(name);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         raw.InsertMany([
             new BsonDocument

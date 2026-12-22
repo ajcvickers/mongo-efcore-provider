@@ -65,9 +65,9 @@ public class NativeStringReplaceTests(TemporaryDatabaseFixture database) : IClas
 
     private SingleEntityDbContext<Row> CreateSeededContext(string testName)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Label = "seattle", Text = "Seattle" },
             new Row { Label = "dollar-text", Text = "$Text" }

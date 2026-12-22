@@ -33,7 +33,7 @@ public class NativeStreamingHierarchyTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -83,9 +83,9 @@ public class NativeStreamingHierarchyTests(TemporaryDatabaseFixture database)
         mb.Entity<Bird>();
     };
 
-    private IMongoCollection<Animal> SeedAnimals([CallerMemberName] string? name = null)
+    private TestCollection<Animal> SeedAnimals([CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Animal>(name);
+        var collection = database.NewCollection<Animal>(name);
         using var seed = CreateContext(collection, MongoQueryProvider.Native, AnimalModel);
         seed.Entities.AddRange(
             new Dog { Id = 1, Name = "rex", Breed = "lab", Tricks = 3 },
@@ -284,9 +284,9 @@ public class NativeStreamingHierarchyTests(TemporaryDatabaseFixture database)
         mb.Entity<Vehicle>().OwnsOne(v => v.Plate);
     };
 
-    private IMongoCollection<Vehicle> SeedVehicles([CallerMemberName] string? name = null)
+    private TestCollection<Vehicle> SeedVehicles([CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Vehicle>(name);
+        var collection = database.NewCollection<Vehicle>(name);
         using var seed = CreateContext(collection, MongoQueryProvider.Native, VehicleModel);
         seed.Entities.AddRange(
             new Car
@@ -458,7 +458,7 @@ public class NativeStreamingHierarchyTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Siblings_that_own_different_navigations_under_one_element_name_still_read_correctly()
     {
-        var collection = database.CreateCollection<Fruit>();
+        var collection = database.NewCollection<Fruit>();
         using (var seed = CreateContext(collection, MongoQueryProvider.Native, FruitModel))
         {
             seed.Entities.AddRange(new Apple { Id = 1, Info = new Seed { Count = 5 } }, new Pear { Id = 2, Info = new Stone { Kind = "hard" } });
@@ -504,7 +504,7 @@ public class NativeStreamingHierarchyTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Siblings_that_store_a_shared_element_differently_still_read_correctly()
     {
-        var collection = database.CreateCollection<Shape>();
+        var collection = database.NewCollection<Shape>();
         using (var seed = CreateContext(collection, MongoQueryProvider.Native, ShapeModel))
         {
             seed.Entities.AddRange(new Circle { Id = 1, Size = 2.5 }, new Label { Id = 2, Size = "big" });

@@ -41,24 +41,24 @@ public class NativeSetOperationProjectionTests(TemporaryDatabaseFixture database
     }
 
     // (Id, N): (1, 10), (2, 20), (3, 1), (4, 10). N + 1 = {11, 21, 2, 11}; N * 2 = {20, 40, 2, 20}; counts by N = {2, 1, 1}.
-    private IMongoCollection<Entity> Seed(string name)
+    private TestCollection<Entity> Seed(string name)
         => Seed(name, (1, 10), (2, 20), (3, 1), (4, 10));
 
-    private IMongoCollection<Entity> Seed(string name, params (int Id, int N)[] rows)
+    private TestCollection<Entity> Seed(string name, params (int Id, int N)[] rows)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
         bson.InsertMany(rows.Select(r => new BsonDocument { { "_id", r.Id }, { "N", r.N } }));
-        return database.MongoDatabase.GetCollection<Entity>(collectionName);
+        return database.OpenCollection<Entity>(collectionName);
     }
 
     // (Id, N): (1, 8), (2, 20). A constant 8 on the first operand equals row 1's N, so Union must hold 8 once while
     // Concat keeps every copy.
-    private IMongoCollection<Entity> SeedWithAnEight(string name)
+    private TestCollection<Entity> SeedWithAnEight(string name)
         => Seed(name, (1, 8), (2, 20));
 
     private static List<T> RunSorted<T>(
-        IMongoCollection<Entity> collection, Func<SingleEntityDbContext<Entity>, IQueryable<T>> query, IComparer<T>? comparer = null)
+        TestCollection<Entity> collection, Func<SingleEntityDbContext<Entity>, IQueryable<T>> query, IComparer<T>? comparer = null)
         => NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = CreateContext(collection, mode);
@@ -66,7 +66,7 @@ public class NativeSetOperationProjectionTests(TemporaryDatabaseFixture database
         });
 
     private static List<T> DeclinesSorted<T>(
-        IMongoCollection<Entity> collection, Func<SingleEntityDbContext<Entity>, IQueryable<T>> query)
+        TestCollection<Entity> collection, Func<SingleEntityDbContext<Entity>, IQueryable<T>> query)
         => NativeModeAssert.DeclinesCleanly(mode =>
         {
             using var db = CreateContext(collection, mode);
@@ -74,7 +74,7 @@ public class NativeSetOperationProjectionTests(TemporaryDatabaseFixture database
         });
 
     private static SingleEntityDbContext<Entity> CreateContext(
-        IMongoCollection<Entity> collection, MongoQueryProvider mode, List<string>? logs = null)
+        TestCollection<Entity> collection, MongoQueryProvider mode, List<string>? logs = null)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -240,7 +240,7 @@ public class NativeSetOperationProjectionTests(TemporaryDatabaseFixture database
         ]);
 
         return SingleEntityDbContext.Create(
-            database.MongoDatabase.GetCollection<Coded>(collectionName),
+            database.OpenCollection<Coded>(collectionName),
             modelBuilderAction: mb => mb.Entity<Coded>().Property(x => x.Code)
                 .HasConversion(v => "c" + v, v => int.Parse(v.Substring(1))),
             optionsBuilderAction: b =>
@@ -414,7 +414,7 @@ public class NativeSetOperationProjectionTests(TemporaryDatabaseFixture database
     // oracles. The difference stage groups on $$ROOT after each operand's $project, so the operands must share an
     // alias: without the re-alias `{_id: 2}` never equals `{_v: 2}` (Intersect would be empty, Except all of source1).
     // Ids {1, 2, 3, 4}; N + 1 = {11, 21, 2, 11}.
-    private static List<T> RunNativeOnlySorted<T>(IMongoCollection<Entity> collection, Func<SingleEntityDbContext<Entity>, IQueryable<T>> query)
+    private static List<T> RunNativeOnlySorted<T>(TestCollection<Entity> collection, Func<SingleEntityDbContext<Entity>, IQueryable<T>> query)
     {
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
         return query(db).ToList().OrderBy(v => v).ToList();

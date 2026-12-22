@@ -51,7 +51,7 @@ public class NativeRootCapturedParameterOperandMqlTests(TemporaryDatabaseFixture
 
     private (List<string> Rows, string Mql) Run(Expression<Func<Reading, bool>> predicate, string name)
     {
-        var collection = database.CreateCollection<Reading>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
+        var collection = database.NewCollection<Reading>(TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
         collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName).InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "a" }, { "Flag", true }, { "Rank", 1 }, { "Date", May }, { "Amount", 1.0 } },

@@ -49,11 +49,11 @@ public class NativeUpcastProjectionTests(TemporaryDatabaseFixture database) : IC
         public string City { get; set; } = "";
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Name = "a", City = "London" },
             new Row { Id = ObjectId.GenerateNewId(), Name = "b", City = "Berlin" },
@@ -61,7 +61,7 @@ public class NativeUpcastProjectionTests(TemporaryDatabaseFixture database) : IC
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));

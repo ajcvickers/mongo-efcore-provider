@@ -144,8 +144,8 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         });
 
         using var db = CreateWithUnsavedChange(
-            new MongoClient(settings).GetDatabase(collection.Database.DatabaseNamespace.DatabaseName)
-                .GetCollection<Owner>(collection.CollectionNamespace.CollectionName),
+            new TestCollection<Owner>(
+                new MongoClient(settings).GetDatabase(collection.Database.DatabaseNamespace.DatabaseName), collection.Name),
             MongoQueryProvider.NativeOnly);
         commands.Clear();
 
@@ -177,8 +177,8 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         });
 
         using var db = CreateWithUnsavedChange(
-            new MongoClient(settings).GetDatabase(collection.Database.DatabaseNamespace.DatabaseName)
-                .GetCollection<Owner>(collection.CollectionNamespace.CollectionName),
+            new TestCollection<Owner>(
+                new MongoClient(settings).GetDatabase(collection.Database.DatabaseNamespace.DatabaseName), collection.Name),
             MongoQueryProvider.NativeOnly);
 
         foreach (var offset in new[] { 10, 20 })
@@ -512,7 +512,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         Assert.Equal(["a:21", "b:22"], Other(20));
     }
 
-    private static SingleEntityDbContext<Owner> Create(IMongoCollection<Owner> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Owner> Create(TestCollection<Owner> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Owner>().OwnsMany(e => e.Kids, o =>
@@ -527,7 +527,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
             });
 
     // The R5 seed: the owner with Id 1 is tracked and its second element's W changed to 99, unsaved; the stored values are 1 and 2.
-    private static SingleEntityDbContext<Owner> CreateWithUnsavedChange(IMongoCollection<Owner> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Owner> CreateWithUnsavedChange(TestCollection<Owner> collection, MongoQueryProvider mode)
     {
         var db = Create(collection, mode);
         var root = db.Entities.Single(e => e.Id == 1);
@@ -536,16 +536,16 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
     }
 
     // The oracle: the stored roots, materialized without tracking, so a query evaluated over them in memory reads the stored values.
-    private static List<Owner> StoredRoots(IMongoCollection<Owner> collection)
+    private static List<Owner> StoredRoots(TestCollection<Owner> collection)
     {
         using var db = Create(collection, MongoQueryProvider.NativeOnly);
         return db.Entities.AsNoTracking().OrderBy(e => e.Id).ToList();
     }
 
-    private IMongoCollection<Owner> Seed()
+    private TestCollection<Owner> Seed()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("kids") + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Owner>(name);
+        var collection = database.OpenCollection<Owner>(name);
         using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.AddRange(
             new Owner
@@ -563,7 +563,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         return collection;
     }
 
-    private IMongoCollection<Owner> SeedWithElementMissingW()
+    private TestCollection<Owner> SeedWithElementMissingW()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("kidsMissing") + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertOne(
@@ -573,10 +573,10 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
                 { "Name", "z" },
                 { "Kids", new BsonArray { new BsonDocument { { "Label", "c" }, { "Weight", "1.5" }, { "Size", "Small" } } } }
             });
-        return database.MongoDatabase.GetCollection<Owner>(name);
+        return database.OpenCollection<Owner>(name);
     }
 
-    private static SingleEntityDbContext<Animal> CreateAnimals(IMongoCollection<Animal> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Animal> CreateAnimals(TestCollection<Animal> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb =>
@@ -590,10 +590,10 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Animal> SeedAnimals()
+    private TestCollection<Animal> SeedAnimals()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("animals") + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Animal>(name);
+        var collection = database.OpenCollection<Animal>(name);
         using var db = CreateAnimals(collection, MongoQueryProvider.DriverLinq);
         db.Entities.Add(new Dog { Id = 1, Name = "rex", Breed = "lab", Kids = [new Kid { Label = "a", W = 1 }, new Kid { Label = "b", W = 2 }] });
         db.SaveChanges();

@@ -33,7 +33,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeStreamingProjectionTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
-    private static SingleEntityDbContext<T> CreateContext<T>(IMongoCollection<T> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<T> CreateContext<T>(TestCollection<T> collection, MongoQueryProvider mode)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -53,9 +53,9 @@ public class NativeStreamingProjectionTests(TemporaryDatabaseFixture database)
     }
 
     // Ragged on purpose: a present row, explicit nulls, missing elements, and values stored as another numeric type.
-    private IMongoCollection<Row> SeedRows([CallerMemberName] string? name = null)
+    private TestCollection<Row> SeedRows([CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<Row>(name);
+        var collection = database.NewCollection<Row>(name);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         raw.InsertMany([
             new BsonDocument { { "_id", 1 }, { "Count", 1 }, { "Name", "a" }, { "Opt", 10 }, { "Rate", 1.5 } },
@@ -249,8 +249,8 @@ public class NativeStreamingProjectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Projection_wider_than_one_value_tuple_streams_and_matches_driver_linq()
     {
-        var collection = database.CreateCollection<Wide>();
-        collection.InsertMany(Enumerable.Range(1, 5).Select(i => new Wide
+        var collection = database.NewCollection<Wide>();
+        collection.Seed(Enumerable.Range(1, 5).Select(i => new Wide
         {
             Id = i, P1 = i, P2 = i * 2, P3 = i * 3L, P4 = "four" + i, P5 = i % 2 == 0, P6 = i / 2.0, P7 = i * 7, P8 = i * 8, P9 = "nine" + i,
             P10 = i % 2 == 0 ? null : i * 10,
@@ -293,8 +293,8 @@ public class NativeStreamingProjectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Enum_datetime_guid_decimal_and_timespan_leaves_match_driver_linq()
     {
-        var collection = database.CreateCollection<Typed>();
-        collection.InsertMany([
+        var collection = database.NewCollection<Typed>();
+        collection.Seed([
             new Typed { Id = 1, Kind = Kind.Small, When = new DateTime(2024, 3, 4, 5, 6, 7, DateTimeKind.Utc), Token = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"), Amount = 12.34m, MaybeKind = Kind.Large, Span = TimeSpan.FromMinutes(90) },
             new Typed { Id = 2, Kind = Kind.Large, When = new DateTime(1999, 12, 31, 23, 59, 59, DateTimeKind.Utc), Token = Guid.Empty, Amount = -0.5m, MaybeKind = null, Span = TimeSpan.Zero },
         ]);
@@ -322,7 +322,7 @@ public class NativeStreamingProjectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Missing_required_element_reads_default_and_null_required_element_throws_on_its_own_row()
     {
-        var collection = database.CreateCollection<Row>();
+        var collection = database.NewCollection<Row>();
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         raw.InsertMany([
             new BsonDocument { { "_id", 1 }, { "Count", 1 } },
@@ -348,7 +348,7 @@ public class NativeStreamingProjectionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Malformed_element_fails_with_the_same_exception_type_as_driver_linq()
     {
-        var collection = database.CreateCollection<Row>();
+        var collection = database.NewCollection<Row>();
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         raw.InsertMany([
             new BsonDocument { { "_id", 1 }, { "Count", 1 } },

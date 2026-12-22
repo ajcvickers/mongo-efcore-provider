@@ -57,21 +57,21 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
         new() { Id = ObjectId.GenerateNewId(), Name = "Five", Value = 5 },
     ];
 
-    private IMongoCollection<Item> SeedCollection(string name)
+    private TestCollection<Item> SeedCollection(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Item>(collectionName);
-        collection.InsertMany(SeedItems());
+        var collection = database.OpenCollection<Item>(collectionName);
+        collection.Seed(SeedItems());
         return collection;
     }
 
     // Two distinct entities sharing a Name — proves Union dedups by whole entity, so both survive a trailing
     // member-access Select.
-    private IMongoCollection<Item> SeedCollectionWithDuplicateNames(string name)
+    private TestCollection<Item> SeedCollectionWithDuplicateNames(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Item>(collectionName);
-        collection.InsertMany(
+        var collection = database.OpenCollection<Item>(collectionName);
+        collection.Seed(
         [
             new Item { Id = ObjectId.GenerateNewId(), Name = "Dup", Value = 1 },
             new Item { Id = ObjectId.GenerateNewId(), Name = "Dup", Value = 2 },
@@ -79,7 +79,7 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
         return collection;
     }
 
-    private static SingleEntityDbContext<Item> Make(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> Make(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -89,7 +89,7 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
             });
 
     private static SingleEntityDbContext<Item> MakeWithLogs(
-        IMongoCollection<Item> collection, MongoQueryProvider mode, List<string> logs)
+        TestCollection<Item> collection, MongoQueryProvider mode, List<string> logs)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -336,15 +336,15 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
         public int Value { get; set; }
     }
 
-    private IMongoCollection<TaggyItem> SeedTaggyCollection(string name, TaggyItem[] items)
+    private TestCollection<TaggyItem> SeedTaggyCollection(string name, TaggyItem[] items)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<TaggyItem>(collectionName);
-        collection.InsertMany(items);
+        var collection = database.OpenCollection<TaggyItem>(collectionName);
+        collection.Seed(items);
         return collection;
     }
 
-    private static SingleEntityDbContext<TaggyItem> MakeTaggy(IMongoCollection<TaggyItem> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<TaggyItem> MakeTaggy(TestCollection<TaggyItem> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -533,12 +533,12 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var leftsName = TemporaryDatabaseFixtureBase.CreateCollectionName("C1Lefts") + suffix;
         var rightsName = TemporaryDatabaseFixtureBase.CreateCollectionName("C1Rights") + suffix;
-        database.MongoDatabase.GetCollection<Left>(leftsName).InsertMany(
+        database.OpenCollection<Left>(leftsName).Seed(
         [
             new Left { Id = ObjectId.GenerateNewId(), Name = "a" },
             new Left { Id = ObjectId.GenerateNewId(), Name = "b" },
         ]);
-        database.MongoDatabase.GetCollection<Right>(rightsName).InsertMany(
+        database.OpenCollection<Right>(rightsName).Seed(
         [
             new Right { Id = ObjectId.GenerateNewId(), Title = "b" },
             new Right { Id = ObjectId.GenerateNewId(), Title = "c" },
@@ -609,13 +609,13 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
         var item1 = ObjectId.GenerateNewId();
         var item2 = ObjectId.GenerateNewId();
         var item3 = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<LinkedItem>(itemsName).InsertMany(
+        database.OpenCollection<LinkedItem>(itemsName).Seed(
         [
             new LinkedItem { Id = item1, Value = 1 },
             new LinkedItem { Id = item2, Value = 2 },
             new LinkedItem { Id = item3, Value = 3 },
         ]);
-        database.MongoDatabase.GetCollection<LinkedDetail>(detailsName).InsertMany(
+        database.OpenCollection<LinkedDetail>(detailsName).Seed(
         [
             new LinkedDetail { Id = ObjectId.GenerateNewId(), Text = "a1", LinkedItemId = item1 },
             new LinkedDetail { Id = ObjectId.GenerateNewId(), Text = "a2", LinkedItemId = item1 },
@@ -1010,7 +1010,7 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
             .HasValue<SetOpBase>("Base")
             .HasValue<SetOpDerived>("Derived");
 
-    private static SingleEntityDbContext<SetOpBase> MakeTph(IMongoCollection<SetOpBase> collection, MongoQueryProvider mode) =>
+    private static SingleEntityDbContext<SetOpBase> MakeTph(TestCollection<SetOpBase> collection, MongoQueryProvider mode) =>
         SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: SetOpTphModel,
@@ -1032,7 +1032,7 @@ public class NativeSetOpsTests(TemporaryDatabaseFixture database) : IClassFixtur
     [Fact]
     public void OfType_after_union_falls_back()
     {
-        var collection = database.CreateCollection<SetOpBase>();
+        var collection = database.NewCollection<SetOpBase>();
         SeedSetOpTphData(MakeTph(collection, MongoQueryProvider.Native));
 
         using (var nativeOnlyDb = MakeTph(collection, MongoQueryProvider.NativeOnly))

@@ -320,7 +320,7 @@ public class NativeMalformedAggregateAndDistinctTests(TemporaryDatabaseFixture d
             new() { { "_id", ObjectId.GenerateNewId() }, { "Rank", 3 } },
             new() { { "_id", ObjectId.GenerateNewId() }, { "Label", BsonNull.Value }, { "Rank", 4 } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Labelled>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Labelled>(raw.CollectionNamespace.CollectionName);
 
         List<string> Run(MongoQueryProvider mode, bool includeNull, bool wrapped)
         {
@@ -376,7 +376,7 @@ public class NativeMalformedAggregateAndDistinctTests(TemporaryDatabaseFixture d
             new() { { "_id", ObjectId.GenerateNewId() }, { "Blob", new BsonBinaryData([3]) }, { "Tags", new BsonArray { "c" } }, { "Rank", 3 } },
             new() { { "_id", ObjectId.GenerateNewId() }, { "Rank", 4 } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Blobbed>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Blobbed>(raw.CollectionNamespace.CollectionName);
 
         List<string> Run(MongoQueryProvider mode, bool includeMissing, bool tags)
         {
@@ -425,7 +425,7 @@ public class NativeMalformedAggregateAndDistinctTests(TemporaryDatabaseFixture d
             new() { { "_id", ObjectId.GenerateNewId() }, { "Blob", BsonNull.Value }, { "Tags", BsonNull.Value }, { "Codes", BsonNull.Value }, { "Numbers", BsonNull.Value }, { "Rank", 3 } },
             new() { { "_id", ObjectId.GenerateNewId() }, { "Rank", 4 } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<ManyCollections>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<ManyCollections>(raw.CollectionNamespace.CollectionName);
 
         List<string> Run(MongoQueryProvider mode, string which)
         {
@@ -456,7 +456,7 @@ public class NativeMalformedAggregateAndDistinctTests(TemporaryDatabaseFixture d
     }
 
     private static List<string> RunPerRowSet(
-        IMongoCollection<Item> collection, MongoQueryProvider mode, Func<IQueryable<Item>, string> run, string[] expected)
+        TestCollection<Item> collection, MongoQueryProvider mode, Func<IQueryable<Item>, string> run, string[] expected)
     {
         var perRowSet = new List<string>();
         for (var i = 0; i < RowSets.Length; i++)
@@ -500,7 +500,7 @@ public class NativeMalformedAggregateAndDistinctTests(TemporaryDatabaseFixture d
     private static string Sorted<T>(IEnumerable<T> values)
         => string.Join(",", values.ToList().Select(One).Order(StringComparer.Ordinal));
 
-    private IMongoCollection<Item> Seed(string name)
+    private TestCollection<Item> Seed(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
@@ -516,10 +516,10 @@ public class NativeMalformedAggregateAndDistinctTests(TemporaryDatabaseFixture d
                 { "EB", BsonNull.Value }, { "EL", BsonNull.Value }
             },
         ]);
-        return database.MongoDatabase.GetCollection<Item>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Item>(raw.CollectionNamespace.CollectionName);
     }
 
-    private static SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb =>

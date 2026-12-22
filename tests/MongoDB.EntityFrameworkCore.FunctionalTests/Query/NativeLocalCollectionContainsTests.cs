@@ -44,11 +44,11 @@ public class NativeLocalCollectionContainsTests(TemporaryDatabaseFixture databas
         public DateTime T { get; set; }
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Name = "a", A = 1, B = 2 },
             new Row { Id = ObjectId.GenerateNewId(), Name = "b", A = 3, B = 4 },
@@ -57,7 +57,7 @@ public class NativeLocalCollectionContainsTests(TemporaryDatabaseFixture databas
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -212,11 +212,11 @@ public class NativeLocalCollectionContainsTests(TemporaryDatabaseFixture databas
     [Fact]
     public void Clock_predicate_filtering_a_local_collection_is_evaluated_per_execution()
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName("clockfilter") + Guid.NewGuid().ToString("N")[..8]);
         var past = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var future = new DateTime(2999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Id = ObjectId.GenerateNewId(), Name = "past", T = past },
             new Row { Id = ObjectId.GenerateNewId(), Name = "future", T = future },
