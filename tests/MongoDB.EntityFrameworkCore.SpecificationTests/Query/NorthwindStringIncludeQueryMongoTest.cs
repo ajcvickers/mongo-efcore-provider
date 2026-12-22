@@ -967,7 +967,7 @@ OrderDetails.{ "$match" : { "$expr" : { "$eq" : [{ "$mod" : ["$_id.OrderID", 23]
         await base.Include_where_skip_take_projection(async);
         AssertMql(
             """
-OrderDetails.{ "$lookup" : { "from" : "Orders", "localField" : "_id.OrderID", "foreignField" : "_id", "as" : "_lookup_Order" } }, { "$match" : { "_lookup_Order.0" : { "$exists" : true } } }, { "$set" : { "_lookup_Order" : { "$arrayElemAt" : ["$_lookup_Order", 0] } } }, { "$match" : { "Quantity" : { "$eq" : 10 } } }, { "$sort" : { "_id.OrderID" : 1, "_id.ProductID" : 1 } }, { "$skip" : 1 }, { "$limit" : 2 }, { "$project" : { "CustomerID" : "$_lookup_Order.CustomerID", "_id" : 0 } }
+OrderDetails.{ "$match" : { "Quantity" : { "$eq" : 10 } } }, { "$sort" : { "_id.OrderID" : 1, "_id.ProductID" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id.OrderID", "foreignField" : "_id", "as" : "_lookup_Order" } }, { "$match" : { "_lookup_Order.0" : { "$exists" : true } } }, { "$set" : { "_lookup_Order" : { "$arrayElemAt" : ["$_lookup_Order", 0] } } }, { "$skip" : 1 }, { "$limit" : 2 }, { "$project" : { "CustomerID" : "$_lookup_Order.CustomerID", "_id" : 0 } }
 """);
     }
 
