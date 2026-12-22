@@ -374,7 +374,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 new BsonDocument {{"Heading", "comments_empty"}, {"Comments", new BsonArray()}},
                 new BsonDocument {{"Heading", "comments_two"}, {"Comments", new BsonArray {Comment("x"), Comment("y")}}})
         ]);
-        var collection = database.MongoDatabase.GetCollection<NestedBlog>(name);
+        var collection = database.OpenCollection<NestedBlog>(name);
 
         static List<string> Summarize(string title, IEnumerable<NestedPost> posts)
             => [title, .. posts.Select(p => $"{p.Heading}=[{string.Join("|", p.Comments.Select(c => c.Text))}]")];
@@ -1181,7 +1181,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
     }
 
     private static SingleEntityDbContext<Blog> CreateContext(
-        IMongoCollection<Blog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode)
+        TestCollection<Blog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: modelBuilderAction,
@@ -1193,7 +1193,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
 
     // FunctionalTests has no AssertMql (that's in SpecificationTests), so MQL is captured via SpyLoggerProvider.
     private static SingleEntityDbContext<Blog> CreateContextWithLogging(
-        IMongoCollection<Blog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode,
+        TestCollection<Blog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode,
         out SpyLoggerProvider spyLogger)
     {
         var (loggerFactory, provider) = SpyLoggerProvider.Create();
@@ -1214,7 +1214,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private IMongoCollection<Blog> SeedKeyed(string name)
+    private TestCollection<Blog> SeedKeyed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1223,7 +1223,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             Row("b_one", PostDoc(1, "h1")),
             Row("c_two", PostDoc(2, "h2"), PostDoc(3, "h3"))
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument Row(string title, params BsonDocument[] posts)
@@ -1239,11 +1239,11 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
     private static BsonDocument PostDoc(int postId, string heading)
         => new() {{"PostId", postId}, {"Heading", heading}};
 
-    private IMongoCollection<Blog> SeedShadow(string name)
+    private TestCollection<Blog> SeedShadow(string name)
         => SeedKeyed(name);
 
     private static SingleEntityDbContext<NestedOwnerBlog> CreateNestedOwnerContext(
-        IMongoCollection<NestedOwnerBlog> collection, MongoQueryProvider mode)
+        TestCollection<NestedOwnerBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: NestedOwnerModel,
@@ -1253,7 +1253,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<NestedOwnerBlog> SeedNestedOwner(string name)
+    private TestCollection<NestedOwnerBlog> SeedNestedOwner(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1262,7 +1262,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             NestedRow("b_one", NoteDoc(1, "n1")),
             NestedRow("c_two", NoteDoc(2, "n2"), NoteDoc(3, "n3"))
         ]);
-        return database.MongoDatabase.GetCollection<NestedOwnerBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<NestedOwnerBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument NestedRow(string title, params BsonDocument[] notes)
@@ -1277,7 +1277,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
         => new() {{"NoteId", noteId}, {"Text", text}};
 
     private static SingleEntityDbContext<NestedBlog> CreateContext(
-        IMongoCollection<NestedBlog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode)
+        TestCollection<NestedBlog> collection, Action<ModelBuilder> modelBuilderAction, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: modelBuilderAction,
@@ -1287,7 +1287,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<NestedBlog> SeedNested(string name)
+    private TestCollection<NestedBlog> SeedNested(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1295,7 +1295,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             NestedBlogRow("a_empty"),
             NestedBlogRow("b_two", NestedPostDoc("h1"), NestedPostDoc("h2"))
         ]);
-        return database.MongoDatabase.GetCollection<NestedBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<NestedBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument NestedBlogRow(string title, params BsonDocument[] posts)
@@ -1310,7 +1310,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
         => new() {{"Heading", heading}, {"Comments", new BsonArray()}};
 
     private static SingleEntityDbContext<OwnerRefBlog> CreateOwnerRefContext(
-        IMongoCollection<OwnerRefBlog> collection, MongoQueryProvider mode)
+        TestCollection<OwnerRefBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: OwnerRefModel,
@@ -1320,7 +1320,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<OwnerRefBlog> SeedOwnerRef(string name)
+    private TestCollection<OwnerRefBlog> SeedOwnerRef(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1329,7 +1329,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             Row("b_one", PostDoc(1, "h1")),
             Row("c_two", PostDoc(2, "h2"), PostDoc(3, "h3"))
         ]);
-        return database.MongoDatabase.GetCollection<OwnerRefBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<OwnerRefBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument RowWithRank(string title, int rank, params BsonDocument[] posts)
@@ -1341,7 +1341,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             {"Posts", new BsonArray(posts)}
         };
 
-    private IMongoCollection<Blog> SeedKeyedWithRank(string name)
+    private TestCollection<Blog> SeedKeyedWithRank(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1350,7 +1350,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             RowWithRank("b_one", 2, PostDoc(1, "h1")),
             RowWithRank("c_two", 3, PostDoc(2, "h2"), PostDoc(3, "h3"))
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument RowWithTags(string title, string[] tags, params BsonDocument[] posts)
@@ -1362,7 +1362,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             {"Posts", new BsonArray(posts)}
         };
 
-    private IMongoCollection<Blog> SeedKeyedWithTags(string name)
+    private TestCollection<Blog> SeedKeyedWithTags(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1371,11 +1371,11 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             RowWithTags("b_one", ["y", "z"], PostDoc(1, "h1")),
             RowWithTags("c_two", [], PostDoc(2, "h2"), PostDoc(3, "h3"))
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static SingleEntityDbContext<TwoArrayBlog> CreateTwoArrayContext(
-        IMongoCollection<TwoArrayBlog> collection, MongoQueryProvider mode)
+        TestCollection<TwoArrayBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: TwoArrayModel,
@@ -1394,7 +1394,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             {"Drafts", new BsonArray(drafts ?? [])}
         };
 
-    private IMongoCollection<TwoArrayBlog> SeedTwoArrays(string name)
+    private TestCollection<TwoArrayBlog> SeedTwoArrays(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1402,11 +1402,11 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             TwoArrayRow("a_empty"),
             TwoArrayRow("b_mixed", [PostDoc(1, "p1")], [PostDoc(11, "d1"), PostDoc(12, "d2")])
         ]);
-        return database.MongoDatabase.GetCollection<TwoArrayBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<TwoArrayBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static SingleEntityDbContext<HashSetBlog> CreateHashSetContext(
-        IMongoCollection<HashSetBlog> collection, MongoQueryProvider mode)
+        TestCollection<HashSetBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: HashSetModel,
@@ -1416,7 +1416,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<HashSetBlog> SeedHashSet(string name)
+    private TestCollection<HashSetBlog> SeedHashSet(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1424,7 +1424,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             Row("a_empty"),
             Row("b_two", PostDoc(1, "h1"), PostDoc(2, "h2"))
         ]);
-        return database.MongoDatabase.GetCollection<HashSetBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<HashSetBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     // The five-state matrix, seeded as raw BSON (the change tracker can never write a missing array):
@@ -1435,7 +1435,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
     //   e_multi   — two elements
     // Rank and Tags are seeded uniformly because the oracle materializes whole Blogs. The read-back self-check is
     // load-bearing: "missing" and "empty" give identical results, so a bad seed would silently test fewer states.
-    private IMongoCollection<Blog> SeedFiveStates(string name)
+    private TestCollection<Blog> SeedFiveStates(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -1454,7 +1454,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
         Assert.Single(stored["d_single"]["Posts"].AsBsonArray);
         Assert.Equal(2, stored["e_multi"]["Posts"].AsBsonArray.Count);
 
-        return database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument FiveStateRow(string title, BsonValue? posts)
@@ -1480,7 +1480,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
 
     // Two distinct documents with identical projected { Title, Posts } values, differing only in Rank (which the
     // operands filter on), so a set op's row count reveals what it compared. No Tags element is written.
-    private IMongoCollection<Blog> SeedProjectionValueTwins(string name)
+    private TestCollection<Blog> SeedProjectionValueTwins(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1488,10 +1488,10 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             RowWithRank("same", 1, PostDoc(1, "h1")),
             RowWithRank("same", 2, PostDoc(1, "h1"))
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
-    private IMongoCollection<Blog> SeedArrayStateTwins(string name)
+    private TestCollection<Blog> SeedArrayStateTwins(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
 
@@ -1511,11 +1511,11 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
         Assert.Single(stored, d => !d.Contains("Posts"));
         Assert.Single(stored, d => d.Contains("Posts") && d["Posts"].AsBsonArray.Count == 0);
 
-        return database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName);
     }
 
     private static SingleEntityDbContext<ConvBlog> CreateConverterContext(
-        IMongoCollection<ConvBlog> collection, MongoQueryProvider mode)
+        TestCollection<ConvBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: ConverterModel,
@@ -1530,7 +1530,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
     // and representation removed. Hence:
     //   * Code's converter is transforming ("g:" prefix): only the configured converter can yield Grade.High.
     //     This is the discriminating half.
-    private (IMongoCollection<ConvBlog> Collection, Guid ExpectedRefA, Guid ExpectedRefB) SeedConverters(string name)
+    private (TestCollection<ConvBlog> Collection, Guid ExpectedRefA, Guid ExpectedRefB) SeedConverters(string name)
     {
         var expectedRefA = Guid.Parse("27701bfc-78d0-4e2b-92ca-193cea53fa30");
         var expectedRefB = Guid.Parse("5c4d9f10-8a3e-4b77-b1d2-6e0f43a9c581");
@@ -1559,7 +1559,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
         Assert.All(stored, e => Assert.NotEqual(Guid.Empty.ToString(), e.AsBsonDocument["Ref"].AsString));
         Assert.Equal(2, stored.Select(e => e.AsBsonDocument["Ref"].AsString).Distinct().Count());
 
-        return (database.MongoDatabase.GetCollection<ConvBlog>(raw.CollectionNamespace.CollectionName),
+        return (database.OpenCollection<ConvBlog>(raw.CollectionNamespace.CollectionName),
             expectedRefA, expectedRefB);
     }
 
@@ -1581,7 +1581,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
         public decimal D { get; set; }
     }
 
-    private IMongoCollection<ScalarRow> SeedScalarRows(string name)
+    private TestCollection<ScalarRow> SeedScalarRows(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1601,10 +1601,10 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 {"_id", ObjectId.GenerateNewId()}, {"Label", "c"}, {"I", 3}, {"NullableI", 7}, {"L", 30L}, {"D", new Decimal128(3.5m)}
             }
         ]);
-        return database.MongoDatabase.GetCollection<ScalarRow>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<ScalarRow>(coll.CollectionNamespace.CollectionName);
     }
 
-    private static SingleEntityDbContext<ScalarRow> CreateScalarContext(IMongoCollection<ScalarRow> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<ScalarRow> CreateScalarContext(TestCollection<ScalarRow> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -1768,7 +1768,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
         public string? City { get; set; }
     }
 
-    private IMongoCollection<CodedRow> SeedCodedRows(string name)
+    private TestCollection<CodedRow> SeedCodedRows(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(
@@ -1776,7 +1776,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             new BsonDocument { {"_id", "A"}, {"City", "Oslo"} },
             new BsonDocument { {"_id", "B"}, {"City", BsonNull.Value} }
         ]);
-        return database.MongoDatabase.GetCollection<CodedRow>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<CodedRow>(coll.CollectionNamespace.CollectionName);
     }
 
     // whole-entity argument is now excluded from the scalar positional path, so the construction is the whole-entity

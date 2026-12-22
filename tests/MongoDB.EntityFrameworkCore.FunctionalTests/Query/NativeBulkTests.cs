@@ -47,9 +47,9 @@ public class NativeBulkTests(TemporaryDatabaseFixture database) : IClassFixture<
     private static readonly Action<ModelBuilder> ConfigureModel
         = mb => mb.Entity<Item>().Property(e => e.Status).HasElementName("state");
 
-    private (IMongoCollection<Item> Collection, IMongoCollection<BsonDocument> Raw) Seed(string name)
+    private (TestCollection<Item> Collection, IMongoCollection<BsonDocument> Raw) Seed(string name)
     {
-        var collection = database.CreateCollection<Item>(name);
+        var collection = database.NewCollection<Item>(name);
         using (var seedDb = SingleEntityDbContext.Create(collection, ConfigureModel))
         {
             seedDb.AddRange(
@@ -63,7 +63,7 @@ public class NativeBulkTests(TemporaryDatabaseFixture database) : IClassFixture<
         return (collection, collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName));
     }
 
-    private static SingleEntityDbContext<Item> Context(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> Context(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, ConfigureModel, null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));

@@ -294,7 +294,7 @@ public class NativeGroupByKeyCaseMappingTests(TemporaryDatabaseFixture database)
         Assert.Equal(expected, query(source).OrderBy(x => x, StringComparer.Ordinal).ToArray());
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(collectionName).InsertMany(
@@ -304,10 +304,10 @@ public class NativeGroupByKeyCaseMappingTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "missing" }, { "N", 2 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "accent" }, { "S", "école" }, { "T", "ÉCOLE" }, { "N", 1 } }
         ]);
-        return database.MongoDatabase.GetCollection<Row>(collectionName);
+        return database.OpenCollection<Row>(collectionName);
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

@@ -185,7 +185,7 @@ public class NativeJoinInnerDeclineTests(TemporaryDatabaseFixture database)
         var ordersName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "O" + suffix;
         var regionsName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "R" + suffix;
 
-        database.MongoDatabase.GetCollection<Order>(ordersName).InsertMany(
+        database.OpenCollection<Order>(ordersName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Country = "US", Year = 2020, Amount = 100 },
             new() { Id = ObjectId.GenerateNewId(), Country = "US", Year = 2021, Amount = 200 },
@@ -193,7 +193,7 @@ public class NativeJoinInnerDeclineTests(TemporaryDatabaseFixture database)
             new() { Id = ObjectId.GenerateNewId(), Country = "UK", Year = 2020, Amount = 25 },
             new() { Id = ObjectId.GenerateNewId(), Country = "FR", Year = 2021, Amount = 300 },
         ]);
-        database.MongoDatabase.GetCollection<Region>(regionsName).InsertMany(
+        database.OpenCollection<Region>(regionsName).Seed(
         [
             new() { Id = ObjectId.GenerateNewId(), Country = "US", Continent = "NA" },
             new() { Id = ObjectId.GenerateNewId(), Country = "UK", Continent = "EU" },

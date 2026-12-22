@@ -2747,11 +2747,11 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         var ordersName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "Orders" + suffix;
         var linesName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "OrderLines" + suffix;
 
-        database.MongoDatabase.GetCollection<Owner>(ownersName).InsertMany(seed.Owners);
+        database.OpenCollection<Owner>(ownersName).Seed(seed.Owners);
         if (seed.Orders.Length > 0)
-            database.MongoDatabase.GetCollection<Order>(ordersName).InsertMany(seed.Orders);
+            database.OpenCollection<Order>(ordersName).Seed(seed.Orders);
         if (seed.OrderLines.Length > 0)
-            database.MongoDatabase.GetCollection<OrderLine>(linesName).InsertMany(seed.OrderLines);
+            database.OpenCollection<OrderLine>(linesName).Seed(seed.OrderLines);
 
         return new JoinTestDbContext(database, ownersName, ordersName, linesName, mode, loggerFactory);
     }

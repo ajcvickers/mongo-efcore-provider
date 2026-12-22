@@ -50,7 +50,7 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
     // Alice: Age=7,  Score=2,  Weight=70.0, MaybeAge=7   → 7*2=14, 7-2=5, 7+2=9, 7%2=1, 70.0/2=35.0
     // Bob:   Age=20, Score=20, Weight=200.0, MaybeAge=null → 20*20=400, 20-20=0, 20+20=40, 20%20=0, 200.0/20=10.0
     // Carol: Age=-7, Score=2,  Weight=35.0, MaybeAge=-7  → -7*2=-14, -7-2=-9, -7+2=-5, -7%2=-1 (negative), 35.0/2=17.5
-    private (IMongoCollection<Customer> collection, List<string> logs) SeedCustomers(string name)
+    private (TestCollection<Customer> collection, List<string> logs) SeedCustomers(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -71,11 +71,11 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
                 { "Weight", 35.0 }, { "MaybeAge", -7 }
             },
         ]);
-        return (database.MongoDatabase.GetCollection<Customer>(collectionName), []);
+        return (database.OpenCollection<Customer>(collectionName), []);
     }
 
     private SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, List<string> logs, MongoQueryProvider mode,
+        TestCollection<T> collection, List<string> logs, MongoQueryProvider mode,
         Action<ModelBuilder>? modelBuilderAction = null) where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -105,7 +105,7 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
     private static readonly Action<ModelBuilder> CustomerWithPostsModel =
         mb => mb.Entity<CustomerWithPosts>().OwnsMany(c => c.Posts);
 
-    private (IMongoCollection<CustomerWithPosts> collection, List<string> logs) SeedCustomersWithPosts(string name)
+    private (TestCollection<CustomerWithPosts> collection, List<string> logs) SeedCustomersWithPosts(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -131,7 +131,7 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
                 { "Posts", new BsonArray { new BsonDocument { { "Heading", "c1" } } } }
             },
         ]);
-        return (database.MongoDatabase.GetCollection<CustomerWithPosts>(collectionName), []);
+        return (database.OpenCollection<CustomerWithPosts>(collectionName), []);
     }
 
     private static string Mql(List<string> logs)
@@ -383,7 +383,7 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "Age", 2 }, { "Score", 2 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Age", 3 }, { "Score", 3 }, { "Posts", BsonNull.Value } },
         ]);
-        using var db = CreateContext(database.MongoDatabase.GetCollection<CustomerWithPosts>(collectionName), [], mode, CustomerWithPostsModel);
+        using var db = CreateContext(database.OpenCollection<CustomerWithPosts>(collectionName), [], mode, CustomerWithPostsModel);
 
         var results = db.Entities.Select(c => new { c, N = c.Posts.Count }).OrderBy(r => r.c.Name).ToList();
 
@@ -433,7 +433,7 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
             },
         ]);
         using var db = CreateContext(
-            database.MongoDatabase.GetCollection<CustomerWithTwoCollections>(collectionName), [], mode,
+            database.OpenCollection<CustomerWithTwoCollections>(collectionName), [], mode,
             mb => mb.Entity<CustomerWithTwoCollections>(b => { b.OwnsMany(c => c.Posts); b.OwnsMany(c => c.Tags); }));
 
         var results = db.Entities.Select(c => new { c, P = c.Posts.Count, T = c.Tags.Count }).OrderBy(r => r.c.Name).ToList();
@@ -456,7 +456,7 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "posts", new BsonArray() } },
         ]);
         using var db = CreateContext(
-            database.MongoDatabase.GetCollection<CustomerWithRenamedPosts>(collectionName), [], mode,
+            database.OpenCollection<CustomerWithRenamedPosts>(collectionName), [], mode,
             mb => mb.Entity<CustomerWithRenamedPosts>().OwnsMany(c => c.Posts));
 
         var results = db.Entities.Select(c => new { c, N = c.Posts.Count }).OrderBy(r => r.c.Name).ToList();
@@ -547,7 +547,7 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "Age", 20 }, { "Score", 3 }, { "Weight", 1.0 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Age", -7 }, { "Score", 2 }, { "Weight", 1.0 } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Customer>(collectionName);
+        var collection = database.OpenCollection<Customer>(collectionName);
         var logs = new List<string>();
 
         using (var nativeOnly = CreateContext(collection, logs, MongoQueryProvider.NativeOnly))

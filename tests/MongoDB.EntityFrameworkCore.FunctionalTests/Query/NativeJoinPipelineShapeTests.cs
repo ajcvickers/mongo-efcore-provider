@@ -224,9 +224,9 @@ public class NativeJoinPipelineShapeTests(TemporaryDatabaseFixture database) : I
         var ordersName = "Orders" + suffix;
         var linesName = "Lines" + suffix;
 
-        database.MongoDatabase.GetCollection<Owner>(ownersName).InsertMany([alice, bob, carol]);
-        database.MongoDatabase.GetCollection<Order>(ordersName).InsertMany([o1, o2, o3]);
-        database.MongoDatabase.GetCollection<OrderLine>(linesName).InsertMany(
+        database.OpenCollection<Owner>(ownersName).Seed([alice, bob, carol]);
+        database.OpenCollection<Order>(ordersName).Seed([o1, o2, o3]);
+        database.OpenCollection<OrderLine>(linesName).Seed(
         [
             new OrderLine { Id = ObjectId.GenerateNewId(), OrderId = o1.Id, Sku = "a-1" },
             new OrderLine { Id = ObjectId.GenerateNewId(), OrderId = o2.Id, Sku = "a-2" },

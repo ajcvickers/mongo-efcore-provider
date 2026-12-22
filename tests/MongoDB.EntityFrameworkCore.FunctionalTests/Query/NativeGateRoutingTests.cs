@@ -37,7 +37,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -50,7 +50,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
 
     /// <summary>Asserts <paramref name="query"/> returns equal (order-sensitive) results under Native and DriverLinq.</summary>
     private void AssertParity<T, TResult>(
-        IMongoCollection<T> collection,
+        TestCollection<T> collection,
         Func<IQueryable<T>, IEnumerable<TResult>> query,
         Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
@@ -68,7 +68,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
 
     /// <summary>Whether <paramref name="query"/> runs under NativeOnly (false on <see cref="NativeTranslationNotSupportedException"/>).</summary>
     private bool WentNative<T, TResult>(
-        IMongoCollection<T> collection,
+        TestCollection<T> collection,
         Func<IQueryable<T>, IEnumerable<TResult>> query,
         Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
@@ -97,7 +97,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
         public string Name { get; set; } = "";
     }
 
-    private IMongoCollection<StringIdEntity> SeedStringId(string name, out string targetStringId)
+    private TestCollection<StringIdEntity> SeedStringId(string name, out string targetStringId)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         var target = ObjectId.GenerateNewId();
@@ -107,7 +107,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "StringId", ObjectId.GenerateNewId() }, { "Name", "Bob" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "StringId", ObjectId.GenerateNewId() }, { "Name", "Carol" } },
         ]);
-        return database.MongoDatabase.GetCollection<StringIdEntity>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<StringIdEntity>(coll.CollectionNamespace.CollectionName);
     }
 
     private static readonly Action<ModelBuilder> StringIdModel = mb =>
@@ -138,7 +138,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
         public Status Status { get; set; }
     }
 
-    private IMongoCollection<EnumEntity> SeedEnum(string name)
+    private TestCollection<EnumEntity> SeedEnum(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -147,7 +147,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Status", "Suspended" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Dave" }, { "Status", "Active" } },
         ]);
-        return database.MongoDatabase.GetCollection<EnumEntity>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<EnumEntity>(coll.CollectionNamespace.CollectionName);
     }
 
     private static readonly Action<ModelBuilder> EnumModel = mb =>
@@ -206,7 +206,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
         public string Zip { get; set; } = "";
     }
 
-    private IMongoCollection<PersonWithAddress> SeedAddress(string name)
+    private TestCollection<PersonWithAddress> SeedAddress(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -226,7 +226,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
                 { "Address", new BsonDocument { { "City", "NYC" }, { "Zip", "10002" } } }
             },
         ]);
-        return database.MongoDatabase.GetCollection<PersonWithAddress>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<PersonWithAddress>(coll.CollectionNamespace.CollectionName);
     }
 
     private static readonly Action<ModelBuilder> AddressModel = mb =>
@@ -319,7 +319,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
         public string Breed { get; set; } = "";
     }
 
-    private IMongoCollection<Animal> SeedTph(string name)
+    private TestCollection<Animal> SeedTph(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -328,7 +328,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "_t", "Cat" }, { "Name", "Whiskers" }, { "Whiskers", 8 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "_t", "Dog" }, { "Name", "Felix" }, { "Breed", "Pug" } },
         ]);
-        return database.MongoDatabase.GetCollection<Animal>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Animal>(coll.CollectionNamespace.CollectionName);
     }
 
     private static readonly Action<ModelBuilder> TphModel = mb =>
@@ -387,7 +387,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
         public int Age { get; set; }
     }
 
-    private IMongoCollection<Customer> SeedCustomer(string name)
+    private TestCollection<Customer> SeedCustomer(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -395,7 +395,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "Age", 17 } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Age", 45 } },
         ]);
-        return database.MongoDatabase.GetCollection<Customer>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Customer>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -492,7 +492,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
         public string Name { get; set; } = "";
     }
 
-    private IMongoCollection<KeyedDoc> SeedKeyedDoc(string name, out ObjectId[] ids)
+    private TestCollection<KeyedDoc> SeedKeyedDoc(string name, out ObjectId[] ids)
     {
         ids = [ObjectId.GenerateNewId(), ObjectId.GenerateNewId()];
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
@@ -500,7 +500,7 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ids[0] }, { "Name", "Alpha" } },
             new BsonDocument { { "_id", ids[1] }, { "Name", "Beta" } },
         ]);
-        return database.MongoDatabase.GetCollection<KeyedDoc>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<KeyedDoc>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]

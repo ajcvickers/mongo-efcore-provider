@@ -50,17 +50,17 @@ public class NativeAggregateReadBackTests(TemporaryDatabaseFixture database) : I
         public long Big { get; set; }
     }
 
-    private IMongoCollection<AggDoc> Seed(params AggDoc[] docs)
+    private TestCollection<AggDoc> Seed(params AggDoc[] docs)
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("agg") + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<AggDoc>(name);
+        var collection = database.OpenCollection<AggDoc>(name);
         using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.AddRange(docs);
         db.SaveChanges();
         return collection;
     }
 
-    private static SingleEntityDbContext<AggDoc> Create(IMongoCollection<AggDoc> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<AggDoc> Create(TestCollection<AggDoc> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -72,7 +72,7 @@ public class NativeAggregateReadBackTests(TemporaryDatabaseFixture database) : I
     private static AggDoc Doc(Level level, TimeSpan span, DateOnly day, char letter)
         => new() { Id = ObjectId.GenerateNewId(), Level = level, Span = span, Day = day, Letter = letter };
 
-    private IMongoCollection<AggDoc> SeedValues()
+    private TestCollection<AggDoc> SeedValues()
         => Seed(
             Doc(Level.Mid, TimeSpan.FromSeconds(30), new DateOnly(2021, 1, 1), 'B'),
             Doc(Level.High, TimeSpan.FromMinutes(1), new DateOnly(2021, 1, 2), 'C'),
@@ -145,7 +145,7 @@ public class NativeAggregateReadBackTests(TemporaryDatabaseFixture database) : I
         });
     }
 
-    private IMongoCollection<AggDoc> SeedOverflow()
+    private TestCollection<AggDoc> SeedOverflow()
         => Seed(
             new AggDoc { Id = ObjectId.GenerateNewId(), Count = int.MaxValue, NCount = int.MaxValue, Big = long.MaxValue },
             new AggDoc { Id = ObjectId.GenerateNewId(), Count = int.MaxValue, NCount = int.MaxValue, Big = long.MaxValue },

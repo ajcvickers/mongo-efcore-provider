@@ -48,17 +48,17 @@ public class NativeConditionalAndDateTimeTests(TemporaryDatabaseFixture database
         ("c", true, new DateTime(2024, 3, 10, 12, 0, 0, DateTimeKind.Utc), null)
     ];
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.CreateCollection<Row>(name);
-        collection.InsertMany(Rows.Select(r => new Row
+        var collection = database.NewCollection<Row>(name);
+        collection.Seed(Rows.Select(r => new Row
         {
             Label = r.Label, Flag = r.Flag, Occurred = r.Occurred, OccurredOffset = r.OccurredOffset
         }));
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -173,17 +173,17 @@ public class NativeConditionalAndDateTimeTests(TemporaryDatabaseFixture database
         ("e", new DateTime(1969, 12, 31, 23, 0, 0, 500, DateTimeKind.Utc), new DateTime(1969, 7, 20, 20, 17, 40, 0, DateTimeKind.Utc))
     ];
 
-    private IMongoCollection<TimeRow> SeedTimeRows(string name)
+    private TestCollection<TimeRow> SeedTimeRows(string name)
     {
-        var collection = database.CreateCollection<TimeRow>(name);
-        collection.InsertMany(TimeRows.Select(r => new TimeRow
+        var collection = database.NewCollection<TimeRow>(name);
+        collection.Seed(TimeRows.Select(r => new TimeRow
         {
             Label = r.Label, When = r.When, MaybeWhen = r.MaybeWhen, Duration = TimeSpan.FromHours(12) + TimeSpan.FromMilliseconds(1)
         }));
         return collection;
     }
 
-    private static SingleEntityDbContext<TimeRow> CreateTimeContext(IMongoCollection<TimeRow> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<TimeRow> CreateTimeContext(TestCollection<TimeRow> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

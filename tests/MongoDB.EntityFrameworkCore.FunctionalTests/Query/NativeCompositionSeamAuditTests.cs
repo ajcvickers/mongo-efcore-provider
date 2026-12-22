@@ -66,9 +66,9 @@ public class NativeCompositionSeamAuditTests(TemporaryDatabaseFixture database) 
     private SingleEntityDbContext<Owner> CreateContext(Owner[] seed, MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Owner>(collectionName);
+        var collection = database.OpenCollection<Owner>(collectionName);
         if (seed.Length > 0)
-            collection.InsertMany(seed);
+            collection.Seed(seed);
 
         return SingleEntityDbContext.Create(
             collection,
