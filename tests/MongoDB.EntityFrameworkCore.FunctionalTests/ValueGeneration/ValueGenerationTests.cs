@@ -28,7 +28,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void ObjectId_keys_are_generated_for_add_by_default()
     {
         var expected = new ObjectIdEntity {Name = "Test"};
-        var collection = database.CreateCollection<ObjectIdEntity>();
+        var collection = database.NewCollection<ObjectIdEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         db.Entities.Add(expected);
@@ -41,7 +41,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void Guid_keys_are_generated_for_add_by_default()
     {
         var expected = new GuidIdEntity {Name = "Test"};
-        var collection = database.CreateCollection<GuidIdEntity>();
+        var collection = database.NewCollection<GuidIdEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         db.Entities.Add(expected);
@@ -54,7 +54,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void String_keys_are_not_generated_for_add_by_default()
     {
         var expected = new StringIdEntity {Name = "Test"};
-        var collection = database.CreateCollection<StringIdEntity>();
+        var collection = database.NewCollection<StringIdEntity>();
 
         var db = SingleEntityDbContext.Create(collection);
         Assert.Throws<InvalidOperationException>(() => db.Entities.Add(expected));
@@ -64,7 +64,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void String_keys_use_guid_generator_by_default_when_add_specified()
     {
         var expected = new StringIdEntity {Name = "Test"};
-        var collection = database.CreateCollection<StringIdEntity>();
+        var collection = database.NewCollection<StringIdEntity>();
 
         var db = SingleEntityDbContext.Create(collection,
             mb => mb.Entity<StringIdEntity>()
@@ -82,7 +82,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void String_keys_use_objectId_generator_when_specified_for_add()
     {
         var expected = new StringIdEntity {Name = "Test"};
-        var collection = database.CreateCollection<StringIdEntity>();
+        var collection = database.NewCollection<StringIdEntity>();
 
         var db = SingleEntityDbContext.Create(collection,
             mb => mb.Entity<StringIdEntity>()
@@ -101,7 +101,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void String_keys_can_use_StringObjectIdValueGenerator_for_add_with_HasConversion()
     {
         var expected = new StringIdEntity {Name = "Test"};
-        var collection = database.CreateCollection<StringIdEntity>();
+        var collection = database.NewCollection<StringIdEntity>();
 
         var db = SingleEntityDbContext.Create(collection,
             mb => mb.Entity<StringIdEntity>()
@@ -121,7 +121,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void String_keys_can_use_StringObjectIdValueGenerator_for_add_with_BsonRepresentation()
     {
         var expected = new StringIdEntity {Name = "Test"};
-        var collection = database.CreateCollection<StringIdEntity>();
+        var collection = database.NewCollection<StringIdEntity>();
 
         var db = SingleEntityDbContext.Create(collection,
             mb => mb.Entity<StringIdEntity>()
@@ -140,7 +140,7 @@ public class ValueGenerationTests(TemporaryDatabaseFixture database)
     public void String_keys_can_use_StringObjectIdValueGenerator_for_add_with_attributes()
     {
         var expected = new StringIdEntityAttributed {Name = "Test"};
-        var collection = database.CreateCollection<StringIdEntityAttributed>();
+        var collection = database.NewCollection<StringIdEntityAttributed>();
 
         var db = SingleEntityDbContext.Create(collection);
 
