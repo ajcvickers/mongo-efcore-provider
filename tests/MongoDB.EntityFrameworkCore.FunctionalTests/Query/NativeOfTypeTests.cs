@@ -48,7 +48,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_intermediate_type_goes_native_and_returns_subtree(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
+        var collection = database.NewCollection<BaseEntity>(values: [mode]);
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var db = Make(collection, MongoQueryProvider.NativeOnly, mapping);
@@ -67,7 +67,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_leaf_type_goes_native(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
+        var collection = database.NewCollection<BaseEntity>(values: [mode]);
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var db = Make(collection, MongoQueryProvider.NativeOnly, mapping);
@@ -85,7 +85,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_matches_driver_linq_for_intermediate_type(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
+        var collection = database.NewCollection<BaseEntity>(values: [mode]);
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var nativeDb = Make(collection, MongoQueryProvider.Native, mapping);
@@ -105,7 +105,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_matches_driver_linq_for_leaf_type(MappingMode mode)
     {
         var mapping = GetMapping(mode);
-        var collection = database.CreateCollection<BaseEntity>(values: [mode]);
+        var collection = database.NewCollection<BaseEntity>(values: [mode]);
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var nativeDb = Make(collection, MongoQueryProvider.Native, mapping);
@@ -122,7 +122,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_composed_with_where_goes_native()
     {
         var mapping = GetMapping(MappingMode.RealProperty);
-        var collection = database.CreateCollection<BaseEntity>();
+        var collection = database.NewCollection<BaseEntity>();
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var db = Make(collection, MongoQueryProvider.NativeOnly, mapping);
@@ -147,7 +147,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
         Action<ModelBuilder> model = useBsonRepresentation
             ? IntDiscriminatorStringRepresentationModel
             : ConvertedDiscriminatorModel;
-        var collection = database.CreateCollection<BaseEntity>(values: [useBsonRepresentation]);
+        var collection = database.NewCollection<BaseEntity>(values: [useBsonRepresentation]);
         SetupTestData(Make(collection, MongoQueryProvider.Native, model));
 
         using (var nativeDb = Make(collection, MongoQueryProvider.Native, model))
@@ -170,7 +170,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_composed_with_Distinct_on_derived_members_goes_native()
     {
         var mapping = GetMapping(MappingMode.RealProperty);
-        var collection = database.CreateCollection<BaseEntity>();
+        var collection = database.NewCollection<BaseEntity>();
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         // Sequence 1 and 2 share ("Customer 1", "123 Main St"), so Distinct is observable (3 pairs overall). Name and
@@ -196,7 +196,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     {
         // Companion to the test above: a BaseEntity-declared member through the same composition.
         var mapping = GetMapping(MappingMode.RealProperty);
-        var collection = database.CreateCollection<BaseEntity>();
+        var collection = database.NewCollection<BaseEntity>();
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var db = Make(collection, MongoQueryProvider.NativeOnly, mapping);
@@ -215,7 +215,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_composed_with_Distinct_matches_driver_linq()
     {
         var mapping = GetMapping(MappingMode.RealProperty);
-        var collection = database.CreateCollection<BaseEntity>();
+        var collection = database.NewCollection<BaseEntity>();
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var nativeDb = Make(collection, MongoQueryProvider.Native, mapping);
@@ -240,7 +240,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     {
         // No discriminator property, so TryBuildDiscriminatorPredicate declines; pins that OfType still returns
         // correct results in every query provider.
-        var collection = database.CreateCollection<Animal>(nameof(Non_TPH_OfType_falls_back_gracefully_and_works_across_modes));
+        var collection = database.NewCollection<Animal>(nameof(Non_TPH_OfType_falls_back_gracefully_and_works_across_modes));
 
         using (var db = MakeAnimalContext(collection, MongoQueryProvider.Native, NoDiscriminatorModel))
         {
@@ -280,7 +280,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
     public void OfType_with_orderby_skip_take_goes_native_and_returns_correct_rows()
     {
         var mapping = GetMapping(MappingMode.RealProperty);
-        var collection = database.CreateCollection<BaseEntity>();
+        var collection = database.NewCollection<BaseEntity>();
         SetupTestData(Make(collection, MongoQueryProvider.Native, mapping));
 
         using var nativeDb = Make(collection, MongoQueryProvider.Native, mapping);
@@ -311,7 +311,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
         };
 
     private static SingleEntityDbContext<BaseEntity> Make(
-        IMongoCollection<BaseEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> mapping)
+        TestCollection<BaseEntity> collection, MongoQueryProvider mode, Action<ModelBuilder> mapping)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mapping,
@@ -322,7 +322,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
             });
 
     private static AnimalDbContext MakeAnimalContext(
-        IMongoCollection<Animal> collection, MongoQueryProvider mode, Action<ModelBuilder> mapping)
+        TestCollection<Animal> collection, MongoQueryProvider mode, Action<ModelBuilder> mapping)
         => AnimalDbContext.Create(
             collection,
             modelBuilderAction: mapping,
@@ -483,12 +483,12 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
 
     private class AnimalDbContext : DbContext
     {
-        private readonly IMongoCollection<Animal> _animals;
+        private readonly TestCollection<Animal> _animals;
         private readonly Action<ModelBuilder>? _modelBuilderAction;
 
         public DbSet<Animal> Animals => Set<Animal>();
 
-        public AnimalDbContext(DbContextOptions options, IMongoCollection<Animal> animals, Action<ModelBuilder>? modelBuilderAction)
+        public AnimalDbContext(DbContextOptions options, TestCollection<Animal> animals, Action<ModelBuilder>? modelBuilderAction)
             : base(options)
         {
             _animals = animals;
@@ -505,7 +505,7 @@ public class NativeOfTypeTests(TemporaryDatabaseFixture database) : IClassFixtur
         }
 
         public static AnimalDbContext Create(
-            IMongoCollection<Animal> collection,
+            TestCollection<Animal> collection,
             Action<ModelBuilder>? modelBuilderAction = null,
             Action<DbContextOptionsBuilder>? optionsBuilderAction = null)
         {

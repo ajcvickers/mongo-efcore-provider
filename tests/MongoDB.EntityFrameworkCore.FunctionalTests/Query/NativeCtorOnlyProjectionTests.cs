@@ -31,7 +31,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -59,14 +59,14 @@ public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : 
         public CustomerDtoWithEntityInCtor(Customer customer) => Id = customer.CustomerID;
     }
 
-    private IMongoCollection<Customer> SeedCustomers(string name)
+    private TestCollection<Customer> SeedCustomers(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "ALFKI" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerID", "ANATR" } },
         ]);
-        return database.MongoDatabase.GetCollection<Customer>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Customer>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : 
 
     private static readonly Action<ModelBuilder> BlogModel = mb => mb.Entity<Blog>().OwnsOne(b => b.Address);
 
-    private IMongoCollection<Blog> SeedBlogWithAddress(string name)
+    private TestCollection<Blog> SeedBlogWithAddress(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertOne(new BsonDocument
@@ -163,7 +163,7 @@ public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : 
             { "_id", ObjectId.GenerateNewId() }, { "Title", "Alpha" },
             { "Address", new BsonDocument { { "City", "NYC" } } }
         });
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     // Deliberate decline: the sub-case 2 path calls TryBindAsBareProjection with a placeholder alias, which never
@@ -252,7 +252,7 @@ public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : 
         public string? Town { get; set; }
     }
 
-    private IMongoCollection<Person> SeedPeople(string name)
+    private TestCollection<Person> SeedPeople(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -260,7 +260,7 @@ public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : 
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "City", BsonNull.Value } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Cid" } },
         ]);
-        return database.MongoDatabase.GetCollection<Person>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Person>(coll.CollectionNamespace.CollectionName);
     }
 
     private static string Describe(Person person)

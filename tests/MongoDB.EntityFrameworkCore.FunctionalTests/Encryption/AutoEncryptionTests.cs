@@ -48,7 +48,7 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
     [MemberData(nameof(CryptProviderAndEncryptionModeData))]
     public void Encrypted_data_can_not_be_read_without_encrypted_client(CryptProvider cryptProvider, EncryptionMode encryptionMode)
     {
-        var collection = _database.CreateCollection<Patient>(values: [cryptProvider, encryptionMode]);
+        var collection = _database.NewCollection<Patient>(values: [cryptProvider, encryptionMode]);
         SetupEncryptedTestData(cryptProvider, collection.CollectionNamespace.CollectionName, encryptionMode);
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -61,7 +61,7 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
     public void Encrypted_data_can_not_be_read_with_wrong_master_key(CryptProvider cryptProvider, EncryptionMode encryptionMode)
     {
         // Setup data with a master key
-        var collection = _database.CreateCollection<Patient>(values: [cryptProvider, encryptionMode]);
+        var collection = _database.NewCollection<Patient>(values: [cryptProvider, encryptionMode]);
         var collectionNamespace = collection.CollectionNamespace;
         SetupEncryptedTestData(cryptProvider, collectionNamespace.CollectionName, encryptionMode);
 
@@ -75,9 +75,8 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
             : null;
         var wrongClient = CreateEncryptedClient(collectionNamespace, kmsWrongMaster, cryptProvider, schemaMap, encryptedFieldsMap);
 
-        var alternateCollection = wrongClient
-            .GetDatabase(_database.MongoDatabase.DatabaseNamespace.DatabaseName)
-            .GetCollection<Patient>(collectionNamespace.CollectionName);
+        var alternateCollection = new TestCollection<Patient>(
+            wrongClient.GetDatabase(_database.MongoDatabase.DatabaseNamespace.DatabaseName), collectionNamespace.CollectionName);
         using var db = SingleEntityDbContext.Create(alternateCollection);
 
         var ex = Assert.Throws<MongoEncryptionException>(() => db.Entities.First());
@@ -88,12 +87,12 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
     [MemberData(nameof(CryptProviderAndEncryptionModeData))]
     public void Encrypted_data_can_round_trip(CryptProvider cryptProvider, EncryptionMode encryptionMode)
     {
-        var collection = _database.CreateCollection<Patient>(values: [cryptProvider, encryptionMode]);
+        var collection = _database.NewCollection<Patient>(values: [cryptProvider, encryptionMode]);
         var encryptedCollection =
             SetupEncryptedTestData(cryptProvider, collection.CollectionNamespace.CollectionName, encryptionMode);
 
         // Test driver load
-        Assert.Equal("145014000", encryptedCollection.AsQueryable().First().SSN);
+        Assert.Equal("145014000", encryptedCollection.First()["ssn"].AsString);
 
         // Test EF load & save
         {
@@ -105,7 +104,7 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         // Ensure saved data is correct via Driver & EF
-        Assert.Equal("O-", encryptedCollection.AsQueryable().First().BloodType);
+        Assert.Equal("O-", encryptedCollection.First()["BloodType"].AsString);
         Assert.Equal("O-", SingleEntityDbContext.Create(encryptedCollection).Entities.First().BloodType);
 
         // EF Query
@@ -123,7 +122,7 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
     {
         if (!ShouldRunQueryableEncryptionTests) return;
 
-        var collection = _database.CreateCollection<Patient>(values: [cryptProvider]);
+        var collection = _database.NewCollection<Patient>(values: [cryptProvider]);
         var encryptedCollection =
             SetupEncryptedTestData(cryptProvider, collection.CollectionNamespace.CollectionName,
                 EncryptionMode.QueryableEncryption);
@@ -137,7 +136,7 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
         Assert.Equal(1985, patientTwo.DateOfBirth.Year);
     }
 
-    private IMongoCollection<Patient> SetupEncryptedTestData(
+    private TestCollection<Patient> SetupEncryptedTestData(
         CryptProvider cryptProvider,
         string collectionName,
         EncryptionMode encryptionMode)
@@ -153,10 +152,10 @@ public class AutoEncryptionTests(TemporaryDatabaseFixture database)
             CreateEncryptedClient(KeyVaultNamespace, KmsProviders, cryptProvider, schemaMap, encryptedFieldsMap);
 
         // Insert test data using the driver
-        var collection = encryptedClient.GetDatabase(_database.MongoDatabase.DatabaseNamespace.DatabaseName)
-            .GetCollection<Patient>(collectionName);
+        var collection = new TestCollection<Patient>(
+            encryptedClient.GetDatabase(_database.MongoDatabase.DatabaseNamespace.DatabaseName), collectionName);
 
-        collection.InsertMany(CreateSamplePatients);
+        collection.Insert(CreateSamplePatients.Select(ToDocument).ToArray());
 
         return collection;
     }

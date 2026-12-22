@@ -330,7 +330,7 @@ public class MathTranslationsMongoTest : MathTranslationsTestBase<MongoBasicType
 
         AssertMql(
             """
-BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$trunc" : "$Double" } } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$trunc" : "$Double" } } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$project" : { "A" : { "$trunc" : "$Double" }, "_id" : 0 } }
+BasicTypesEntities.{ "$set" : { "__sort0" : { "$trunc" : "$Double" } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "A" : { "$trunc" : "$Double" }, "_id" : 0 } }
 """);
     }
 
@@ -340,7 +340,7 @@ BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" :
 
         AssertMql(
             """
-BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$trunc" : "$Double" } } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$trunc" : "$Double" } } }, { "$sort" : { "_key1" : -1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$project" : { "A" : { "$trunc" : "$Double" }, "_id" : 0 } }
+BasicTypesEntities.{ "$set" : { "__sort0" : { "$trunc" : "$Double" } } }, { "$sort" : { "__sort0" : -1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "A" : { "$trunc" : "$Double" }, "_id" : 0 } }
 """);
     }
 
@@ -350,7 +350,7 @@ BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" :
 
         AssertMql(
             """
-BasicTypesEntities.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$trunc" : "$Double" }, "_key2" : { "$trunc" : "$Double" } } }, { "$sort" : { "_key1" : -1, "_key2" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }, { "$project" : { "A" : { "$trunc" : "$Double" }, "_id" : 0 } }
+BasicTypesEntities.{ "$set" : { "__sort0" : { "$trunc" : "$Double" }, "__sort1" : { "$trunc" : "$Double" } } }, { "$sort" : { "__sort0" : -1, "__sort1" : 1 } }, { "$unset" : ["__sort0", "__sort1"] }, { "$project" : { "A" : { "$trunc" : "$Double" }, "_id" : 0 } }
 """);
     }
     public override async Task Log()
@@ -750,7 +750,7 @@ BasicTypesEntities.{ "$project" : { "_v" : { "$switch" : { "branches" : [{ "case
 
         AssertMql(
             """
-BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { "Double" : { "$lte" : 1.0 } }, { "$expr" : { "$gt" : [{ "$acos" : "$Double" }, 1.0] } }] } }
+BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0, "$lte" : 1.0 } }, { "$expr" : { "$gt" : [{ "$acos" : "$Double" }, 1.0] } }] } }
 """);
     }
 
@@ -783,7 +783,7 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { 
 
         AssertMql(
             """
-BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0 } }, { "Double" : { "$lte" : 1.0 } }, { "$expr" : { "$gt" : [{ "$asin" : "$Double" }, -1.7976931348623157E+308] } }] } }
+BasicTypesEntities.{ "$match" : { "$and" : [{ "Double" : { "$gte" : -1.0, "$lte" : 1.0 } }, { "$expr" : { "$gt" : [{ "$asin" : "$Double" }, -1.7976931348623157E+308] } }] } }
 """);
     }
 

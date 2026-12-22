@@ -37,7 +37,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -49,7 +49,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
             });
 
     private static SingleEntityDbContext<T> CreateContextWithLogging<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
         out SpyLoggerProvider spyLogger)
         where T : class
     {
@@ -86,7 +86,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
 
     private static readonly Action<ModelBuilder> BlogModel = mb => mb.Entity<Blog>().OwnsOne(b => b.Address);
 
-    private IMongoCollection<Blog> SeedBlogs(string name)
+    private TestCollection<Blog> SeedBlogs(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -101,7 +101,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 { "Address", new BsonDocument { { "City", "LA" }, { "Zip", "90001" } } }
             },
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
             { "_id", ObjectId.GenerateNewId() }, { "Title", "Alpha" },
             { "Tags", new BsonArray { new BsonDocument("Name", "a"), new BsonDocument("Name", "b") } }
         });
-        var collection = database.MongoDatabase.GetCollection<BlogWithTags>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogWithTags>(coll.CollectionNamespace.CollectionName);
 
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogWithTagsModel);
 
@@ -221,7 +221,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 { "CustomerId", resolvableCustomerId } // resolvable: kept, navigation populated.
             }
         ]);
-        var collection = database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName);
 
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly,
             mb =>
@@ -314,7 +314,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 { "Address", new BsonDocument { { "City", "NYC" }, { "Zip", "10001" } } }
             }
         ]);
-        var collection = database.MongoDatabase.GetCollection<BlogOptionalAddress>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogOptionalAddress>(coll.CollectionNamespace.CollectionName);
 
         List<BlogOptionalAddress> driver;
         using (var db = CreateContext(collection, MongoQueryProvider.DriverLinq, BlogOptionalAddressModel))
@@ -359,7 +359,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 { "Address", new BsonDocument { { "City", "NYC" }, { "Zip", "10001" } } }
             }
         ]);
-        var collection = database.MongoDatabase.GetCollection<BlogOptionalAddress>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogOptionalAddress>(coll.CollectionNamespace.CollectionName);
 
         List<BlogOptionalAddress> driver;
         using (var db = CreateContext(collection, MongoQueryProvider.DriverLinq, BlogOptionalAddressModel))
@@ -411,7 +411,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(
             UniqueCollectionName(nameof(Required_owned_reference_missing_throws_matching_driver_linq)));
         coll.InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Title", "NoAddr" } });
-        var collection = database.MongoDatabase.GetCollection<BlogRequiredAddress>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogRequiredAddress>(coll.CollectionNamespace.CollectionName);
 
         InvalidOperationException driverEx;
         using (var db = CreateContext(collection, MongoQueryProvider.DriverLinq, BlogRequiredAddressModel))
@@ -483,7 +483,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 }
             }
         ]);
-        var collection = database.MongoDatabase.GetCollection<BlogNested>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogNested>(coll.CollectionNamespace.CollectionName);
 
         List<BlogNested> driver;
         using (var db = CreateContext(collection, MongoQueryProvider.DriverLinq, BlogNestedModel))
@@ -532,7 +532,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
             { "HomeAddress", new BsonDocument { { "City", "NYC" }, { "Zip", "10001" } } },
             { "WorkAddress", new BsonDocument { { "City", "SF" }, { "Zip", "94105" } } }
         });
-        var collection = database.MongoDatabase.GetCollection<BlogTwoAddresses>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogTwoAddresses>(coll.CollectionNamespace.CollectionName);
 
         BlogTwoAddresses driver;
         using (var db = CreateContext(collection, MongoQueryProvider.DriverLinq, BlogTwoAddressesModel))
@@ -631,7 +631,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
             { "Address", new BsonDocument { { "City", "NYC" }, { "Zip", "10001" } } },
             { "Tags", new BsonArray { new BsonDocument("Name", "a") } }
         });
-        var collection = database.MongoDatabase.GetCollection<BlogMixed>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogMixed>(coll.CollectionNamespace.CollectionName);
 
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogMixedModel);
 
@@ -804,7 +804,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
 
     private static readonly Action<ModelBuilder> BlogWithRankModel = mb => mb.Entity<BlogWithRank>().OwnsOne(b => b.Address);
 
-    private IMongoCollection<BlogWithRank> SeedBlogsWithRank(string name)
+    private TestCollection<BlogWithRank> SeedBlogsWithRank(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertOne(new BsonDocument
@@ -812,7 +812,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
             { "_id", ObjectId.GenerateNewId() }, { "Title", "Alpha" }, { "Rank", 3 },
             { "Address", new BsonDocument { { "City", "NYC" }, { "Zip", "10001" } } }
         });
-        return database.MongoDatabase.GetCollection<BlogWithRank>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<BlogWithRank>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -959,7 +959,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 .ToList());
     }
 
-    private IMongoCollection<Blog> SeedDuplicateBlogs(string name)
+    private TestCollection<Blog> SeedDuplicateBlogs(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -974,7 +974,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 { "Address", new BsonDocument { { "City", "NYC" }, { "Zip", "10001" } } }
             },
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     // The same identity re-projection follows an owned-collection leaf; its elements also key off the owner _id.
@@ -996,7 +996,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 { "Tags", new BsonArray { new BsonDocument("Name", "b1") } }
             },
         ]);
-        var collection = database.MongoDatabase.GetCollection<BlogWithTags>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<BlogWithTags>(coll.CollectionNamespace.CollectionName);
         using var db = CreateContext(collection, mode, BlogWithTagsModel);
 
         var result = db.Entities.AsNoTracking().Where(b => b.Title == "Alpha").Select(b => new { b.Title, b.Tags })
@@ -1034,7 +1034,7 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
                 { "Address", new BsonDocument { { "City", "LA" }, { "Zip", "90001" } } }
             },
         ]);
-        var collection = database.MongoDatabase.GetCollection<StringKeyedBlog>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<StringKeyedBlog>(coll.CollectionNamespace.CollectionName);
         using var db = CreateContext(collection, mode, mb => mb.Entity<StringKeyedBlog>().OwnsOne(b => b.Address));
 
         var result = db.Entities.AsNoTracking().Where(b => b.Title == "Alpha").Select(b => new { b.Title, b.Address })

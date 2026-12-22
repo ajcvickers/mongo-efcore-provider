@@ -273,7 +273,7 @@ public class OrderPreservingStorageTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void Declaration_can_be_set_and_removed_through_the_model()
     {
-        var collection = database.MongoDatabase.GetCollection<Doc>(
+        var collection = database.OpenCollection<Doc>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Declaration_can_be_set_and_removed_through_the_model)));
         using var db = CreateContext(collection, MongoQueryProvider.Native);
 
@@ -311,7 +311,7 @@ public class OrderPreservingStorageTests(TemporaryDatabaseFixture database) : IC
                 { "Flag", Flags[i] ? 1 : 0 }
             }));
 
-        var collection = database.MongoDatabase.GetCollection<Doc>(name);
+        var collection = database.OpenCollection<Doc>(name);
 
         using var materializing = CreateContext(collection, MongoQueryProvider.Native);
         var entities = materializing.Entities.AsNoTracking().OrderBy(e => e.Seq).ToList();
@@ -328,7 +328,7 @@ public class OrderPreservingStorageTests(TemporaryDatabaseFixture database) : IC
         });
     }
 
-    private static SingleEntityDbContext<Doc> CreateContext(IMongoCollection<Doc> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Doc> CreateContext(TestCollection<Doc> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb =>

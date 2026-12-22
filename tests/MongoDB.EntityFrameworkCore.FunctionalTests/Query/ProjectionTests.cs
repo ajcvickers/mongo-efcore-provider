@@ -551,7 +551,7 @@ public class ProjectionTests(ReadOnlySampleGuidesFixture database)
     private SingleEntityDbContext<PlanetWithLongOrder> CreateLongOrderContext(
         MongoDB.EntityFrameworkCore.Infrastructure.MongoQueryProvider? mode = null, string collectionName = "planets")
     {
-        var collection = database.MongoDatabase.GetCollection<PlanetWithLongOrder>(collectionName);
+        var collection = database.OpenCollection<PlanetWithLongOrder>(collectionName);
         return SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<PlanetWithLongOrder>().Property(e => e.orderFromSun).HasConversion<int>(),
@@ -574,7 +574,7 @@ public class ProjectionTests(ReadOnlySampleGuidesFixture database)
     private SingleEntityDbContext<PlanetWithStringOrder> CreateStringOrderContext(string collectionName)
     {
         database.MongoDatabase.CreateCollection(collectionName);
-        var collection = database.MongoDatabase.GetCollection<PlanetWithStringOrder>(collectionName);
+        var collection = database.OpenCollection<PlanetWithStringOrder>(collectionName);
         var configureModel = (ModelBuilder mb) =>
         {
             mb.Entity<PlanetWithStringOrder>().Property(e => e.orderFromSun).HasBsonRepresentation(BsonType.String);
@@ -1212,10 +1212,10 @@ public class ProjectionTests(ReadOnlySampleGuidesFixture database)
 
     private SingleEntityDbContext<OrderWithDates> CreateDateTimeContext()
     {
-        var collection = database.MongoDatabase.GetCollection<OrderWithDates>("projection_test_dates");
-        if (collection.CountDocuments(FilterDefinition<OrderWithDates>.Empty) == 0)
+        var collection = database.OpenCollection<OrderWithDates>("projection_test_dates");
+        if (collection.Count() == 0)
         {
-            collection.InsertMany(
+            collection.Seed(
             [
                 new()
                 {
@@ -1292,10 +1292,10 @@ public class ProjectionTests(ReadOnlySampleGuidesFixture database)
 
     private SingleEntityDbContext<CategorizedPlanet> CreateEnumContext()
     {
-        var collection = database.MongoDatabase.GetCollection<CategorizedPlanet>("projection_test_enums");
-        if (collection.CountDocuments(FilterDefinition<CategorizedPlanet>.Empty) == 0)
+        var collection = database.OpenCollection<CategorizedPlanet>("projection_test_enums");
+        if (collection.Count() == 0)
         {
-            collection.InsertMany(
+            collection.Seed(
             [
                 new() { _id = ObjectId.GenerateNewId(), name = "Earth", category = PlanetCategory.Terrestrial },
                 new() { _id = ObjectId.GenerateNewId(), name = "Jupiter", category = PlanetCategory.GasGiant },

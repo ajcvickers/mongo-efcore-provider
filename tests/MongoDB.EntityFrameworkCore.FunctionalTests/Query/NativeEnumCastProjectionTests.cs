@@ -89,14 +89,14 @@ public class NativeEnumCastProjectionTests(TemporaryDatabaseFixture database) : 
         Assert.Equal([TargetStatusDto.Active, TargetStatusDto.Inactive], nativeOnlyResult);
     }
 
-    private MongoDB.Driver.IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.CreateCollection<Row>(name);
-        collection.InsertMany(Rows.Select(r => new Row { Label = r.Label, Status = r.Status }));
+        var collection = database.NewCollection<Row>(name);
+        collection.Seed(Rows.Select(r => new Row { Label = r.Label, Status = r.Status }));
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(MongoDB.Driver.IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

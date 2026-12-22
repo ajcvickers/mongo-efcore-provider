@@ -34,7 +34,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -65,7 +65,7 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
 
     private static readonly Action<ModelBuilder> BlogModel = mb => mb.Entity<Blog>().OwnsMany(b => b.Posts);
 
-    private IMongoCollection<Blog> Seed(string name, params (string BlogTitle, (string PostTitle, int? Rank)[] Posts)[] rows)
+    private TestCollection<Blog> Seed(string name, params (string BlogTitle, (string PostTitle, int? Rank)[] Posts)[] rows)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(rows.Select(r => new BsonDocument
@@ -79,11 +79,11 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
                 }))
             }
         }));
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     private List<string> AssertNativeOnlyMatches(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
     {
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel);
         return query(db.Entities.AsNoTracking()).ToList().Select(b => b.Title).OrderBy(t => t).ToList();
@@ -265,7 +265,7 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
     private static readonly Action<ModelBuilder> DeepBlogModel = mb =>
         mb.Entity<DeepBlog>().OwnsMany(b => b.Posts, p => p.OwnsMany(x => x.Comments));
 
-    private IMongoCollection<DeepBlog> SeedDeep(
+    private TestCollection<DeepBlog> SeedDeep(
         string name, params (string BlogTitle, (string PostTitle, string[] CommentTitles)[] Posts)[] rows)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
@@ -280,7 +280,7 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
                 }))
             }
         }));
-        return database.MongoDatabase.GetCollection<DeepBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<DeepBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -360,7 +360,7 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(
             UniqueCollectionName(nameof(Correlated_Any_through_an_outer_owned_single_reference_hop_goes_native)));
-        var collection = database.MongoDatabase.GetCollection<RefBlog>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<RefBlog>(raw.CollectionNamespace.CollectionName);
 
         using (var seedDb = CreateContext(collection, MongoQueryProvider.DriverLinq, RefBlogModel))
         {
@@ -496,7 +496,7 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
         mb.Entity<ConvertedBoolBlog>().OwnsMany(b => b.Posts);
     };
 
-    private IMongoCollection<ConvertedBoolBlog> SeedConvertedBoolBlog(string name, bool flag, params (string Title, int Rank)[] posts)
+    private TestCollection<ConvertedBoolBlog> SeedConvertedBoolBlog(string name, bool flag, params (string Title, int Rank)[] posts)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertOne(new BsonDocument
@@ -506,7 +506,7 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
             { "Flag", flag.ToString() },
             { "Posts", new BsonArray(posts.Select(p => new BsonDocument { { "Title", p.Title }, { "Rank", p.Rank } })) }
         });
-        return database.MongoDatabase.GetCollection<ConvertedBoolBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<ConvertedBoolBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -578,7 +578,7 @@ public class NativeOwnedCollectionCorrelatedTests(TemporaryDatabaseFixture datab
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Title", "missing" } }, // no Posts field at all
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Title", "null" }, { "Posts", BsonNull.Value } }
         ]);
-        var collection = database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
 
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel);
 

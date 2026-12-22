@@ -43,7 +43,7 @@ public static class Exerciser
     {
         roundForComparison ??= e => e;
         var collectionName = caller + expectedValue;
-        var collection = database.CreateCollection<EntityWithValue<TEntity>>(collectionName);
+        var collection = database.NewCollection<EntityWithValue<TEntity>>(collectionName);
 
         var expected = new EntityWithValue<TEntity> {_id = ObjectId.GenerateNewId(), value = expectedValue};
 
@@ -63,10 +63,9 @@ public static class Exerciser
         }
 
         {
-            var mongoCollection = database.GetCollection<EntityWithValue<TStorage>>(collectionName);
-            var found = mongoCollection.AsQueryable().First();
-            Assert.Equal(converter(expectedValue), found.value);
-            Assert.Equal(expected._id, found._id);
+            var found = collection.First();
+            Assert.Equal(BsonShape.Of(converter(expectedValue)), found["value"]);
+            Assert.Equal(expected._id, found["_id"].AsObjectId);
         }
 
         {
@@ -77,12 +76,12 @@ public static class Exerciser
         }
 
         {
-            var mongoCollectionName = collectionName + "_";
-            var mongoCollection = database.CreateCollection<EntityWithValue<TStorage>>(mongoCollectionName);
-            var expectedMongo = new EntityWithValue<TStorage> {_id = ObjectId.GenerateNewId(), value = converter(expectedValue)};
-            mongoCollection.InsertOne(expectedMongo);
+            // Stored as the storage type the converter produces, then read back through EF.
+            var mongoCollection = database.NewCollection(collectionName, "stored");
+            mongoCollection.Insert(
+                new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "value", BsonShape.Of(converter(expectedValue)) } });
 
-            var efCollection = database.GetCollection<EntityWithValue<TEntity>>(mongoCollectionName);
+            var efCollection = mongoCollection.As<EntityWithValue<TEntity>>();
             using var db = SingleEntityDbContext.Create(efCollection, modelConfig);
             var found = db.Entities.First();
             Assert.Equal(roundForComparison(expectedValue), roundForComparison(found.value));
@@ -97,7 +96,7 @@ public static class Exerciser
         [CallerMemberName] string? caller = default)
     {
         var collectionName = caller + expectedId;
-        var collection = database.CreateCollection<EntityWithId<TEntity>>(collectionName);
+        var collection = database.NewCollection<EntityWithId<TEntity>>(collectionName);
 
         var expected = new EntityWithId<TEntity> {_id = expectedId};
 
@@ -116,9 +115,8 @@ public static class Exerciser
         }
 
         {
-            var mongoCollection = database.GetCollection<EntityWithId<TStorage>>(collectionName);
-            var found = mongoCollection.AsQueryable().First();
-            Assert.Equal(converter(expectedId), found._id);
+            var found = collection.First();
+            Assert.Equal(BsonShape.Of(converter(expectedId)), found["_id"]);
         }
 
         {
@@ -128,12 +126,11 @@ public static class Exerciser
         }
 
         {
-            var mongoCollectionName = collectionName + "_";
-            var mongoCollection = database.CreateCollection<EntityWithId<TStorage>>(mongoCollectionName);
-            var expectedMongo = new EntityWithId<TStorage> {_id = converter(expectedId)};
-            mongoCollection.InsertOne(expectedMongo);
+            // Stored as the storage type the converter produces, then read back through EF.
+            var mongoCollection = database.NewCollection(collectionName, "stored");
+            mongoCollection.Insert(new BsonDocument("_id", BsonShape.Of(converter(expectedId))));
 
-            var efCollection = database.GetCollection<EntityWithId<TEntity>>(mongoCollectionName);
+            var efCollection = mongoCollection.As<EntityWithId<TEntity>>();
             using var db = SingleEntityDbContext.Create(efCollection, modelConfig);
             var found = db.Entities.First();
             Assert.Equal(expectedId, found._id);

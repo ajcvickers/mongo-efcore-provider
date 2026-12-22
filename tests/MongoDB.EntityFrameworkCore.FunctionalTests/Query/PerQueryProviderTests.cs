@@ -52,9 +52,9 @@ public class PerQueryProviderTests(TemporaryDatabaseFixture database) : IClassFi
 
     private SingleEntityDbContext<Row> CreateContext(string name, MongoQueryProvider? contextMode)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany([new Row { Label = "A" }, new Row { Label = "B" }]);
+        collection.Seed([new Row { Label = "A" }, new Row { Label = "B" }]);
 
         return SingleEntityDbContext.Create(
             collection,
@@ -183,9 +183,9 @@ public class PerQueryProviderTests(TemporaryDatabaseFixture database) : IClassFi
     [Fact]
     public async Task Root_queryable_supports_sync_and_async_enumeration()
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Root_queryable_supports_sync_and_async_enumeration)) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany([new Row { Label = "A" }, new Row { Label = "B" }]);
+        collection.Seed([new Row { Label = "A" }, new Row { Label = "B" }]);
         using var db = SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Row>().Ignore(e => e.Ratings),

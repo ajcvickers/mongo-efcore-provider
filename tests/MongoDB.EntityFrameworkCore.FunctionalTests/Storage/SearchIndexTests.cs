@@ -35,7 +35,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_search_index_in_EnsureCreated(bool async, bool useOptions)
     {
-        var collection = database.CreateCollection<Cat>(values: [async, useOptions]);
+        var collection = database.NewCollection<Cat>(values: [async, useOptions]);
         await using var db = SingleEntityDbContext.Create(
             collection,
             b => b.Entity<Cat>().HasSearchIndex().IsDynamic());
@@ -58,7 +58,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_and_wait_for_search_index(bool async)
     {
-        var collection = database.CreateCollection<Cat>(values: async);
+        var collection = database.NewCollection<Cat>(values: async);
         await using var db = SingleEntityDbContext.Create(
             collection,
             b => b.Entity<Cat>().HasSearchIndex().IsDynamic());
@@ -90,7 +90,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact]
     public async Task Create_default_dynamic_search_index()
     {
-        var collection = database.CreateCollection<Cat>();
+        var collection = database.NewCollection<Cat>();
         await using var db = SingleEntityDbContext.Create(
             collection,
             b => b.Entity<Cat>().HasSearchIndex().IsDynamic());
@@ -111,7 +111,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact]
     public async Task Create_dynamic_search_index_with_name()
     {
-        var collection = database.CreateCollection<Cat>();
+        var collection = database.NewCollection<Cat>();
         await using var db = SingleEntityDbContext.Create(
             collection,
             b => b.Entity<Cat>().HasSearchIndex("MySearchIndex").IsDynamic());
@@ -138,7 +138,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true, true)]
     public async Task Create_dynamic_search_index_with_embedded_documents_type_set(bool nestedBuilders, bool strings, bool generic)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = strings
             ? nestedBuilders
@@ -221,7 +221,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_autocomplete_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -466,7 +466,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_autocomplete_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -650,7 +650,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_boolean_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -749,7 +749,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_boolean_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -863,7 +863,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_date_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -948,7 +948,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_date_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -1064,7 +1064,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_geo_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -1167,7 +1167,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_geo_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -1286,7 +1286,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_number_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -1471,7 +1471,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_number_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -1624,7 +1624,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_objectId_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -1717,7 +1717,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_objectId_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -1832,7 +1832,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_string_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -2292,7 +2292,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_string_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -2578,7 +2578,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_token_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -2719,7 +2719,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_token_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -2835,7 +2835,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_uuid_search_index(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -2928,7 +2928,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Create_dynamic_uuid_search_index(bool nestedBuilders)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? b => b.Entity<Cat>().HasSearchIndex(b =>
@@ -3043,7 +3043,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_dynamic_search_indexes_with_exclusions(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -3231,7 +3231,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_search_index_with_top_level_options(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -3329,7 +3329,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_dynamic_search_index_with_top_level_options(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -3431,7 +3431,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_search_index_with_custom_analyzers_and_synonyms(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -3928,7 +3928,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_search_index_with_included_stored_source_fields(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         await StoredSourceTest(nestedBuilders, strings, collection, store: true);
 
@@ -3981,7 +3981,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Create_static_search_index_with_excluded_stored_source_fields(bool nestedBuilders, bool strings)
     {
-        var collection = database.CreateCollection<Cat>(values: [nestedBuilders, strings]);
+        var collection = database.NewCollection<Cat>(values: [nestedBuilders, strings]);
 
         await StoredSourceTest(nestedBuilders, strings, collection, store: false);
 
@@ -4027,7 +4027,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
             """);
     }
 
-    private static async Task StoredSourceTest(bool nestedBuilders, bool strings, IMongoCollection<Cat> collection, bool store)
+    private static async Task StoredSourceTest(bool nestedBuilders, bool strings, TestCollection<Cat> collection, bool store)
     {
         Action<ModelBuilder> modelBuilderAction = nestedBuilders
             ? strings
@@ -4134,14 +4134,14 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
         await db.Database.EnsureCreatedAsync();
     }
 
-    private int GetSearchIndexCount(IMongoCollection<Cat> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace).SearchIndexes.List().ToList().Count;
+    private int GetSearchIndexCount(TestCollection<Cat> collection)
+        => collection.SearchIndexes.List().ToList().Count;
 
     internal static BsonDocument ValidateIndex(AtlasTemporaryDatabaseFixture fixture,
         CollectionNamespace collectionNamespace,
         string indexName = "default",
         string? expectedDocument = null)
-        => ValidateIndex(fixture.GetCollection<BsonDocument>(collectionNamespace), indexName, expectedDocument);
+        => ValidateIndex(fixture.OpenCollection(collectionNamespace.CollectionName).Raw, indexName, expectedDocument);
 
     internal static BsonDocument ValidateIndex(IMongoCollection<BsonDocument> collection,
         string indexName = "default",

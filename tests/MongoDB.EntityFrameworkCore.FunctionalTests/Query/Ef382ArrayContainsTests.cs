@@ -178,8 +178,8 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Array_contains_inside_owned_select_many_inner_filter_goes_native)) + Guid.NewGuid().ToString("N")[..8];
-        var mongoCollection = database.MongoDatabase.GetCollection<SelectManyOwner>(collectionName);
-        mongoCollection.InsertMany([
+        var mongoCollection = database.OpenCollection<SelectManyOwner>(collectionName);
+        mongoCollection.Seed([
             new SelectManyOwner
             {
                 Name = "Alice",
@@ -230,7 +230,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
         // document is read. (Under Native, driver-LINQ can't translate this either — a separate limitation.)
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Whole_collection_value_converted_array_contains_declines_at_translate_time)) + Guid.NewGuid().ToString("N")[..8];
-        var mongoCollection = database.MongoDatabase.GetCollection<ConvertedRow>(collectionName);
+        var mongoCollection = database.OpenCollection<ConvertedRow>(collectionName);
 
         Action<ModelBuilder> configureConverter = mb => mb.Entity<ConvertedRow>().Property(e => e.Ratings)
             .HasConversion(
@@ -286,8 +286,8 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             $"Quantifier_over_array_contains_{name}") + Guid.NewGuid().ToString("N")[..8];
-        var mongoCollection = database.MongoDatabase.GetCollection<QuantifierOwner>(collectionName);
-        mongoCollection.InsertMany([
+        var mongoCollection = database.OpenCollection<QuantifierOwner>(collectionName);
+        mongoCollection.Seed([
             new QuantifierOwner
             {
                 Title = "mixed",
@@ -371,8 +371,8 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Array_contains_as_a_filtered_count_element_predicate_is_native))
             + Guid.NewGuid().ToString("N")[..8];
-        var mongoCollection = database.MongoDatabase.GetCollection<QuantifierOwner>(collectionName);
-        mongoCollection.InsertMany([
+        var mongoCollection = database.OpenCollection<QuantifierOwner>(collectionName);
+        mongoCollection.Seed([
             new QuantifierOwner
             {
                 Title = "mixed",
@@ -410,8 +410,8 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
             nameof(Owned_collection_element_contains_a_constant_or_captured_value_matches_in_memory_LINQ))
             + Guid.NewGuid().ToString("N")[..8];
-        var mongoCollection = database.MongoDatabase.GetCollection<QuantifierOwner>(collectionName);
-        mongoCollection.InsertMany([
+        var mongoCollection = database.OpenCollection<QuantifierOwner>(collectionName);
+        mongoCollection.Seed([
             new QuantifierOwner { Title = "a", Posts = [new QuantifierPost { Scores = [5, 6] }, new QuantifierPost { Scores = [] }] },
             new QuantifierOwner { Title = "b", Posts = [new QuantifierPost { Scores = [7] }] },
             new QuantifierOwner { Title = "c", Posts = [] }
@@ -464,7 +464,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     }
 
     private static SingleEntityDbContext<QuantifierOwner> CreateQuantifierContext(
-        IMongoCollection<QuantifierOwner> collection, MongoQueryProvider mode)
+        TestCollection<QuantifierOwner> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             QuantifierModel,
@@ -496,7 +496,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
             new BsonDocument { { "Label", "missing" } },
             new BsonDocument { { "Label", "nulls" }, { "Maybe", BsonNull.Value }, { "OptCodes", BsonNull.Value }, { "Names", BsonNull.Value } }
         ]);
-        var collection = database.MongoDatabase.GetCollection<NullableRow>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<NullableRow>(raw.CollectionNamespace.CollectionName);
 
         int? five = 5;
         int? noInt = null;
@@ -520,10 +520,10 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
         Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.Names.Contains(null)).Select(e => e.Label).ToList());
     }
 
-    private IMongoCollection<Row> Seed(string name)
+    private TestCollection<Row> Seed(string name)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(UniqueCollectionName(name));
-        collection.InsertMany([
+        var collection = database.OpenCollection<Row>(UniqueCollectionName(name));
+        collection.Seed([
             new Row { Label = "A", Tags = ["keep", "other"], Codes = [CodeA, CodeB] },
             new Row { Label = "B", Tags = ["other"], Codes = [CodeB] },
             new Row { Label = "C", Tags = ["keep"], Codes = [CodeA, CodeC] }
@@ -534,7 +534,7 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

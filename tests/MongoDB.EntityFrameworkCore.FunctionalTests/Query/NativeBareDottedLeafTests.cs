@@ -68,7 +68,7 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
             h.Property(x => x.Code).HasConversion<string>();
         });
 
-    private IMongoCollection<Blog> SeedBlogs(string name)
+    private TestCollection<Blog> SeedBlogs(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(Unique(name));
         raw.InsertMany(
@@ -77,7 +77,7 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
             Blog("b", "Cardiff", 1, "Wales", "4"),
             Blog("c", "Bristol", 2, "UK", "100")
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName);
 
         static BsonDocument Blog(string title, string city, int floor, string country, string code)
             => new()
@@ -87,7 +87,7 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
             };
     }
 
-    private static List<T> RunBlogs<T>(IMongoCollection<Blog> collection, MongoQueryProvider mode, Func<IQueryable<Blog>, IEnumerable<T>> query)
+    private static List<T> RunBlogs<T>(TestCollection<Blog> collection, MongoQueryProvider mode, Func<IQueryable<Blog>, IEnumerable<T>> query)
     {
         using var db = SingleEntityDbContext.Create(collection, BlogModel, optionsBuilderAction: b =>
         {
@@ -159,7 +159,7 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
             new BsonDocument { { "_id", new BsonDocument { { "OrderId", 2 }, { "CustomerId", 20 } } }, { "Label", "b" } },
             new BsonDocument { { "_id", new BsonDocument { { "OrderId", 3 }, { "CustomerId", 10 } } }, { "Label", "c" } }
         ]);
-        var collection = database.MongoDatabase.GetCollection<Line>(raw.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Line>(raw.CollectionNamespace.CollectionName);
 
         List<T> Run<T>(MongoQueryProvider mode, Func<IQueryable<Line>, IEnumerable<T>> query)
         {
@@ -213,7 +213,7 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
     // ── Missing owned parent (deferred minor) ──────────────────────────────────────────────────
 
     // Row "a" has Home, row "m" has none (an optional owned reference, absent from the stored document).
-    private IMongoCollection<Blog> SeedWithMissingHome(string name)
+    private TestCollection<Blog> SeedWithMissingHome(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(Unique(name));
         raw.InsertMany(
@@ -225,7 +225,7 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
             },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Title", "m" } }
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName);
     }
 
     // A leaf under a missing owned parent is MISSING: a reference-typed leaf reads null and a value-typed one reads default

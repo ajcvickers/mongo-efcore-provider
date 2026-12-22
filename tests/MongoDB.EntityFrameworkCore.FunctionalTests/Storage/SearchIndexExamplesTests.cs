@@ -31,7 +31,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Enable_dynamic_mapping_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex().IsDynamic();
         });
@@ -59,7 +59,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Configure_dynamic_mapping_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -117,7 +117,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Multiple_dynamic_mapping_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -201,7 +201,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Enable_dynamic_mappings_and_configure_dynamic_mappings_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -273,7 +273,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Static_mapping_simple_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -385,7 +385,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Static_mapping_exclude_fields_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -447,7 +447,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Combined_mapping_simple_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -523,7 +523,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Combined_mapping_complex_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -625,7 +625,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/define-field-mappings/
     public async Task Multiple_field_type_definition_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -707,7 +707,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/array-type/
     public async Task Array_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -750,7 +750,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/autocomplete-type/
     public async Task Autocomplete_simple_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -799,7 +799,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/autocomplete-type/
     public async Task Autocomplete_dynamic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -850,7 +850,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/autocomplete-type/
     public async Task Autocomplete_multiple_types_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -903,7 +903,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/autocomplete-type/
     public async Task Autocomplete_email_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex()
@@ -956,7 +956,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/boolean-type/
     public async Task Boolean_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex()
@@ -990,7 +990,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/date-type/
     public async Task Date_basic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1029,7 +1029,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/document-type/
     public async Task Embedded_document_dynamic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1071,7 +1071,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/document-type/
     public async Task Embedded_document_dynamic_with_type_set_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -1128,7 +1128,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/embedded-documents-type/
     public async Task Embedded_array_of_documents_basic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Company>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Company>(), modelBuilder =>
         {
             modelBuilder.Entity<Company>()
                 .HasSearchIndex().IndexAsEmbeddedArray(e => e.Products).IsDynamic();
@@ -1165,7 +1165,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/embedded-documents-type/
     public async Task Embedded_array_of_documents_dynamic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Company>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Company>(), modelBuilder =>
         {
             modelBuilder.Entity<Company>()
                 .HasSearchIndex(b =>
@@ -1210,7 +1210,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/embedded-documents-type/
     public async Task Embedded_array_of_documents_configured_dynamic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Company>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Company>(), modelBuilder =>
         {
             modelBuilder.Entity<Company>()
                 .HasSearchIndex(b =>
@@ -1282,7 +1282,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/embedded-documents-type/
     public async Task Embedded_array_of_documents_specified_fields_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Company>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Company>(), modelBuilder =>
         {
             modelBuilder.Entity<Company>()
                 .HasSearchIndex(b =>
@@ -1340,7 +1340,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/embedded-documents-type/
     public async Task Embedded_array_of_documents_stored_source_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Company>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Company>(), modelBuilder =>
         {
             modelBuilder.Entity<Company>()
                 .HasSearchIndex(b =>
@@ -1390,7 +1390,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/embedded-documents-type/
     public async Task Embedded_array_of_documents_multiple_stored_source_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Company>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Company>(), modelBuilder =>
         {
             modelBuilder.Entity<Company>()
                 .HasSearchIndex(b =>
@@ -1441,7 +1441,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/number-type/
     public async Task Number_representation_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1484,7 +1484,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/number-type/
     public async Task Number_index_integers_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1527,7 +1527,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/number-type/
     public async Task Number_index_doubles_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1570,7 +1570,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/object-id-type/
     public async Task ObjectId_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1612,7 +1612,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/string-type/
     public async Task String_basic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1650,7 +1650,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/string-type/
     public async Task String_multi_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1716,7 +1716,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/token-type/
     public async Task Token_type_only_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1753,7 +1753,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/field-types/token-type/
     public async Task Token_multiple_types_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -1848,7 +1848,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/simple/
     public async Task Simple_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1886,7 +1886,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/whitespace/
     public async Task Whitespace_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1927,7 +1927,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/keyword/
     public async Task Keyword_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -1965,7 +1965,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/language/
     public async Task Built_in_language_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Car>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Car>(), modelBuilder =>
         {
             modelBuilder.Entity<Car>()
                 .HasSearchIndex()
@@ -2016,7 +2016,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/language/
     public async Task Custom_language_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Car>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Car>(), modelBuilder =>
         {
             modelBuilder.Entity<Car>()
                 .HasSearchIndex(b =>
@@ -2087,7 +2087,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/language/
     public async Task Multilingual_search_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -2188,7 +2188,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/multi/
     public async Task Single_field_multi_search_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -2239,7 +2239,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/multi/
     public async Task Multiple_fields_multi_search_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>().HasSearchIndex(b =>
             {
@@ -2339,7 +2339,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/character-filters/
     public async Task HtmlStrip_character_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2404,7 +2404,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/character-filters/
     public async Task IcuNormalize_character_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2459,7 +2459,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/character-filters/
     public async Task Mapping_character_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2528,7 +2528,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/character-filters/
     public async Task Persian_character_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2590,7 +2590,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task EdgeGram_tokenizer_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2640,7 +2640,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task Keyword_tokenizer_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2687,7 +2687,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task NGram_tokenizer_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2736,7 +2736,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task RegexCaptureGroup_tokenizer_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2809,7 +2809,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task RegexSplit_tokenizer_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2870,7 +2870,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task UaxUrlEmail_tokenizer_custom_analyzer_basic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2928,7 +2928,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task UaxUrlEmail_tokenizer_custom_analyzer_advanced_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -2987,7 +2987,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/tokenizers/
     public async Task Whitespace_tokenizer_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3038,7 +3038,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task AsciiFolding_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3101,7 +3101,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task DaitchMokotoffSoundex_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3165,7 +3165,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task EdgeGram_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3227,7 +3227,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task EnglishPossessive_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3284,7 +3284,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Flatten_graph_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3361,7 +3361,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task IcuFolding_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3425,7 +3425,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task IcuNormalizer_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3482,7 +3482,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task KeywordRepeat_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3544,7 +3544,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task KStemming_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3596,7 +3596,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Length_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3665,7 +3665,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Lowercase_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3723,7 +3723,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task NGram_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3788,7 +3788,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task PorterStemming_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3848,7 +3848,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Regex_token_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3921,7 +3921,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task RemoveDuplicates_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -3984,7 +3984,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     {
         // Not quite the example online, since it does a pointless double-reverse filter that is essentially a no-op.
 
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -4033,7 +4033,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Shingle_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -4133,7 +4133,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task SnowballStemming_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -4200,7 +4200,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Stempel_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -4263,7 +4263,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Stopword_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -4327,7 +4327,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task Trim_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -4394,7 +4394,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/analyzers/token-filters/
     public async Task WordDelimiterGraph_filter_custom_analyzer_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Meeting>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Meeting>(), modelBuilder =>
         {
             modelBuilder.Entity<Meeting>()
                 .HasSearchIndex(b =>
@@ -4467,7 +4467,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/stored-source-definition/
     public async Task Store_source_include_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -4513,7 +4513,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/stored-source-definition/
     public async Task Store_source_exclude_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -4559,7 +4559,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/stored-source-definition/
     public async Task Store_source_all_fields_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex("default")
@@ -4595,7 +4595,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/synonyms/
     public async Task Synonyms_static_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -4645,7 +4645,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/synonyms/
     public async Task Synonyms_dynamic_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex(b =>
@@ -4688,7 +4688,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
     [AtlasFact] // https://www.mongodb.com/docs/atlas/atlas-search/index-partition/
     public async Task Partitioned_index_example()
     {
-        await using var db = SingleEntityDbContext.Create(database.CreateCollection<Movie>(), modelBuilder =>
+        await using var db = SingleEntityDbContext.Create(database.NewCollection<Movie>(), modelBuilder =>
         {
             modelBuilder.Entity<Movie>()
                 .HasSearchIndex()
@@ -4946,7 +4946,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
         await db.Database.CreateMissingSearchIndexesAsync();
         await db.Database.WaitForSearchIndexesAsync();
 
-        return fixture.GetCollection<BsonDocument>(db.CollectionNamespace);
+        return fixture.OpenCollection(db.CollectionNamespace.CollectionName).Raw;
     }
 
     public class Movie

@@ -71,9 +71,9 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
         mb.Entity<Customer>().HasQueryFilter(c => c.Status != "closed");
     }
 
-    private IMongoCollection<Customer> SeedCustomers(bool async, string name, Action<ModelBuilder> configure)
+    private TestCollection<Customer> SeedCustomers(bool async, string name, Action<ModelBuilder> configure)
     {
-        var collection = database.CreateCollection<Customer>(name, async);
+        var collection = database.NewCollection<Customer>(name, async);
         using var seed = SingleEntityDbContext.Create(collection, configure);
         seed.AddRange(
             new Customer
@@ -94,7 +94,7 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
     }
 
     // Reads the rows back through a new context, so what is asserted is what is stored, with every owned navigation loaded.
-    private static List<Customer> ReadBack(IMongoCollection<Customer> collection, Action<ModelBuilder> configure, bool ignoreFilters = true)
+    private static List<Customer> ReadBack(TestCollection<Customer> collection, Action<ModelBuilder> configure, bool ignoreFilters = true)
     {
         using var db = SingleEntityDbContext.Create(collection, configure);
         var query = ignoreFilters ? db.Entities.IgnoreQueryFilters() : db.Entities;
@@ -317,9 +317,9 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
         mb.Entity<Dog>().OwnsOne(d => d.Collar);
     }
 
-    private IMongoCollection<Animal> SeedAnimals(bool async, string name)
+    private TestCollection<Animal> SeedAnimals(bool async, string name)
     {
-        var collection = database.CreateCollection<Animal>(name, async);
+        var collection = database.NewCollection<Animal>(name, async);
         using var seed = SingleEntityDbContext.Create(collection, ConfigureHierarchy);
         seed.AddRange(
             new Dog { _id = ObjectId.GenerateNewId(), Name = "rex", Rank = 1, Collar = new Collar { Color = "red" } },
@@ -336,6 +336,17 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
     {
         var collection = SeedAnimals(async, nameof(ExecuteDelete_OfType_a_derived_type_that_owns_a_navigation));
         using var db = SingleEntityDbContext.Create(collection, ConfigureHierarchy);
+
+        if (MongoDB.EntityFrameworkCore.FunctionalTests.Utilities.TestQueryProvider.IsNativeOnly)
+        {
+            // A derived type's owned navigation in a predicate is not natively representable (a query refuses it too), and the
+            // driver-LINQ bridge is not available to serve it: refused before anything is deleted.
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => Delete(db.Entities.OfType<Dog>().Where(d => d.Collar!.Color == "red"), async));
+            Assert.Contains("could not be translated", refused.Message);
+            Assert.Equal(3, collection.Count());
+            return;
+        }
 
         var deleted = await Delete(db.Entities.OfType<Dog>().Where(d => d.Collar!.Color == "red"), async);
 
@@ -388,8 +399,8 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
     private SingleEntityDbContext<Store> CreateStoreContext(string name, bool async, bool create = false)
         => SingleEntityDbContext.Create(
             create
-                ? database.CreateCollection<Store>(name, async)
-                : database.GetCollection<Store>(TemporaryDatabaseFixtureBase.CreateCollectionName(name, async)),
+                ? database.NewCollection<Store>(name, async)
+                : database.OpenCollection<Store>(TemporaryDatabaseFixtureBase.CreateCollectionName(name, async)),
             mb =>
             {
                 mb.Entity<Region>().ToUniqueCollection(name + "Regions", async);
@@ -514,9 +525,9 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
     {
         var name = nameof(A_required_cross_collection_auto_include_is_still_rejected);
         // Create the collection once: MongoDB before 7.0 rejects creating one that already exists.
-        IMongoCollection<RequiredStore>? collection = null;
+        TestCollection<RequiredStore>? collection = null;
         SingleEntityDbContext<RequiredStore> Create() => SingleEntityDbContext.Create(
-            collection ??= database.CreateCollection<RequiredStore>(name, async),
+            collection ??= database.NewCollection<RequiredStore>(name, async),
             mb =>
             {
                 mb.Entity<Region>().ToUniqueCollection(name + "Regions", async);
@@ -568,9 +579,9 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
     {
         var name = nameof(ExecuteDelete_over_two_cross_collection_auto_includes);
         // Create the collection once: MongoDB before 7.0 rejects creating one that already exists.
-        IMongoCollection<TwoRefStore>? collection = null;
+        TestCollection<TwoRefStore>? collection = null;
         SingleEntityDbContext<TwoRefStore> Create() => SingleEntityDbContext.Create(
-            collection ??= database.CreateCollection<TwoRefStore>(name, async),
+            collection ??= database.NewCollection<TwoRefStore>(name, async),
             mb =>
             {
                 mb.Entity<Region>().ToUniqueCollection(name + "Regions", async);

@@ -64,7 +64,7 @@ public class NativeStringCompareTests(TemporaryDatabaseFixture database) : IClas
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "missing" } }
         ]);
 
-        var typed = database.MongoDatabase.GetCollection<Row>(raw.CollectionNamespace.CollectionName);
+        var typed = database.OpenCollection<Row>(raw.CollectionNamespace.CollectionName);
 
         return SingleEntityDbContext.Create(
             typed,

@@ -44,7 +44,7 @@ public class QueryProviderGateTests(TemporaryDatabaseFixture database)
         public bool IsPremium { get; set; }
     }
 
-    private (IMongoCollection<Customer> collection, List<string> logs) SeedCustomers(string name)
+    private (TestCollection<Customer> collection, List<string> logs) SeedCustomers(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var bson = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -54,11 +54,11 @@ public class QueryProviderGateTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Score", 30 }, { "IsPremium", false } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Dave" }, { "Score", 40 }, { "IsPremium", false } },
         ]);
-        return (database.MongoDatabase.GetCollection<Customer>(collectionName), []);
+        return (database.OpenCollection<Customer>(collectionName), []);
     }
 
     private SingleEntityDbContext<Customer> CreateContext(
-        IMongoCollection<Customer> collection, List<string> logs, MongoQueryProvider mode)
+        TestCollection<Customer> collection, List<string> logs, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -305,7 +305,7 @@ public class QueryProviderGateTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Score", 30 }, { "IsPremium", true } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Dave" }, { "Score", 40 }, { "IsPremium", true } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Customer>(collectionName);
+        var collection = database.OpenCollection<Customer>(collectionName);
         var logs = new List<string>();
         using var db = CreateContext(collection, logs, MongoQueryProvider.NativeOnly);
 
@@ -362,7 +362,7 @@ public class QueryProviderGateTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "Score", 20 }, { "NullableScore", 7 }, { "IsPremium", false } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Score", 30 }, { "IsPremium", false } }, // omits NullableScore
         ]);
-        var collection = database.MongoDatabase.GetCollection<Customer>(collectionName);
+        var collection = database.OpenCollection<Customer>(collectionName);
         var logs = new List<string>();
         using var db = CreateContext(collection, logs, MongoQueryProvider.NativeOnly);
 
@@ -391,7 +391,7 @@ public class QueryProviderGateTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "Score", 20 }, { "NullableName", BsonNull.Value }, { "IsPremium", false } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Carol" }, { "Score", 30 }, { "IsPremium", false } }, // omits NullableName
         ]);
-        var collection = database.MongoDatabase.GetCollection<Customer>(collectionName);
+        var collection = database.OpenCollection<Customer>(collectionName);
         var logs = new List<string>();
         using var db = CreateContext(collection, logs, MongoQueryProvider.NativeOnly);
 

@@ -28,10 +28,10 @@ public class ByteArraySerializationTests(TemporaryDatabaseFixture database)
     public void ByteArray_round_trips(string expectedString)
     {
         var expected = Convert.FromHexString(expectedString);
-        var collection = Database.CreateCollection<ByteArrayEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ByteArrayEntity>(collection);
             db.Entities.Add(new ByteArrayEntity
             {
                 aByteArray = expected
@@ -40,14 +40,14 @@ public class ByteArraySerializationTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ByteArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aByteArray);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ByteArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault(e => e.aByteArray == expected);
             Assert.NotNull(result);
             Assert.Equal(expected, result.aByteArray);
@@ -58,7 +58,7 @@ public class ByteArraySerializationTests(TemporaryDatabaseFixture database)
     public void Missing_ByteArray_throws()
     {
         var collection = SetupIdOnlyCollection<ByteArrayEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<ByteArrayEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -81,10 +81,10 @@ public class ByteArraySerializationTests(TemporaryDatabaseFixture database)
         var expected = expectedString == null
             ? null
             : Convert.FromHexString(expectedString);
-        var collection = Database.CreateCollection<NullableByteArrayEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableByteArrayEntity>(collection);
             db.Entities.Add(new NullableByteArrayEntity
             {
                 aNullableByteArray = expected
@@ -93,14 +93,14 @@ public class ByteArraySerializationTests(TemporaryDatabaseFixture database)
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableByteArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableByteArray);
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableByteArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault(e => e.aNullableByteArray == expected);
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableByteArray);
@@ -111,7 +111,7 @@ public class ByteArraySerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_guid_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableByteArrayEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableByteArrayEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

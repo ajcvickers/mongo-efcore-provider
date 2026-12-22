@@ -165,7 +165,7 @@ public class NativeElementLeafConstructorArgumentTests(TemporaryDatabaseFixture 
 
     /// <summary>
     /// A whole navigation list with no selector as a constructor argument reads the element entities through their own serializer, so
-    /// there is no selector to ignore: it is not refused, and works natively as on release. DriverLinq never supported it (the driver-LINQ
+    /// there is no selector to ignore: it is not refused, and works natively as on future. DriverLinq never supported it (the driver-LINQ
     /// bridge's cross-DbSet refusal, unchanged).
     /// </summary>
     [Theory]
@@ -239,12 +239,12 @@ public class NativeElementLeafConstructorArgumentTests(TemporaryDatabaseFixture 
         var methods = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "M" + suffix;
 
         var rex = ObjectId.GenerateNewId();
-        database.MongoDatabase.GetCollection<Animal>(animals).InsertMany(
+        database.OpenCollection<Animal>(animals).Seed(
         [
             new Animal { Id = rex, Name = "Rex" },
             new Animal { Id = ObjectId.GenerateNewId(), Name = "Fido" },
         ]);
-        database.MongoDatabase.GetCollection<Method>(methods).InsertMany(
+        database.OpenCollection<Method>(methods).Seed(
         [
             new Method { Id = ObjectId.GenerateNewId(), Name = "Microchip", Rank = 1, AnimalId = rex },
             new Method { Id = ObjectId.GenerateNewId(), Name = "Tattoo", Rank = 2, AnimalId = rex },

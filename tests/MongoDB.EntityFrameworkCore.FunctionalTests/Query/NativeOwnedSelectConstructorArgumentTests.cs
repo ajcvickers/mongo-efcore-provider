@@ -113,7 +113,7 @@ public class NativeOwnedSelectConstructorArgumentTests(TemporaryDatabaseFixture 
         Assert.Equal(["x:103,101", "y:"], rows.Select(r => r.Name + ":" + string.Join(",", r.Ws)));
     }
 
-    private static SingleEntityDbContext<Root> Create(IMongoCollection<Root> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Root> Create(TestCollection<Root> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Root>().OwnsMany(e => e.Kids),
@@ -124,9 +124,9 @@ public class NativeOwnedSelectConstructorArgumentTests(TemporaryDatabaseFixture 
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Root> Seed()
+    private TestCollection<Root> Seed()
     {
-        var collection = database.MongoDatabase.GetCollection<Root>(
+        var collection = database.OpenCollection<Root>(
             TemporaryDatabaseFixtureBase.CreateCollectionName("ownedSelectCtorArg") + Guid.NewGuid().ToString("N")[..8]);
         using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.Add(new Root { Id = 1, Name = "x", Kids = [new Kid { W = 3, Label = "c" }, new Kid { W = 1, Label = "a" }] });

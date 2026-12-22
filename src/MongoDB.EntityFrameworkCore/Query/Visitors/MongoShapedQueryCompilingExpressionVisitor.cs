@@ -1400,7 +1400,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
     /// Gathers the is-native signals from <paramref name="q"/> and classifies. Vector search presence is read
     /// from the captured chain (the call is lifted out before the Select is built) and paired with the bound slot.
     /// </summary>
-    private static NativeDisposition ClassifyNativeDisposition(MongoQueryExpression q, MongoQueryProvider mode)
+    internal static NativeDisposition ClassifyNativeDisposition(MongoQueryExpression q, MongoQueryProvider mode)
         => ClassifyNativeDisposition(
             q.Select.Route,
             q.Select.IsFallbackWrongData,
@@ -1667,11 +1667,11 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                 mongoQueryContext.QueryLogger,
                 additionalState));
 
-            var queryable = transaction == null ? collection.AsQueryable() : collection.AsQueryable(transaction.ActiveSession);
+            // No driver LINQ provider: a native pipeline runs through Aggregate, so nothing here may need one.
             var nativeExecutable = new MongoExecutableQuery(
                 Expression.Empty(),
                 resultCardinality,
-                (IMongoQueryProvider)queryable.Provider,
+                null,
                 collection.CollectionNamespace,
                 new(additionalState))
             {

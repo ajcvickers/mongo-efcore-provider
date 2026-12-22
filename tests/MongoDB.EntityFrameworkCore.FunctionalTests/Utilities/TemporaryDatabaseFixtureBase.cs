@@ -73,21 +73,31 @@ public abstract class TemporaryDatabaseFixtureBase : IAsyncLifetime
         return $"{prefix}_{valuesSuffix}";
     }
 
-    public IMongoCollection<T> CreateCollection<T>([CallerMemberName] string? prefix = null, params object?[] values) =>
-        CreateCollection<T>(CreateCollectionName(prefix, values));
-
-    public IMongoCollection<T> CreateCollection<T>([CallerMemberName] string? name = null)
+    /// <summary>
+    /// Creates a collection the test seeds and reads as <see cref="BsonDocument"/> (see <see cref="TestCollection"/>), named by
+    /// <see cref="CreateCollectionName"/>.
+    /// </summary>
+    public TestCollection NewCollection([CallerMemberName] string? prefix = null, params object?[] values)
     {
-        name = TransformNameIfNeeded(name);
+        var name = TransformNameIfNeeded(CreateCollectionName(prefix, values));
         MongoDatabase.CreateCollection(name);
-        return MongoDatabase.GetCollection<T>(name);
+        return new TestCollection(MongoDatabase, name);
     }
 
-    public IMongoCollection<T> GetCollection<T>([CallerMemberName] string? name = null)
-        => MongoDatabase.GetCollection<T>(TransformNameIfNeeded(name));
+    /// <summary>
+    /// Like <see cref="NewCollection(string?, object?[])"/>, for a test that opens contexts over the collection for entity type
+    /// <typeparamref name="T"/> and wants the type inferred.
+    /// </summary>
+    public TestCollection<T> NewCollection<T>([CallerMemberName] string? prefix = null, params object?[] values)
+        => NewCollection(prefix, values).As<T>();
 
-    public IMongoCollection<T> GetCollection<T>(CollectionNamespace collectionNamespace)
-        => MongoDatabase.GetCollection<T>(collectionNamespace.CollectionName);
+    /// <summary>The collection a test created earlier with <see cref="NewCollection"/>, by name.</summary>
+    public TestCollection OpenCollection(string name)
+        => new(MongoDatabase, name);
+
+    /// <summary>Like <see cref="OpenCollection(string)"/>, for entity type <typeparamref name="T"/>.</summary>
+    public TestCollection<T> OpenCollection<T>(string name)
+        => OpenCollection(name).As<T>();
 
     private static string TransformNameIfNeeded(string? name)
     {

@@ -36,7 +36,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeEntityEqualityTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContextWithLogging<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
         out SpyLoggerProvider spyLogger)
         where T : class
     {
@@ -64,14 +64,14 @@ public class NativeEntityEqualityTests(TemporaryDatabaseFixture database) : ICla
         public string Name { get; set; } = "";
     }
 
-    private IMongoCollection<Customer> SeedCustomers(string name)
+    private TestCollection<Customer> SeedCustomers(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Alpha" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Beta" } },
         ]);
-        return database.MongoDatabase.GetCollection<Customer>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Customer>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class NativeEntityEqualityTests(TemporaryDatabaseFixture database) : ICla
 
     private static readonly Action<ModelBuilder> BlogModel = mb => mb.Entity<Blog>().OwnsOne(b => b.Address);
 
-    private IMongoCollection<Blog> SeedBlogs(string name)
+    private TestCollection<Blog> SeedBlogs(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -131,7 +131,7 @@ public class NativeEntityEqualityTests(TemporaryDatabaseFixture database) : ICla
                 // "Address" deliberately omitted — the owned single-reference nav is missing.
             },
         ]);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     [Fact]
@@ -166,8 +166,7 @@ public class NativeEntityEqualityTests(TemporaryDatabaseFixture database) : ICla
         var collection = SeedCustomers(nameof(Entity_equality_against_a_captured_local_goes_native));
 
         // Fetched via the raw driver, not EF, so the logger captured below sees only the query under test.
-        var existingId = collection.Find(FilterDefinition<Customer>.Empty)
-            .ToList().Single(c => c.Name == "Alpha").Id;
+        var existingId = collection.FindAll().Single(c => c["Name"] == "Alpha")["_id"].AsObjectId;
 
         using var db = CreateContextWithLogging(collection, MongoQueryProvider.NativeOnly, null, out var spyLogger);
         var other = new Customer { Id = existingId, Name = "Ignored — only the key is compared" };
@@ -197,8 +196,7 @@ public class NativeEntityEqualityTests(TemporaryDatabaseFixture database) : ICla
     public void Entity_list_contains_with_null_and_other_goes_native()
     {
         var collection = SeedCustomers(nameof(Entity_list_contains_with_null_and_other_goes_native));
-        var existingId = collection.Find(FilterDefinition<Customer>.Empty)
-            .ToList().Single(c => c.Name == "Alpha").Id;
+        var existingId = collection.FindAll().Single(c => c["Name"] == "Alpha")["_id"].AsObjectId;
 
         using var db = CreateContextWithLogging(collection, MongoQueryProvider.NativeOnly, null, out var spyLogger);
         var customers = new List<Customer?> { null, new Customer { Id = existingId, Name = "Ignored — only the key is compared" } };

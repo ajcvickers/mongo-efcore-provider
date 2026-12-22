@@ -126,7 +126,7 @@ public class NativeWideEntityDispatchTests(TemporaryDatabaseFixture database)
         row.OwnsMany(r => r.Tags);
     };
 
-    private static SingleEntityDbContext<WideRow> CreateContext(IMongoCollection<WideRow> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<WideRow> CreateContext(TestCollection<WideRow> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: WideModel,
@@ -178,7 +178,7 @@ public class NativeWideEntityDispatchTests(TemporaryDatabaseFixture database)
         return doc;
     }
 
-    private IMongoCollection<WideRow> Seed(string name)
+    private TestCollection<WideRow> Seed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -186,7 +186,7 @@ public class NativeWideEntityDispatchTests(TemporaryDatabaseFixture database)
             Row(2, "shuffled", missing: [], shuffle: true),
             Row(3, "gaps", GapProperties, shuffle: true)
         ]);
-        return database.MongoDatabase.GetCollection<WideRow>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<WideRow>(coll.CollectionNamespace.CollectionName);
     }
 
     // Guards against the model drifting and silently routing these queries to the DOM shaper, which would make
@@ -255,7 +255,7 @@ public class NativeWideEntityDispatchTests(TemporaryDatabaseFixture database)
     {
         // The switch dispatch cannot hold duplicate cases and BuildDispatch keeps the last entry for a name, so a duplicate
         // element name must never reach the rewriter. Pin that the model rejects it.
-        var collection = database.MongoDatabase.GetCollection<CollidingRow>(
+        var collection = database.OpenCollection<CollidingRow>(
             UniqueCollectionName(nameof(Two_members_with_one_element_name_are_rejected_before_materialization)));
 
         using var db = SingleEntityDbContext.Create(

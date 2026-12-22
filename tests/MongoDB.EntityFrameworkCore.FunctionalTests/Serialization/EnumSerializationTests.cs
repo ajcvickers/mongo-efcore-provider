@@ -24,12 +24,12 @@ public class EnumSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(IntBasedEnum.Second)]
     public void Int_backed_enum_round_trips(IntBasedEnum value)
     {
-        var collection = Database.CreateCollection<IntEnumEntity>(values: value);
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection(values: value);
+        using var db = SingleEntityDbContext.Create<IntEnumEntity>(collection);
         db.Entities.Add(new IntEnumEntity { anEnum = value });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<IntEnumEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Equal(value, result.anEnum);
     }
@@ -40,12 +40,12 @@ public class EnumSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(LongBasedEnum.Large)]
     public void Long_backed_enum_round_trips(LongBasedEnum value)
     {
-        var collection = Database.CreateCollection<LongEnumEntity>(values: value);
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection(values: value);
+        using var db = SingleEntityDbContext.Create<LongEnumEntity>(collection);
         db.Entities.Add(new LongEnumEntity { anEnum = value });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<LongEnumEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Equal(value, result.anEnum);
     }
@@ -53,12 +53,12 @@ public class EnumSerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_enum_round_trips_null()
     {
-        var collection = Database.CreateCollection<NullableEnumEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection();
+        using var db = SingleEntityDbContext.Create<NullableEnumEntity>(collection);
         db.Entities.Add(new NullableEnumEntity { anEnum = null });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<NullableEnumEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Null(result.anEnum);
     }
@@ -66,12 +66,12 @@ public class EnumSerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nullable_enum_round_trips_value()
     {
-        var collection = Database.CreateCollection<NullableEnumEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        var collection = Database.NewCollection();
+        using var db = SingleEntityDbContext.Create<NullableEnumEntity>(collection);
         db.Entities.Add(new NullableEnumEntity { anEnum = IntBasedEnum.Second });
         db.SaveChanges();
 
-        using var readDb = SingleEntityDbContext.Create(collection);
+        using var readDb = SingleEntityDbContext.Create<NullableEnumEntity>(collection);
         var result = readDb.Entities.First();
         Assert.Equal(IntBasedEnum.Second, result.anEnum);
     }

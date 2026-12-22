@@ -76,8 +76,8 @@ public class NativeReferenceNavigationEntityListContainsTests(TemporaryDatabaseF
         var parentsName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "Parents" + suffix;
         var childrenName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + "Children" + suffix;
 
-        database.MongoDatabase.GetCollection<Parent>(parentsName).InsertMany(seed.Parents);
-        database.MongoDatabase.GetCollection<Child>(childrenName).InsertMany(seed.Children);
+        database.OpenCollection<Parent>(parentsName).Seed(seed.Parents);
+        database.OpenCollection<Child>(childrenName).Seed(seed.Children);
 
         return new ReferenceNavContainsDbContext(database, parentsName, childrenName, mode, loggerFactory);
     }

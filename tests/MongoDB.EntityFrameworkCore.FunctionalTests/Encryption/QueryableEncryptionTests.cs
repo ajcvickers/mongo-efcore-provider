@@ -367,7 +367,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.SSN));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.SSN));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -410,7 +410,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.Sequence));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.Sequence));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -454,7 +454,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.Balance));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.Balance));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -500,7 +500,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.DateOfBirth));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.DateOfBirth));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -540,7 +540,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.ExternalRef));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.ExternalRef));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -579,7 +579,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.ExternalObjectId));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.ExternalObjectId));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -619,7 +619,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.IsActive));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.IsActive));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -659,7 +659,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.LongTermCarePlan));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.LongTermCarePlan));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -723,7 +723,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.LongTermCarePlan));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.LongTermCarePlan));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -765,7 +765,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, nameof(Patient.LongTermCarePlan));
+            AssertCantReadEncrypted(collectionName, nameof(Patient.LongTermCarePlan));
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -809,7 +809,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName);
+            AssertCantReadEncrypted(collectionName);
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -966,7 +966,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "SSN");
+            AssertCantReadEncrypted(collectionName, "SSN");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1004,7 +1004,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "ExternalRef");
+            AssertCantReadEncrypted(collectionName, "ExternalRef");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1042,7 +1042,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "ExternalObjectId");
+            AssertCantReadEncrypted(collectionName, "ExternalObjectId");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1084,7 +1084,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "BillingNumber");
+            AssertCantReadEncrypted(collectionName, "BillingNumber");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1128,7 +1128,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "BillingNumber");
+            AssertCantReadEncrypted(collectionName, "BillingNumber");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1268,7 +1268,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "Sequence");
+            AssertCantReadEncrypted(collectionName, "Sequence");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1309,7 +1309,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "DateOfBirth");
+            AssertCantReadEncrypted(collectionName, "DateOfBirth");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1379,7 +1379,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "Balance");
+            AssertCantReadEncrypted(collectionName, "Balance");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1424,7 +1424,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "Balance");
+            AssertCantReadEncrypted(collectionName, "Balance");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1494,7 +1494,7 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
 
         {
-            AssertCantReadEncrypted<Patient>(collectionName, "DateOfBirth");
+            AssertCantReadEncrypted(collectionName, "DateOfBirth");
         }
 
         void ModelConfig(ModelBuilder mb)
@@ -1509,20 +1509,49 @@ public class QueryableEncryptionTests(TemporaryDatabaseFixture database)
         }
     }
 
-    private void AssertCantReadEncrypted<T>(string? collectionName, string? propertyName = null)
+    private void AssertCantReadEncrypted(string collectionName, string? propertyName = null)
     {
-        var collection = _database.MongoDatabase.GetCollection<T>(collectionName);
-        var ex = Assert.Throws<FormatException>(() => collection.AsQueryable().ToList());
-        Assert.Contains("deserializ", ex.Message);
+        // Read with a client that does not decrypt: what is stored for the property is ciphertext (binary subtype 6), not the value.
+        var encryptedElements = _database.OpenCollection(collectionName).FindAll()
+            .SelectMany(d => EncryptedElementPaths(d, ""))
+            .ToList();
 
-        // The C# Driver doesn't detect encrypted values when unencrypted values were expected in all scenarios
-        // so we get a few different messages depending on type of property.
-        // Either way it should contain either the words "Encrypted" or "Binary".
-        Assert.Contains(ex.Message.Contains("Encrypted") ? "Encrypted" : "Binary", ex.Message);
+        Assert.NotEmpty(encryptedElements);
 
         if (propertyName != null)
         {
-            Assert.Contains(propertyName, ex.Message);
+            // The path is the stored element names, which can differ in case from the property name ([BsonElement("ssn")]), and for a
+            // property of an owned entity it runs through the owned entity's element ("longTermCarePlan.Room").
+            Assert.Contains(encryptedElements, path => path.Contains(propertyName, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    // Paths of the elements holding ciphertext, including those inside owned documents and arrays ("longTermCarePlan.Room").
+    private static IEnumerable<string> EncryptedElementPaths(BsonDocument document, string prefix)
+    {
+        foreach (var element in document.Elements)
+        {
+            var path = prefix + element.Name;
+            switch (element.Value)
+            {
+                case BsonBinaryData { SubType: BsonBinarySubType.Encrypted }:
+                    yield return path;
+                    break;
+                case BsonDocument nested:
+                    foreach (var found in EncryptedElementPaths(nested, path + "."))
+                    {
+                        yield return found;
+                    }
+
+                    break;
+                case BsonArray array:
+                    foreach (var found in array.OfType<BsonDocument>().SelectMany(d => EncryptedElementPaths(d, path + ".")))
+                    {
+                        yield return found;
+                    }
+
+                    break;
+            }
         }
     }
 

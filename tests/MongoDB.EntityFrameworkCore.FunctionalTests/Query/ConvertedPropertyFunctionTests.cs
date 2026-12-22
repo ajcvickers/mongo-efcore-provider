@@ -214,7 +214,7 @@ public class ConvertedPropertyFunctionTests(TemporaryDatabaseFixture database) :
                 { "Wide", (long)r.Seq }
             }));
 
-        var collection = database.MongoDatabase.GetCollection<Item>(name);
+        var collection = database.OpenCollection<Item>(name);
 
         using var materializing = CreateContext(collection, MongoQueryProvider.Native);
         var entities = materializing.Entities.AsNoTracking().ToList();
@@ -229,7 +229,7 @@ public class ConvertedPropertyFunctionTests(TemporaryDatabaseFixture database) :
         });
     }
 
-    private static SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb =>

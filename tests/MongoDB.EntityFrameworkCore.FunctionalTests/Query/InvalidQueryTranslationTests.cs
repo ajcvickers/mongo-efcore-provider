@@ -40,7 +40,7 @@ public class InvalidQueryTranslationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Foreign_queryable_extension_throws_translation_failure()
     {
-        using var db = SingleEntityDbContext.Create(database.CreateCollection<SimpleEntity>());
+        using var db = SingleEntityDbContext.Create(database.NewCollection<SimpleEntity>());
 
         var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.FakeExecuteDelete());
 

@@ -125,7 +125,7 @@ public class NativeScalarCompareAndDateAddTests(TemporaryDatabaseFixture databas
             [1, 2]);
     }
 
-    private static SingleEntityDbContext<Row> Create(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -134,10 +134,10 @@ public class NativeScalarCompareAndDateAddTests(TemporaryDatabaseFixture databas
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private IMongoCollection<Row> Seed(string testName)
+    private TestCollection<Row> Seed(string testName)
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Row>(name);
+        var collection = database.OpenCollection<Row>(name);
         using var db = Create(collection, MongoQueryProvider.DriverLinq);
         db.Entities.AddRange(
             new Row { Id = 1, Big = 10, Dbl = 1.0, Dec = 10m, When = Base },

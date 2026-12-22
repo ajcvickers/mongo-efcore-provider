@@ -51,9 +51,9 @@ public class BulkOperationsInheritanceTests(TemporaryDatabaseFixture database)
         mb.Entity<Dog>();
     }
 
-    private IMongoCollection<Animal> Seed(string name)
+    private TestCollection<Animal> Seed(string name)
     {
-        var collection = database.CreateCollection<Animal>(name);
+        var collection = database.NewCollection<Animal>(name);
         using var seed = SingleEntityDbContext.Create(collection, Configure);
         seed.AddRange(
             new Cat { _id = ObjectId.GenerateNewId(), Name = "Tom", Age = 3 },
@@ -63,7 +63,7 @@ public class BulkOperationsInheritanceTests(TemporaryDatabaseFixture database)
         return collection;
     }
 
-    private static long Count(IMongoCollection<Animal> collection, string discriminator)
+    private static long Count(TestCollection<Animal> collection, string discriminator)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
             .CountDocuments(new BsonDocument("_t", discriminator));
 
@@ -279,7 +279,7 @@ public class BulkOperationsInheritanceTests(TemporaryDatabaseFixture database)
         public static string Collection = null!;
     }
 
-    private static RootAndDerivedContext CreateRootAndDerivedContext(IMongoCollection<Animal> collection)
+    private static RootAndDerivedContext CreateRootAndDerivedContext(TestCollection<Animal> collection)
     {
         RootAndDerivedContext.Collection = collection.CollectionNamespace.CollectionName;
         var options = new DbContextOptionsBuilder<RootAndDerivedContext>()

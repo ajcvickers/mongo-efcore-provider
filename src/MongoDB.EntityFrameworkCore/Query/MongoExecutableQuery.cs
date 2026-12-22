@@ -30,13 +30,16 @@ namespace MongoDB.EntityFrameworkCore.Query;
 /// </summary>
 /// <param name="Query">A LINQ query <see cref="Expression"/> compatible with the MongoDB LINQ provider.</param>
 /// <param name="Cardinality">Whether many or a single result are expected (or enforced) as a <see cref="ResultCardinality"/>.</param>
-/// <param name="Provider">The MongoDB V3 LINQ <see cref="IMongoQueryProvider"/> that will execute this query.</param>
+/// <param name="Provider">
+/// The MongoDB V3 LINQ <see cref="IMongoQueryProvider"/> that will execute this query, or <see langword="null"/> for a query that runs
+/// as a native pipeline (<see cref="NativePipeline"/>), which uses no driver LINQ at all.
+/// </param>
 /// <param name="CollectionNamespace">The <see cref="CollectionNamespace"/> this query will run against.</param>
 /// <param name="AdditionalState">Any additional state gathered by query translation for use later.</param>
 public record MongoExecutableQuery(
     Expression Query,
     ResultCardinality Cardinality,
-    IMongoQueryProvider Provider,
+    IMongoQueryProvider? Provider,
     CollectionNamespace CollectionNamespace,
     ReadOnlyDictionary<string, object> AdditionalState)
 {

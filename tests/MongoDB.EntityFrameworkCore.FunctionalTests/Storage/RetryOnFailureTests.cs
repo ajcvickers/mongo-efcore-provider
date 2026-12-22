@@ -40,7 +40,7 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
     }
 
     private static SingleEntityDbContext<SimpleEntity> CreateContext(
-        IMongoCollection<SimpleEntity> collection,
+        TestCollection<SimpleEntity> collection,
         bool retry = true,
         Action<DbContextOptionsBuilder>? configure = null)
         => SingleEntityDbContext.Create(
@@ -57,7 +57,7 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
 
     // A second context holds an uncommitted write to the document, so the first writer to the document in another transaction fails
     // with a write conflict, which MongoDB labels TransientTransactionError.
-    private static SingleEntityDbContext<SimpleEntity> HoldDocument(IMongoCollection<SimpleEntity> collection)
+    private static SingleEntityDbContext<SimpleEntity> HoldDocument(TestCollection<SimpleEntity> collection)
     {
         var holder = CreateContext(collection, retry: false);
         holder.Database.BeginTransaction();
@@ -74,17 +74,17 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
             _ => HasTransientTransactionErrorLabel(exception.InnerException)
         };
 
-    private static void CreateUniqueNameIndex(IMongoCollection<SimpleEntity> collection)
+    private static void CreateUniqueNameIndex(TestCollection<SimpleEntity> collection)
         => collection.Indexes.CreateOne(
-            new CreateIndexModel<SimpleEntity>(
-                Builders<SimpleEntity>.IndexKeys.Ascending(e => e.name),
+            new CreateIndexModel<BsonDocument>(
+                Builders<BsonDocument>.IndexKeys.Ascending("name"),
                 new CreateIndexOptions { Unique = true }));
 
     [Fact]
     public void Execute_retries_the_whole_unit_of_work_after_a_write_conflict()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertOne(new SimpleEntity { name = "original" });
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert(new BsonDocument("name", "original"));
 
         using var holder = HoldDocument(collection);
         using var db = CreateContext(collection);
@@ -107,14 +107,14 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
         });
 
         Assert.Equal(2, attempts);
-        Assert.Equal("retried", collection.Find(FilterDefinition<SimpleEntity>.Empty).Single().name);
+        Assert.Equal("retried", collection.Single()["name"].AsString);
     }
 
     [Fact]
     public async Task ExecuteAsync_retries_the_whole_unit_of_work_after_a_write_conflict()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        await collection.InsertOneAsync(new SimpleEntity { name = "original" });
+        var collection = database.NewCollection<SimpleEntity>();
+        await collection.InsertAsync(new BsonDocument("name", "original"));
 
         await using var holder = HoldDocument(collection);
         await using var db = CreateContext(collection);
@@ -135,14 +135,14 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
         });
 
         Assert.Equal(2, attempts);
-        Assert.Equal("retried", (await collection.Find(FilterDefinition<SimpleEntity>.Empty).SingleAsync()).name);
+        Assert.Equal("retried", (await collection.SingleAsync())["name"].AsString);
     }
 
     [Fact]
     public void SaveChanges_retries_its_own_implicit_transaction_after_a_write_conflict()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertMany([new SimpleEntity { name = "one" }, new SimpleEntity { name = "two" }]);
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert([new BsonDocument("name", "one"), new BsonDocument("name", "two")]);
 
         using var holder = HoldDocument(collection);
 
@@ -172,14 +172,14 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
         Assert.Equal(1, retries);
         Assert.Equal(
             ["one-updated", "two-updated"],
-            collection.Find(FilterDefinition<SimpleEntity>.Empty).ToList().Select(e => e.name).Order());
+            collection.FindAll().Select(e => e["name"].AsString).Order());
     }
 
     [Fact]
     public void Without_EnableRetryOnFailure_a_write_conflict_is_not_retried()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertOne(new SimpleEntity { name = "original" });
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert(new BsonDocument("name", "original"));
 
         using var holder = HoldDocument(collection);
         using var db = CreateContext(collection, retry: false);
@@ -203,9 +203,9 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_duplicate_key_error_is_not_retried()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         CreateUniqueNameIndex(collection);
-        collection.InsertOne(new SimpleEntity { name = "taken" });
+        collection.Insert(new BsonDocument("name", "taken"));
 
         using var db = CreateContext(collection);
 
@@ -226,9 +226,9 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_failed_SaveChanges_without_a_transaction_is_not_retried()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         CreateUniqueNameIndex(collection);
-        collection.InsertOne(new SimpleEntity { name = "taken" });
+        collection.Insert(new BsonDocument("name", "taken"));
 
         using var db = CreateContext(collection);
         db.Database.AutoTransactionBehavior = AutoTransactionBehavior.Never;
@@ -248,7 +248,7 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_transaction_started_outside_the_execution_strategy_is_rejected_when_retrying_is_enabled()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var db = CreateContext(collection);
         using var transaction = db.Database.BeginTransaction();
 
@@ -261,7 +261,7 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_transaction_started_outside_the_execution_strategy_still_works_when_retrying_is_not_enabled()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var db = CreateContext(collection, retry: false);
         using var transaction = db.Database.BeginTransaction();
 
@@ -269,14 +269,14 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
         db.SaveChanges();
         transaction.Commit();
 
-        Assert.Single(collection.Find(FilterDefinition<SimpleEntity>.Empty).ToList());
+        Assert.Single(collection.FindAll());
     }
 
     [Fact]
     public void Contexts_that_join_the_transaction_inside_the_delegate_work_across_a_retry()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertOne(new SimpleEntity { name = "original" });
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert(new BsonDocument("name", "original"));
 
         using var holder = HoldDocument(collection);
         using var owner = CreateContext(collection);
@@ -301,14 +301,14 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
         });
 
         Assert.Equal(2, attempts);
-        Assert.Equal("joined", collection.Find(FilterDefinition<SimpleEntity>.Empty).Single().name);
+        Assert.Equal("joined", collection.Single()["name"].AsString);
     }
 
     [Fact]
     public void A_context_that_joined_the_failed_transaction_throws_instead_of_writing_outside_the_retried_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertOne(new SimpleEntity { name = "original" });
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert(new BsonDocument("name", "original"));
 
         using var holder = HoldDocument(collection);
         using var owner = CreateContext(collection);
@@ -342,7 +342,7 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
         });
 
         Assert.Equal(2, attempts);
-        Assert.Equal("retried", collection.Find(FilterDefinition<SimpleEntity>.Empty).Single().name);
+        Assert.Equal("retried", collection.Single()["name"].AsString);
     }
 
     // Wraps a real session so that its first commits fail the way the server reports a commit whose result is unknown. (The test
@@ -421,49 +421,49 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_commit_with_an_unknown_result_is_retried_without_applying_the_transaction_twice()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var logged = new List<string>();
         using var db = CreateContext(collection, retry: false, ob => LogCommitRetries(ob, logged));
         using var real = collection.Database.Client.StartSession();
         var (session, proxy) = FailingCommitSession.Wrap(real, failures: 2, UnknownCommitResult);
 
         using var transaction = StartTransaction(db, session);
-        collection.InsertOne(real, new SimpleEntity { name = "once" });
+        collection.Insert(real, new BsonDocument("name", "once"));
         transaction.Commit();
 
         Assert.Equal(3, proxy.CommitCalls);
         Assert.Equal(2, logged.Count);
-        Assert.Equal(1, collection.CountDocuments(FilterDefinition<SimpleEntity>.Empty));
+        Assert.Equal(1, collection.Count());
     }
 
     [Fact]
     public async Task CommitAsync_with_an_unknown_result_is_retried_without_applying_the_transaction_twice()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var logged = new List<string>();
         await using var db = CreateContext(collection, retry: false, ob => LogCommitRetries(ob, logged));
         using var real = await collection.Database.Client.StartSessionAsync();
         var (session, proxy) = FailingCommitSession.Wrap(real, failures: 2, UnknownCommitResult);
 
         await using var transaction = StartTransaction(db, session);
-        await collection.InsertOneAsync(real, new SimpleEntity { name = "once" });
+        await collection.InsertAsync(real, new BsonDocument("name", "once"));
         await transaction.CommitAsync();
 
         Assert.Equal(3, proxy.CommitCalls);
         Assert.Equal(2, logged.Count);
-        Assert.Equal(1, await collection.CountDocumentsAsync(FilterDefinition<SimpleEntity>.Empty));
+        Assert.Equal(1, await collection.CountAsync());
     }
 
     [Fact]
     public void A_commit_failure_without_the_unknown_result_label_is_not_retried()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var db = CreateContext(collection, retry: false);
         using var real = collection.Database.Client.StartSession();
         var (session, proxy) = FailingCommitSession.Wrap(real, failures: 1, () => new MongoException("some other failure"));
 
         using var transaction = StartTransaction(db, session);
-        collection.InsertOne(real, new SimpleEntity { name = "never" });
+        collection.Insert(real, new BsonDocument("name", "never"));
 
         Assert.Equal("some other failure", Assert.Throws<MongoException>(() => transaction.Commit()).Message);
         Assert.Equal(1, proxy.CommitCalls);
@@ -472,7 +472,7 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_commit_whose_server_time_limit_expired_is_not_retried()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var db = CreateContext(collection, retry: false);
         using var real = collection.Database.Client.StartSession();
         var (session, proxy) = FailingCommitSession.Wrap(
@@ -489,7 +489,7 @@ public class RetryOnFailureTests(TemporaryDatabaseFixture database)
             });
 
         using var transaction = StartTransaction(db, session);
-        collection.InsertOne(real, new SimpleEntity { name = "never" });
+        collection.Insert(real, new BsonDocument("name", "never"));
 
         Assert.Throws<MongoExecutionTimeoutException>(() => transaction.Commit());
         Assert.Equal(1, proxy.CommitCalls);

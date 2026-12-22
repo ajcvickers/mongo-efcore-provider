@@ -72,7 +72,7 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     }
 
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? model = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -86,8 +86,8 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Whole_entity_no_track_streamed_equals_DOM_and_succeeds_under_NativeOnly()
     {
-        var collection = database.CreateCollection<SimpleItem>();
-        collection.InsertMany(Enumerable.Range(0, 25).Select(i => new SimpleItem
+        var collection = database.NewCollection<SimpleItem>();
+        collection.Seed(Enumerable.Range(0, 25).Select(i => new SimpleItem
         {
             Id = ObjectId.GenerateNewId(),
             Name = "item-" + i,
@@ -128,8 +128,8 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Whole_entity_tracked_streams_tracked_entities_and_round_trips()
     {
-        var collection = database.CreateCollection<SimpleItem>();
-        collection.InsertMany(Enumerable.Range(0, 10).Select(i => new SimpleItem
+        var collection = database.NewCollection<SimpleItem>();
+        collection.Seed(Enumerable.Range(0, 10).Select(i => new SimpleItem
         {
             Id = ObjectId.GenerateNewId(),
             Name = "row-" + i,
@@ -164,7 +164,7 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Owned_reference_and_owned_collection_materialize_correct_nested_values()
     {
-        var collection = database.CreateCollection<OrderRoot>();
+        var collection = database.NewCollection<OrderRoot>();
 
         Action<ModelBuilder> model = b =>
         {
@@ -261,7 +261,7 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Wide_mixed_type_entity_streams_byte_identical_values_and_is_native()
     {
-        var collection = database.CreateCollection<WideEntity>();
+        var collection = database.NewCollection<WideEntity>();
 
         Action<ModelBuilder> model = b =>
         {
@@ -359,8 +359,8 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IDisposable_entity_is_not_disposed_by_one_pass_streaming_no_tracking()
     {
-        var collection = database.CreateCollection<DisposableItem>();
-        collection.InsertMany(Enumerable.Range(0, 5).Select(i => new DisposableItem
+        var collection = database.NewCollection<DisposableItem>();
+        collection.Seed(Enumerable.Range(0, 5).Select(i => new DisposableItem
         {
             Id = ObjectId.GenerateNewId(),
             Name = "item-" + i,
@@ -392,8 +392,8 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IDisposable_entity_is_not_disposed_by_one_pass_streaming_tracked()
     {
-        var collection = database.CreateCollection<DisposableItem>();
-        collection.InsertMany(Enumerable.Range(0, 5).Select(i => new DisposableItem
+        var collection = database.NewCollection<DisposableItem>();
+        collection.Seed(Enumerable.Range(0, 5).Select(i => new DisposableItem
         {
             Id = ObjectId.GenerateNewId(),
             Name = "row-" + i,
@@ -411,8 +411,8 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Missing_required_field_throws_same_as_DOM()
     {
-        var collection = database.CreateCollection<RequiredScalar>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var collection = database.NewCollection<RequiredScalar>();
+        var raw = collection.Raw;
         // Document is MISSING the required "Score" element entirely.
         raw.InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() } });
 

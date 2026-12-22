@@ -70,8 +70,7 @@ internal sealed class MongoSelectDefinition
     /// </summary>
     public IReadOnlyList<MongoSelectOp> PostJoinOps => _postJoinOps;
 
-    // Populated once, by DeferPipelineOpsPastConfirmedJoin, when EF Core hoisted Skip/Take (and everything before
-    // it) ahead of a join's pending result selector and the join is not in the pre-lookup-safe (left-outer,
+    // Populated once, by DeferPipelineOpsPastConfirmedJoin, when EF Core hoisted Skip/Take ahead of a join's pending result selector and the join is not in the pre-lookup-safe (left-outer,
     // non-collection navigation) set.
     private readonly List<MongoSelectOp> _postLookupPagingOps = [];
 
@@ -81,10 +80,16 @@ internal sealed class MongoSelectDefinition
     /// </summary>
     public IReadOnlyList<MongoSelectOp> PostLookupPagingOps => _postLookupPagingOps;
 
+    /// <summary>
+    /// Moves the recorded paging, and whatever follows it, past the confirmed join. The filters and sorts ahead of the first
+    /// paging op read only the outer document and stay ahead of the <c>$lookup</c>, which keeps their order: they can then use an
+    /// index, and the server stops joining once the page is full instead of joining every row.
+    /// </summary>
     internal void DeferPipelineOpsPastConfirmedJoin()
     {
-        _postLookupPagingOps.AddRange(_pipelineOps);
-        _pipelineOps.Clear();
+        var kept = _pipelineOps.TakeWhile(op => op is MongoMatchOp or MongoSortOp).Count();
+        _postLookupPagingOps.AddRange(_pipelineOps.Skip(kept));
+        _pipelineOps.RemoveRange(kept, _pipelineOps.Count - kept);
     }
 
     // Sort/page ops composed after a projected Distinct (not a genuine GroupBy), whose keys resolved against the

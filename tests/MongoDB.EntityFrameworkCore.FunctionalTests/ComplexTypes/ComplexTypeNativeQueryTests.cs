@@ -112,10 +112,10 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
 
     // Five well-formed rows (every required leaf present). Zip: missing (Ann), BSON null (Bob), values otherwise.
     // Two rows share City "Paris" and Lat/Lon values overlap so ordering, grouping and Distinct are meaningful.
-    private IMongoCollection<RichCustomer> SeedRich([System.Runtime.CompilerServices.CallerMemberName] string name = "")
+    private TestCollection<RichCustomer> SeedRich([System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
-        var collection = database.CreateCollection<RichCustomer>(UniqueName(name));
-        database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertMany(
+        var collection = database.NewCollection<RichCustomer>(UniqueName(name));
+        collection.Raw.InsertMany(
         [
             Root("Ann", 3, Address("Paris", 1.5, 10.0, 2, true, Grade.High, null)),
             Root("Bob", 1, Address("London", 0.5, 20.0, 5, false, Grade.Low, BsonNull.Value)),
@@ -130,7 +130,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     }
 
     private List<T> Run<TEntity, T>(
-        IMongoCollection<TEntity> collection,
+        TestCollection<TEntity> collection,
         MongoQueryProvider mode,
         Func<IQueryable<TEntity>, IEnumerable<T>> query,
         Action<ModelBuilder> configure,
@@ -145,7 +145,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         return query(db.Entities.AsNoTracking()).ToList();
     }
 
-    private List<T> Rich<T>(IMongoCollection<RichCustomer> collection, MongoQueryProvider mode,
+    private List<T> Rich<T>(TestCollection<RichCustomer> collection, MongoQueryProvider mode,
         Func<IQueryable<RichCustomer>, IEnumerable<T>> query)
         => Run(collection, mode, query, ConfigureRich);
 
@@ -157,7 +157,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     }
 
     private string LoggedMql<TEntity, T>(
-        IMongoCollection<TEntity> collection,
+        TestCollection<TEntity> collection,
         Func<IQueryable<TEntity>, IEnumerable<T>> query,
         Action<ModelBuilder> configure,
         Action<ModelConfigurationBuilder>? conventions = null)
@@ -408,9 +408,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void Same_complex_clr_type_at_two_paths_with_different_element_names()
     {
-        var collection = database.CreateCollection<TwoAddressCustomer>(UniqueName(nameof(Same_complex_clr_type_at_two_paths_with_different_element_names)));
+        var collection = database.NewCollection<TwoAddressCustomer>(UniqueName(nameof(Same_complex_clr_type_at_two_paths_with_different_element_names)));
         // Billing and Shipping deliberately hold DIFFERENT cities/lats per row, so reading the wrong path is visible.
-        database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertMany(
+        collection.Raw.InsertMany(
         [
             Two("Ann", Address("Paris", 1, 1, 1, true, Grade.Low, null), Address("Rome", 9, 9, 9, false, Grade.High, null)),
             Two("Bob", Address("Rome", 2, 2, 2, false, Grade.Mid, null), Address("Paris", 8, 8, 8, true, Grade.Low, null))
@@ -462,8 +462,8 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void Camel_case_convention_element_names()
     {
-        var collection = database.CreateCollection<RichCustomer>(UniqueName(nameof(Camel_case_convention_element_names)));
-        database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertMany(
+        var collection = database.NewCollection<RichCustomer>(UniqueName(nameof(Camel_case_convention_element_names)));
+        collection.Raw.InsertMany(
         [
             new BsonDocument
             {
@@ -506,8 +506,8 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void HasElementName_on_complex_property_and_leaf()
     {
-        var collection = database.CreateCollection<RichCustomer>(UniqueName(nameof(HasElementName_on_complex_property_and_leaf)));
-        database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertMany(
+        var collection = database.NewCollection<RichCustomer>(UniqueName(nameof(HasElementName_on_complex_property_and_leaf)));
+        collection.Raw.InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Ann" }, { "Rank", 1 }, { "addr", Renamed(Address("Paris", 1.5, 10, 2, true, Grade.High, 5)) } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Bob" }, { "Rank", 2 }, { "addr", Renamed(Address("Rome", 0.5, 20, 3, false, Grade.Low, null)) } },
@@ -573,10 +573,10 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
             b.Property(x => x.Code).Metadata.SetBsonRepresentation(BsonType.String, null, null);
         });
 
-    private IMongoCollection<ConvertedCustomer> SeedConverted(string name)
+    private TestCollection<ConvertedCustomer> SeedConverted(string name)
     {
-        var collection = database.CreateCollection<ConvertedCustomer>(UniqueName(name));
-        database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertMany(
+        var collection = database.NewCollection<ConvertedCustomer>(UniqueName(name));
+        collection.Raw.InsertMany(
         [
             Box("Ann", "3", "10", "x"),
             Box("Bob", "12", "2", "y"),
@@ -666,10 +666,10 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     private static void ConfigureOptional(ModelBuilder mb)
         => mb.Entity<CustomerWithOptionalAddress>().ComplexProperty(c => c.Address, a => a.ComplexProperty(x => x.Location));
 
-    private IMongoCollection<CustomerWithOptionalAddress> SeedOptional(string name)
+    private TestCollection<CustomerWithOptionalAddress> SeedOptional(string name)
     {
-        var collection = database.CreateCollection<CustomerWithOptionalAddress>(UniqueName(name));
-        database.GetCollection<BsonDocument>(collection.CollectionNamespace).InsertMany(
+        var collection = database.NewCollection<CustomerWithOptionalAddress>(UniqueName(name));
+        collection.Raw.InsertMany(
         [
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Missing" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Name", "Null" }, { "Address", BsonNull.Value } },
@@ -687,7 +687,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
         return collection;
     }
 
-    private List<T> Optional<T>(IMongoCollection<CustomerWithOptionalAddress> collection, MongoQueryProvider mode,
+    private List<T> Optional<T>(TestCollection<CustomerWithOptionalAddress> collection, MongoQueryProvider mode,
         Func<IQueryable<CustomerWithOptionalAddress>, IEnumerable<T>> query)
         => Run(collection, mode, query, ConfigureOptional);
 

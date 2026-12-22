@@ -6,7 +6,7 @@ SRC="${SRC:-$(cd "$HERE/../../../.." && pwd)}"       # the checkout to test (WSL
 W="${OUT_ROOT:-$HOME/work/spec-out}"; mkdir -p "$W"
 cd "${CLONE:-$HOME/work/ef}" || exit 1
 git -c safe.directory='*' checkout -q -- .
-git -c safe.directory='*' fetch -q "$SRC" ${BRANCH:-release} && git -c safe.directory='*' reset -q --hard FETCH_HEAD
+git -c safe.directory='*' fetch -q "$SRC" ${BRANCH:-future} && git -c safe.directory='*' reset -q --hard FETCH_HEAD
 git log --oneline -1
 P=tests/MongoDB.EntityFrameworkCore.SpecificationTests/MongoDB.EntityFrameworkCore.SpecificationTests.csproj
 dotnet build $P -c "Debug EF11" -o $HOME/work/ef11out -v q 2>&1 | grep -E "Error\(s\)| error " | sort -u | head -3 | cut -c1-200

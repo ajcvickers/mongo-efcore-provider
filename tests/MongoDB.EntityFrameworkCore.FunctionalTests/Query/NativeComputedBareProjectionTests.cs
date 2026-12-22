@@ -101,7 +101,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
     private static readonly Action<ModelBuilder> InterfaceBlogModel =
         mb => mb.Entity<InterfaceBlog>().OwnsMany(b => b.Posts);
 
-    private static SingleEntityDbContext<Blog> CreateContext(IMongoCollection<Blog> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Blog> CreateContext(TestCollection<Blog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: BlogModel,
@@ -112,7 +112,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
             });
 
     private static SingleEntityDbContext<InterfaceBlog> CreateInterfaceContext(
-        IMongoCollection<InterfaceBlog> collection, MongoQueryProvider mode)
+        TestCollection<InterfaceBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: InterfaceBlogModel,
@@ -125,7 +125,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
     private static readonly Action<ModelBuilder> SetBlogModel = mb => mb.Entity<SetBlog>().OwnsMany(b => b.Posts);
 
     private static SingleEntityDbContext<SetBlog> CreateSetContext(
-        IMongoCollection<SetBlog> collection, MongoQueryProvider mode)
+        TestCollection<SetBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: SetBlogModel,
@@ -137,7 +137,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
 
     // FunctionalTests has no AssertMql (that's in SpecificationTests), so MQL is captured via SpyLoggerProvider.
     private static SingleEntityDbContext<Blog> CreateContextWithLogging(
-        IMongoCollection<Blog> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger)
+        TestCollection<Blog> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger)
     {
         var (loggerFactory, provider) = SpyLoggerProvider.Create();
         spyLogger = provider;
@@ -199,21 +199,21 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
         return raw;
     }
 
-    private (IMongoCollection<Blog> Typed, IMongoCollection<BsonDocument> Raw) Seed(string name)
+    private (TestCollection<Blog> Typed, IMongoCollection<BsonDocument> Raw) Seed(string name)
     {
         var raw = SeedRaw(name);
-        return (database.MongoDatabase.GetCollection<Blog>(raw.CollectionNamespace.CollectionName), raw);
+        return (database.OpenCollection<Blog>(raw.CollectionNamespace.CollectionName), raw);
     }
 
-    private IMongoCollection<InterfaceBlog> SeedInterface(string name)
-        => database.MongoDatabase.GetCollection<InterfaceBlog>(
+    private TestCollection<InterfaceBlog> SeedInterface(string name)
+        => database.OpenCollection<InterfaceBlog>(
             SeedRaw(name).CollectionNamespace.CollectionName);
 
-    private IMongoCollection<SetBlog> SeedSet(string name)
-        => database.MongoDatabase.GetCollection<SetBlog>(
+    private TestCollection<SetBlog> SeedSet(string name)
+        => database.OpenCollection<SetBlog>(
             SeedRaw(name).CollectionNamespace.CollectionName);
 
-    private IMongoCollection<TaggedBlog> SeedTagged(string name)
+    private TestCollection<TaggedBlog> SeedTagged(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -224,10 +224,10 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
             TaggedRow("p4_null", BsonNull.Value),
             TaggedRow("p5_one", new BsonArray(["t0"]))
         ]);
-        return database.MongoDatabase.GetCollection<TaggedBlog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<TaggedBlog>(raw.CollectionNamespace.CollectionName);
     }
 
-    private IMongoCollection<TaggedBlog> SeedTaggedWellFormed(string name)
+    private TestCollection<TaggedBlog> SeedTaggedWellFormed(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name + "_wf"));
         raw.InsertMany(
@@ -236,7 +236,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
             TaggedRow("q2_empty", new BsonArray()),
             TaggedRow("q3_one", new BsonArray(["t0"]))
         ]);
-        return database.MongoDatabase.GetCollection<TaggedBlog>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<TaggedBlog>(raw.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument TaggedRow(string title, BsonValue? tags)
@@ -251,7 +251,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
     }
 
     private static SingleEntityDbContext<TaggedBlog> CreateTaggedContext(
-        IMongoCollection<TaggedBlog> collection, MongoQueryProvider mode)
+        TestCollection<TaggedBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -286,7 +286,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
         mb => mb.Entity<HopBlog>().OwnsOne(b => b.Home, h => h.OwnsMany(x => x.Notes));
 
     private static SingleEntityDbContext<HopBlog> CreateHopContext(
-        IMongoCollection<HopBlog> collection, MongoQueryProvider mode)
+        TestCollection<HopBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: HopBlogModel,
@@ -310,7 +310,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
     private static BsonArray NotesOf(int count)
         => new(Enumerable.Range(0, count).Select(i => new BsonDocument {{"Text", "n" + i}}));
 
-    private (IMongoCollection<HopBlog> Typed, IMongoCollection<BsonDocument> Raw) SeedHop(string name)
+    private (TestCollection<HopBlog> Typed, IMongoCollection<BsonDocument> Raw) SeedHop(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -321,7 +321,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
             HopRow("h4_null", BsonNull.Value),
             HopRow("h5_one", NotesOf(1))
         ]);
-        return (database.MongoDatabase.GetCollection<HopBlog>(raw.CollectionNamespace.CollectionName), raw);
+        return (database.OpenCollection<HopBlog>(raw.CollectionNamespace.CollectionName), raw);
     }
 
     private static readonly int[] ExpectedCounts = [2, 0, 0, 0, 1];

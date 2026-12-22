@@ -9,7 +9,7 @@ HARVEST="$HERE/../SpecFails.harvest.cs"
 OUT=$W/$1; FILTER=$2; CLASSES=$3
 mkdir -p "$OUT"
 cd "${CLONE:-$HOME/work/ef}" || exit 1
-git -c safe.directory='*' fetch -q "$SRC" ${BRANCH:-release} && git -c safe.directory='*' reset -q --hard FETCH_HEAD
+git -c safe.directory='*' fetch -q "$SRC" ${BRANCH:-future} && git -c safe.directory='*' reset -q --hard FETCH_HEAD
 git log --oneline -1
 P=tests/MongoDB.EntityFrameworkCore.SpecificationTests/MongoDB.EntityFrameworkCore.SpecificationTests.csproj
 SF=tests/MongoDB.EntityFrameworkCore.SpecificationTests/Utilities/SpecFails.cs

@@ -44,7 +44,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Explicit_transactions_can_be_used_around_SaveChanges()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -71,7 +71,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Explicit_transactions_can_be_used_around_SaveChangesAsync()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -98,7 +98,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Explicit_transactions_with_TransactionOptions_can_be_used_around_SaveChanges()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
 
         using (var db = SingleEntityDbContext.Create(collection))
@@ -135,7 +135,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Explicit_transactions_with_TransactionOptions_can_be_used_around_SaveChangesAsync()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
 
         await using (var db = SingleEntityDbContext.Create(collection))
@@ -174,7 +174,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(false)]
     public void Explicit_transactions_with_manual_accept_changes_are_supported(bool shouldSucceed)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [shouldSucceed]);
+        var collection = database.NewCollection<SimpleEntity>(values: [shouldSucceed]);
 
         using var db = SingleEntityDbContext.Create(collection);
         var transaction = db.Database.BeginTransaction();
@@ -202,7 +202,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(false)]
     public async Task Explicit_transactions_with_manual_accept_changes_are_supported_async(bool shouldSucceed)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [shouldSucceed]);
+        var collection = database.NewCollection<SimpleEntity>(values: [shouldSucceed]);
 
         await using var db = SingleEntityDbContext.Create(collection);
         var transaction = await db.Database.BeginTransactionAsync();
@@ -228,11 +228,11 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Implicit_transactions_are_used_for_multiple_root_operations_and_rollback_on_error()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         // Pre-insert a conflicting document to cause duplicate key on the second insert
         var conflictingId = ObjectId.GenerateNewId();
-        collection.InsertOne(new SimpleEntity { _id = conflictingId, name = "existing" });
+        collection.Insert(new BsonDocument { { "_id", conflictingId }, { "name", "existing" }});
 
         // Ensure implicit transactions are enabled when needed (default is WhenNeeded)
         using (var db = SingleEntityDbContext.Create(collection))
@@ -259,10 +259,10 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Implicit_transactions_are_used_for_multiple_root_operations_and_rollback_on_error_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var conflictingId = ObjectId.GenerateNewId();
-        await collection.InsertOneAsync(new SimpleEntity { _id = conflictingId, name = "existing" });
+        await collection.InsertAsync(new BsonDocument { { "_id", conflictingId }, { "name", "existing" } });
 
         await using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -286,7 +286,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Ambient_TransactionScope_blocks_begin_explicit_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         using var scope = new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled);
@@ -299,10 +299,10 @@ public class TransactionTests(TemporaryDatabaseFixture database)
 
     // Each AutoTransactionBehavior variant gets its own collection (named from the calling test plus the behavior)
     // so variants never share data, and the context has the behavior applied.
-    private (IMongoCollection<SimpleEntity> Collection, SingleEntityDbContext<SimpleEntity> Db) CreateDb(
+    private (TestCollection<SimpleEntity> Collection, SingleEntityDbContext<SimpleEntity> Db) CreateDb(
         AutoTransactionBehavior behavior, [CallerMemberName] string? name = null)
     {
-        var collection = database.CreateCollection<SimpleEntity>(name, behavior);
+        var collection = database.NewCollection<SimpleEntity>(name, behavior);
         var db = SingleEntityDbContext.Create(collection);
         db.Database.AutoTransactionBehavior = behavior;
         return (collection, db);
@@ -324,7 +324,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             Assert.Contains("does not support ambient transactions", ex.Message);
         }
 
-        Assert.Empty(collection.AsQueryable().ToList());
+        Assert.Empty(collection.FindAll());
     }
 
     [Theory]
@@ -343,7 +343,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             Assert.Contains("does not support ambient transactions", ex.Message);
         }
 
-        Assert.Empty(collection.AsQueryable().ToList());
+        Assert.Empty(collection.FindAll());
     }
 
     [Theory]
@@ -362,7 +362,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             Assert.Equal(1, db.SaveChanges());
         }
 
-        Assert.Single(collection.AsQueryable().ToList());
+        Assert.Single(collection.FindAll());
     }
 
     [Theory]
@@ -384,13 +384,13 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         Assert.Equal(EntityState.Added, db.Entry(entity).State);
         Assert.Equal(1, db.SaveChanges());
         Assert.Equal(EntityState.Unchanged, db.Entry(entity).State);
-        Assert.Single(collection.AsQueryable().ToList());
+        Assert.Single(collection.FindAll());
     }
 
     [Fact]
     public void SaveChanges_with_no_changes_under_ambient_scope_does_not_throw()
     {
-        using var db = SingleEntityDbContext.Create(database.CreateCollection<SimpleEntity>());
+        using var db = SingleEntityDbContext.Create(database.NewCollection<SimpleEntity>());
 
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
         {
@@ -405,7 +405,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     public async Task Ambient_TransactionScope_blocks_EnsureCreated_before_creating_anything(bool async)
     {
         var fresh = await TemporaryDatabaseFixture.CreateInitializedAsync();
-        using var db = SingleEntityDbContext.Create(fresh.MongoDatabase.GetCollection<SimpleEntity>("never_created"));
+        using var db = SingleEntityDbContext.Create(fresh.OpenCollection<SimpleEntity>("never_created"));
 
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
         {
@@ -426,8 +426,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Ambient_TransactionScope_blocks_ExecuteDelete(bool twoPhase, bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [twoPhase, async]);
-        collection.InsertOne(new SimpleEntity { name = "keep" });
+        var collection = database.NewCollection<SimpleEntity>(values: [twoPhase, async]);
+        collection.Insert(new BsonDocument("name", "keep"));
 
         using var db = SingleEntityDbContext.Create(collection);
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
@@ -440,7 +440,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             Assert.Contains("does not support ambient transactions", ex.Message);
         }
 
-        Assert.Single(collection.AsQueryable().ToList());
+        Assert.Single(collection.FindAll());
     }
 
     [Theory]
@@ -448,8 +448,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Ambient_TransactionScope_makes_async_bulk_operations_return_a_faulted_task(bool twoPhase)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [twoPhase]);
-        collection.InsertOne(new SimpleEntity { name = "keep" });
+        var collection = database.NewCollection<SimpleEntity>(values: [twoPhase]);
+        collection.Insert(new BsonDocument("name", "keep"));
 
         using var db = SingleEntityDbContext.Create(collection);
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
@@ -465,7 +465,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             await Assert.ThrowsAsync<NotSupportedException>(() => update);
         }
 
-        Assert.Equal("keep", Assert.Single(collection.AsQueryable().ToList()).name);
+        Assert.Equal("keep", Assert.Single(collection.FindAll())["name"].AsString);
     }
 
     [Theory]
@@ -475,8 +475,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true, true)]
     public async Task Ambient_TransactionScope_blocks_ExecuteUpdate(bool twoPhase, bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [twoPhase, async]);
-        collection.InsertOne(new SimpleEntity { name = "keep" });
+        var collection = database.NewCollection<SimpleEntity>(values: [twoPhase, async]);
+        collection.Insert(new BsonDocument("name", "keep"));
 
         using var db = SingleEntityDbContext.Create(collection);
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
@@ -488,13 +488,13 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             Assert.Contains("does not support ambient transactions", ex.Message);
         }
 
-        Assert.Equal("keep", Assert.Single(collection.AsQueryable().ToList()).name);
+        Assert.Equal("keep", Assert.Single(collection.FindAll())["name"].AsString);
     }
 
     [Fact]
     public async Task Ambient_TransactionScope_blocks_EnsureCreated_when_the_database_already_exists()
     {
-        var collection = database.CreateCollection<SimpleEntity>(); // Forces the database to exist
+        var collection = database.NewCollection<SimpleEntity>(); // Forces the database to exist
         using var db = SingleEntityDbContext.Create(collection);
 
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
@@ -510,7 +510,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     public async Task Ambient_TransactionScope_blocks_EnsureCreated_with_options(bool async)
     {
         var fresh = await TemporaryDatabaseFixture.CreateInitializedAsync();
-        using var db = SingleEntityDbContext.Create(fresh.MongoDatabase.GetCollection<SimpleEntity>("never_created"));
+        using var db = SingleEntityDbContext.Create(fresh.OpenCollection<SimpleEntity>("never_created"));
         var options = new MongoDatabaseCreationOptions { CreateMissingCollections = false, CreateMissingIndexes = false };
 
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
@@ -527,7 +527,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Explicit_transaction_survives_SaveChanges_rejected_by_ambient_scope()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         using var transaction = db.Database.BeginTransaction();
@@ -540,13 +540,13 @@ public class TransactionTests(TemporaryDatabaseFixture database)
 
         Assert.Equal(1, db.SaveChanges());
         transaction.Commit();
-        Assert.Single(collection.AsQueryable().ToList());
+        Assert.Single(collection.FindAll());
     }
 
     [Fact]
     public void SaveChanges_succeeds_on_a_thread_where_the_scope_does_not_flow()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         db.Entities.Add(new SimpleEntity { name = "other-thread" });
@@ -578,8 +578,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Ambient_TransactionScope_blocks_EnsureDeleted(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async]);
-        collection.InsertOne(new SimpleEntity { name = "keep" });
+        var collection = database.NewCollection<SimpleEntity>(values: [async]);
+        collection.Insert(new BsonDocument("name", "keep"));
 
         using var db = SingleEntityDbContext.Create(collection);
         using (new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled))
@@ -590,7 +590,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
             Assert.Contains("does not support ambient transactions", ex.Message);
         }
 
-        Assert.Single(collection.AsQueryable().ToList());
+        Assert.Single(collection.FindAll());
     }
 
     [Theory]
@@ -598,7 +598,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Ambient_TransactionScope_blocks_index_creation(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>(values: [async]);
+        var collection = database.NewCollection<SimpleEntity>(values: [async]);
 
         using var db = SingleEntityDbContext.Create(collection, modelBuilder => modelBuilder.Entity<SimpleEntity>().HasIndex(e => e.name));
         var creator = db.GetService<IMongoDatabaseCreator>();
@@ -636,7 +636,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Ambient_TransactionScope_does_not_block_waiting_for_indexes()
     {
-        using var db = SingleEntityDbContext.Create(database.CreateCollection<SimpleEntity>());
+        using var db = SingleEntityDbContext.Create(database.NewCollection<SimpleEntity>());
         var creator = db.GetService<IMongoDatabaseCreator>();
 
         // Waiting only polls the server; it writes nothing, so it has no reason to refuse a scope.
@@ -650,7 +650,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Database_EnlistTransaction_is_not_supported()
     {
-        using var db = SingleEntityDbContext.Create(database.CreateCollection<SimpleEntity>());
+        using var db = SingleEntityDbContext.Create(database.NewCollection<SimpleEntity>());
 
         using var committable = new CommittableTransaction();
         var ex = Assert.Throws<NotSupportedException>(() => db.Database.EnlistTransaction(committable));
@@ -660,7 +660,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Nested_explicit_transactions_are_rejected()
     {
-        using var db = SingleEntityDbContext.Create(database.CreateCollection<SimpleEntity>());
+        using var db = SingleEntityDbContext.Create(database.NewCollection<SimpleEntity>());
         using var transaction = db.Database.BeginTransaction();
 
         var ex = Assert.Throws<InvalidOperationException>(() => db.Database.BeginTransaction());
@@ -672,7 +672,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Multiple_SaveChanges_inside_single_explicit_transaction_are_atomic_until_commit()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         using var transaction = db.Database.BeginTransaction();
@@ -699,7 +699,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Multiple_SaveChanges_inside_single_explicit_transaction_are_atomic_until_commit_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -725,11 +725,11 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void SaveChanges_throw_inside_explicit_transaction_does_not_affect_db_until_commit_and_rollback_discards()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         // Pre-insert to cause duplicate key on second insert inside the transaction
         var conflictingId = ObjectId.GenerateNewId();
-        collection.InsertOne(new SimpleEntity { _id = conflictingId, name = "existing" });
+        collection.Insert(new BsonDocument { { "_id", conflictingId }, { "name", "existing" }});
 
         using var db = SingleEntityDbContext.Create(collection);
         using var transaction = db.Database.BeginTransaction();
@@ -762,10 +762,10 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task SaveChangesAsync_throw_inside_explicit_transaction_does_not_affect_db_until_commit_and_rollback_discards()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var conflictingId = ObjectId.GenerateNewId();
-        await collection.InsertOneAsync(new SimpleEntity { _id = conflictingId, name = "existing" });
+        await collection.InsertAsync(new BsonDocument { { "_id", conflictingId }, { "name", "existing" } });
 
         await using var db = SingleEntityDbContext.Create(collection);
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -794,7 +794,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Same_context_reads_its_own_writes_inside_explicit_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         using var transaction = db.Database.BeginTransaction();
@@ -831,7 +831,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Same_context_reads_its_own_writes_inside_explicit_transaction_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -867,7 +867,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Disposing_explicit_transaction_without_commit_or_rollback_does_not_commit()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         using var transaction = db.Database.BeginTransaction();
@@ -881,7 +881,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Disposing_explicit_transaction_without_commit_or_rollback_does_not_commit_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -895,7 +895,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Can_reuse_context_without_transaction_after_committed_explicit_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
 
@@ -924,7 +924,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Can_reuse_context_without_transaction_after_rolled_back_explicit_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
 
@@ -948,7 +948,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Can_start_new_explicit_transaction_on_same_context_after_commit()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
 
@@ -974,7 +974,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Can_start_new_explicit_transaction_on_same_context_after_rollback()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
 
@@ -1003,7 +1003,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     public void Can_execute_transaction_via_execution_strategy(bool succeeds)
     {
         var expectedCount = succeeds ? 2 : 0;
-        var collection = database.CreateCollection<SimpleEntity>(values: [succeeds]);
+        var collection = database.NewCollection<SimpleEntity>(values: [succeeds]);
 
         using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -1041,7 +1041,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     public async Task Can_execute_transaction_via_execution_strategy_async(bool succeeds)
     {
         var expectedCount = succeeds ? 2 : 0;
-        var collection = database.CreateCollection<SimpleEntity>(values: [succeeds]);
+        var collection = database.NewCollection<SimpleEntity>(values: [succeeds]);
 
         await using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -1081,7 +1081,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void SaveChanges_after_the_transaction_session_was_aborted_throws_instead_of_writing_outside_a_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -1103,7 +1103,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task SaveChanges_after_the_transaction_session_was_aborted_throws_instead_of_writing_outside_a_transaction_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -1125,7 +1125,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Query_after_the_transaction_session_was_aborted_throws()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         db.Database.BeginTransaction();
@@ -1138,8 +1138,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void ExecuteDelete_after_the_transaction_session_was_aborted_throws()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertOne(new SimpleEntity { name = "test" });
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert(new BsonDocument("name", "test"));
 
         using (var db = SingleEntityDbContext.Create(collection))
         {
@@ -1159,7 +1159,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Disposing_a_transaction_whose_session_was_already_aborted_does_not_throw()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var db = SingleEntityDbContext.Create(collection);
         var transaction = db.Database.BeginTransaction();
@@ -1176,7 +1176,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Disposing_a_transaction_whose_session_was_already_aborted_does_not_throw_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
         var transaction = await db.Database.BeginTransactionAsync();
@@ -1210,7 +1210,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void UseTransaction_with_a_session_enlists_the_context_and_leaves_the_session_to_its_owner()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = StartSessionWithTransaction(database.Client);
 
         using (var db = SingleEntityDbContext.Create(collection))
@@ -1235,7 +1235,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Two_contexts_can_share_one_transaction_and_disposing_one_does_not_end_it()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1264,7 +1264,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Rolling_back_the_owner_discards_writes_of_enlisted_contexts_and_their_next_SaveChanges_throws()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1294,7 +1294,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Commit_and_Rollback_are_rejected_on_an_enlisted_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = StartSessionWithTransaction(database.Client);
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -1324,7 +1324,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Commit_and_Rollback_are_rejected_on_an_enlisted_transaction_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var owner = SingleEntityDbContext.Create(collection);
         await owner.Database.BeginTransactionAsync();
@@ -1356,7 +1356,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Disposing_the_returned_transaction_detaches_without_ending_the_session()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = StartSessionWithTransaction(database.Client);
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -1379,7 +1379,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Disposing_the_returned_transaction_detaches_without_ending_the_session_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = StartSessionWithTransaction(database.Client);
 
         await using var db = SingleEntityDbContext.Create(collection);
@@ -1397,7 +1397,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void UseTransaction_rejects_invalid_arguments_without_changing_state()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var db = SingleEntityDbContext.Create(collection);
 
         // A session with no transaction in progress
@@ -1449,11 +1449,10 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Contexts_on_different_client_instances_can_share_a_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var otherClient = new MongoClient(database.Client.Settings.Clone());
-        var otherCollection = otherClient
-            .GetDatabase(collection.Database.DatabaseNamespace.DatabaseName)
-            .GetCollection<SimpleEntity>(collection.CollectionNamespace.CollectionName);
+        var otherCollection = new TestCollection<SimpleEntity>(
+            otherClient.GetDatabase(collection.Database.DatabaseNamespace.DatabaseName), collection.Name);
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1475,7 +1474,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Enlisted_context_queries_run_inside_the_shared_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1497,8 +1496,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Enlisted_context_bulk_deletes_run_inside_the_shared_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertMany([new SimpleEntity { name = "committed-1" }, new SimpleEntity { name = "committed-2" }]);
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert([new BsonDocument("name", "committed-1"), new BsonDocument("name", "committed-2")]);
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1524,7 +1523,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_failed_write_in_a_shared_transaction_aborts_it_and_nothing_is_persisted()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var id = ObjectId.GenerateNewId();
 
         using var owner = SingleEntityDbContext.Create(collection);
@@ -1554,7 +1553,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Enlisted_context_throws_when_the_caller_starts_a_new_transaction_on_the_same_session()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = StartSessionWithTransaction(database.Client);
 
         using var db = SingleEntityDbContext.Create(collection);
@@ -1586,7 +1585,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Enlisted_context_throws_when_the_caller_starts_a_new_transaction_on_the_same_session_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = StartSessionWithTransaction(database.Client);
 
         await using var db = SingleEntityDbContext.Create(collection);
@@ -1612,7 +1611,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Committing_the_owner_ends_the_transaction_for_enlisted_contexts_and_their_next_SaveChanges_throws()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1635,7 +1634,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Disposing_the_owners_transaction_without_committing_rolls_back_and_enlisted_contexts_SaveChanges_throws()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var enlisted = SingleEntityDbContext.Create(collection);
         using (var owner = SingleEntityDbContext.Create(collection))
@@ -1662,7 +1661,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Disposing_the_owner_context_without_disposing_its_transaction_rolls_it_back()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var participant = SingleEntityDbContext.Create(collection);
         var owner = SingleEntityDbContext.Create(collection);
@@ -1695,7 +1694,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Disposing_the_owner_context_without_disposing_its_transaction_rolls_it_back_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var participant = SingleEntityDbContext.Create(collection);
         var owner = SingleEntityDbContext.Create(collection);
@@ -1727,7 +1726,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Disposing_a_participant_context_does_not_end_the_owner_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1752,7 +1751,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Disposing_a_participant_context_does_not_end_the_owner_transaction_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var owner = SingleEntityDbContext.Create(collection);
         await owner.Database.BeginTransactionAsync();
@@ -1776,7 +1775,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_MongoTransaction_built_on_a_session_that_had_no_transaction_is_never_active()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var db = SingleEntityDbContext.Create(collection);
         var logger = db.GetService<IDiagnosticsLogger<DbLoggerCategory.Database.Transaction>>();
 
@@ -1803,7 +1802,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Owner_disposed_first_then_participant_does_not_throw()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1836,7 +1835,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Owner_disposed_first_then_participant_does_not_throw_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var owner = SingleEntityDbContext.Create(collection);
         await owner.Database.BeginTransactionAsync();
@@ -1865,7 +1864,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Participant_first_then_owner()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1886,7 +1885,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Participant_first_then_owner_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var owner = SingleEntityDbContext.Create(collection);
         await owner.Database.BeginTransactionAsync();
@@ -1907,7 +1906,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Disposing_participant_transaction_after_the_owner_disposed_the_session_does_not_throw()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -1928,7 +1927,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Disposing_participant_transaction_after_the_owner_disposed_the_session_does_not_throw_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         var owner = SingleEntityDbContext.Create(collection);
         await owner.Database.BeginTransactionAsync();
@@ -1950,7 +1949,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Query_after_the_transaction_session_was_aborted_throws_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var db = SingleEntityDbContext.Create(collection);
         await db.Database.BeginTransactionAsync();
@@ -1963,7 +1962,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Two_contexts_can_share_one_transaction_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var owner = SingleEntityDbContext.Create(collection);
         await owner.Database.BeginTransactionAsync();
@@ -1992,7 +1991,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Committing_the_owner_then_SaveChangesAsync_on_the_enlisted_context_throws()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         await using var owner = SingleEntityDbContext.Create(collection);
         await owner.Database.BeginTransactionAsync();
@@ -2077,15 +2076,15 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     private static async Task<int> DeleteAll(IQueryable<SimpleEntity> query, bool async)
         => async ? await query.ExecuteDeleteAsync() : query.ExecuteDelete();
 
-    private static void SeedABC(IMongoCollection<SimpleEntity> collection)
-        => collection.InsertMany([new SimpleEntity { name = "a" }, new SimpleEntity { name = "b" }, new SimpleEntity { name = "c" }]);
+    private static void SeedABC(TestCollection<SimpleEntity> collection)
+        => collection.Insert([new BsonDocument("name", "a"), new BsonDocument("name", "b"), new BsonDocument("name", "c")]);
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Enlisted_context_two_phase_ExecuteUpdate_runs_inside_the_shared_transaction(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>($"{nameof(Enlisted_context_two_phase_ExecuteUpdate_runs_inside_the_shared_transaction)}_{async}");
+        var collection = database.NewCollection<SimpleEntity>($"{nameof(Enlisted_context_two_phase_ExecuteUpdate_runs_inside_the_shared_transaction)}_{async}");
         SeedABC(collection);
 
         using var owner = SingleEntityDbContext.Create(collection);
@@ -2117,7 +2116,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Enlisted_context_two_phase_ExecuteUpdate_is_discarded_when_the_owner_rolls_back(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>($"{nameof(Enlisted_context_two_phase_ExecuteUpdate_is_discarded_when_the_owner_rolls_back)}_{async}");
+        var collection = database.NewCollection<SimpleEntity>($"{nameof(Enlisted_context_two_phase_ExecuteUpdate_is_discarded_when_the_owner_rolls_back)}_{async}");
         SeedABC(collection);
 
         using var owner = SingleEntityDbContext.Create(collection);
@@ -2139,7 +2138,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task Enlisted_context_two_phase_ExecuteDelete_runs_inside_the_shared_transaction(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>($"{nameof(Enlisted_context_two_phase_ExecuteDelete_runs_inside_the_shared_transaction)}_{async}");
+        var collection = database.NewCollection<SimpleEntity>($"{nameof(Enlisted_context_two_phase_ExecuteDelete_runs_inside_the_shared_transaction)}_{async}");
         SeedABC(collection);
 
         using var owner = SingleEntityDbContext.Create(collection);
@@ -2167,7 +2166,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [InlineData(true)]
     public async Task ExecuteUpdate_after_the_owner_committed_throws_no_longer_active(bool async)
     {
-        var collection = database.CreateCollection<SimpleEntity>($"{nameof(ExecuteUpdate_after_the_owner_committed_throws_no_longer_active)}_{async}");
+        var collection = database.NewCollection<SimpleEntity>($"{nameof(ExecuteUpdate_after_the_owner_committed_throws_no_longer_active)}_{async}");
         SeedABC(collection);
 
         using var owner = SingleEntityDbContext.Create(collection);
@@ -2244,8 +2243,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var left = "JoinLefts" + suffix;
         var right = "JoinRights" + suffix;
-        database.MongoDatabase.GetCollection<JoinLeft>(left).InsertOne(new JoinLeft { key = 1, name = "L1" });
-        database.MongoDatabase.GetCollection<JoinRight>(right).InsertOne(new JoinRight { key = 1, label = "committed" });
+        database.OpenCollection(left).Insert(new BsonDocument { { "key", 1 }, { "name", "L1" } });
+        database.OpenCollection(right).Insert(new BsonDocument { { "key", 1 }, { "label", "committed" } });
         return (left, right);
     }
 
@@ -2302,7 +2301,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Context_enlisted_inside_a_WithTransaction_callback_survives_a_retry()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = database.Client.StartSession();
         var attempts = 0;
 
@@ -2331,7 +2330,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task Context_enlisted_inside_a_WithTransaction_callback_survives_a_retry_async()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = database.Client.StartSession();
         var attempts = 0;
 
@@ -2359,7 +2358,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Context_enlisted_before_a_WithTransaction_retry_throws_no_longer_active()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = database.Client.StartSession();
         using var db = SingleEntityDbContext.Create(collection);
         var attempts = 0;
@@ -2406,7 +2405,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         AutoTransactionBehavior behavior, bool async)
     {
         // The rows of a theory share the method name that names the collection, so each row needs its own.
-        var collection = database.CreateCollection<SimpleEntity>($"AutoTransactionBehavior_{behavior}_{async}");
+        var collection = database.NewCollection<SimpleEntity>($"AutoTransactionBehavior_{behavior}_{async}");
         var (loggerFactory, spyLogger) = SpyLoggerProvider.Create();
 
         using var owner = SingleEntityDbContext.Create(collection);
@@ -2442,7 +2441,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void UseTransaction_is_rejected_inside_an_ambient_TransactionScope_without_changing_state()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var session = StartSessionWithTransaction(database.Client);
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -2477,7 +2476,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_TransactionScope_opened_after_enlisting_is_refused_and_does_not_affect_the_shared_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
 
@@ -2514,7 +2513,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void An_enlisted_transaction_reports_the_options_the_owner_started_the_transaction_with()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var options = new Driver.TransactionOptions(readConcern: ReadConcern.Majority, writeConcern: WriteConcern.WMajority);
 
         using var owner = SingleEntityDbContext.Create(collection);
@@ -2537,7 +2536,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_transaction_enlisted_through_a_session_reports_the_options_the_session_started_it_with()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var options = new Driver.TransactionOptions(readConcern: ReadConcern.Snapshot, writeConcern: WriteConcern.WMajority);
 
         using var session = database.Client.StartSession();
@@ -2557,8 +2556,8 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Streaming_an_enlisted_query_across_the_owner_commit_does_not_return_rows_from_outside_the_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
-        collection.InsertMany(Enumerable.Range(0, 250).Select(i => new SimpleEntity { name = $"row-{i:D3}" }));
+        var collection = database.NewCollection<SimpleEntity>();
+        collection.Insert(Enumerable.Range(0, 250).Select(i => new BsonDocument("name", $"row-{i:D3}")).ToArray());
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -2589,7 +2588,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_context_can_enlist_in_a_transaction_another_context_enlisted_in_and_the_root_owner_stays_the_owner()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         var ownerTransaction = owner.Database.BeginTransaction();
@@ -2633,7 +2632,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_transaction_a_context_detached_from_can_still_be_used_to_enlist_while_the_owner_transaction_is_active()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         var ownerTransaction = owner.Database.BeginTransaction();
@@ -2669,7 +2668,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void UseTransaction_with_a_disposed_session_throws_without_changing_state()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         var session = StartSessionWithTransaction(database.Client);
         session.Dispose();
 
@@ -2690,7 +2689,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void After_a_commit_fails_queries_on_the_owner_and_enlisted_contexts_throw_instead_of_running_outside_the_transaction()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction();
@@ -2751,7 +2750,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     public async Task A_rollback_that_throws_during_dispose_still_releases_the_session_and_detaches_the_transaction(
         bool async, bool disposeThroughManager)
     {
-        var collection = database.CreateCollection<SimpleEntity>($"ThrowingDispose_{async}_{disposeThroughManager}");
+        var collection = database.NewCollection<SimpleEntity>($"ThrowingDispose_{async}_{disposeThroughManager}");
         using var db = SingleEntityDbContext.Create(collection);
         var manager = (MongoTransactionManager)db.GetService<IDbContextTransactionManager>();
         var logger = db.GetService<IDiagnosticsLogger<DbLoggerCategory.Database.Transaction>>();
@@ -2823,7 +2822,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void A_derived_transaction_manager_can_extend_Dispose_and_the_base_still_rolls_back()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         using var db = SingleEntityDbContext.Create(collection);
         var manager = new TrackingTransactionManager(
             db.GetService<IMongoClientWrapper>(), db.GetService<ICurrentDbContext>(),
@@ -2842,7 +2841,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     [Fact]
     public async Task A_derived_transaction_manager_can_extend_DisposeAsync_and_the_base_still_rolls_back()
     {
-        var collection = database.CreateCollection<SimpleEntity>();
+        var collection = database.NewCollection<SimpleEntity>();
         await using var db = SingleEntityDbContext.Create(collection);
         var manager = new TrackingTransactionManager(
             db.GetService<IMongoClientWrapper>(), db.GetService<ICurrentDbContext>(),

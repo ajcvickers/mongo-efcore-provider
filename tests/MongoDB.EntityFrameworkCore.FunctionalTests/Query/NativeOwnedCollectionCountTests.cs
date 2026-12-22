@@ -36,7 +36,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 public class NativeOwnedCollectionCountTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -48,7 +48,7 @@ public class NativeOwnedCollectionCountTests(TemporaryDatabaseFixture database) 
             });
 
     private SingleEntityDbContext<T> CreateContextWithLogging<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction,
         out SpyLoggerProvider spyLogger)
         where T : class
     {
@@ -225,17 +225,17 @@ public class NativeOwnedCollectionCountTests(TemporaryDatabaseFixture database) 
             { "Tags", new BsonArray(tags) }
         };
 
-    private IMongoCollection<Blog> Seed(string name, params BsonDocument[] rows)
+    private TestCollection<Blog> Seed(string name, params BsonDocument[] rows)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(rows);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     // SeedLengths' six rows with a shared "c_" prefix, so a parameterized StartsWith late-decline leg still covers
     // the missing/null rows that discriminate bare $size from $size over $ifNull. Counts ordered by title:
     // c_len0..c_len3, c_missing, c_null => 0,1,2,3,0,0.
-    private IMongoCollection<Blog> SeedPrefixedLengths(string name)
+    private TestCollection<Blog> SeedPrefixedLengths(string name)
         => Seed(name,
             LenRow("c_len0", 0), LenRow("c_len1", 1), LenRow("c_len2", 2), LenRow("c_len3", 3),
             Row("c_missing", posts: null), Row("c_null", BsonNull.Value));
@@ -266,33 +266,33 @@ public class NativeOwnedCollectionCountTests(TemporaryDatabaseFixture database) 
 
     // Every array length state plus the "no elements" states. "missing" and "null" are what a query-dialect $size
     // gets wrong (neither matches $size: 0, but Count is 0 for both).
-    private IMongoCollection<Blog> SeedLengths(string name)
+    private TestCollection<Blog> SeedLengths(string name)
         => Seed(name,
             LenRow("len0", 0), LenRow("len1", 1), LenRow("len2", 2), LenRow("len3", 3),
             Row("missing", posts: null), Row("null", BsonNull.Value));
 
     // Posts is always a real array: the driver's own count renders a bare $size under $expr, which aborts on a
     // missing or null array, so the DriverLinq oracle can only run against these rows.
-    private IMongoCollection<Blog> SeedWellFormed(string name)
+    private TestCollection<Blog> SeedWellFormed(string name)
         => Seed(name, LenRow("len0", 0), LenRow("len1", 1), LenRow("len2", 2), LenRow("len3", 3));
 
     private List<string> RunTitles(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, MongoQueryProvider mode)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query, MongoQueryProvider mode)
     {
         using var db = CreateContext(collection, mode, BlogModel);
         return query(db.Entities.AsNoTracking()).ToList().Select(b => b.Title).OrderBy(t => t).ToList();
     }
 
     private List<string> AssertNativeAndParity(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => NativeModeAssert.NativeAndParity(mode => RunTitles(collection, query, mode));
 
     private List<string> AssertDeclinesCleanly(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => NativeModeAssert.DeclinesCleanly(mode => RunTitles(collection, query, mode));
 
     private List<string> AssertNativeOnlyMatches(
-        IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+        TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
         => RunTitles(collection, query, MongoQueryProvider.NativeOnly);
 
     // `threshold` is a captured parameter, so every row routes to the $expr tier, not the array-index form. The

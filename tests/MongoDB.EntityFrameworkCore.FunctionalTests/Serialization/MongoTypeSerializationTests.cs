@@ -26,16 +26,16 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void ObjectId_round_trips(string expectedString)
     {
         var expected = ObjectId.Parse(expectedString);
-        var collection = Database.CreateCollection<ObjectIdEntity>(values: expectedString);
+        var collection = Database.NewCollection(values: expectedString);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ObjectIdEntity>(collection);
             db.Entities.Add(new ObjectIdEntity {anObjectId = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ObjectIdEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.anObjectId);
@@ -46,7 +46,7 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_ObjectId_throws()
     {
         var collection = SetupIdOnlyCollection<ObjectIdEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<ObjectIdEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -63,16 +63,16 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_ObjectId_round_trips(string? expectedString)
     {
         ObjectId? expected = expectedString == null ? null : ObjectId.Parse(expectedString);
-        var collection = Database.CreateCollection<NullableObjectIdEntity>(values: expectedString);
+        var collection = Database.NewCollection(values: expectedString);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableObjectIdEntity>(collection);
             db.Entities.Add(new NullableObjectIdEntity {aNullableObjectId = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableObjectIdEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableObjectId);
@@ -83,7 +83,7 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_ObjectId_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableObjectIdEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableObjectIdEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -102,16 +102,16 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void Decimal128_round_trips(string expectedString)
     {
         var expected = Decimal128.Parse(expectedString);
-        var collection = Database.CreateCollection<Decimal128Entity>(values: expectedString);
+        var collection = Database.NewCollection(values: expectedString);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<Decimal128Entity>(collection);
             db.Entities.Add(new Decimal128Entity {anDecimal128 = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<Decimal128Entity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.anDecimal128);
@@ -122,7 +122,7 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_Decimal128_throws()
     {
         var collection = SetupIdOnlyCollection<Decimal128Entity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<Decimal128Entity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -140,16 +140,16 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_Decimal128_round_trips(string? expectedString)
     {
         Decimal128? expected = expectedString == null ? null : Decimal128.Parse(expectedString);
-        var collection = Database.CreateCollection<NullableDecimal128Entity>(values: expectedString);
+        var collection = Database.NewCollection(values: expectedString);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDecimal128Entity>(collection);
             db.Entities.Add(new NullableDecimal128Entity {aNullableDecimal128 = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableDecimal128Entity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableDecimal128);
@@ -160,7 +160,7 @@ public class MongoTypeSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_Decimal128_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableDecimal128Entity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableDecimal128Entity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

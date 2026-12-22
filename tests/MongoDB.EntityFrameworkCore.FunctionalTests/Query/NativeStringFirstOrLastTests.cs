@@ -89,9 +89,9 @@ public class NativeStringFirstOrLastTests(TemporaryDatabaseFixture database) : I
     [Fact]
     public void FirstOrDefault_equals_null_char_on_null_field_does_not_throw_and_does_not_match()
     {
-        var collection = database.MongoDatabase.GetCollection<NullableRow>(UniqueCollectionName(
+        var collection = database.OpenCollection<NullableRow>(UniqueCollectionName(
             nameof(FirstOrDefault_equals_null_char_on_null_field_does_not_throw_and_does_not_match)));
-        collection.InsertMany(
+        collection.Seed(
         [
             new NullableRow { Label = "null-field", S = null },
             new NullableRow { Label = "empty", S = "" },
@@ -105,9 +105,9 @@ public class NativeStringFirstOrLastTests(TemporaryDatabaseFixture database) : I
     [Fact]
     public void LastOrDefault_equals_null_char_on_null_field_does_not_throw_and_does_not_match()
     {
-        var collection = database.MongoDatabase.GetCollection<NullableRow>(UniqueCollectionName(
+        var collection = database.OpenCollection<NullableRow>(UniqueCollectionName(
             nameof(LastOrDefault_equals_null_char_on_null_field_does_not_throw_and_does_not_match)));
-        collection.InsertMany(
+        collection.Seed(
         [
             new NullableRow { Label = "null-field", S = null },
             new NullableRow { Label = "empty", S = "" },
@@ -119,7 +119,7 @@ public class NativeStringFirstOrLastTests(TemporaryDatabaseFixture database) : I
     }
 
     private static void AssertNullableFieldMatchesExpected(
-        IMongoCollection<NullableRow> collection, Expression<Func<NullableRow, bool>> predicate, string[] expectedLabels)
+        TestCollection<NullableRow> collection, Expression<Func<NullableRow, bool>> predicate, string[] expectedLabels)
     {
         var expected = expectedLabels.OrderBy(x => x, StringComparer.Ordinal).ToList();
 
@@ -134,7 +134,7 @@ public class NativeStringFirstOrLastTests(TemporaryDatabaseFixture database) : I
         Assert.Equal(expected, nativeResult);
     }
 
-    private static SingleEntityDbContext<NullableRow> CreateNullableContext(IMongoCollection<NullableRow> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<NullableRow> CreateNullableContext(TestCollection<NullableRow> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -144,7 +144,7 @@ public class NativeStringFirstOrLastTests(TemporaryDatabaseFixture database) : I
             });
 
     // `predicate` must be an Expression; a Func would silently filter client-side and bypass translation.
-    private static void AssertWhereMatchesOracle(IMongoCollection<Row> collection, Expression<Func<Row, bool>> predicate)
+    private static void AssertWhereMatchesOracle(TestCollection<Row> collection, Expression<Func<Row, bool>> predicate)
     {
         using var oracleDb = CreateContext(collection, MongoQueryProvider.Native);
         var oracle = oracleDb.Entities.AsNoTracking().ToList().Where(predicate.Compile()).Select(x => x.Label)
@@ -162,17 +162,17 @@ public class NativeStringFirstOrLastTests(TemporaryDatabaseFixture database) : I
         Assert.Equal(oracle, nativeResult);
     }
 
-    private IMongoCollection<Row> Seed(string name, params (string Label, string S)[] rows)
+    private TestCollection<Row> Seed(string name, params (string Label, string S)[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(UniqueCollectionName(name));
-        collection.InsertMany(rows.Select(r => new Row { Label = r.Label, S = r.S }));
+        var collection = database.OpenCollection<Row>(UniqueCollectionName(name));
+        collection.Seed(rows.Select(r => new Row { Label = r.Label, S = r.S }));
         return collection;
     }
 
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

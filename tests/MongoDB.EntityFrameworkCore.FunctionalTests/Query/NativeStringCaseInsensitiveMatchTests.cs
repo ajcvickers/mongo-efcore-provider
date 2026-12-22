@@ -228,8 +228,8 @@ public class NativeStringCaseInsensitiveMatchTests(TemporaryDatabaseFixture data
     public void Equals_OrdinalIgnoreCase_against_a_null_parameter_falls_back_and_matches_null_and_missing()
     {
         var name = UniqueCollectionName(nameof(Equals_OrdinalIgnoreCase_against_a_null_parameter_falls_back_and_matches_null_and_missing));
-        var collection = database.MongoDatabase.GetCollection<NullableRow>(name);
-        collection.InsertMany([new NullableRow { Label = "value", S = "Seattle" }, new NullableRow { Label = "null", S = null }]);
+        var collection = database.OpenCollection<NullableRow>(name);
+        collection.Seed([new NullableRow { Label = "value", S = "Seattle" }, new NullableRow { Label = "null", S = null }]);
         database.MongoDatabase.GetCollection<BsonDocument>(name)
             .InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Label", "missing" } });
 
@@ -264,7 +264,7 @@ public class NativeStringCaseInsensitiveMatchTests(TemporaryDatabaseFixture data
 
     // `predicate` must be an Expression, not a Func: a Func would run client-side over every row and never
     // exercise the translator.
-    private static void AssertWhereMatchesOracle(IMongoCollection<Row> collection, Expression<Func<Row, bool>> predicate)
+    private static void AssertWhereMatchesOracle(TestCollection<Row> collection, Expression<Func<Row, bool>> predicate)
     {
         using var oracleDb = CreateContext(collection, MongoQueryProvider.Native);
         var oracle = oracleDb.Entities.AsNoTracking().ToList().Where(predicate.Compile()).Select(x => x.Label)
@@ -281,17 +281,17 @@ public class NativeStringCaseInsensitiveMatchTests(TemporaryDatabaseFixture data
         Assert.Equal(oracle, nativeResult);
     }
 
-    private IMongoCollection<Row> Seed(string name, params (string Label, string S, string T)[] rows)
+    private TestCollection<Row> Seed(string name, params (string Label, string S, string T)[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(UniqueCollectionName(name));
-        collection.InsertMany(rows.Select(r => new Row { Label = r.Label, S = r.S, T = r.T }));
+        var collection = database.OpenCollection<Row>(UniqueCollectionName(name));
+        collection.Seed(rows.Select(r => new Row { Label = r.Label, S = r.S, T = r.T }));
         return collection;
     }
 
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private static SingleEntityDbContext<T> CreateContext<T>(IMongoCollection<T> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<T> CreateContext<T>(TestCollection<T> collection, MongoQueryProvider mode)
         where T : class
         => SingleEntityDbContext.Create(
             collection,

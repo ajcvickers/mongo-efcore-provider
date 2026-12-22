@@ -48,7 +48,7 @@ public class NativeTupleEqualityTests(TemporaryDatabaseFixture database) : IClas
         public DateTime When { get; set; }
     }
 
-    private IMongoCollection<Doc> Seed(string name)
+    private TestCollection<Doc> Seed(string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(collectionName);
@@ -60,10 +60,10 @@ public class NativeTupleEqualityTests(TemporaryDatabaseFixture database) : IClas
         };
 
         raw.InsertMany([D("abc", G1, 1, 10, when), D("def", G2, 1, 1, when), D("ghi", G1, 2, 10, when.AddDays(1))]);
-        return database.MongoDatabase.GetCollection<Doc>(collectionName);
+        return database.OpenCollection<Doc>(collectionName);
     }
 
-    private static SingleEntityDbContext<Doc> CreateContext(IMongoCollection<Doc> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Doc> CreateContext(TestCollection<Doc> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

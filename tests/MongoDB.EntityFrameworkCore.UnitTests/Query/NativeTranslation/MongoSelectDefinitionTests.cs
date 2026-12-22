@@ -118,20 +118,41 @@ public class MongoSelectDefinitionTests
     }
 
     [Fact]
-    public void DeferPipelineOpsPastConfirmedJoin_moves_ops_in_order_and_clears_the_source_list()
+    public void DeferPipelineOpsPastConfirmedJoin_moves_the_paging_in_order_and_keeps_the_filter_and_sort_before_it()
     {
         var s = new MongoSelectDefinition();
+        s.AddPredicateConjunct(new MongoConstantExpression(true, null));
         s.StartOrReplaceSort(Asc());
         s.AppendSkip(Const(5));
         s.AppendLimit(Const(10));
 
         s.DeferPipelineOpsPastConfirmedJoin();
 
-        Assert.Empty(s.PipelineOps);
+        Assert.Collection(s.PipelineOps,
+            o => Assert.IsType<MongoMatchOp>(o),
+            o => Assert.IsType<MongoSortOp>(o));
         Assert.Collection(s.PostLookupPagingOps,
-            o => Assert.IsType<MongoSortOp>(o),
             o => Assert.IsType<MongoSkipOp>(o),
             o => Assert.IsType<MongoLimitOp>(o));
+    }
+
+    [Fact]
+    public void DeferPipelineOpsPastConfirmedJoin_moves_a_filter_and_sort_that_follow_paging()
+    {
+        // Take(10).Where(...).OrderBy(...): these act on the paged rows, so they can't go ahead of the paging.
+        var s = new MongoSelectDefinition();
+        s.StartOrReplaceSort(Asc());
+        s.AppendLimit(Const(10));
+        s.AddPredicateConjunct(new MongoConstantExpression(true, null));
+        s.StartOrReplaceSort(Asc());
+
+        s.DeferPipelineOpsPastConfirmedJoin();
+
+        Assert.IsType<MongoSortOp>(Assert.Single(s.PipelineOps));
+        Assert.Collection(s.PostLookupPagingOps,
+            o => Assert.IsType<MongoLimitOp>(o),
+            o => Assert.IsType<MongoMatchOp>(o),
+            o => Assert.IsType<MongoSortOp>(o));
     }
 
     [Fact]

@@ -58,7 +58,7 @@ public class StreamingCollectionNormalizationTests(TemporaryDatabaseFixture data
     private static readonly Action<ModelBuilder> FlatBlogModel = mb => mb.Entity<FlatBlog>().OwnsMany(b => b.Posts);
 
     private static SingleEntityDbContext<FlatBlog> CreateContext(
-        IMongoCollection<FlatBlog> collection, MongoQueryProvider mode)
+        TestCollection<FlatBlog> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: FlatBlogModel,
@@ -84,7 +84,7 @@ public class StreamingCollectionNormalizationTests(TemporaryDatabaseFixture data
     }
 
     // Titles are chosen so alphabetical order is deterministic: empty < missing < null < two.
-    private IMongoCollection<FlatBlog> Seed(string name)
+    private TestCollection<FlatBlog> Seed(string name)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany([
@@ -93,7 +93,7 @@ public class StreamingCollectionNormalizationTests(TemporaryDatabaseFixture data
             Row("missing", posts: null),
             Row("null", BsonNull.Value)
         ]);
-        return database.MongoDatabase.GetCollection<FlatBlog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<FlatBlog>(coll.CollectionNamespace.CollectionName);
     }
 
     // Guards against the model drifting (a FlatPost navigation, composite PK, TPH base) and silently routing

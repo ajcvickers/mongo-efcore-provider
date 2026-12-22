@@ -40,8 +40,8 @@ public class NativePipelineExecutionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void NativePipeline_match_stage_returns_correct_BsonDocuments()
     {
-        var collection = database.CreateCollection<Customer>();
-        collection.InsertMany([
+        var collection = database.NewCollection<Customer>();
+        collection.Seed([
             new Customer { Id = ObjectId.GenerateNewId(), Name = "Alice", Score = 10 },
             new Customer { Id = ObjectId.GenerateNewId(), Name = "Bob",   Score = 20 },
             new Customer { Id = ObjectId.GenerateNewId(), Name = "Carol", Score = 30 },

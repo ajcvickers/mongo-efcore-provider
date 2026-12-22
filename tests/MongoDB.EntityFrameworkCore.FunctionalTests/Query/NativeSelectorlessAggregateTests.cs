@@ -40,13 +40,13 @@ public class NativeSelectorlessAggregateTests(TemporaryDatabaseFixture database)
         public int? NullableValue { get; set; }
     }
 
-    private IMongoCollection<Row> Seed(string name, params (int Value, int? NullableValue)[] rows)
+    private TestCollection<Row> Seed(string name, params (int Value, int? NullableValue)[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8]);
         if (rows.Length > 0)
         {
-            collection.InsertMany(rows.Select(r => new Row
+            collection.Seed(rows.Select(r => new Row
             {
                 Id = ObjectId.GenerateNewId(), Value = r.Value, NullableValue = r.NullableValue
             }));
@@ -55,7 +55,7 @@ public class NativeSelectorlessAggregateTests(TemporaryDatabaseFixture database)
         return collection;
     }
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, optionsBuilderAction: b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -153,7 +153,7 @@ public class NativeSelectorlessAggregateTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Value", "10" } },
         ]);
         using var db = SingleEntityDbContext.Create(
-            database.MongoDatabase.GetCollection<Row>(name),
+            database.OpenCollection<Row>(name),
             modelBuilderAction: m => m.Entity<Row>().Property(r => r.Value).HasConversion<string>(),
             optionsBuilderAction: b =>
             {

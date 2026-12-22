@@ -23,16 +23,16 @@ public class BooleanSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(false)]
     public void Boolean_round_trips(bool expected)
     {
-        var collection = Database.CreateCollection<BooleanEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<BooleanEntity>(collection);
             db.Entities.Add(new BooleanEntity {aBoolean = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<BooleanEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aBoolean);
@@ -43,7 +43,7 @@ public class BooleanSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_bool_throws()
     {
         var collection = SetupIdOnlyCollection<BooleanEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<BooleanEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -59,16 +59,16 @@ public class BooleanSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(null)]
     public void Nullable_bool_round_trips(bool? expected)
     {
-        var collection = Database.CreateCollection<NullableBooleanEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableBooleanEntity>(collection);
             db.Entities.Add(new NullableBooleanEntity {aNullableBoolean = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableBooleanEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aNullableBoolean);
@@ -79,7 +79,7 @@ public class BooleanSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_bool_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableBooleanEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableBooleanEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);

@@ -70,9 +70,9 @@ public class NativeStringJoinDollarSeparatorTests(TemporaryDatabaseFixture datab
 
     private SingleEntityDbContext<Row> CreateSeededContext(string testName)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(testName) + Guid.NewGuid().ToString("N")[..8]);
-        collection.InsertMany(
+        collection.Seed(
         [
             new Row { Label = "one", A = "foo", B = "bar" },
             new Row { Label = "two", A = "baz", B = "qux" }

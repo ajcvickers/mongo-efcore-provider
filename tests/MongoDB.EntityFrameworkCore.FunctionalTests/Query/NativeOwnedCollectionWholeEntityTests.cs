@@ -36,7 +36,7 @@ public class NativeOwnedCollectionWholeEntityTests(TemporaryDatabaseFixture data
     : IClassFixture<TemporaryDatabaseFixture>
 {
     private static SingleEntityDbContext<T> CreateContext<T>(
-        IMongoCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
+        TestCollection<T> collection, MongoQueryProvider mode, Action<ModelBuilder>? modelBuilderAction = null)
         where T : class
         => SingleEntityDbContext.Create(
             collection,
@@ -65,11 +65,11 @@ public class NativeOwnedCollectionWholeEntityTests(TemporaryDatabaseFixture data
 
     private static readonly Action<ModelBuilder> BlogModel = mb => mb.Entity<Blog>().OwnsMany(b => b.Posts);
 
-    private IMongoCollection<Blog> Seed(string name, params BsonDocument[] docs)
+    private TestCollection<Blog> Seed(string name, params BsonDocument[] docs)
     {
         var coll = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         coll.InsertMany(docs);
-        return database.MongoDatabase.GetCollection<Blog>(coll.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
     private static BsonDocument BlogDoc(string title, params (string heading, int rank)[] posts)
@@ -81,7 +81,7 @@ public class NativeOwnedCollectionWholeEntityTests(TemporaryDatabaseFixture data
                 new BsonDocument { { "Heading", p.heading }, { "Rank", p.rank } })) }
         };
 
-    private List<Blog> AssertNativeAndParity(IMongoCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
+    private List<Blog> AssertNativeAndParity(TestCollection<Blog> collection, Func<IQueryable<Blog>, IQueryable<Blog>> query)
     {
         List<Blog> nativeOnly;
         using (var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel))
@@ -179,7 +179,7 @@ public class NativeOwnedCollectionWholeEntityTests(TemporaryDatabaseFixture data
             { "Address", new BsonDocument { { "City", "NYC" } } },
             { "Items", new BsonArray { new BsonDocument("Sku", "A1"), new BsonDocument("Sku", "B2") } }
         });
-        var collection = database.MongoDatabase.GetCollection<Shop>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Shop>(coll.CollectionNamespace.CollectionName);
 
         using (var native = CreateContext(collection, MongoQueryProvider.NativeOnly, ShopModel))
         {
@@ -230,7 +230,7 @@ public class NativeOwnedCollectionWholeEntityTests(TemporaryDatabaseFixture data
                 }
             }
         });
-        var collection = database.MongoDatabase.GetCollection<Team>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Team>(coll.CollectionNamespace.CollectionName);
 
         using (var native = CreateContext(collection, MongoQueryProvider.NativeOnly, TeamModel))
         {
@@ -284,7 +284,7 @@ public class NativeOwnedCollectionWholeEntityTests(TemporaryDatabaseFixture data
                 }
             }
         });
-        var collection = database.MongoDatabase.GetCollection<Library>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Library>(coll.CollectionNamespace.CollectionName);
 
         using (var native = CreateContext(collection, MongoQueryProvider.NativeOnly, LibraryModel))
         {

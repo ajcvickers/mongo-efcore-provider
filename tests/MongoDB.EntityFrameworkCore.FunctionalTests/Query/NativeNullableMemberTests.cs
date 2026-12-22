@@ -499,7 +499,7 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
     // Runs the query under Native and DriverLinq and asserts equal results. Both legs must return: comparing
     // only the fact of throwing would pass for two unrelated failures, and exception types can legitimately
     // differ (see Value_in_a_projection_goes_native).
-    private void AssertParity<T>(IMongoCollection<Item> collection, Func<SingleEntityDbContext<Item>, List<T>> query)
+    private void AssertParity<T>(TestCollection<Item> collection, Func<SingleEntityDbContext<Item>, List<T>> query)
     {
         var (nativeOk, nativeResult, nativeError) = Attempt(collection, MongoQueryProvider.Native, query);
         var (driverOk, driverResult, driverError) = Attempt(collection, MongoQueryProvider.DriverLinq, query);
@@ -520,7 +520,7 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
         => ok ? "returned" : $"threw {error!.GetType().Name}: {error.Message}";
 
     private (bool Ok, List<T>? Result, Exception? Error) Attempt<T>(
-        IMongoCollection<Item> collection, MongoQueryProvider mode, Func<SingleEntityDbContext<Item>, List<T>> query)
+        TestCollection<Item> collection, MongoQueryProvider mode, Func<SingleEntityDbContext<Item>, List<T>> query)
     {
         using var db = CreateContext(collection, mode);
         try
@@ -535,7 +535,7 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
 
     // r1/r4 have values, r2 is explicitly null, r3 omits the elements. The seed self-checks the stored shape,
     // since missing vs. null is invisible in results and a degraded seed would make the !HasValue tests vacuous.
-    private IMongoCollection<Item> SeedRagged(string name)
+    private TestCollection<Item> SeedRagged(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -555,13 +555,13 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
         Assert.False(stored["r3_missing"].Contains("Flag"));
         Assert.Equal(3, stored["r4_three"]["Score"].AsInt32);
 
-        return database.MongoDatabase.GetCollection<Item>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<Item>(raw.CollectionNamespace.CollectionName);
     }
 
     // Converter is v * 2 to store / v / 2 to read, so stored 14 is CLR 7. A value-transforming converter is
     // needed: re-encoding converters survive a raw read only because the driver's deserializers are lenient.
     // Stored values all differ from their CLR values, so a raw read is never mistaken for a correct one.
-    private IMongoCollection<ConvertedItem> SeedConverted(string name)
+    private TestCollection<ConvertedItem> SeedConverted(string name)
     {
         var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(name));
         raw.InsertMany(
@@ -574,11 +574,11 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
         Assert.Equal(14, stored["c1"]["Converted"].AsInt32);
         Assert.Equal(4, stored["c2"]["Converted"].AsInt32);
 
-        return database.MongoDatabase.GetCollection<ConvertedItem>(raw.CollectionNamespace.CollectionName);
+        return database.OpenCollection<ConvertedItem>(raw.CollectionNamespace.CollectionName);
     }
 
     private static SingleEntityDbContext<ConvertedItem> CreateConvertedContext(
-        IMongoCollection<ConvertedItem> collection, MongoQueryProvider mode)
+        TestCollection<ConvertedItem> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb => mb.Entity<ConvertedItem>()
@@ -590,7 +590,7 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
-    private static SingleEntityDbContext<Item> CreateContext(IMongoCollection<Item> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Item> CreateContext(TestCollection<Item> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>
@@ -601,7 +601,7 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
 
     // FunctionalTests has no TestMqlLoggerFactory/AssertMql, so MQL is captured through SpyLoggerProvider.
     private static SingleEntityDbContext<Item> CreateContextWithLogging(
-        IMongoCollection<Item> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger)
+        TestCollection<Item> collection, MongoQueryProvider mode, out SpyLoggerProvider spyLogger)
     {
         var (loggerFactory, provider) = SpyLoggerProvider.Create();
         spyLogger = provider;

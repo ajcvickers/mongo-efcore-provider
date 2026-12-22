@@ -55,7 +55,7 @@ public class OwnedInverseNavigationTests(TemporaryDatabaseFixture database)
     [InlineData(MongoQueryProvider.NativeOnly)]
     public void Insert_and_query_with_inverse_navigation_between_owned_types(MongoQueryProvider mode)
     {
-        var collection = database.CreateCollection<Shop>(values: mode);
+        var collection = database.NewCollection<Shop>(values: mode);
 
         using (var db = CreateContext(collection, mode))
         {
@@ -101,7 +101,7 @@ public class OwnedInverseNavigationTests(TemporaryDatabaseFixture database)
     [InlineData(MongoQueryProvider.NativeOnly)]
     public void Insert_and_query_with_inverse_navigation_from_owned_collection(MongoQueryProvider mode)
     {
-        var collection = database.CreateCollection<Depot>(values: mode);
+        var collection = database.NewCollection<Depot>(values: mode);
         Action<DbContextOptionsBuilder> options = b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
@@ -125,7 +125,7 @@ public class OwnedInverseNavigationTests(TemporaryDatabaseFixture database)
         }
     }
 
-    private static SingleEntityDbContext<Shop> CreateContext(MongoDB.Driver.IMongoCollection<Shop> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Shop> CreateContext(TestCollection<Shop> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             modelBuilderAction: mb => mb.Entity<Shop>().OwnsOne(

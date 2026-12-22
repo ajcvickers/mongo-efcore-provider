@@ -259,7 +259,7 @@ public class NativeRegexIsMatchNonConstantPatternTests(TemporaryDatabaseFixture 
 
     private ObjectId _matchingId;
 
-    private IMongoCollection<Row> SeedWithMissing()
+    private TestCollection<Row> SeedWithMissing()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName(Guid.NewGuid().ToString("N")[..8]);
         var collection = database.MongoDatabase.GetCollection<BsonDocument>(name);
@@ -272,7 +272,7 @@ public class NativeRegexIsMatchNonConstantPatternTests(TemporaryDatabaseFixture 
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Foo", BsonNull.Value }, { "Bar", "^S" } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "Bar", "^S" } },
         ]);
-        return database.MongoDatabase.GetCollection<Row>(name);
+        return database.OpenCollection<Row>(name);
     }
 
     // `predicate` must be an Expression, or it binds to Enumerable.Where and never runs natively.
@@ -305,16 +305,16 @@ public class NativeRegexIsMatchNonConstantPatternTests(TemporaryDatabaseFixture 
         Assert.Equal(oracle.OrderBy(x => x), nativeResult.OrderBy(x => x));
     }
 
-    private IMongoCollection<Row> Seed(Row[] rows)
+    private TestCollection<Row> Seed(Row[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(
+        var collection = database.OpenCollection<Row>(
             TemporaryDatabaseFixtureBase.CreateCollectionName(Guid.NewGuid().ToString("N")[..8]));
-        collection.InsertMany(rows);
+        collection.Seed(rows);
         return collection;
     }
 
     private static SingleEntityDbContext<Row> CreateContext(
-        IMongoCollection<Row> collection, MongoQueryProvider mode, out SpyLoggerProvider spy)
+        TestCollection<Row> collection, MongoQueryProvider mode, out SpyLoggerProvider spy)
     {
         var (loggerFactory, provider) = SpyLoggerProvider.Create();
         spy = provider;

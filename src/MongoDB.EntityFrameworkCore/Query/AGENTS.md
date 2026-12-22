@@ -9,8 +9,8 @@ adjacent-areas: [Storage, Metadata, Serializers, "C# driver LINQ v3"]
 
 Translates `IQueryable<T>` into aggregation pipelines via two paths, chosen at compile time by `MongoQueryProvider`:
 
-- **Driver-LINQ (default):** the query goes to the driver's LINQ v3 provider (`MongoQueryProvider.DriverLinq`).
-- **Native (opt-in):** `MongoQueryProvider.Native` builds the `BsonDocument[]` pipeline from the provider's own query
+- **Driver-LINQ (opt-in):** the query goes to the driver's LINQ v3 provider (`MongoQueryProvider.DriverLinq`), as in earlier releases.
+- **Native (default):** `MongoQueryProvider.Native` builds the `BsonDocument[]` pipeline from the provider's own query
   tree; anything not representable natively falls back to the driver's LINQ v3 provider.
   `MongoQueryProvider.NativeOnly` throws at compile time instead of falling back.
 
@@ -43,8 +43,17 @@ Gate and fallback:
   self-referencing types defeat them). `DriverLinq` is no escape hatch for a misclassification.
 - **Unsupported shapes call `MarkNotNativelyRepresentable()`** so `Route` becomes `Fallback` instead of emitting a
   pipeline that drops the operator.
-- **Bulk `ExecuteUpdate`/`ExecuteDelete` (EF9+) also uses the driver-LINQ bridge** (`MongoEFToLinqTranslatingExpressionVisitor`).
-  Retiring the query fallback does not retire it. Its filter and `SetProperty` values ALWAYS run on the driver, so over a
+- **Bulk `ExecuteUpdate`/`ExecuteDelete` (EF9+) are rendered natively under `Native`/`NativeOnly`, and by the driver-LINQ bridge
+  (`MongoEFToLinqTranslatingExpressionVisitor`) under `DriverLinq` and, for what the translator declines, `Native`.**
+  `NativeBulkTranslation` lowers the source query (the same native IR a read uses) once at compile time: the single-command filter is the AND of
+  the `$match` stages (ordering, whole-entity `Distinct` and an Include's lookup are dropped: they change no document's membership, and the
+  classifier keeps any predicate off that lookup), the two-phase phase-1 query is the whole pipeline plus a last `{ $project: { _id: 1 } }`
+  (run by `MongoBulkOperationExecutor` with `Aggregate`), and a self-referencing `SetProperty` value is `TryTranslateValue` rendered into one
+  `$set` stage. All or nothing (`MongoBulkPlan.IsNative`): any declined part sends the whole plan to the bridge under `Native` and fails
+  the translation under `NativeOnly`; `DriverLinq` never tries. `MongoBulkUpdate`/`MongoBulkTargetQuery` are plain data, so the plan holds no
+  driver update or LINQ type. The refusals below still run before a native render (a deliberately conservative net), and the bridge's stored-value
+  refusals (EF-337/465/466/467) are covered by the translator's own declines (`StoredOrdering`, `AllFieldsDefaultSerialized`).
+  The rest of this bullet is the bridge's guard. Its filter and `SetProperty` values run on the driver, so over a
   complex collection's elements (EF10) it is guarded by a POSITIVE list, not the query net's deny-list: every element read must be an
   atom the driver answers like the native null-element rule (`member ==/!= v` with `v` non-null and not a `false` bool; a bare non-nullable, default-serialized bool member
   and `!`; a list that can't hold null `.Contains(member)`; `&&`/`||`/`!` over those) under `Any`/`All`/`Count`/`LongCount`/
@@ -162,6 +171,12 @@ Scope, joins, grouping:
     (`JoinInfo.PagingBeforeItMustStayAhead`): collection/navigation-less joins, inner joins onto optional or
     principal-side references, any lookup with an `InnerPredicate`. Only a REQUIRED dependent-side reference defers it
     (dangling data is the accepted divergence). Paging written AFTER the join applies to joined rows.
+    Deferring moves the first paging op and what follows it; the filters and sorts ahead of it stay before the `$lookup`
+    (`DeferPipelineOpsPastConfirmedJoin`), so they can use an index and the server stops joining once the page is full.
+  - **A collection Include's `$lookup` follows paging that waited for another join** (`MongoSelectLowerer.LookupsToRunAfterPaging`):
+    `OrderBy(o => o.Customer.City).Take(2)` with `Include(o => o.OrderDetails)` joins the details of 2 rows, not of all. Only a root-level array
+    lookup that no held-back op and no other lookup may read moves. `MayRead` answers yes for a node it has no arm for, which keeps the old order;
+    give a new node an arm only if you can name every path it reads.
 - **Aggregates and quantifiers over a referenced (cross-document) collection** (`c.Orders.Any/All/Count(pred)`,
   `.Sum/Min/Max/Average(o => o.Prop)`, GroupJoin aggregates) are projection leaves over the not-unwound `$lookup` array
   `_lookup_<Nav>`. `MongoExpressionTranslator.ReferencedCollectionResolver` (set only on the projection binder's root
@@ -285,7 +300,7 @@ Scope, joins, grouping:
       stored values for a DTO that ignores extra elements, a `FormatException` otherwise. Both positional arms check every argument with
       `IsElementLeafWithSelector` (a `NativeReferencedElementMatcher.TryMatch` leaf with a non-null selector) before staging and record the
       reason. A leaf with no selector (`new Pair(a.Name, a.Methods.ToList())`) reads whole entities through their own serializer, so it is not
-      refused and stays native, as on release; the same leaf with a selector as a
+      refused and stays native, as on `future`; the same leaf with a selector as a
       member of an anonymous or named type, or as the only argument of a constructor (the bare-body path binds the leaf itself), runs the selector.
       A member-less construction nested inside an anonymous type is not translated either, with the bare message. Reading such an argument for
       real needs per-argument binding on the positional shaper (follow-up).

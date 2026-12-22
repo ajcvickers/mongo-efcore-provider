@@ -76,7 +76,7 @@ public class NativeStringTrimTests(TemporaryDatabaseFixture database) : IClassFi
     }
 
     // `selector` must be an Expression, not a Func (see NativeStringConcatTests.AssertConcatMatchesOracle).
-    private static void AssertSelectMatchesOracle(IMongoCollection<Row> collection, Expression<Func<Row, string>> selector)
+    private static void AssertSelectMatchesOracle(TestCollection<Row> collection, Expression<Func<Row, string>> selector)
     {
         using var oracleDb = CreateContext(collection, MongoQueryProvider.Native);
         var oracle = oracleDb.Entities.AsNoTracking().ToList().Select(selector.Compile())
@@ -93,17 +93,17 @@ public class NativeStringTrimTests(TemporaryDatabaseFixture database) : IClassFi
         Assert.Equal(oracle, nativeResult);
     }
 
-    private IMongoCollection<Row> Seed(string name, params (string Label, string S)[] rows)
+    private TestCollection<Row> Seed(string name, params (string Label, string S)[] rows)
     {
-        var collection = database.MongoDatabase.GetCollection<Row>(UniqueCollectionName(name));
-        collection.InsertMany(rows.Select(r => new Row { Label = r.Label, S = r.S }));
+        var collection = database.OpenCollection<Row>(UniqueCollectionName(name));
+        collection.Seed(rows.Select(r => new Row { Label = r.Label, S = r.S }));
         return collection;
     }
 
     private string UniqueCollectionName(string name)
         => TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
 
-    private static SingleEntityDbContext<Row> CreateContext(IMongoCollection<Row> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Row> CreateContext(TestCollection<Row> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(
             collection,
             optionsBuilderAction: b =>

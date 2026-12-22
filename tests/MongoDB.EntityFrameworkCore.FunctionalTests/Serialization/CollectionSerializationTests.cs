@@ -23,16 +23,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(2, 4, 8, 16, 32, 64)]
     public void Int_array_round_trips(params int[] expected)
     {
-        var collection = Database.CreateCollection<IntArrayEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IntArrayEntity>(collection);
             db.Entities.Add(new IntArrayEntity {anIntArray = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IntArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.anIntArray);
@@ -43,7 +43,7 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_int_array_throws()
     {
         var collection = SetupIdOnlyCollection<IntArrayEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IntArrayEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -58,16 +58,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(2, 4, 8, 16, 32, 64)]
     public void Nullable_int_array_round_trips(params int[] expected)
     {
-        var collection = Database.CreateCollection<NullableIntArrayEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableIntArrayEntity>(collection);
             db.Entities.Add(new NullableIntArrayEntity {anIntArray = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableIntArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.anIntArray);
@@ -78,7 +78,7 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_int_array_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableIntArrayEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableIntArrayEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -96,16 +96,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [InlineData("abc", "def", "ghi", "and the rest")]
     public void String_array_round_trips(params string[] expected)
     {
-        var collection = Database.CreateCollection<StringArrayEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<StringArrayEntity>(collection);
             db.Entities.Add(new StringArrayEntity {aStringArray = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<StringArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aStringArray);
@@ -116,7 +116,7 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_string_array_throws()
     {
         var collection = SetupIdOnlyCollection<StringArrayEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<StringArrayEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -140,16 +140,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [MemberData(nameof(ArrayOfArraysData))]
     public void String_array_of_arrays_round_trips(string[][] expected)
     {
-        var collection = Database.CreateCollection<StringArrayOfArraysEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<StringArrayOfArraysEntity>(collection);
             db.Entities.Add(new StringArrayOfArraysEntity {arrayOfStringArray = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<StringArrayOfArraysEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.arrayOfStringArray);
@@ -167,16 +167,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     public void Nullable_string_array_round_trips(params string[] expected)
     {
         var collection =
-            Database.CreateCollection<NullableStringArrayEntity>(values: expected);
+            Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableStringArrayEntity>(collection);
             db.Entities.Add(new NullableStringArrayEntity {aStringArray = expected});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableStringArrayEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equal(expected, result.aStringArray);
@@ -187,7 +187,7 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_string_array_defaults_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableStringArrayEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableStringArrayEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -204,16 +204,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(1, 2, 3, 4)]
     public void List_round_trips(params int[] expected)
     {
-        var collection = Database.CreateCollection<ListEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListEntity>(collection);
             db.Entities.Add(new ListEntity {aList = [..expected]});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<ListEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equivalent(expected, result.aList);
@@ -224,7 +224,7 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_list_throws()
     {
         var collection = SetupIdOnlyCollection<ListEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<ListEntity>(collection);
 
         Assert.Throws<InvalidOperationException>(() => db.Entities.FirstOrDefault());
     }
@@ -239,16 +239,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(1, 2, 3, 4)]
     public void Nullable_list_round_trips(params int[] expected)
     {
-        var collection = Database.CreateCollection<NullableListEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableListEntity>(collection);
             db.Entities.Add(new NullableListEntity {aList = new List<int>(expected)});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableListEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equivalent(expected, result.aList);
@@ -259,7 +259,7 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     public void Missing_nullable_list_default_to_null()
     {
         var collection = SetupIdOnlyCollection<NullableListEntity>();
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<NullableListEntity>(collection);
 
         var result = db.Entities.FirstOrDefault();
         Assert.NotNull(result);
@@ -276,16 +276,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(1, 2, 3, 4)]
     public void IEnumerable_exposed_list_round_trips(params int[] expected)
     {
-        var collection = Database.CreateCollection<IEnumerableEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IEnumerableEntity>(collection);
             db.Entities.Add(new IEnumerableEntity {anEnumerable = new List<int>(expected)});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<IEnumerableEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equivalent(expected, result.anEnumerable);
@@ -302,16 +302,16 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [InlineData(1, 2, 3, 4)]
     public void Nullable_ienumerable_exposed_list_round_trips(params int[] expected)
     {
-        var collection = Database.CreateCollection<NullableIEnumerableEntity>(values: expected);
+        var collection = Database.NewCollection(values: expected);
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableIEnumerableEntity>(collection);
             db.Entities.Add(new NullableIEnumerableEntity {anEnumerable = new List<int>(expected)});
             db.SaveChanges();
         }
 
         {
-            using var db = SingleEntityDbContext.Create(collection);
+            using var db = SingleEntityDbContext.Create<NullableIEnumerableEntity>(collection);
             var result = db.Entities.FirstOrDefault();
             Assert.NotNull(result);
             Assert.Equivalent(expected, result.anEnumerable);
@@ -326,9 +326,9 @@ public class CollectionSerializationTests(TemporaryDatabaseFixture database)
     [Fact]
     public void IEnumerable_exposed_ienumerable_throws()
     {
-        var collection = Database.CreateCollection<IEnumerableEntity>();
+        var collection = Database.NewCollection();
 
-        using var db = SingleEntityDbContext.Create(collection);
+        using var db = SingleEntityDbContext.Create<IEnumerableEntity>(collection);
 
         var ex = Assert.Throws<InvalidOperationException>(() => db.Entities.Add(new IEnumerableEntity
         {

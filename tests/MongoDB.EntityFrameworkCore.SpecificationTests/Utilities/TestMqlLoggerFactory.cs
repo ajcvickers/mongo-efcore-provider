@@ -24,22 +24,39 @@ public class TestMqlLoggerFactory : ListLoggerFactory
         BuildParseOptions(),
         File.GetLastWriteTimeUtc(typeof(TestMqlLoggerFactory).Assembly.Location));
 
+    private readonly bool _pinnedToNative;
+
     public TestMqlLoggerFactory()
         : this(_ => true)
     {
     }
 
-    public TestMqlLoggerFactory(Func<string, bool> shouldLogCategory)
+    /// <param name="shouldLogCategory">Which log categories are captured besides the database command.</param>
+    /// <param name="pinnedToNative">
+    /// True when the stores this factory serves are pinned to <c>Native</c> (<c>pinDefaultQueryProvider</c>): they do not
+    /// follow the process-wide provider, so their baselines stay asserted in a diagnostic <c>DriverLinq</c> run.
+    /// </param>
+    public TestMqlLoggerFactory(Func<string, bool> shouldLogCategory, bool pinnedToNative = false)
         : base(c => shouldLogCategory(c) || c == DbLoggerCategory.Database.Command.Name)
-        => Logger = new TestMqlLogger();
+    {
+        _pinnedToNative = pinnedToNative;
+        Logger = new TestMqlLogger();
+    }
+
+    /// <summary>
+    /// Whether <see cref="AssertBaseline"/> skips its assertions: see <c>TestQueryProvider.SkipMqlAssertionsFor</c>.
+    /// </summary>
+    public bool SkipsMqlAssertions
+        => FunctionalTests.Utilities.TestQueryProvider.SkipMqlAssertionsFor(_pinnedToNative);
 
     public IReadOnlyList<string> MqlStatements
         => ((TestMqlLogger)Logger).MqlStatements;
 
     public void AssertBaseline(string[] expected, bool assertOrder = true)
     {
-        // Differential parity runs only: MQL legitimately differs between the native and driver-LINQ paths.
-        if (Environment.GetEnvironmentVariable("MONGODB_EF_SKIP_MQL_ASSERTIONS") == "1")
+        // The baselines are native pipelines, which a diagnostic driver-LINQ run legitimately differs from;
+        // see TestQueryProvider.SkipMqlAssertionsFor.
+        if (SkipsMqlAssertions)
         {
             return;
         }

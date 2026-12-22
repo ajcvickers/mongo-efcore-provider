@@ -79,22 +79,22 @@ public class ExecuteUpdateLiteralSetterTests(TemporaryDatabaseFixture database) 
             { "Billing", new BsonDocument("City", "Paris") }
         };
 
-    private (IMongoCollection<Account> Collection, BsonDocument Seed) Seed(string name)
+    private (TestCollection<Account> Collection, BsonDocument Seed) Seed(string name)
     {
-        var collection = database.CreateCollection<Account>(name + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<Account>(name + Guid.NewGuid().ToString("N")[..6]);
         var seed = SeedDoc();
         Raw(collection).InsertOne(seed.DeepClone().AsBsonDocument);
         return (collection, seed);
     }
 
-    private static IMongoCollection<BsonDocument> Raw(IMongoCollection<Account> collection)
+    private static IMongoCollection<BsonDocument> Raw(TestCollection<Account> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
-    private static SingleEntityDbContext<Account> Context(IMongoCollection<Account> collection)
+    private static SingleEntityDbContext<Account> Context(TestCollection<Account> collection)
         => SingleEntityDbContext.Create(collection, Configure, null, b => b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning)));
 
     // The stored document equals the seed with exactly these edits (and Rank + 1 when `bumped`).
-    private static void AssertStored(IMongoCollection<Account> collection, BsonDocument seed, bool bumped, Action<BsonDocument> edit)
+    private static void AssertStored(TestCollection<Account> collection, BsonDocument seed, bool bumped, Action<BsonDocument> edit)
     {
         var expected = seed.DeepClone().AsBsonDocument;
         edit(expected);

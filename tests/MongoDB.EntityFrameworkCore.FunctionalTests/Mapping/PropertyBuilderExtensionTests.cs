@@ -30,10 +30,10 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void HasBinaryVectorDataType_sets_annotation_and_round_trips()
     {
-        var collection = database.CreateCollection<VectorEntity>();
+        var collection = database.NewCollection();
         var vectorData = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<VectorEntity>(collection, mb =>
         {
             mb.Entity<VectorEntity>()
                 .Property(e => e.embedding)
@@ -44,7 +44,7 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<VectorEntity>(collection, mb =>
         {
             mb.Entity<VectorEntity>()
                 .Property(e => e.embedding)
@@ -59,10 +59,10 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void HasBinaryVectorDataType_generic_sets_annotation_and_round_trips()
     {
-        var collection = database.CreateCollection<VectorEntity>();
+        var collection = database.NewCollection();
         var vectorData = new byte[] { 10, 20, 30, 40 };
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<VectorEntity>(collection, mb =>
         {
             mb.Entity<VectorEntity>()
                 .Property<byte[]>(e => e.embedding)
@@ -73,7 +73,7 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<VectorEntity>(collection, mb =>
         {
             mb.Entity<VectorEntity>()
                 .Property<byte[]>(e => e.embedding)
@@ -94,10 +94,10 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void HasDateTimeKind_utc_round_trips()
     {
-        var collection = database.CreateCollection<DateEntity>();
+        var collection = database.NewCollection();
         var expected = DateTime.UtcNow;
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<DateEntity>(collection, mb =>
         {
             mb.Entity<DateEntity>()
                 .Property(e => e.created)
@@ -108,7 +108,7 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<DateEntity>(collection, mb =>
         {
             mb.Entity<DateEntity>()
                 .Property(e => e.created)
@@ -123,10 +123,10 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
     [Fact]
     public void HasDateTimeKind_local_round_trips()
     {
-        var collection = database.CreateCollection<DateEntity>();
+        var collection = database.NewCollection();
         var expected = DateTime.Now;
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<DateEntity>(collection, mb =>
         {
             mb.Entity<DateEntity>()
                 .Property(e => e.created)
@@ -137,7 +137,7 @@ public class PropertyBuilderExtensionTests(TemporaryDatabaseFixture database)
             db.SaveChanges();
         }
 
-        using (var db = SingleEntityDbContext.Create(collection, mb =>
+        using (var db = SingleEntityDbContext.Create<DateEntity>(collection, mb =>
         {
             mb.Entity<DateEntity>()
                 .Property(e => e.created)

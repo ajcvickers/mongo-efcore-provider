@@ -62,25 +62,25 @@ public class ComplexCollectionStringContainsTests(TemporaryDatabaseFixture datab
             }
         ];
 
-    private (IMongoCollection<Route> Collection, BsonDocument[] Seed) Seed(string name)
+    private (TestCollection<Route> Collection, BsonDocument[] Seed) Seed(string name)
     {
-        var collection = database.CreateCollection<Route>(name + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<Route>(name + Guid.NewGuid().ToString("N")[..6]);
         var seed = SeedDocs();
         Raw(collection).InsertMany(seed.Select(d => d.DeepClone().AsBsonDocument));
         return (collection, seed);
     }
 
-    private static IMongoCollection<BsonDocument> Raw(IMongoCollection<Route> collection)
+    private static IMongoCollection<BsonDocument> Raw(TestCollection<Route> collection)
         => collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
 
-    private static SingleEntityDbContext<Route> Context(IMongoCollection<Route> collection, MongoQueryProvider mode)
+    private static SingleEntityDbContext<Route> Context(TestCollection<Route> collection, MongoQueryProvider mode)
         => SingleEntityDbContext.Create(collection, mb => mb.Entity<Route>().ComplexCollection(r => r.Stops), null, b =>
         {
             b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
             new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
         });
 
-    private static void AssertUnchanged(IMongoCollection<Route> collection, BsonDocument[] seed)
+    private static void AssertUnchanged(TestCollection<Route> collection, BsonDocument[] seed)
         => Assert.Equal(seed.Select(d => d.ToJson()),
             Raw(collection).Find(FilterDefinition<BsonDocument>.Empty).ToList().OrderBy(d => d["_id"]).Select(d => d.ToJson()));
 

@@ -14,7 +14,6 @@
  */
 
 using Microsoft.EntityFrameworkCore;
-using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 
@@ -30,7 +29,7 @@ public class CompositeKeyDiscriminatorTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Derived_type_with_discriminator_in_composite_key_can_be_queried_back()
     {
-        var collection = database.CreateCollection<Flyer>();
+        var collection = database.NewCollection();
         var ticks = DateTime.UtcNow.Ticks;
 
         {
@@ -47,8 +46,8 @@ public class CompositeKeyDiscriminatorTests(TemporaryDatabaseFixture database)
         }
     }
 
-    private static SingleEntityDbContext<Flyer> CreateContext(IMongoCollection<Flyer> collection)
-        => SingleEntityDbContext.Create<Flyer, Flyer>(collection, b =>
+    private static SingleEntityDbContext<Flyer> CreateContext(TestCollection collection)
+        => SingleEntityDbContext.Create<Flyer>(collection, b =>
         {
             b.Entity<Flyer>().HasKey(e => new { e.Id1, e.Id2, e.Discriminator });
             b.Entity<Pegasus>();

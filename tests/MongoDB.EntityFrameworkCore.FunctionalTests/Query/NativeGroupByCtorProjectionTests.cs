@@ -92,7 +92,7 @@ public class NativeGroupByCtorProjectionTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "A" }, { "Total", 20m } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "B" }, { "Total", 5m } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -128,7 +128,7 @@ public class NativeGroupByCtorProjectionTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "A" }, { "EmployeeId", 1 }, { "Total", 20m } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "B" }, { "EmployeeId", 2 }, { "Total", 5m } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName);
 
         using var db = SingleEntityDbContext.Create(
             collection,
@@ -165,7 +165,7 @@ public class NativeGroupByCtorProjectionTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "A" }, { "EmployeeId", 1 }, { "Total", 20m } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "B" }, { "EmployeeId", 2 }, { "Total", 5m } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName);
 
         static List<(string CustomerId, decimal Sum)> Run(SingleEntityDbContext<Order> db)
             => db.Entities
@@ -214,7 +214,7 @@ public class NativeGroupByCtorProjectionTests(TemporaryDatabaseFixture database)
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "A" }, { "Total", 20m } },
             new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "CustomerId", "B" }, { "Total", 5m } },
         ]);
-        var collection = database.MongoDatabase.GetCollection<Order>(coll.CollectionNamespace.CollectionName);
+        var collection = database.OpenCollection<Order>(coll.CollectionNamespace.CollectionName);
 
         using var db = SingleEntityDbContext.Create(
             collection,

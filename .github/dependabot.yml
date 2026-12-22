@@ -1,4 +1,4 @@
-# Dependabot version updates. This fork's default branch is `release`, so updates target it directly.
+# Dependabot version updates. This fork's default branch is `future`, so updates target it directly.
 # See https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 version: 2
 updates:
@@ -6,7 +6,7 @@ updates:
   # and the individual project files; the solution at the root pulls all of them in.
   - package-ecosystem: "nuget"
     directory: "/"
-    target-branch: "release"
+    target-branch: "future"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -53,7 +53,7 @@ updates:
   # Actions used by the workflows in .github/workflows.
   - package-ecosystem: "github-actions"
     directory: "/"
-    target-branch: "release"
+    target-branch: "future"
     schedule:
       interval: "weekly"
       day: "monday"

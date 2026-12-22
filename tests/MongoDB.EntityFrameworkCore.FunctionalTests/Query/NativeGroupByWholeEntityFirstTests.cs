@@ -56,8 +56,8 @@ public class NativeGroupByWholeEntityFirstTests(TemporaryDatabaseFixture databas
     private SingleEntityDbContext<Item> CreateContext(MongoQueryProvider mode, string name)
     {
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(name) + Guid.NewGuid().ToString("N")[..8];
-        var collection = database.MongoDatabase.GetCollection<Item>(collectionName);
-        collection.InsertMany(Seed());
+        var collection = database.OpenCollection<Item>(collectionName);
+        collection.Seed(Seed());
 
         return SingleEntityDbContext.Create(
             collection,
