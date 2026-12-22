@@ -97,7 +97,7 @@ public class NorthwindGroupByQueryMongoTest : NorthwindGroupByQueryTestBase<
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { "$project" : { "_v" : "$__agg0", "_id" : 0 } }, { "$match" : { "_v._id" : { "$gt" : 10 } } }, { "$project" : { "_v" : "$_v.EmployeeID", "_id" : 0 } }
+Orders.{ "$group" : { "_id" : "$_id", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$match" : { "_id" : { "$gt" : 10 } } }, { "$project" : { "EmployeeID" : "$EmployeeID", "_id" : 0 } }
 """);
     }
 
@@ -107,7 +107,7 @@ Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { 
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { "$project" : { "_v" : "$__agg0", "_id" : 0 } }, { "$project" : { "_v" : "$_v.EmployeeID", "_id" : 0 } }
+Orders.{ "$group" : { "_id" : "$_id", "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$project" : { "EmployeeID" : "$EmployeeID", "_id" : 0 } }
 """);
     }
 
@@ -160,7 +160,7 @@ Orders.{ "$group" : { "_id" : "$_id", "__agg0" : { "$first" : "$$ROOT" } } }, { 
 
         AssertMql(
             """
-Orders.{ "$group" : { "_id" : { "CustomerID" : "$CustomerID", "EmployeeID" : "$EmployeeID" }, "__agg0" : { "$first" : "$$ROOT" } } }, { "$project" : { "_v" : "$__agg0", "_id" : 0 } }, { "$project" : { "_v" : "$_v._id", "_id" : 0 } }
+Orders.{ "$group" : { "_id" : { "CustomerID" : { "$ifNull" : ["$CustomerID", null] }, "EmployeeID" : { "$ifNull" : ["$EmployeeID", null] } }, "_v" : { "$first" : "$$ROOT" } } }, { "$replaceRoot" : { "newRoot" : "$_v" } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
