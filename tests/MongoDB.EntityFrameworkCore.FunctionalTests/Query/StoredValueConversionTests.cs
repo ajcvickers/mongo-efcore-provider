@@ -80,7 +80,7 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
     }
 
     private IMongoCollection<BsonDocument> RawCollection(Storage storage, string name)
-        => database.GetCollection<BsonDocument>(TemporaryDatabaseFixtureBase.CreateCollectionName($"{name}_{storage}"));
+        => database.OpenCollection(TemporaryDatabaseFixtureBase.CreateCollectionName($"{name}_{storage}")).Raw;
 
     public static TheoryData<Storage> Storages => new() { Storage.Representation, Storage.Converter };
 

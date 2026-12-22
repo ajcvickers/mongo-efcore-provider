@@ -43,7 +43,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
         };
 
     private BsonDocument ReadSingleRaw<T>(TestCollection<T> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+        => collection.Raw
             .Find(FilterDefinition<BsonDocument>.Empty).Single();
 
     [Fact]
@@ -117,7 +117,7 @@ public class ComplexTypeWriteTests(TemporaryDatabaseFixture database)
 
         var ex = Assert.Throws<InvalidOperationException>(() => db.SaveChanges());
         Assert.Contains("required", ex.Message);
-        Assert.Equal(0, database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+        Assert.Equal(0, collection.Raw
             .CountDocuments(FilterDefinition<BsonDocument>.Empty));
     }
 

@@ -4946,7 +4946,7 @@ public class SearchIndexExamplesTests(AtlasTemporaryDatabaseFixture database)
         await db.Database.CreateMissingSearchIndexesAsync();
         await db.Database.WaitForSearchIndexesAsync();
 
-        return fixture.GetCollection<BsonDocument>(db.CollectionNamespace);
+        return fixture.OpenCollection(db.CollectionNamespace.CollectionName).Raw;
     }
 
     public class Movie

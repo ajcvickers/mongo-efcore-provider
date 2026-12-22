@@ -27,10 +27,6 @@ internal static class SingleEntityDbContext
 {
     private static readonly ConcurrentDictionary<object, DbContextOptions> CollectionOptionsCache = new();
 
-    private static DbContextOptions<SingleEntityDbContext<T2>> GetOrCreateOptionsBuilder<T1, T2>(IMongoCollection<T1> collection)
-        where T1 : class where T2 : class
-        => GetOrCreateOptionsBuilder<T2>(collection, collection.Database);
-
     private static DbContextOptions<SingleEntityDbContext<T2>> GetOrCreateOptionsBuilder<T2>(object key, IMongoDatabase database)
         where T2 : class
     {
@@ -102,46 +98,7 @@ internal static class SingleEntityDbContext
         Action<ModelConfigurationBuilder>? configBuilderAction = null,
         [CallerMemberName] string? collectionName = null,
         params object?[] values) where T : class
-    {
-        var collection = fixture.CreateCollection<T>(collectionName, values);
-        return new(
-            GetOrCreateOptionsBuilder<T, T>(collection),
-            collection.CollectionNamespace,
-            modelBuilderAction,
-            configBuilderAction);
-    }
-
-    public static SingleEntityDbContext<T> Create<T>(
-        IMongoCollection<T> collection,
-        Action<ModelBuilder>? modelBuilderAction = null,
-        Action<ModelConfigurationBuilder>? configBuilderAction = null,
-        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T : class =>
-        new(GetOrCreateOptionsBuilder<T, T>(collection), collection.CollectionNamespace, modelBuilderAction, configBuilderAction, optionsBuilderAction);
-
-    public static SingleEntityDbContext<T2> Create<T1, T2>(
-        IMongoCollection<T1> collection,
-        Action<ModelBuilder>? modelBuilderAction = null,
-        Action<ModelConfigurationBuilder>? configBuilderAction = null,
-        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T1 : class where T2 : class
-        => new(GetOrCreateOptionsBuilder<T1, T2>(collection), collection.CollectionNamespace, modelBuilderAction, configBuilderAction, optionsBuilderAction);
-
-    // New overloads for logging support in tests (no caching to ensure logger is applied)
-    public static SingleEntityDbContext<T> Create<T>(
-        IMongoCollection<T> collection,
-        Microsoft.Extensions.Logging.LoggerFactory loggerFactory,
-        Action<ModelBuilder>? modelBuilderAction = null,
-        Action<ModelConfigurationBuilder>? configBuilderAction = null,
-        Action<DbContextOptionsBuilder>? optionsBuilderAction = null) where T : class
-        => new(new DbContextOptionsBuilder<SingleEntityDbContext<T>>()
-                .UseMongoDB(collection.Database.Client, collection.Database.DatabaseNamespace.DatabaseName)
-                .UseLoggerFactory(loggerFactory)
-                .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
-                .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
-                .Options,
-            collection.CollectionNamespace,
-            modelBuilderAction,
-            configBuilderAction,
-            optionsBuilderAction);
+        => Create<T>(fixture.NewCollection(collectionName, values), modelBuilderAction, configBuilderAction);
 }
 
 internal class SingleEntityDbContext<T>(

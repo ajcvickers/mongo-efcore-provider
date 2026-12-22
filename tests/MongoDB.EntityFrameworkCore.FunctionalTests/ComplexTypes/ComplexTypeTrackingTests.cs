@@ -47,7 +47,7 @@ public class ComplexTypeTrackingTests(TemporaryDatabaseFixture database)
         };
 
     private BsonDocument ReadSingleRaw<T>(TestCollection<T> collection)
-        => database.GetCollection<BsonDocument>(collection.CollectionNamespace)
+        => collection.Raw
             .Find(FilterDefinition<BsonDocument>.Empty).Single();
 
     private static IUpdateEntry UpdateEntry(DbContext db, object entity)

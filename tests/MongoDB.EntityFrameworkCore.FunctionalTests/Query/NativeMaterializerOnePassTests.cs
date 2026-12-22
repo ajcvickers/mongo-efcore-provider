@@ -412,7 +412,7 @@ public class NativeMaterializerOnePassTests(TemporaryDatabaseFixture database)
     public void Missing_required_field_throws_same_as_DOM()
     {
         var collection = database.NewCollection<RequiredScalar>();
-        var raw = database.GetCollection<BsonDocument>(collection.CollectionNamespace);
+        var raw = collection.Raw;
         // Document is MISSING the required "Score" element entirely.
         raw.InsertOne(new BsonDocument { { "_id", ObjectId.GenerateNewId() } });
 

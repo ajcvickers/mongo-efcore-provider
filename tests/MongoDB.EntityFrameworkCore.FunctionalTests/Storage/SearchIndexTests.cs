@@ -4141,7 +4141,7 @@ public class SearchIndexTests(AtlasTemporaryDatabaseFixture database)
         CollectionNamespace collectionNamespace,
         string indexName = "default",
         string? expectedDocument = null)
-        => ValidateIndex(fixture.GetCollection<BsonDocument>(collectionNamespace), indexName, expectedDocument);
+        => ValidateIndex(fixture.OpenCollection(collectionNamespace.CollectionName).Raw, indexName, expectedDocument);
 
     internal static BsonDocument ValidateIndex(IMongoCollection<BsonDocument> collection,
         string indexName = "default",

@@ -16,7 +16,6 @@
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MongoDB.Bson;
-using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Extensions;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
@@ -63,9 +62,6 @@ internal static class ExtensionMethods
 
         return string.Join(" ", messages);
     }
-
-    public static void WriteTestDocs<T>(this IMongoCollection<T> collection, IEnumerable<T> docs)
-        => collection.BulkWrite(docs.Select(p => new InsertOneModel<T>(p)));
 
     public static DateTime ToBsonPrecision(this DateTime dateTime)
     {

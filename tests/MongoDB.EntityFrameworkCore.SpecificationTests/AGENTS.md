@@ -49,10 +49,8 @@ area. Connection and encryption env vars: see root `AGENTS.md`.
   reading a shape the model would not write itself (a converter, a legacy layout, a different CLR type). `BsonShape.Of(value)` gives the
   shape the driver's typed collections used to write for a CLR value (small integers as `Int32`, `decimal` as `Decimal128`, `Guid` as
   standard binary, an enum as its `Int32`, ...), so a test does not hand-write it for every property.
-  Don't write `CreateCollection<T>`/`GetCollection<T>`/`InsertOne(new T ...)`/`Find(x => ...)`/`AsQueryable()` in a new test. The
-  namespaces converted so far have none of them left (`Serialization`, `Update`, `Mapping`, `ComplexTypes`, `Storage`, `Metadata`, `ValueGeneration`, `Compatibility`,
-  `Encryption`); `Query` is converted in parts, each green under
-  every EF version and under `DriverLinq`, `Native` and `NativeOnly`.
+  Every namespace is converted and the typed helpers are gone, so don't bring the driver's typed API (`MongoDatabase.GetCollection<T>`,
+  `InsertOne(new T ...)`, `Find(x => ...)`, `AsQueryable()`) back into a test.
 - The container server is cached per test process (random port). `ATLAS_URI="Disabled"` skips Atlas tests.
 - With `MONGODB_EF_QUERY_PROVIDER` unset the suites run under `NativeOnly`, the only tested mode. The spec MQL baselines are native
   pipelines and are asserted by default; only a diagnostic `DriverLinq` run skips them (`TestQueryProvider.SkipMqlAssertionsFor`),
