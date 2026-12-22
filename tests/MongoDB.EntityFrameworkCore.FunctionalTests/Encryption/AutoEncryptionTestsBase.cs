@@ -167,6 +167,57 @@ public abstract class AutoEncryptionTestsBase(TemporaryDatabaseFixture database)
         }
     ];
 
+    /// <summary>
+    /// The document the driver's typed collection wrote for <paramref name="patient"/>, written out so the tests do not depend on the
+    /// driver's class maps: the <c>[BsonElement]</c> names, a null as <c>null</c>, a decimal as Decimal128, a Guid as standard binary.
+    /// An empty <c>Id</c> is left out, and the driver generates one on insert.
+    /// </summary>
+    protected static BsonDocument ToDocument(Patient patient)
+    {
+        var document = new BsonDocument();
+        if (patient.Id != ObjectId.Empty)
+        {
+            document.Add("_id", patient.Id);
+        }
+
+        document.Add("Name", BsonShape.Of(patient.Name));
+        document.Add("IsActive", patient.IsActive);
+        document.Add("ssn", BsonShape.Of(patient.SSN));
+        document.Add("dateOfBirth", BsonShape.Of(patient.DateOfBirth));
+        document.Add("doctor", BsonShape.Of(patient.Doctor));
+        document.Add("MonthlySubscription", BsonShape.Of(patient.MonthlySubscription));
+        document.Add("BloodType", BsonShape.Of(patient.BloodType));
+        document.Add("Balance", BsonShape.Of(patient.Balance));
+        document.Add("InsuranceCompany", BsonShape.Of(patient.InsuranceCompany));
+        document.Add("PolicyReference", BsonShape.Of(patient.PolicyReference));
+        document.Add("Sequence", patient.Sequence);
+        document.Add("BillingNumber", patient.BillingNumber);
+        document.Add("Tags", BsonShape.Of(patient.Tags));
+        document.Add("ExternalRef", BsonShape.Of(patient.ExternalRef));
+        document.Add("ExternalObjectId", patient.ExternalObjectId);
+        document.Add("BloodPressureReadings", Array(patient.BloodPressureReadings, r => new BsonDocument
+        {
+            { "When", BsonShape.Of(r.When) }, { "Diastolic", r.Diastolic }, { "Systolic", r.Systolic }
+        }));
+        document.Add("WeightMeasurements", Array(patient.WeightMeasurements, w => new BsonDocument
+        {
+            { "When", BsonShape.Of(w.When) }, { "WeightKilograms", BsonShape.Of(w.WeightKilograms) }
+        }));
+        document.Add("longTermCarePlan", patient.LongTermCarePlan is { } plan
+            ? new BsonDocument { { "instructions", BsonShape.Of(plan.Instructions) }, { "Room", plan.Room } }
+            : BsonNull.Value);
+        document.Add("BillingAddress", patient.BillingAddress is { } address
+            ? new BsonDocument
+            {
+                { "Street", BsonShape.Of(address.Street) }, { "City", BsonShape.Of(address.City) }, { "State", BsonShape.Of(address.State) }
+            }
+            : BsonNull.Value);
+        return document;
+
+        static BsonValue Array<T>(IEnumerable<T>? items, Func<T, BsonValue> convert)
+            => items is null ? BsonNull.Value : new BsonArray(items.Select(convert));
+    }
+
     public class Patient
     {
         public ObjectId Id { get; set; }
