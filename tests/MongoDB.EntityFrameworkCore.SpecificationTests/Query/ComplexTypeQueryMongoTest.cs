@@ -938,7 +938,7 @@ Customer.
 
         AssertMql(
 """
-Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
+Customer.{ "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }
 """);
     }
 #endif
@@ -950,7 +950,7 @@ Customer.{ "$match" : { "ShippingAddress.ZipCode" : 7728 } }
 
         AssertMql(
 """
-Customer.{ "$match" : { "ShippingAddress.Country.Code" : "DE" } }
+Customer.{ "$match" : { "ShippingAddress.Country.Code" : { "$eq" : "DE" } } }
 """);
     }
 #endif
