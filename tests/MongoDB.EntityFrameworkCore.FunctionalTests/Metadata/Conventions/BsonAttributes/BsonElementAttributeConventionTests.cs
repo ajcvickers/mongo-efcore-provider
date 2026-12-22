@@ -22,13 +22,6 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Metadata.Conventions.BsonA
 public class BsonElementAttributeConventionTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
 {
-    class IntendedStorageEntity
-    {
-        public ObjectId _id { get; set; }
-
-        public string name { get; set; }
-    }
-
     class NonKeyRemappingEntity
     {
         public ObjectId _id { get; set; }
@@ -52,19 +45,12 @@ public class BsonElementAttributeConventionTests(TemporaryDatabaseFixture databa
         [BsonElement("otherLocation")] public Geolocation Location { get; set; }
     }
 
-    class IntendedOwnedEntityRemappingEntity
-    {
-        public ObjectId _id { get; set; }
-
-        public Geolocation otherLocation { get; set; }
-    }
-
     record Geolocation(double latitude, double longitude);
 
     [Fact]
     public void BsonElement_redefines_element_name_for_owned_entity()
     {
-        var collection = database.CreateCollection<OwnedEntityRemappingEntity>();
+        var collection = database.NewCollection<OwnedEntityRemappingEntity>();
 
         var id = ObjectId.GenerateNewId();
         var location = new Geolocation(1.1, 2.2);
@@ -76,17 +62,15 @@ public class BsonElementAttributeConventionTests(TemporaryDatabaseFixture databa
         }
 
         {
-            var actual = collection.Database.GetCollection<IntendedOwnedEntityRemappingEntity>(collection.CollectionNamespace
-                .CollectionName);
-            var directFound = actual.Find(f => f._id == id).Single();
-            Assert.Equal(location, directFound.otherLocation);
+            var directFound = collection.Single();
+            Assert.Equal(new BsonDocument { { "latitude", location.latitude }, { "longitude", location.longitude } }, directFound["otherLocation"]);
         }
     }
 
     [Fact]
     public void BsonElementAttribute_redefines_element_name_for_insert_and_query()
     {
-        var collection = database.CreateCollection<NonKeyRemappingEntity>();
+        var collection = database.NewCollection<NonKeyRemappingEntity>();
 
         var id = ObjectId.GenerateNewId();
         const string name = "The quick brown fox";
@@ -98,16 +82,15 @@ public class BsonElementAttributeConventionTests(TemporaryDatabaseFixture databa
         }
 
         {
-            var actual = collection.Database.GetCollection<IntendedStorageEntity>(collection.CollectionNamespace.CollectionName);
-            var directFound = actual.Find(f => f._id == id).Single();
-            Assert.Equal(name, directFound.name);
+            var directFound = collection.Single();
+            Assert.Equal(name, directFound["name"].AsString);
         }
     }
 
     [Fact]
     public void BsonElementAttribute_redefines_key_name_for_insert_and_query()
     {
-        var collection = database.CreateCollection<KeyRemappingEntity>();
+        var collection = database.NewCollection<KeyRemappingEntity>();
 
         var id = ObjectId.GenerateNewId();
         const string name = "The quick brown fox";
@@ -119,16 +102,15 @@ public class BsonElementAttributeConventionTests(TemporaryDatabaseFixture databa
         }
 
         {
-            var actual = collection.Database.GetCollection<IntendedStorageEntity>(collection.CollectionNamespace.CollectionName);
-            var directFound = actual.Find(f => f._id == id).Single();
-            Assert.Equal(name, directFound.name);
+            var directFound = collection.Single();
+            Assert.Equal(name, directFound["name"].AsString);
         }
     }
 
     [Fact]
     public void BsonElementAttribute_redefines_key_name_for_delete()
     {
-        var collection = database.CreateCollection<KeyRemappingEntity>();
+        var collection = database.NewCollection<KeyRemappingEntity>();
 
         var id = ObjectId.GenerateNewId();
         const string name = "The quick brown fox";
@@ -144,8 +126,7 @@ public class BsonElementAttributeConventionTests(TemporaryDatabaseFixture databa
         }
 
         {
-            var actual = collection.Database.GetCollection<IntendedStorageEntity>(collection.CollectionNamespace.CollectionName);
-            Assert.Equal(0, actual.AsQueryable().Count());
+            Assert.Equal(0, collection.Count());
         }
     }
 }

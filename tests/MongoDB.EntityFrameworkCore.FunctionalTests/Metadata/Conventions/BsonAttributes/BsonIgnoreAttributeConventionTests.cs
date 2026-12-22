@@ -35,21 +35,10 @@ public class BsonIgnoreAttributeConventionTests(TemporaryDatabaseFixture databas
         public bool AndMe { get; set; }
     }
 
-    class PropertiesEntity
-    {
-        public ObjectId _id { get; set; }
-
-        public string? KeepMe { get; set; }
-
-        public string? IgnoreMe { get; set; }
-
-        public bool AndMe { get; set; }
-    }
-
     [Fact]
     public void BsonElementAttribute_redefines_element_name_for_insert_and_query()
     {
-        var collection = database.CreateCollection<IgnoredPropertiesEntity>();
+        var collection = database.NewCollection<IgnoredPropertiesEntity>();
 
         var id = ObjectId.GenerateNewId();
         const string name = "The quick brown fox";
@@ -61,11 +50,10 @@ public class BsonIgnoreAttributeConventionTests(TemporaryDatabaseFixture databas
         }
 
         {
-            var actual = collection.Database.GetCollection<PropertiesEntity>(collection.CollectionNamespace.CollectionName);
-            var directFound = actual.Find(f => f._id == id).Single();
-            Assert.Equal(name, directFound.KeepMe);
-            Assert.Null(directFound.IgnoreMe);
-            Assert.False(directFound.AndMe);
+            var directFound = collection.Single();
+            Assert.Equal(name, directFound["KeepMe"].AsString);
+            Assert.False(directFound.Contains("IgnoreMe"));
+            Assert.False(directFound.Contains("AndMe"));
         }
     }
 }
