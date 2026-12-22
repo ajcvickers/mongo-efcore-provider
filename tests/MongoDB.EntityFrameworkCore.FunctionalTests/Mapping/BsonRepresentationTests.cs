@@ -50,7 +50,7 @@ public class BsonTypeTests(TemporaryDatabaseFixture database)
     public void ObjectId_clr_id_with_String_storage()
         => Exerciser.TestConvertedIdRoundTrip(database,
             ObjectId.GenerateNewId(),
-            a => a,
+            a => a.ToString(),
             mb => mb.Entity<EntityWithId<ObjectId>>().Property(e => e._id).HasBsonRepresentation(BsonType.String));
 
     public static readonly TheoryData<int> IntData
