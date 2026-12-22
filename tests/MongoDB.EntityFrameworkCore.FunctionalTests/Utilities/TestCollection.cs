@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+using Microsoft.EntityFrameworkCore;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.Search;
@@ -95,5 +96,25 @@ public sealed class TestCollection<T> : TestCollection
 {
     internal TestCollection(IMongoDatabase database, string name) : base(database, name)
     {
+    }
+}
+
+/// <summary>Stores entities in a <see cref="TestCollection{T}"/> through the provider, for a test that only needs the rows.</summary>
+internal static class TestCollectionSeeding
+{
+    /// <summary>
+    /// Saves <paramref name="entities"/> with a context over the collection whose model is the conventions' one for
+    /// <typeparamref name="T"/>. A test that is about a stored shape writes it with <see cref="TestCollection.Insert(BsonDocument[])"/>.
+    /// </summary>
+    public static void Seed<T>(this TestCollection<T> collection, params IEnumerable<T> entities) where T : class
+        => collection.Seed(null, entities);
+
+    /// <summary>Like <see cref="Seed{T}(TestCollection{T}, IEnumerable{T})"/>, with the model the test's own contexts use.</summary>
+    public static void Seed<T>(
+        this TestCollection<T> collection, Action<ModelBuilder>? modelBuilderAction, params IEnumerable<T> entities) where T : class
+    {
+        using var db = SingleEntityDbContext.Create(collection, modelBuilderAction);
+        db.Entities.AddRange(entities);
+        db.SaveChanges();
     }
 }

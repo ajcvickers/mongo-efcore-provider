@@ -38,6 +38,10 @@ public class ReadOnlySampleGuidesFixture : IAsyncLifetime
         SampleGuides.Populate(MongoDatabase);
     }
 
+    /// <summary>A collection of the sample database, by name, for a test that opens contexts over it for <typeparamref name="T"/>.</summary>
+    public TestCollection<T> OpenCollection<T>(string name)
+        => new(MongoDatabase, name);
+
     public ValueTask DisposeAsync()
         => ValueTask.CompletedTask;
 }
