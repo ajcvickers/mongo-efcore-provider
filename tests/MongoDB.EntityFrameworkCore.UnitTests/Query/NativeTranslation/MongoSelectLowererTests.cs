@@ -959,6 +959,27 @@ public class MongoSelectLowererTests
             s => Assert.IsType<MongoSortStage>(s));
     }
 
+    [Theory]
+    [InlineData(MongoAggregateOperator.Any)]
+    [InlineData(MongoAggregateOperator.All)]
+    public void Presence_only_aggregate_returns_a_placeholder_instead_of_the_document(object op)
+    {
+        // Only whether a row survives is read, so the row's fields must not be sent.
+        var query = TestSelect();
+        query.Select.Cardinality = NativeCardinalityBinder.CreateAggregateCardinality(
+            (MongoAggregateOperator)op, operand: null, typeof(bool));
+
+        var pipeline = MongoPipelineFactory.Create(new MongoSelectLowerer().Lower(query), new MongoQueryLanguageRenderer())
+            .Build(new Dictionary<string, object?>());
+
+        Assert.Equal(
+            [
+                BsonDocument.Parse("{ $limit: 1 }"),
+                BsonDocument.Parse("{ $project: { _v: { $literal: null }, _id: 0 } }")
+            ],
+            pipeline);
+    }
+
     [Fact]
     public void Trailing_cardinality_lowers_after_the_set_op_stage()
     {

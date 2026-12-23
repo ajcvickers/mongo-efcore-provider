@@ -871,7 +871,7 @@ Customers.{ "$sort" : { "ContactName" : 1 } }, { "$match" : { "City" : { "$eq" :
         // fallback's, minus its trailing `$project: {_id: 0, _v: null}` (presence-only aggregates need no projection).
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : { "$ne" : "ALFKI" } } }, { "$limit" : 1 }
+Orders.{ "$match" : { "CustomerID" : { "$ne" : "ALFKI" } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 
@@ -1977,7 +1977,7 @@ Customers.{ "$match" : { "$or" : [{ "_id" : { "$in" : ["ALFKI", "ABC')); GO; DRO
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$project" : { "_id" : "$_id" } }, { "$limit" : 1 }
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$project" : { "_id" : "$_id" } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 
@@ -2069,7 +2069,7 @@ Orders.{ "$match" : { "_id" : { "$eq" : 10248 } } }, { "$limit" : 2 }
 """,
             //
             """
-Orders.{ "$match" : { "CustomerID" : { "$eq" : "VINET" }, "_id" : { "$eq" : 10248 } } }, { "$limit" : 1 }
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "VINET" }, "_id" : { "$eq" : 10248 } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 
@@ -2165,7 +2165,7 @@ Orders.{ "$match" : { "_id" : { "$in" : [10248, 10249] } } }
 
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : { "$eq" : "VINET" }, "_id" : { "$eq" : null } } }, { "$limit" : 1 }
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "VINET" }, "_id" : { "$eq" : null } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 
@@ -2515,7 +2515,7 @@ Orders.{ "$limit" : 1 }, { "$count" : "v" }
 
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : { "$type" : -1 } } }, { "$limit" : 1 }
+Customers.{ "$match" : { "_id" : { "$type" : -1 } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 

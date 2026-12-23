@@ -308,6 +308,16 @@ internal sealed class MongoSelectLowerer
                 _ => throw new NativeTranslationNotSupportedException(
                     $"Unsupported aggregate operator '{aggregate}'.")
             });
+
+            // Only whether a row survived is read, so a placeholder is sent back rather than the whole row.
+            if (cardinality.PresenceOnly)
+            {
+                stages.Add(new MongoProjectStage(
+                [
+                    new MongoProjection(
+                        NativeProjectionBinder.SyntheticBareProjectionAlias, new MongoConstantExpression(null, forSerialization: null))
+                ]));
+            }
         }
 
         // Last()/LastOrDefault() with no prior sort: a $group collapses the whole input to its last document,

@@ -22,6 +22,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Diagnostics;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
@@ -171,6 +173,96 @@ public class NativeJoinPipelineShapeTests(TemporaryDatabaseFixture database) : I
 
         Assert.Equal([("Alice", "a-1"), ("Alice", "a-2"), ("Bob", "b-1")], result);
         AssertLookups(spy, 2);
+    }
+
+    [Fact]
+    public void Sort_on_a_root_field_of_a_join_uses_an_index()
+    {
+        using var db = CreateContext(nameof(Sort_on_a_root_field_of_a_join_uses_an_index), out var spy);
+        CreateIndex<Owner>(db, nameof(Owner.Name));
+
+        var result = db.Owners
+            .Join(db.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
+            .OrderByDescending(x => x.o.Name).Select(x => x.o.Name).ToList();
+
+        Assert.Equal(["Bob", "Alice", "Alice"], result);
+        AssertLookups(spy, 1);
+        AssertSortsOnIndex<Owner>(db, spy);
+    }
+
+    [Fact]
+    public void Sort_on_a_root_field_of_chained_joins_uses_an_index()
+    {
+        using var db = CreateContext(nameof(Sort_on_a_root_field_of_chained_joins_uses_an_index), out var spy);
+        CreateIndex<Order>(db, nameof(Order.Total));
+
+        var result = db.Orders
+            .Join(db.Owners, r => r.OwnerId, o => o.Id, (r, o) => new { r, o })
+            .Join(db.OrderLines, x => x.r.Id, l => l.OrderId, (x, l) => new { x.r, x.o, l })
+            .OrderByDescending(x => x.r.Total).Select(x => new { x.o.Name, x.l.Sku })
+            .AsEnumerable().Select(x => (x.Name, x.Sku)).ToList();
+
+        Assert.Equal([("Bob", "b-1"), ("Alice", "a-2"), ("Alice", "a-1")], result);
+        AssertLookups(spy, 2);
+        AssertSortsOnIndex<Order>(db, spy);
+    }
+
+    [Fact]
+    public void Sort_on_a_root_field_then_an_inner_field_of_a_join_sorts_on_both_paths()
+    {
+        using var db = CreateContext(nameof(Sort_on_a_root_field_then_an_inner_field_of_a_join_sorts_on_both_paths), out var spy);
+
+        var result = db.Orders
+            .Join(db.Owners, r => r.OwnerId, o => o.Id, (r, o) => new { r, o })
+            .OrderByDescending(x => x.r.Region).ThenBy(x => x.o.Name).ThenByDescending(x => x.r.Total)
+            .Select(x => new { x.o.Name, x.r.Total }).AsEnumerable().Select(x => (x.Name, x.Total)).ToList();
+
+        Assert.Equal([("Bob", 30m), ("Alice", 20m), ("Alice", 10m)], result);
+        AssertLookups(spy, 1);
+        Assert.DoesNotContain("__sort", spy.GetLogMessageByEventId(MongoEventId.ExecutedMqlQuery));
+    }
+
+    [Fact]
+    public void Repeated_sort_on_a_root_field_of_a_join_keeps_the_first()
+    {
+        using var db = CreateContext(nameof(Repeated_sort_on_a_root_field_of_a_join_keeps_the_first), out var spy);
+
+        var result = db.Orders
+            .Join(db.Owners, r => r.OwnerId, o => o.Id, (r, o) => new { r, o })
+            .OrderBy(x => x.r.Total).ThenByDescending(x => EF.Property<decimal>(x.r, nameof(Order.Total)))
+            .Select(x => x.r.Total).ToList();
+
+        Assert.Equal([10m, 20m, 30m], result);
+        AssertLookups(spy, 1);
+    }
+
+    private void CreateIndex<TEntity>(DbContext db, string element)
+        => Collection<TEntity>(db).Indexes.CreateOne(new CreateIndexModel<BsonDocument>(new BsonDocument(element, 1)));
+
+    private IMongoCollection<BsonDocument> Collection<TEntity>(DbContext db)
+        => database.MongoDatabase.GetCollection<BsonDocument>(db.Model.FindEntityType(typeof(TEntity))!.GetCollectionName());
+
+    // Explains the executed pipeline: the order comes from the index, with no $sort left to run.
+    private void AssertSortsOnIndex<TEntity>(DbContext db, SpyLoggerProvider spy)
+    {
+        var mql = spy.GetLogMessageByEventId(MongoEventId.ExecutedMqlQuery);
+        const string call = ".aggregate(";
+        var start = mql.IndexOf(call, StringComparison.Ordinal) + call.Length;
+        var pipeline = BsonSerializer.Deserialize<BsonArray>(mql[start..mql.LastIndexOf(')')]);
+
+        var plan = database.MongoDatabase.RunCommand<BsonDocument>(new BsonDocument(
+            "explain",
+            new BsonDocument
+            {
+                { "aggregate", Collection<TEntity>(db).CollectionNamespace.CollectionName },
+                { "pipeline", pipeline },
+                { "cursor", new BsonDocument() }
+            }));
+        var stages = plan["stages"].AsBsonArray;
+        var scan = stages[0]["$cursor"]["queryPlanner"]["winningPlan"].ToJson();
+        Assert.Contains("\"IXSCAN\"", scan);
+        Assert.DoesNotContain("\"SORT\"", scan);
+        Assert.DoesNotContain(stages, s => s.AsBsonDocument.Contains("$sort"));
     }
 
     // The query ran once, natively (NativeOnly would have thrown otherwise), and the server did the join.

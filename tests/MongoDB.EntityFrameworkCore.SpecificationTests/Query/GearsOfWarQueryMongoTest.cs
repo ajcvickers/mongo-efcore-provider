@@ -1694,7 +1694,7 @@ Gears.{ "$sort" : { "FullName" : 1 } }, { "$match" : { "HasSoulPatch" : { "$ne" 
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag" } }, { "$unwind" : { "path" : "$_lookup_Tag", "preserveNullAndEmptyArrays" : false } }, { "$set" : { "__sort0" : "$_id.Nickname" } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag" } }, { "$unwind" : { "path" : "$_lookup_Tag", "preserveNullAndEmptyArrays" : false } }, { "$sort" : { "_id.Nickname" : 1 } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 
@@ -1705,7 +1705,7 @@ Gears.{ "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignFi
 
         AssertMql(
             """
-Gears.{ "$set" : { "__sort0" : "$_id.Nickname" } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag" } }, { "$unwind" : { "path" : "$_lookup_Tag", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag" } }, { "$unwind" : { "path" : "$_lookup_Tag", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 #endif
@@ -2753,7 +2753,7 @@ LocustLeaders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" :
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$set" : { "__sort0" : "$_id.Nickname" } }, { "$sort" : { "_lookup_AssignedCity._id" : 1, "__sort0" : -1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "_v" : "$FullName", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$sort" : { "_lookup_AssignedCity._id" : 1, "_id.Nickname" : -1 } }, { "$project" : { "_v" : "$FullName", "_id" : 0 } }
 """);
     }
 #endif
@@ -2775,7 +2775,7 @@ LocustLeaders.{ "$match" : { "_t" : "LocustCommander" } }, { "$project" : { "_ou
 
         AssertMql(
             """
-Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "__sort0" : "$_id" } }, { "$sort" : { "_lookup_Owner._id.Nickname" : 1, "_lookup_Owner._id.SquadId" : 1, "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
+Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Owner._id.Nickname" : 1, "_lookup_Owner._id.SquadId" : 1, "_id" : 1 } }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -6413,7 +6413,7 @@ Squads.{ "$lookup" : { "from" : "Gears", "localField" : "_id", "foreignField" : 
 
         AssertMql(
             """
-Gears.{ "$set" : { "__sort0" : "$_id.Nickname" } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag" } }, { "$unwind" : { "path" : "$_lookup_Tag", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag" } }, { "$unwind" : { "path" : "$_lookup_Tag", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 #endif
@@ -6673,7 +6673,7 @@ LocustLeaders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" :
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$set" : { "__sort0" : "$_id.Nickname" } }, { "$sort" : { "_lookup_AssignedCity._id" : 1, "__sort0" : -1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "_v" : "$FullName", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$sort" : { "_lookup_AssignedCity._id" : 1, "_id.Nickname" : -1 } }, { "$project" : { "_v" : "$FullName", "_id" : 0 } }
 """);
     }
 #endif
@@ -6685,7 +6685,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "for
 
         AssertMql(
             """
-Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "__sort0" : "$_id" } }, { "$sort" : { "_lookup_Owner._id.Nickname" : 1, "_lookup_Owner._id.SquadId" : 1, "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
+Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Owner._id.Nickname" : 1, "_lookup_Owner._id.SquadId" : 1, "_id" : 1 } }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 #endif
