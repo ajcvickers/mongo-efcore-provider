@@ -174,8 +174,11 @@ internal sealed partial class MongoQueryExpression
                     && !lookup.ExcludesNullLocalKey)),
             $"AddLookup would drop state of '{lookup.As}': only navigation lookups merge, and a correlated-array lookup must get a unique alias.");
 
-        // One of the two would lose its filter, or gain the other's.
+        // One of the two would lose its filter, or gain the other's. A bare lookup can take a filter that is only on a nested collection: it
+        // reads the same elements. The binder registers a projected collection's bare lookup before the shaper adds its nested ones.
+        var onlyAddsToElements = (!existing.HasPipeline || !lookup.HasPipeline) && existing.KeepsEveryElement && lookup.KeepsEveryElement;
         if ((existing.HasNativeOnlyStages || lookup.HasNativeOnlyStages)
+            && !onlyAddsToElements
             && !existing.PipelineStages.SequenceEqual(lookup.PipelineStages))
         {
             throw new InvalidOperationException(CoreStrings.TranslationFailedWithDetails(

@@ -230,6 +230,12 @@ internal sealed class LookupExpression
     public bool HasNativeOnlyStages => PipelineStages.Exists(s => s.IsNativeOnly);
 
     /// <summary>
+    /// Whether the sub-pipeline returns the same elements, in the same order, as one with no stages: it only adds nested <c>$lookup</c> arrays
+    /// to them. No other stage counts, not even the <c>$unwind</c> of a reference, which can drop an element.
+    /// </summary>
+    public bool KeepsEveryElement => PipelineStages.TrueForAll(s => s.LookupAlias is not null);
+
+    /// <summary>
     /// The filter of an explicit join's inner side (<see cref="LookupPipelineKind.FilteredJoinInner"/>), relative to the
     /// joined document, or <see langword="null"/>.
     /// </summary>

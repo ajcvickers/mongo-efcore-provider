@@ -322,7 +322,15 @@ public class CollectionIncludeOwnPropertyFilterTests(TemporaryDatabaseFixture da
         string Run(int minPrice)
         {
             using var db = new FilterDbContext(database, suffix, mode, "ToyPrice") { MinPrice = minPrice };
-            return IdsAndToys(Load(db.Owners.Include(o => o.Kids).ThenInclude(k => k.Toys), tracked)[0]);
+            var result = IdsAndToys(Load(db.Owners.Include(o => o.Kids).ThenInclude(k => k.Toys), tracked)[0]);
+
+            // The rest of the query reads the same elements, with or without the nested filter.
+            db.ChangeTracker.Clear();
+            Assert.Equal(result, IdsAndToys(Assert.Single(
+                Load(db.Owners.Where(o => o.Kids.Count == 5).Include(o => o.Kids).ThenInclude(k => k.Toys), tracked))));
+            db.ChangeTracker.Clear();
+            Assert.Empty(Load(db.Owners.Where(o => o.Kids.Count == 4).Include(o => o.Kids).ThenInclude(k => k.Toys), tracked));
+            return result;
         }
 
         Assert.Equal("1[2] 2[3] 3[5] 4[] 5[]", Run(15));

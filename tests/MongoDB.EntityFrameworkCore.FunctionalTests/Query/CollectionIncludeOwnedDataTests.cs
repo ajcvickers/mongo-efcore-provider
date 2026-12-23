@@ -403,6 +403,29 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
 
     [Theory]
     [MemberData(nameof(AllModes))]
+    public void Query_filter_of_an_automatically_included_collection_of_projected_entities_is_applied(MongoQueryProvider mode, bool tracked)
+    {
+        var name = "car";
+        using var db = CreateContext(mode, tracked, mb =>
+        {
+            mb.Entity<Kid>().Navigation(x => x.Toys).AutoInclude();
+            mb.Entity<Toy>().HasQueryFilter(t => t.Name == name);
+        });
+        var query = db.Parents.Select(p => new { p.Id, Kids = p.Kids.ToList() });
+
+        // Driver LINQ can't apply the filter, and has to refuse the query.
+        if (mode == MongoQueryProvider.DriverLinq)
+        {
+            Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(() => query.ToList()).Message);
+        }
+        else
+        {
+            Assert.Equal("ann[high/may|n1,n2|-|car:red] bob[-/-||-|] cat[low/-||-|]gold", DescribeAll(query.ToList().Single().Kids));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllModes))]
     public void Missing_required_owned_type_of_a_projected_entity_throws(MongoQueryProvider mode, bool tracked)
     {
         // As for a query of the entities themselves.
