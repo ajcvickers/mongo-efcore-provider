@@ -31,7 +31,9 @@ db.SaveChanges(); // also stored ShippingAddress: null and Lines: []
 - `Skip` or `Take` uses a captured variable. The paging was ignored.
 - The target of a reference `ThenInclude` has a `HasQueryFilter`. That filter was ignored.
 
-A `ThenInclude` from the included entity's owned type to another collection, and a second `ThenInclude` past a referenced entity, left the navigation `null` without an error.
+A `ThenInclude` from the included entity's owned type to another collection, a second `ThenInclude` past a referenced entity, and a `ThenInclude` of a many-to-many navigation left the navigation `null` or empty without an error. So did a navigation in one of these places that is configured with `AutoInclude()`.
+
+An `OrderBy` on a property of the included entity's composite key was not applied, so `Skip` and `Take` after it returned arbitrary entities.
 
 #### New behavior
 
@@ -39,7 +41,9 @@ A `ThenInclude` from the included entity's owned type to another collection, and
 - `OrderBy`, and `Skip` and `Take` with a constant, are applied.
 - A `Where`, a `HasQueryFilter`, and `Skip` or `Take` with a captured variable throw `InvalidOperationException` ("could not be translated"). This includes a filter that excluded nothing, so a query that returned the right entities can throw now.
 - An `OrderBy` on a member of a referenced entity or an owned type throws the same exception. It was ignored, or sorted by the included entity's own property of the same name.
-- The two forms of `ThenInclude` that were left `null` throw the same exception.
+- The forms of `ThenInclude` that were left `null` or empty throw the same exception. A navigation configured with `AutoInclude()` throws in the same places, so an `Include` with no `ThenInclude` can throw too.
+
+Selecting a collection instead of including it, for example `Select(c => new { c.Id, Orders = c.Orders.ToList() })`, is not changed: it still loads the entities without their owned types. **Do not save entities loaded that way**; use an `Include`, or add `AsNoTracking()`.
 
 #### Why
 
@@ -47,7 +51,7 @@ The previous results were wrong, and could destroy data. They contained entities
 
 #### Mitigations
 
-Load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, or use `IgnoreQueryFilters()` for a `HasQueryFilter`.
+Load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, use `IgnoreQueryFilters()` for a `HasQueryFilter`, or `IgnoreAutoIncludes()` for a navigation configured with `AutoInclude()`.
 
 If your application saved entities loaded by such an `Include`, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
 
