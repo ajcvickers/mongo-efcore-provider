@@ -610,27 +610,27 @@ Customers.{ "$match" : { "_id" : { "$lte" : "AROUT" } } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, 1] } } }
+Customers.{ "$match" : { "_id" : { "$gt" : "AROUT" } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, -1] } } }
+Customers.{ "$match" : { "_id" : { "$not" : { "$gte" : "AROUT" } } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, 1] } } }
+Customers.{ "$match" : { "_id" : { "$not" : { "$gt" : "AROUT" } } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, 1] } } }
+Customers.{ "$match" : { "_id" : { "$not" : { "$gt" : "AROUT" } } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, -1] } } }
+Customers.{ "$match" : { "_id" : { "$gte" : "AROUT" } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, -1] } } }
+Customers.{ "$match" : { "_id" : { "$gte" : "AROUT" } } }
 """);
     }
 
@@ -707,7 +707,7 @@ Customers.{ "$match" : { "_id" : { "$gte" : "ALFKI", "$lt" : "CACTU" } } }
 """,
             //
             """
-Customers.{ "$match" : { "$and" : [{ "$expr" : { "$eq" : [{ "$cmp" : ["$ContactTitle", { "$literal" : "Owner" }] }, 0] } }, { "$expr" : { "$ne" : [{ "$cmp" : ["$Country", { "$literal" : "USA" }] }, 0] } }] } }
+Customers.{ "$match" : { "ContactTitle" : { "$eq" : "Owner" }, "Country" : { "$ne" : "USA" } } }
 """);
     }
 
@@ -777,27 +777,27 @@ Customers.{ "$match" : { "_id" : { "$gte" : "AROUT" } } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, 1] } } }
+Customers.{ "$match" : { "_id" : { "$gt" : "AROUT" } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, -1] } } }
+Customers.{ "$match" : { "_id" : { "$not" : { "$gte" : "AROUT" } } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, 1] } } }
+Customers.{ "$match" : { "_id" : { "$not" : { "$gt" : "AROUT" } } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, 1] } } }
+Customers.{ "$match" : { "_id" : { "$not" : { "$gt" : "AROUT" } } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, -1] } } }
+Customers.{ "$match" : { "_id" : { "$gte" : "AROUT" } } }
 """,
             //
             """
-Customers.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$_id", null] }, { "$literal" : "AROUT" }] }, -1] } } }
+Customers.{ "$match" : { "_id" : { "$gte" : "AROUT" } } }
 """);
     }
 
@@ -873,7 +873,7 @@ Customers.{ "$match" : { "_id" : { "$gte" : "ALFKI", "$lt" : "CACTU" } } }
 """,
             //
             """
-Customers.{ "$match" : { "$and" : [{ "$expr" : { "$eq" : [{ "$cmp" : ["$ContactTitle", { "$literal" : "Owner" }] }, 0] } }, { "$expr" : { "$ne" : [{ "$cmp" : ["$Country", { "$literal" : "USA" }] }, 0] } }] } }
+Customers.{ "$match" : { "ContactTitle" : { "$eq" : "Owner" }, "Country" : { "$ne" : "USA" } } }
 """);
     }
 

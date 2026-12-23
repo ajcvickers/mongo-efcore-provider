@@ -929,7 +929,7 @@ Products.{ "$match" : { "Discontinued" : { "$eq" : true } } }
 
         AssertMql(
             """
-Products.{ "$match" : { "$expr" : { "$not" : [{ "$not" : [{ "$eq" : ["$Discontinued", true] }] }] } } }
+Products.{ "$match" : { "Discontinued" : { "$eq" : true } } }
 """);
     }
 

@@ -33,7 +33,8 @@ internal sealed class PlaceholderTable
     /// Must never start with <c>'$'</c>: the renderers treat a document whose first key starts with <c>'$'</c> as an
     /// operator document (for example <c>MongoQueryLanguageRenderer.CombineAnd</c>'s same-field merge), and a sentinel
     /// stands for a value. What is substituted for it is always in a value position (<c>$eq</c>, <c>$literal</c>, ...),
-    /// so a substituted document is never read as an operator.
+    /// so a substituted document is never read as an operator. The exceptions build the operator themselves and only place the
+    /// parameter's value inside it: <see cref="CreateRegexPlaceholder"/> and <see cref="CreateStringComparisonPlaceholder"/>.
     /// </remarks>
     internal const string SentinelKey = "__mongoef_param__";
 
@@ -46,7 +47,8 @@ internal sealed class PlaceholderTable
         IProperty? EntityMemberProperty,
         int? ArrayElementIndex,
         string? RegexOptions,
-        IReadOnlyList<IProperty>? CompositeKeyProperties = null);
+        IReadOnlyList<IProperty>? CompositeKeyProperties = null,
+        MongoBinaryOperator? StringComparison = null);
 
     private readonly List<Entry> _entries = [];
 
@@ -124,6 +126,15 @@ internal sealed class PlaceholderTable
     public BsonValue CreateRegexPlaceholder(string parameterName, MongoRegexKind kind, string options)
     {
         return Add(new Entry(parameterName, null, false, kind, null, null, options));
+    }
+
+    /// <summary>
+    /// Appends a placeholder for the whole operator document of <c>string.Compare(field, parameter) RELATION 0</c>; at Build time
+    /// <see cref="MongoQueryLanguageRenderer.StringComparisonOperators"/> builds it, because a null value needs different operators.
+    /// </summary>
+    public BsonValue CreateStringComparisonPlaceholder(string parameterName, MongoBinaryOperator relation, int? arrayElementIndex)
+    {
+        return Add(new Entry(parameterName, null, false, null, null, arrayElementIndex, null, StringComparison: relation));
     }
 
     private BsonValue Add(Entry entry)

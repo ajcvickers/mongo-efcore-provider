@@ -34,7 +34,8 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// <b>Relational operators are <c>$not</c>-wrapped; <c>$eq</c>/<c>$ne</c> are inverted.</b> Relational operators
 /// don't match a missing or null field, so <c>{f: {$gt: 5}}</c> and <c>{f: {$lte: 5}}</c> don't partition;
 /// inverting would make <c>All(p =&gt; p.Rank &gt; 5)</c> true for an element with no <c>Rank</c>. An array-count
-/// comparison is inverted too: it renders as <c>$exists</c>, which partitions.
+/// comparison is inverted too: it renders as <c>$exists</c>, which partitions. So are the string and modulo comparisons of
+/// <see cref="MongoQueryLanguageRenderer.HasPartitioningOperatorForm"/>, whose operator forms cover null and missing.
 /// </para>
 /// <para>
 /// <b>Output is query-dialect renderable</b> (<c>$expr</c> inside <c>$elemMatch</c> is a server error), including each
@@ -137,6 +138,26 @@ internal static class MongoExpressionNegator
         }
     }
 
+    /// <summary>
+    /// <paramref name="comparison"/> with the opposite operator, or <see langword="null"/> if it is not a comparison. The exact
+    /// complement only for a comparison that partitions every document; otherwise see <see cref="TryNegateComparison"/>.
+    /// </summary>
+    internal static MongoBinaryExpression? Invert(MongoBinaryExpression comparison)
+    {
+        MongoBinaryOperator? inverted = comparison.Operator switch
+        {
+            MongoBinaryOperator.GreaterThan => MongoBinaryOperator.LessThanOrEqual,
+            MongoBinaryOperator.GreaterThanOrEqual => MongoBinaryOperator.LessThan,
+            MongoBinaryOperator.LessThan => MongoBinaryOperator.GreaterThanOrEqual,
+            MongoBinaryOperator.LessThanOrEqual => MongoBinaryOperator.GreaterThan,
+            MongoBinaryOperator.Equal => MongoBinaryOperator.NotEqual,
+            MongoBinaryOperator.NotEqual => MongoBinaryOperator.Equal,
+            _ => null
+        };
+
+        return inverted is null ? null : new MongoBinaryExpression(inverted.Value, comparison.Left, comparison.Right);
+    }
+
     // inAggregationContext is true only inside a MongoQuantifierExpression.ElementPredicate (rendered in the
     // quantifier's $map). It structurally confines the non-query-native comparison case to that recursion, even if
     // the query-dialect classifier is later widened.
@@ -176,25 +197,14 @@ internal static class MongoExpressionNegator
             // Array-count comparison: inverted, not wrapped, because it renders as $exists
             // (MongoQueryLanguageRenderer.TryRenderSizeComparison), which partitions.
             case MongoBinaryExpression { Left: MongoSizeExpression } sizeComparison:
-            {
-                var inverted = sizeComparison.Operator switch
-                {
-                    MongoBinaryOperator.GreaterThan => MongoBinaryOperator.LessThanOrEqual,
-                    MongoBinaryOperator.GreaterThanOrEqual => MongoBinaryOperator.LessThan,
-                    MongoBinaryOperator.LessThan => MongoBinaryOperator.GreaterThanOrEqual,
-                    MongoBinaryOperator.LessThanOrEqual => MongoBinaryOperator.GreaterThan,
-                    MongoBinaryOperator.Equal => MongoBinaryOperator.NotEqual,
-                    MongoBinaryOperator.NotEqual => MongoBinaryOperator.Equal,
-                    _ => (MongoBinaryOperator?)null
-                };
+                negated = Invert(sizeComparison);
+                return negated is not null;
 
-                if (inverted is null)
-                    return false;
-
-                negated = new MongoBinaryExpression(
-                    inverted.Value, sizeComparison.Left, sizeComparison.Right);
-                return true;
-            }
+            // A string or modulo comparison: its operator form partitions too.
+            case MongoBinaryExpression partitioning
+                when !inAggregationContext && MongoQueryLanguageRenderer.HasPartitioningOperatorForm(partitioning):
+                negated = Invert(partitioning);
+                return negated is not null;
 
             // A non-query-native comparison (e.g. against a MongoOuterFieldExpression in a correlated quantifier's
             // ElementPredicate); same rules as above, rendered by MongoAggregationExpressionRenderer.RenderUnary.

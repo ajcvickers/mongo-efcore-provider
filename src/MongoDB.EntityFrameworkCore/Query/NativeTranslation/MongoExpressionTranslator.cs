@@ -843,6 +843,9 @@ internal sealed partial class MongoExpressionTranslator
             {
                 var operand = TranslateNode(Unwrap(not.Operand));
                 if (operand is null) return null;
+                // !!x is x. Every Not built below is two-valued (a nullable bool declines), so the pair cancels exactly.
+                if (operand is MongoUnaryExpression { Operator: MongoUnaryOperator.Not } innerNot)
+                    return innerNot.Operand;
                 // Self-negating nodes (Contains, StartsWith, Any/All, ...) flip their own Negated flag; they have no
                 // query-dialect "not" wrapper. See MongoExpressionNegator.TryFlipNegatedFlag.
                 if (MongoExpressionNegator.TryFlipNegatedFlag(operand, out var selfNegated))
@@ -2329,13 +2332,17 @@ internal sealed partial class MongoExpressionTranslator
     }
 
     // Whether an aggregation $not over this AndAlso/OrElse tree is its exact complement: every leaf is either a numeric
-    // type bracket (same answer as $isNumber) or already aggregation-only, so no leaf changes dialect when wrapped.
+    // type bracket (same answer as $isNumber), a string or modulo comparison (the same answer in both dialects, null and missing
+    // included), or already aggregation-only, so no leaf's answer changes when wrapped.
     private static bool IsDialectInvariantForNegation(MongoExpression node)
         => node switch
         {
             MongoBinaryExpression { Operator: MongoBinaryOperator.AndAlso or MongoBinaryOperator.OrElse } logical
                 => IsDialectInvariantForNegation(logical.Left) && IsDialectInvariantForNegation(logical.Right),
             MongoNumericTypeBracketExpression => true,
+            _ when MongoQueryLanguageRenderer.HasPartitioningOperatorForm(node) => true,
+            MongoUnaryExpression { Operator: MongoUnaryOperator.Not } not
+                => IsDialectInvariantForNegation(not.Operand) && MongoAggregationExpressionRenderer.CanRender(not),
             _ => !MongoQueryLanguageRenderer.IsQueryDialectRenderable(node)
                  && MongoAggregationExpressionRenderer.CanRender(node)
         };
