@@ -772,7 +772,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         //   (MongoProjectionBindingExpressionVisitor's existingIncompatibleLookup), keeping later joins' localFields valid.
         //   Paging recorded between joins would be deferred past every $lookup, so it declines.
         else if (TryGetCollectionIncludeOverJoinScope(selector) is { } collectionInclude
-                 && (collectionInclude.EntityExpression is MemberExpression { Member.Name: "Outer", Expression: ParameterExpression }
+                 && (collectionInclude.EntityExpression.UnwrapIncludes() is MemberExpression { Member.Name: "Outer", Expression: ParameterExpression }
                      || mongoQueryExpression.Select.JoinScope is { Levels.Count: > 1 }))
         {
             BindCollectionIncludeOverJoinScope(mongoQueryExpression, selector, collectionInclude);
@@ -994,7 +994,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         else if (select.JoinScope is { Levels.Count: > 1 } includeChainScope)
         {
             if (NativeJoinScopeTranslator.TryResolveBareScopeLeaf(
-                    includeChainScope, selector.Parameters[0], collectionInclude.EntityExpression, out var includeScopeIndex)
+                    includeChainScope, selector.Parameters[0], collectionInclude.EntityExpression.UnwrapIncludes(), out var includeScopeIndex)
                 && includeScopeIndex == 0
                 && !select.HasPagingDeferredPastAChainJoin
                 && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _))

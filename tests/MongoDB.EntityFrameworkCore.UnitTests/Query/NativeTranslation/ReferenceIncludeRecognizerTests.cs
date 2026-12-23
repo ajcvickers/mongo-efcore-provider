@@ -188,6 +188,42 @@ public class ReferenceIncludeRecognizerTests
         Assert.Empty(transitiveLevels);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Owned_siblings_of_a_ThenInclude_are_transparent(bool ownedOutside)
+    {
+        // Kids.Include(k => k.Owner).ThenInclude(o => o.Kids) where Owner has an owned type: the auto-include and the ThenInclude are
+        // siblings on Owner, nested either way round.
+        var reference = ReferenceIncludeTestTrees.BuildThenIncludeChain(
+            embeddedHopInBetween: false, ownedSiblingOutside: ownedOutside);
+        var chain = MongoQueryableMethodTranslatingExpressionVisitor.TryGetReferenceIncludeChain(reference, out var transitiveLevels);
+
+        Assert.NotNull(chain);
+        Assert.Equal(2, chain.Count);
+        Assert.Single(transitiveLevels);
+
+        var collection = ReferenceIncludeTestTrees.BuildThenIncludeChain(
+            embeddedHopInBetween: false, thenIncludeIsCollection: true, ownedSiblingOutside: ownedOutside);
+
+        Assert.True(MongoQueryableMethodTranslatingExpressionVisitor.TryGetMixedReferenceAndCollectionIncludeChain(
+            collection, out var referenceLevels, out _, out var collectionLevel));
+        Assert.Single(referenceLevels);
+        Assert.NotNull(collectionLevel);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Rejects_a_ThenInclude_beside_an_owned_sibling_with_a_reference_of_its_own(bool ownedOutside)
+    {
+        // Treating that owned sibling as transparent would leave its reference silently unloaded.
+        var selector = ReferenceIncludeTestTrees.BuildThenIncludeChain(
+            embeddedHopInBetween: false, ownedSiblingOutside: ownedOutside, ownedSiblingHasReference: true);
+
+        Assert.Null(MongoQueryableMethodTranslatingExpressionVisitor.TryGetReferenceIncludeChain(selector));
+    }
+
     [Fact]
     public void Rejects_a_collection_ThenInclude()
     {
@@ -513,11 +549,13 @@ internal static class ReferenceIncludeTestTrees
     /// <paramref name="thenIncludeIsCollection"/>.</description></item>
     /// <item><description><paramref name="embeddedHopInBetween"/>: <c>Mid.Owned</c> wrapping a real nav to <c>Leaf</c>,
     /// or just <c>Mid.Owned</c> when <paramref name="stopAtEmbeddedHop"/>.</description></item>
+    /// <item><description><paramref name="ownedSiblingOutside"/>: <c>Mid.Owned</c> beside the <c>ThenInclude</c>, wrapped around it
+    /// or under it.</description></item>
     /// </list>
     /// </summary>
     public static LambdaExpression BuildThenIncludeChain(
         bool embeddedHopInBetween, bool thenIncludeIsCollection = false, bool stopAtEmbeddedHop = false,
-        bool collectionThenIncludeHasFurtherHop = false)
+        bool collectionThenIncludeHasFurtherHop = false, bool? ownedSiblingOutside = null, bool ownedSiblingHasReference = false)
     {
         using var db = SingleEntityDbContext.Create<ThenIncludeRoot>(mb =>
         {
@@ -561,7 +599,23 @@ internal static class ReferenceIncludeTestTrees
                 leafNavigationExpression = new IncludeExpression(innerAccess, innerAccess, nextNavigation);
             }
 
-            navigationExpression = new IncludeExpression(innerAccess, leafNavigationExpression, leafOrLeavesNavigation);
+            var ownedNavigation = midEntityType.FindNavigation(nameof(Mid.Owned))!;
+            var ownedNavigationExpression = ownedSiblingHasReference
+                ? new IncludeExpression(
+                    innerAccess, innerAccess, ownedNavigation.TargetEntityType.FindNavigation(nameof(OwnedHop.Leaf))!)
+                : (Expression)innerAccess;
+
+            navigationExpression = new IncludeExpression(
+                ownedSiblingOutside == false
+                    ? new IncludeExpression(innerAccess, ownedNavigationExpression, ownedNavigation)
+                    : innerAccess,
+                leafNavigationExpression,
+                leafOrLeavesNavigation);
+
+            if (ownedSiblingOutside == true)
+            {
+                navigationExpression = new IncludeExpression(navigationExpression, ownedNavigationExpression, ownedNavigation);
+            }
         }
 
         var rootInclude = new IncludeExpression(outerAccess, navigationExpression, midNavigation);
