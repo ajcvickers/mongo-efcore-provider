@@ -93,6 +93,13 @@ Scope, joins, grouping:
 
 - **Scope resolves by parameter identity (`ReferenceEquals`), never member name** (shared property names across types is
   the regression). Primitive: `MongoExpressionTranslator.TryBeginOwnedHopWalk`.
+- **An included collection's subquery is applied whole or refused** (`ExtractFilteredIncludePipeline`); the walk never ends early.
+  The user's operators and the target's `HasQueryFilter` are below the `Select` nav-expansion adds for owned types and
+  ThenIncludes, and below the `Join`/`LeftJoin` of a reference, so stopping there dropped them. Only the one FK correlation is skipped;
+  on EF8/EF9 a query parameter is a `ParameterExpression` and must not be taken for the parent.
+- **The shaper of an included or projected collection's element includes its owned navigations** (`WrapWithElementIncludes`). Without them a tracked element
+  overwrites its stored owned data on the next save. Its `RootReferenceExpression` has an identity (`CreateIncludedArrayProjection`),
+  because the query root may be of the same type.
 - **Collection Include over a join scope** is native only on the root scope. A join holding the Include's
   `_lookup_<Nav>` alias would be collapsed into it by `AddLookup`; renames use `MongoQueryExpression.GetUnusedLookupAlias`.
   A join level the binding would take as the Include's intermediate
@@ -101,13 +108,8 @@ Scope, joins, grouping:
   (`HasNonEmbeddedThenInclude`; otherwise that navigation is left unloaded in silence). That goes for the join unwrap too
   (`IsTransparentIdentifierMemberAccessSelector`): `Include(o => o.Address.Region)` arrives as `ti.Outer` under owned includes only (#231).
   Nav-expansion mixes them with the user's Includes in any order, on the root and inside an included collection's own `Select(k => Include(k, ...))` (#212):
-  - **The walk down an included collection's subquery (`ExtractFilteredIncludePipeline`) applies every operator or fails; it never ends early.** The
-    user's operators and the target's `HasQueryFilter` (a tenant filter) are below that `Select`, and below the `Join`/`LeftJoin` of a reference
-    ThenInclude, so stopping there dropped them. Only the one FK correlation is skipped; on EF8/EF9 a query parameter is a `ParameterExpression`
-    and must not be taken for the parent.
-  - The element shaper includes the element's owned navigations (`WrapWithNestedCollectionIncludes`), and `BsonDocumentInjectingExpressionVisitor`
+  - The element shaper includes the element's owned navigations (see above), and `BsonDocumentInjectingExpressionVisitor`
     must visit them, or an absent owned reference of an element is materialized rather than read as null.
-  - The element's `RootReferenceExpression` has an identity (`CreateIncludedArrayProjection`): the root may be of the same type.
 - **Bare join-scope leaves.** A bare scalar leaf over a chain re-roots onto the ONE scope its hop chain names
   (`TryTranslateSingleScope`), never by CLR type; it declines when paging, ordering or a deferred paging snapshot exists
   (the lowerer places a chain's paging after every `$lookup`). A bare INNER entity leaf (`HasBareJoinInnerEntityLeaf`)
