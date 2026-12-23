@@ -853,16 +853,6 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         var domShaperBody = (useFallbackBindingRemover ? createFallbackBindingRemover! : createBindingRemover)(
             bsonDocParameter, trackingBehavior).Visit(injectedBody);
 
-        // Lift all BsonDocument/BsonArray variables to the lambda level so they are
-        // accessible across entity boundaries in join projections.
-        if (bsonInjector.AllVariables.Count > 0)
-        {
-            domShaperBody = Expression.Block(
-                domShaperBody.Type,
-                bsonInjector.AllVariables,
-                domShaperBody);
-        }
-
         // A scalar projection whose shaper reads the document only through simple scalar reads is read straight off the cursor into typed
         // slots instead of a BsonDocument per row; the same shaper runs per row over the slots. Anything else keeps the DOM shaper.
         if (allowProjectionStreaming

@@ -78,6 +78,36 @@ The previous result was missing data that is in the database, and could destroy 
 
 None are needed to read the data. If your application saved entities loaded this way, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
 
+### A collection selected in a query that joins another entity is no longer empty
+
+#### Old behavior
+
+When a query selected a collection of entities stored in another MongoDB collection, and also joined one other entity, the collection was always empty. The join can come from a selected reference, from an `Include` of a reference, or from `Join` or `LeftJoin`:
+
+```csharp
+db.Orders.Select(o => new { Lines = o.Lines.ToList(), o.Customer }).ToList(); // Lines was empty
+```
+
+A collection of the joined entity itself, such as `o.Customer.Orders.ToList()`, was empty too, unless an `Include` also loaded it.
+
+There were related problems in the same queries:
+
+- If an `Include` with `Skip` or `Take` loaded the same collection, the selected collection had only the entities that the `Include` kept.
+- When there was no joined entity, a value of it that was cast to a nullable type could be `0` instead of `null`, for example `(int?)o.Customer.Rank` beside a selected collection, or `(int?)o.Customer.Rank + 1` beside the order.
+- A value could be read from the wrong place. `o.Address.City`, where `Address` is an owned type, was `null` (or `0` for a number) beside a selected reference. `e.Manager.Name`, where the manager is another employee, could be the employee's own name. With two references to the same type, a value of the second could be read from the first.
+
+#### New behavior
+
+The collection is loaded, with all of its entities. Values are read from the entity they belong to, and a value of an entity that is not there is `null` if its type in the query is nullable. `NativeOnly` refuses the queries that select a collection of entities, as before.
+
+#### Why
+
+The previous results were missing entities that are in the database, or had values that are not.
+
+#### Mitigations
+
+None are needed.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is `DriverLinq`, the driver's LINQ provider that earlier releases use. The entries below are changes from the latest release that apply by default. Each says which query providers it affects; where it says "every query provider" or "default and `DriverLinq`", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.

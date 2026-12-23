@@ -113,7 +113,6 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         var lookup = new LookupExpression(navigation);
         ExtractFilteredIncludePipeline(selectCall.Arguments[0], lookup, targetEntityType);
         ExtractThenIncludesFromSubquery(selectCall, lookup);
-        _queryExpression.AddLookup(lookup);
 
         // On the native route, Visit(outerShaper) would hit VisitExtension's whole-root-entity leaf arm and, inside
         // VisitNew's per-argument loop, replace this member's array-leaf mapping with the whole entity: resolve the
@@ -157,6 +156,32 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         }
 
         var lookupAlias = LookupExpression.GetLookupAlias(navigation);
+
+        // As for an Include, the array goes in the document of the entity it belongs to, which is where the shaper reads it from.
+        var ownerPath = outerEntityProjection.ParentAccessExpression switch
+        {
+            RootReferenceExpression => _queryExpression.UsesDriverJoinFields ? "_outer." : "",
+            ObjectAccessExpression { AccessExpression: RootReferenceExpression } joined
+                => _queryExpression.UsesDriverJoinFields ? "_inner." : $"{joined.Name}.",
+            _ => throw new InvalidOperationException(CoreStrings.TranslationFailed(methodCallExpression.Print()))
+        };
+        lookup.LocalField = ownerPath + lookup.LocalField;
+        lookup.As = ownerPath + lookup.As;
+        lookup.IsProjectedCollection = true;
+
+        // The array has every element, so it can't be the one a paged Include reads. The Include of a joined entity's collection may be in the
+        // join's own sub-pipeline, where it isn't known whether there is one.
+        if (_queryExpression.GetPendingLookups().Any(
+                l => (l.As == lookup.As && l.IsPaged)
+                     || (l is { ForceUnwind: true, Navigation.IsCollection: true } && ownerPath == $"{l.As}.")))
+        {
+            var plainAs = lookup.As;
+            lookup.As = _queryExpression.GetUnusedLookupAlias($"{plainAs}_all", l => l.IsProjectedCollection && l.Navigation == navigation);
+            lookupAlias += lookup.As[plainAs.Length..];
+        }
+
+        _queryExpression.AddLookup(lookup);
+
         var objectArrayProjection = CreateIncludedArrayProjection(
             navigation, outerEntityProjection.ParentAccessExpression, lookupAlias);
 
