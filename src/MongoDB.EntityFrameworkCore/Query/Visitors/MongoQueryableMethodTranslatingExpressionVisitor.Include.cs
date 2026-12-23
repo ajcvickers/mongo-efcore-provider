@@ -591,8 +591,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
         while (body is IncludeExpression { Navigation: INavigation navigation } include)
         {
-            // Embedded arrays and sub-documents need no extra pipeline stage.
-            if (!navigation.IsEmbedded())
+            // Embedded arrays and sub-documents need no extra pipeline stage, unless an include of another collection is nested past one.
+            if (!navigation.IsEmbedded() || HasNonEmbeddedThenInclude(include.NavigationExpression))
             {
                 return false;
             }

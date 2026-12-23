@@ -98,8 +98,9 @@ Scope, joins, grouping:
   A join level the binding would take as the Include's intermediate
   (`LookupExpression.IsCollectionIncludeIntermediateFor`) declines: the binding nests by type, not alias.
 - **Owned auto-includes are transparent to every Include recognizer, but only with nothing non-embedded nested past them**
-  (`HasNonEmbeddedThenInclude`; otherwise that navigation is left unloaded in silence). Nav-expansion mixes them with the user's Includes in any order,
-  on the root and inside an included collection's own `Select(k => Include(k, ...))` (#212):
+  (`HasNonEmbeddedThenInclude`; otherwise that navigation is left unloaded in silence). That goes for the join unwrap too
+  (`IsTransparentIdentifierMemberAccessSelector`): `Include(o => o.Address.Region)` arrives as `ti.Outer` under owned includes only (#231).
+  Nav-expansion mixes them with the user's Includes in any order, on the root and inside an included collection's own `Select(k => Include(k, ...))` (#212):
   - **The walk down an included collection's subquery (`ExtractFilteredIncludePipeline`) applies every operator or fails; it never ends early.** The
     user's operators and the target's `HasQueryFilter` (a tenant filter) are below that `Select`, and below the `Join`/`LeftJoin` of a reference
     ThenInclude, so stopping there dropped them. Only the one FK correlation is skipped; on EF8/EF9 a query parameter is a `ParameterExpression`

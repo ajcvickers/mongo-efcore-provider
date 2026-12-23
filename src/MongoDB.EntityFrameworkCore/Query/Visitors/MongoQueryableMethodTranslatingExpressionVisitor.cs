@@ -1277,9 +1277,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
 
         // EF auto-Includes owned navigations of the projected side, so this unwrap can arrive Include-wrapped; unwrap only
         // embedded navigations (as IsOwnedEmbeddedIncludeSelector does): a cross-collection Include needs a $lookup and must
-        // keep tripping the guard.
+        // keep tripping the guard, also when it is nested past an owned one (Include(o => o.Address.Region), whose join this
+        // unwrap follows): the shaper does not read that join, so accepting it would leave Region null (#231).
         var body = selector.Body;
-        while (body is IncludeExpression { Navigation: INavigation navigation } include && navigation.IsEmbedded())
+        while (body is IncludeExpression { Navigation: INavigation navigation } include
+               && navigation.IsEmbedded()
+               && !HasNonEmbeddedThenInclude(include.NavigationExpression))
         {
             body = include.EntityExpression;
         }
