@@ -17,7 +17,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using static MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes.CompositionAssert;
@@ -48,7 +48,7 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     private static readonly Outcome WholeValueRefused = Throws<NotSupportedException>(WholeValueRefusedMessage);
     private const string SerializedDifferentlyMessage = "serialized differently";
 
-    private static readonly Outcome SerializedDifferently = Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(SerializedDifferentlyMessage);
+    private static readonly Outcome SerializedDifferently = Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(SerializedDifferentlyMessage);
     public enum Grade
     {
         Low,

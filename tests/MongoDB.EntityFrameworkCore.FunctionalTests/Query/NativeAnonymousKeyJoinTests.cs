@@ -523,13 +523,13 @@ public class NativeAnonymousKeyJoinTests(TemporaryDatabaseFixture database) : IC
                 // The second hop has no join-replacing lookup, so the translator refuses the chain (EF's translation failure) before the
                 // driver sees it. The exception type for an unsupported shape is not contract; the query must not run.
                 Assert.True(
-                    ex is MongoDB.Driver.Linq.ExpressionNotSupportedException
+                    ex is MongoDB.Whippet.Linq.ExpressionNotSupportedException
                     || (ex is InvalidOperationException && ex.Message.Contains("could not be translated", StringComparison.Ordinal)),
                     ex.ToString());
             }
             else
             {
-                Assert.IsType<MongoDB.Driver.Linq.ExpressionNotSupportedException>(ex);
+                Assert.IsType<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(ex);
                 Assert.Contains("Expression not supported", ex.Message);
             }
         }

@@ -14,7 +14,7 @@
 */
 
 using Microsoft.EntityFrameworkCore;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 
 namespace MongoDB.EntityFrameworkCore.UnitTests.Infrastructure;
 

@@ -162,7 +162,7 @@ OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : { "$eq" : "USA" } } },
     public override async Task SelectMany_with_result_selector(bool async)
     {
         // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.SelectMany_with_result_selector(async));
+        await SpecFails.ThrowsAsync<global::MongoDB.Whippet.MongoCommandException>(() => base.SelectMany_with_result_selector(async));
     }
 
     public override async Task Set_throws_for_owned_type(bool async)

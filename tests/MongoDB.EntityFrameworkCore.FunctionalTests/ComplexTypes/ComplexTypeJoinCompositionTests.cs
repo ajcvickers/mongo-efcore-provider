@@ -82,7 +82,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
         => PerMode(Shop(db => [.. db.Orders.Join(db.Clients, o => new { o.City, o.Rank }, c => new { c.Billing.City, c.Rank },
                     (o, c) => new { o.Rank, c.Name })
                 .OrderBy(x => x.Rank).ToList().Select(x => $"{x.Rank}|{x.Name}")]),
-            ["1|Ann", "3|Cid", "4|Hid"], NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"));
+            ["1|Ann", "3|Cid", "4|Hid"], NotNative, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("Expression not supported"), Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("Expression not supported"));
 
     [Fact]
     public void Join_key_through_a_complex_hop_never_resolves_to_a_same_named_root_property()

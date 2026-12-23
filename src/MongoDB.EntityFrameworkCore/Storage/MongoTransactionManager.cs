@@ -20,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 
 namespace MongoDB.EntityFrameworkCore.Storage;
 

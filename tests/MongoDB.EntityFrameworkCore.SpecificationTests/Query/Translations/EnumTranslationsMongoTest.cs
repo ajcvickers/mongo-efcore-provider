@@ -152,7 +152,7 @@ BasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task HasFlag()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.HasFlag(), "Expression not supported: Eight.HasFlag(Convert(b.FlagsEnum, Enum)).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.HasFlag(), "Expression not supported: Eight.HasFlag(Convert(b.FlagsEnum, Enum)).");
 
     public override async Task HasFlag_with_non_nullable_parameter()
     {

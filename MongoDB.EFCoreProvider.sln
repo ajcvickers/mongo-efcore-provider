@@ -32,6 +32,14 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MongoDB.EntityFrameworkCore.SpecificationTests", "tests\MongoDB.EntityFrameworkCore.SpecificationTests\MongoDB.EntityFrameworkCore.SpecificationTests.csproj", "{1BFBE183-6125-402E-826B-1F7A7F86AF00}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "whippet", "whippet", "{B3A9FE54-B4D6-5AFD-41B2-D24332D379FA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MongoDB.Driver", "external\whippet\src\MongoDB.Driver\MongoDB.Driver.csproj", "{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MongoDB.Driver.Encryption", "external\whippet\src\MongoDB.Driver.Encryption\MongoDB.Driver.Encryption.csproj", "{938F6290-A591-4574-84CE-CF46B9D60933}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MongoDB.Bson", "external\whippet\src\MongoDB.Bson\MongoDB.Bson.csproj", "{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug EF10|Any CPU = Debug EF10|Any CPU
@@ -87,9 +95,39 @@ Global
 		{1BFBE183-6125-402E-826B-1F7A7F86AF00}.Debug EF11|Any CPU.Build.0 = Debug EF11|Any CPU
 		{1BFBE183-6125-402E-826B-1F7A7F86AF00}.Release EF11|Any CPU.ActiveCfg = Release EF11|Any CPU
 		{1BFBE183-6125-402E-826B-1F7A7F86AF00}.Release EF11|Any CPU.Build.0 = Release EF11|Any CPU
+
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Debug EF10|Any CPU.ActiveCfg = Debug EF10|Any CPU
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Debug EF10|Any CPU.Build.0 = Debug EF10|Any CPU
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Release EF10|Any CPU.ActiveCfg = Release EF10|Any CPU
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Release EF10|Any CPU.Build.0 = Release EF10|Any CPU
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Debug EF11|Any CPU.ActiveCfg = Debug EF11|Any CPU
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Debug EF11|Any CPU.Build.0 = Debug EF11|Any CPU
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Release EF11|Any CPU.ActiveCfg = Release EF11|Any CPU
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D}.Release EF11|Any CPU.Build.0 = Release EF11|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Debug EF10|Any CPU.ActiveCfg = Debug EF10|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Debug EF10|Any CPU.Build.0 = Debug EF10|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Release EF10|Any CPU.ActiveCfg = Release EF10|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Release EF10|Any CPU.Build.0 = Release EF10|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Debug EF11|Any CPU.ActiveCfg = Debug EF11|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Debug EF11|Any CPU.Build.0 = Debug EF11|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Release EF11|Any CPU.ActiveCfg = Release EF11|Any CPU
+		{938F6290-A591-4574-84CE-CF46B9D60933}.Release EF11|Any CPU.Build.0 = Release EF11|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Debug EF10|Any CPU.ActiveCfg = Debug EF10|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Debug EF10|Any CPU.Build.0 = Debug EF10|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Release EF10|Any CPU.ActiveCfg = Release EF10|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Release EF10|Any CPU.Build.0 = Release EF10|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Debug EF11|Any CPU.ActiveCfg = Debug EF11|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Debug EF11|Any CPU.Build.0 = Debug EF11|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Release EF11|Any CPU.ActiveCfg = Release EF11|Any CPU
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8}.Release EF11|Any CPU.Build.0 = Release EF11|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{CB94FCEF-94D2-426B-99A0-9087F8A0A61D} = {B3A9FE54-B4D6-5AFD-41B2-D24332D379FA}
+		{938F6290-A591-4574-84CE-CF46B9D60933} = {B3A9FE54-B4D6-5AFD-41B2-D24332D379FA}
+		{E04A4E29-3C46-4B8F-9982-2C6EF997D1F8} = {B3A9FE54-B4D6-5AFD-41B2-D24332D379FA}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {9C488639-58DE-49F0-AB66-F842ED139BD1}

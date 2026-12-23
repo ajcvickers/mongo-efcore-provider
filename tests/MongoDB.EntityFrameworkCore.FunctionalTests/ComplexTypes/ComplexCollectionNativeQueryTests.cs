@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Metadata;
@@ -177,7 +177,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // Length over the null element's missing City: native answers C#'s (null == 4 is false; Oslo has 4); the driver's
         // $strLenCP is a server error on a missing string (known driver behaviour, loud).
         PerMode(Customers(q => Names(q.Where(c => c.Addresses.Any(a => a.City.Length == 4)))), ["a-two", "f-nullelem"],
-            Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("$strLenCP requires a string argument"));
+            Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("$strLenCP requires a string argument"));
         // `string.Compare(null, "P") < 0` is true in C#: the null element (members null) matches, as driver-LINQ answers.
         Native(Customers(q => Names(q.Where(c => c.Addresses.Any(a => string.Compare(a.City, "P") < 0)))), "f-nullelem");
     }
@@ -580,16 +580,16 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // Driver-LINQ can't translate a DateTimeOffset member here at all (CSHARP-5296: its serializer exposes no member
         // fields; the bridge's rewrite only covers entity/complex-hop receivers): loud in every row.
         const string DriverDto = "does not represent members as fields";
-        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.UtcDateTime < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
-        NullElement(run(q => N(q.Where(s => s.Clocks.All(c => c.At.UtcDateTime < cutoff)))), ["d-full"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
-        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.UtcDateTime > cutoff)))), [], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
-        NullElement(run(q => N(q.Where(s => s.Clocks.All(c => c.At.Year == 2024)))), ["d-full"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
-        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.Year != 2024)))), ["d-mixed", "d-null"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
-        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.Year < 2030)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
-        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.DateTime < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException), nativeOnlyDeclines: true);
-        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.Date < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException), nativeOnlyDeclines: true);
+        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.UtcDateTime < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
+        NullElement(run(q => N(q.Where(s => s.Clocks.All(c => c.At.UtcDateTime < cutoff)))), ["d-full"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
+        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.UtcDateTime > cutoff)))), [], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
+        NullElement(run(q => N(q.Where(s => s.Clocks.All(c => c.At.Year == 2024)))), ["d-full"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
+        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.Year != 2024)))), ["d-mixed", "d-null"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
+        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.Year < 2030)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
+        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.DateTime < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException), nativeOnlyDeclines: true);
+        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.Date < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException), nativeOnlyDeclines: true);
         // A date-add over the (null) UtcDateTime and a date part over it.
-        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.UtcDateTime.AddDays(1) < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
+        NullElement(run(q => N(q.Where(s => s.Clocks.Any(c => c.At.UtcDateTime.AddDays(1) < cutoff)))), ["d-full", "d-mixed"], driverError: DriverDto, driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
     }
 
     [System.Flags]
@@ -649,11 +649,11 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // D5: field-to-field EndsWith: $strLenCP over the null element's missing strings is a server error in every mode
         // (native renders the driver's shape; loud, never rows).
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.City.EndsWith(p.Note!))))), [],
-            Throws<MongoDB.Driver.MongoCommandException>("$strLenCP requires a string argument"), Throws<MongoDB.Driver.MongoCommandException>("$strLenCP requires a string argument"), Throws<MongoDB.Driver.MongoCommandException>("$strLenCP requires a string argument"));
+            Throws<MongoDB.Whippet.MongoCommandException>("$strLenCP requires a string argument"), Throws<MongoDB.Whippet.MongoCommandException>("$strLenCP requires a string argument"), Throws<MongoDB.Whippet.MongoCommandException>("$strLenCP requires a string argument"));
         NullElement(Q(q => N(q.Where(h => h.Ps.Any(p => Regex.IsMatch(p.City, pattern))))), ["full", "mixed"]);
         // A null field PATTERN reads null: no match (C# would throw; the driver can't translate it).
         NullElement(Q(q => N(q.Where(h => h.Ps.Any(p => Regex.IsMatch("Oslo", p.Note!))))), ["full", "mixed"],
-            driverError: "Expression not supported", driverErrorType: typeof(MongoDB.Driver.Linq.ExpressionNotSupportedException));
+            driverError: "Expression not supported", driverErrorType: typeof(MongoDB.Whippet.Linq.ExpressionNotSupportedException));
         NullElement(Q(q => N(q.Where(h => h.Ps.Any(p => p.Marks == Mark.None)))), []);
         // A direct DateTimeOffset comparison: native compares the stored form with the null guard; driver-LINQ's
         // unguarded comparison includes the null element (pinned).
@@ -663,32 +663,32 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // comparison over an element member is a null-element refusal, so Native refuses it at the gate (before the driver's own
         // "Expression not supported" would); explicit DriverLinq runs the driver.
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Zip.GetValueOrDefault() < 1)))), [], NotNative,
-            NullElementRefusal, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"));
+            NullElementRefusal, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("Expression not supported"));
         PerMode(Q(q => N(q.Where(h => h.Ps.Select(p => p.City).Contains("Oslo")))), ["full", "mixed"], NotNative, Serves, Serves);
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.At.Offset == TimeSpan.FromHours(2))))), [], NotNative,
-            Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"));
+            Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("does not represent members as fields"), Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("does not represent members as fields"));
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.At.Ticks < 1)))), [], NotNative,
-            NullElementRefusal, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Marks.HasFlag(Mark.A))))), [], NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"));
+            NullElementRefusal, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("does not represent members as fields"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Marks.HasFlag(Mark.A))))), [], NotNative, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("Expression not supported"), Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("Expression not supported"));
         // A primitive-collection leaf on an element: Contains has no native element-scope rendering ($in over an array field is
         // query-dialect only) and the fallback's $in over the null element's missing array is a server error that fails the whole
         // query (#40), so Native refuses it at the gate; explicit DriverLinq runs the driver. Its size is native
         // since the EF-322c base (a null element's missing array reads empty, as the nested complex collection does).
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("x"))))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("x"))))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
         // #40: a constant item is translated natively ($in over the array $ifNull'd to empty, so a null element's missing array
         // is an empty list); the complement reads a null element as "does not contain".
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => !p.Labels.Contains("x"))))), ["mixed", "null"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.All(p => p.Labels.Contains("x"))))), ["full"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.All(p => !p.Labels.Contains("x"))))), ["null"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("x") && p.City == "Oslo")))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("x") || p.Zip == 99)))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Count(p => p.Labels.Contains("x")) == 1))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("nope"))))), [], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => !p.Labels.Contains("x"))))), ["mixed", "null"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.All(p => p.Labels.Contains("x"))))), ["full"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.All(p => !p.Labels.Contains("x"))))), ["null"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("x") && p.City == "Oslo")))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("x") || p.Zip == 99)))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Count(p => p.Labels.Contains("x")) == 1))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains("nope"))))), [], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
         // A captured string is translated too: in an element scope (always the aggregation dialect) `$in: [null, array]` is
         // `list.Contains(null)`, so a null parameter needs no special case.
         var captured = "x";
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains(captured))))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Count == 0)))), ["mixed", "null"], Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Contains(captured))))), ["full", "mixed"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
+        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Labels.Count == 0)))), ["mixed", "null"], Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("Command aggregate failed"));
         // Sum over an element leaf: refused in every mode.
         PerMode(Q(q => q.OrderBy(h => h.Name).Select(h => h.Ps.Sum(p => p.Zip)).ToList().Select(x => x?.ToString() ?? "<null>")), [],
             NotTranslated, NotTranslated, NotTranslated);
@@ -1310,7 +1310,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // array as empty ($ifNull, as for every array quantifier), while driver-LINQ's $size over the null array is a server
         // error: the optional collection is deliberately NOT normalized on the fallback (it reads null), so it stays loud.
         PerMode(m => Run(collection, m, Configure, q => N(q.Where(i => i.Extra!.Any()))), ["i-one"], Serves, Serves,
-            Throws<MongoDB.Driver.MongoCommandException>("The argument to $size must be an array"));
+            Throws<MongoDB.Whippet.MongoCommandException>("The argument to $size must be an array"));
         Native(m => Run(collection, m, Configure, q => q.OrderBy(i => i.Name).Select(i => i.Extra!.Count).ToList().Select(n => n.ToString())),
             "0", "0", "0", "1");
     }
@@ -1347,7 +1347,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         static void Configure(ModelBuilder mb) => mb.Entity<Crate>().ComplexCollection(c => c.Items);
         IEnumerable<string> N(IQueryable<Crate> q) => q.Select(c => c.Name).ToList().Order();
         PerMode(m => Run(collection, m, Configure, q => N(q.Where(c => c.Items.Any(i => i.Label == "l")))), ["x"],
-            Serves, Serves, Throws<MongoDB.Driver.MongoCommandException>("$anyElementTrue's argument must be an array"));
+            Serves, Serves, Throws<MongoDB.Whippet.MongoCommandException>("$anyElementTrue's argument must be an array"));
     }
 
     // A T[] complex collection is read by the provider (EF cannot snapshot one, so SaveChanges and tracking queries fail inside

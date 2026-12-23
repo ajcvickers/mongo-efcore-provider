@@ -15,7 +15,7 @@
 
 using System;
 
-using MongoDB.Driver;
+using MongoDB.Whippet;
 
 namespace MongoDB.EntityFrameworkCore.Metadata;
 

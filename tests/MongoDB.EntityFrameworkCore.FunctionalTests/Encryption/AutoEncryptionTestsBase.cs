@@ -16,8 +16,8 @@
 using System.Runtime.CompilerServices;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using MongoDB.Driver;
-using MongoDB.Driver.Encryption;
+using MongoDB.Whippet;
+using MongoDB.Whippet.Encryption;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Encryption;
 

@@ -17,7 +17,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Metadata;
@@ -779,9 +779,9 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         // a third row below makes them equal); the driver refuses the stored pair (its serializers differ) and the
         // complex serializer refuses an instance comparand.
         PerMode(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.Shipping == s.Previous).Select(s => s.Name)), [],
-            Serves, Serves, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
+            Serves, Serves, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
         PerMode(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.Billing != s.Previous).OrderBy(s => s.Name).Select(s => s.Name)), ["a", "b"],
-            Serves, Serves, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
+            Serves, Serves, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
         var target = S("B1", 20);
         PerMode(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.Shipping == target).Select(s => s.Name)), ["b"],
             Serves, Serves, Throws<NotSupportedException>("as a whole value is not supported"));
@@ -936,7 +936,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         // An ignored member is not part of the model: a predicate over it never reads the stored decoy. Native declines;
         // the driver refuses (the complex serializer has no such member). Loud in every mode, never rows.
         PerMode(m => Query(collection, ConfigureAttributed, m, q => q.Where(h => h.Value.Ignored == "stored").Select(h => h.Name)), [],
-            NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not have a member named Ignored"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not have a member named Ignored"));
+            NotNative, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("does not have a member named Ignored"), Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("does not have a member named Ignored"));
     }
 
     [Fact]
@@ -1467,7 +1467,7 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         // double.IsNaN has no translation in any mode (root scalars too); loud, never rows. `D != D` is the NaN test the
         // server cannot express either, so the supported spelling is an ordering bound.
         PerMode(m => Query(collection, Configure, m, q => q.Where(h => double.IsNaN(h.Value.D)).Select(h => h.Name)), [],
-            NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported: IsNaN"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported: IsNaN"));
+            NotNative, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("Expression not supported: IsNaN"), Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("Expression not supported: IsNaN"));
     }
 
     public class ConvertedPair
@@ -1517,13 +1517,13 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         // driver refuses it, alike or not (measured: identical for two converted ROOT scalars, pre-existing). Never a
         // stored-form answer ("2" vs 2).
         PerMode(m => Query(collection, Configure, m, q => q.Where(h => h.Left.A == h.Right.A).Select(h => h.Name)), ["same"],
-            NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
+            NotNative, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"), Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
         PerMode(m => Query(collection, Configure, m, q => q.Where(h => h.Left.B == h.Right.B).OrderBy(h => h.Name).Select(h => h.Name)),
             ["diff", "same"], NotNative, Throws<NotSupportedException>("which are stored differently"), Throws<NotSupportedException>("which are stored differently"));
 
         // Whole values: B is not stored alike on both sides, so member-wise equality declines (stored-alike rule).
         PerMode(m => Query(collection, Configure, m, q => q.Where(h => h.Left == h.Right).Select(h => h.Name)), ["same"],
-            NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
+            NotNative, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"), Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
 
         // Against a captured instance each leaf is serialized through its own converter: native and right.
         var value = new ConvertedPair { A = 3, B = 2 };

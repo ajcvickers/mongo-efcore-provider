@@ -19,10 +19,10 @@
 
 using System.Net;
 using MongoDB.Bson;
-using MongoDB.Driver;
-using MongoDB.Driver.Core.Clusters;
-using MongoDB.Driver.Core.Connections;
-using MongoDB.Driver.Core.Servers;
+using MongoDB.Whippet;
+using MongoDB.Whippet.Core.Clusters;
+using MongoDB.Whippet.Core.Connections;
+using MongoDB.Whippet.Core.Servers;
 using MongoDB.EntityFrameworkCore.Storage;
 
 namespace MongoDB.EntityFrameworkCore.UnitTests.Storage;

@@ -157,7 +157,7 @@ public class ComplexTypeDerivedSelectManyItemTests(TemporaryDatabaseFixture data
     private const string NotTranslatedMessage = "could not be translated";
     private static readonly Outcome NotTranslated = CompositionAssert.Throws<InvalidOperationException>(NotTranslatedMessage);
     private const string DriverNotSupportedMessage = "Expression not supported";
-    private static readonly Outcome DriverNotSupported = CompositionAssert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(DriverNotSupportedMessage);
+    private static readonly Outcome DriverNotSupported = CompositionAssert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(DriverNotSupportedMessage);
     private const string OuterIdMissingMessage = "missing for required non-nullable property 'Id'";
     private static readonly Outcome OuterIdMissing = CompositionAssert.Throws<InvalidOperationException>(OuterIdMissingMessage);
     private const string BsonDocKeyMessage = "'bsonDoc'";

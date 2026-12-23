@@ -56,31 +56,31 @@ public class DateTimeOffsetTranslationsMongoTest : DateTimeOffsetTranslationsTes
     // <generated>
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddDays()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddDays(), "Expression not supported: b.DateTimeOffset.AddDays(1).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddDays(), "Expression not supported: b.DateTimeOffset.AddDays(1).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddHours()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddHours(), "Expression not supported: b.DateTimeOffset.AddHours(1).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddHours(), "Expression not supported: b.DateTimeOffset.AddHours(1).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddMilliseconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddMilliseconds(), "Expression not supported: b.DateTimeOffset.AddMilliseconds(300).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddMilliseconds(), "Expression not supported: b.DateTimeOffset.AddMilliseconds(300).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddMinutes()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddMinutes(), "Expression not supported: b.DateTimeOffset.AddMinutes(1).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddMinutes(), "Expression not supported: b.DateTimeOffset.AddMinutes(1).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddMonths()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddMonths(), "Expression not supported: b.DateTimeOffset.AddMonths(1).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddMonths(), "Expression not supported: b.DateTimeOffset.AddMonths(1).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddSeconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddSeconds(), "Expression not supported: b.DateTimeOffset.AddSeconds(1).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddSeconds(), "Expression not supported: b.DateTimeOffset.AddSeconds(1).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddYears()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddYears(), "Expression not supported: b.DateTimeOffset.AddYears(1).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddYears(), "Expression not supported: b.DateTimeOffset.AddYears(1).");
 
     public override async Task Date()
     {
@@ -124,7 +124,7 @@ public class DateTimeOffsetTranslationsMongoTest : DateTimeOffsetTranslationsTes
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Microsecond()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Microsecond(), "Expression not supported: b.DateTimeOffset.Microsecond because seriali");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Microsecond(), "Expression not supported: b.DateTimeOffset.Microsecond because seriali");
 
     public override async Task Millisecond()
     {
@@ -168,7 +168,7 @@ BasicTypesEntities.{ "$match" : { "DateTimeOffset" : { "$eq" : { "DateTime" : { 
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Nanosecond()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Nanosecond(), "Expression not supported: b.DateTimeOffset.Nanosecond because serializ");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Nanosecond(), "Expression not supported: b.DateTimeOffset.Nanosecond because serializ");
 
     public override async Task Now()
     {
@@ -199,11 +199,11 @@ BasicTypesEntities.{ "$match" : { "DateTimeOffset" : { "$eq" : { "DateTime" : { 
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task ToUnixTimeMilliseconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.ToUnixTimeMilliseconds(), "Expression not supported: b.DateTimeOffset.ToUnixTimeMilliseconds().");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.ToUnixTimeMilliseconds(), "Expression not supported: b.DateTimeOffset.ToUnixTimeMilliseconds().");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task ToUnixTimeSecond()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.ToUnixTimeSecond(), "Expression not supported: b.DateTimeOffset.ToUnixTimeSeconds().");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.ToUnixTimeSecond(), "Expression not supported: b.DateTimeOffset.ToUnixTimeSeconds().");
 
     public override async Task UtcNow()
     {

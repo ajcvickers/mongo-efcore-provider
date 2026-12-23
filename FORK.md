@@ -2,8 +2,9 @@
 
 This fork publishes NuGet packages as **Prolepsis.EntityFrameworkCore.MongoDB**. It is an unofficial build of
 [mongodb/mongo-efcore-provider](https://github.com/mongodb/mongo-efcore-provider) that includes changes not (yet) merged upstream,
-and may stay well ahead of upstream. Assembly names and namespaces are unchanged, so it is a drop-in replacement for
-`MongoDB.EntityFrameworkCore` (reference one or the other, not both).
+and may stay well ahead of upstream. Assembly names and namespaces are unchanged, but it runs on the Whippet driver instead of
+`MongoDB.Driver`, so code that passes driver types to it (such as `MongoClient`) must use the `MongoDB.Whippet` namespace. Reference it or
+`MongoDB.EntityFrameworkCore`, not both.
 
 Day-to-day steps are in [FORK-WORKFLOW.md](FORK-WORKFLOW.md).
 
@@ -12,7 +13,7 @@ Day-to-day steps are in [FORK-WORKFLOW.md](FORK-WORKFLOW.md).
 | Branch | Purpose |
 |---|---|
 | `future` | The trunk (named `release` until December 2026). `upstream/main` + all fork changes + fork-only files (these docs). Fork-only work is branched from and merged into it. Nothing is published from it. |
-| `prolepsis` | `future` without EF8 and EF9, plus the publish workflow. Packages are built from it. `future` is merged into it, never the reverse. |
+| `prolepsis` | `future` without EF8 and EF9, on the Whippet driver (`external/whippet` submodule), plus the publish workflow. Packages are built from it. `future` is merged into it, never the reverse. |
 | `main` | Exact mirror of `upstream/main`. Fast-forward only; never commit here. |
 | `EF-nnnn` (upstream-bound) | A change that does not depend on fork-only work. Cut from `upstream/main`; becomes an upstream PR. |
 | `EF-nnnn` (fork-only) | A change that depends on fork-only work, such as EF-322d. Cut from `future`; PR'd and merged inside the fork. |
@@ -29,7 +30,7 @@ usually well ahead of it. Use revision `.1` or higher: NuGet drops a trailing `.
 
 ## Publishing
 
-Tag `prolepsis` and push the tag (EF10 and EF11 only; not usable until the provider depends on Whippet). `publish-nuget.yml` builds, tests, packs and pushes with NuGet trusted publishing (OIDC). It needs a
+Tag `prolepsis` and push the tag (EF10 and EF11 only; not usable until the provider depends on the `Prolepsis.Whippet` package). `publish-nuget.yml` builds, tests, packs and pushes with NuGet trusted publishing (OIDC). It needs a
 trusted publishing policy on nuget.org for this repo and workflow file, and the `NUGET_USER` repository variable (the nuget.org
 username). No API key is stored.
 

@@ -34,27 +34,27 @@ public class TimeSpanTranslationsMongoTest : TimeSpanTranslationsTestBase<MongoP
     // <generated>
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Hours()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Hours(), "Expression not supported: b.TimeSpan.Hours because serializer for Syst");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Hours(), "Expression not supported: b.TimeSpan.Hours because serializer for Syst");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Microseconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Microseconds(), "Expression not supported: b.TimeSpan.Microseconds because serializer f");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Microseconds(), "Expression not supported: b.TimeSpan.Microseconds because serializer f");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Milliseconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Milliseconds(), "Expression not supported: b.TimeSpan.Milliseconds because serializer f");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Milliseconds(), "Expression not supported: b.TimeSpan.Milliseconds because serializer f");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Minutes()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Minutes(), "Expression not supported: b.TimeSpan.Minutes because serializer for Sy");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Minutes(), "Expression not supported: b.TimeSpan.Minutes because serializer for Sy");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Nanoseconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Nanoseconds(), "Expression not supported: b.TimeSpan.Nanoseconds because serializer fo");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Nanoseconds(), "Expression not supported: b.TimeSpan.Nanoseconds because serializer fo");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Seconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Seconds(), "Expression not supported: b.TimeSpan.Seconds because serializer for Sy");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Seconds(), "Expression not supported: b.TimeSpan.Seconds because serializer for Sy");
     // </generated>
 
     private void AssertMql(params string[] expected)

@@ -40,7 +40,7 @@ public class ByteArrayTranslationsMongoTest : ByteArrayTranslationsTestBase<Mong
     // <generated>
     // Fails: Translated pipeline is rejected by the server EF-X323
     public override Task Contains_with_column()
-        => SpecFails.Async<global::MongoDB.Driver.MongoCommandException>(() => base.Contains_with_column(), "Command aggregate failed: Executor error during aggregate command on n");
+        => SpecFails.Async<global::MongoDB.Whippet.MongoCommandException>(() => base.Contains_with_column(), "Command aggregate failed: Executor error during aggregate command on n");
 
     // Fails: byte[] is not supported as an array in LINQ EF-X322
     public override Task Contains_with_constant()
@@ -64,7 +64,7 @@ public class ByteArrayTranslationsMongoTest : ByteArrayTranslationsTestBase<Mong
 
     // Fails: Translated pipeline is rejected by the server EF-X323
     public override Task SequenceEqual()
-        => SpecFails.Async<global::MongoDB.Driver.MongoCommandException>(() => base.SequenceEqual(), "Command aggregate failed: Failed to optimize pipeline :: caused by :: ");
+        => SpecFails.Async<global::MongoDB.Whippet.MongoCommandException>(() => base.SequenceEqual(), "Command aggregate failed: Failed to optimize pipeline :: caused by :: ");
     // </generated>
 
     private void AssertMql(params string[] expected)

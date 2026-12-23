@@ -24,7 +24,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;  // IsEFPropertyMethod()
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.Bson;
-using MongoDB.Driver;                                // Mql.Field
+using MongoDB.Whippet;                                // Mql.Field
 using MongoDB.EntityFrameworkCore.Extensions;        // IsEmbedded()
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation.Stages;

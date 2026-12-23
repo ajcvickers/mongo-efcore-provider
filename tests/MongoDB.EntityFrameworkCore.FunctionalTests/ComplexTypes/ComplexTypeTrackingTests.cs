@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Update;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 

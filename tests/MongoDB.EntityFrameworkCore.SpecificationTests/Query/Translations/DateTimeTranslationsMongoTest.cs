@@ -175,7 +175,7 @@ public class DateTimeTranslationsMongoTest : DateTimeTranslationsTestBase<MongoP
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task subtract_and_TotalDays()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.subtract_and_TotalDays(), "Expression not supported: (b.DateTime -");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.subtract_and_TotalDays(), "Expression not supported: (b.DateTime -");
     // </generated>
 
     private void AssertMql(params string[] expected)

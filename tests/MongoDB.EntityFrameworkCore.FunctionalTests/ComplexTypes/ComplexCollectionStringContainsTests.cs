@@ -17,7 +17,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
@@ -142,7 +142,7 @@ public class ComplexCollectionStringContainsTests(TemporaryDatabaseFixture datab
             return [.. db.Entities.Where(r => r.Stops.Any(s => hay.Contains(s.City))).Select(r => r.Name).ToList().Order(StringComparer.Ordinal)];
         }
 
-        CompositionAssert.PerMode(Run, [], CompositionAssert.NotNative, CompositionAssert.Throws<MongoDB.Driver.MongoCommandException>("$indexOfCP requires a string as the second argument"),
-            CompositionAssert.Throws<MongoDB.Driver.MongoCommandException>("$indexOfCP requires a string as the second argument"));
+        CompositionAssert.PerMode(Run, [], CompositionAssert.NotNative, CompositionAssert.Throws<MongoDB.Whippet.MongoCommandException>("$indexOfCP requires a string as the second argument"),
+            CompositionAssert.Throws<MongoDB.Whippet.MongoCommandException>("$indexOfCP requires a string as the second argument"));
     }
 }

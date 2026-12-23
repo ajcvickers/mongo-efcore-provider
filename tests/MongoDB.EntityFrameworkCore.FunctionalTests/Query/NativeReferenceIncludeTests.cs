@@ -27,7 +27,7 @@ using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
-using MongoDB.Driver.Linq;
+using MongoDB.Whippet.Linq;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 

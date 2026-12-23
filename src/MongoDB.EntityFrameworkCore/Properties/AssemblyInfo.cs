@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 
 [assembly: TypeForwardedTo(typeof(VectorSimilarity))]
 [assembly: TypeForwardedTo(typeof(VectorQuantization))]

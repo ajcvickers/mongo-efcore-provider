@@ -17,7 +17,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Diagnostics;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
@@ -360,7 +360,7 @@ public class DateTimeOffsetMemberProjectionTests(TemporaryDatabaseFixture databa
             }
             else
             {
-                Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => db.Entities.Select(query).Single());
+                Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => db.Entities.Select(query).Single());
             }
         }
     }

@@ -16,8 +16,8 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using MongoDB.Driver;
-using MongoDB.Driver.Linq;
+using MongoDB.Whippet;
+using MongoDB.Whippet.Linq;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 using Xunit;
 using Xunit.Sdk;

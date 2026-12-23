@@ -21,7 +21,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
@@ -135,7 +135,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         var collection = Seed();
         var commands = new List<string>();
         var settings = database.Client.Settings.Clone();
-        settings.ClusterConfigurator = b => b.Subscribe<MongoDB.Driver.Core.Events.CommandStartedEvent>(e =>
+        settings.ClusterConfigurator = b => b.Subscribe<MongoDB.Whippet.Core.Events.CommandStartedEvent>(e =>
         {
             if (e.CommandName == "aggregate" && e.Command["aggregate"].AsString == collection.CollectionNamespace.CollectionName)
             {
@@ -168,7 +168,7 @@ public class NativeOwnedArraySelectLeafTests(TemporaryDatabaseFixture database) 
         var collection = Seed();
         var commands = new List<string>();
         var settings = database.Client.Settings.Clone();
-        settings.ClusterConfigurator = b => b.Subscribe<MongoDB.Driver.Core.Events.CommandStartedEvent>(e =>
+        settings.ClusterConfigurator = b => b.Subscribe<MongoDB.Whippet.Core.Events.CommandStartedEvent>(e =>
         {
             if (e.CommandName == "aggregate" && e.Command["aggregate"].AsString == collection.CollectionNamespace.CollectionName)
             {

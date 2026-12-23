@@ -77,7 +77,7 @@ public class MongoCompiledModelTest
     {
         build = base.AddReferences(build, filePath);
         build.References.Add(BuildReference.ByName("MongoDB.EntityFrameworkCore", copyLocal: true));
-        build.References.Add(BuildReference.ByName("MongoDB.Driver", copyLocal: true));
+        build.References.Add(BuildReference.ByName("MongoDB.Whippet", copyLocal: true));
         build.References.Add(BuildReference.ByName("MongoDB.Bson", copyLocal: true));
         return build;
     }

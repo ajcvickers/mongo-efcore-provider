@@ -19,7 +19,7 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Diagnostics;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
@@ -1160,8 +1160,8 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
         }
 
         Assert.Throws<NativeTranslationNotSupportedException>(() => Run(MongoQueryProvider.NativeOnly));
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => Run(MongoQueryProvider.Native));
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => Run(MongoQueryProvider.DriverLinq));
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => Run(MongoQueryProvider.Native));
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => Run(MongoQueryProvider.DriverLinq));
     }
 
     [Fact]
