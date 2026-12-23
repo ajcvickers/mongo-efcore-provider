@@ -90,7 +90,11 @@ internal sealed partial class MongoExpressionTranslator
     internal bool ReadsMissingAsNull { get; init; }
 
     // Path of a staged (not unwound) $lookup output array, and its element entity type.
-    internal readonly record struct ReferencedCollectionSource(string ArrayPath, IEntityType ElementType);
+    internal readonly record struct ReferencedCollectionSource(
+        string ArrayPath, IEntityType ElementType, LookupExpression? Lookup = null, Action<ReferencedUse>? RecordUse = null);
+
+    /// <summary>What a translator arm needs of a referenced collection's <c>$lookup</c> array.</summary>
+    internal enum ReferencedUse { Array, Count, Presence }
 
     /// <summary>
     /// Resolves a correlated subquery over another collection (<c>Queryable.Where(DbSet&lt;Order&gt;(), corr)</c>) to the array a
@@ -100,7 +104,7 @@ internal sealed partial class MongoExpressionTranslator
     /// </summary>
     /// <remarks>
     /// The quantifier, <c>Count</c> and filtered-count arms that serve owned collections consume the result through
-    /// <see cref="TryResolveEmbeddedCollectionPath"/>, so a referenced collection needs no second copy of their logic. The
+    /// <see cref="TryResolveEmbeddedCollectionPath(Expression, out string?, out ITypeBase?, out bool)"/>, so a referenced collection needs no second copy of their logic. The
     /// resolver stages the lookup into the binder's pending lists, which are committed only if the whole projection is accepted
     /// and deduplicate by alias, so resolving the same source twice is harmless.
     /// </remarks>
@@ -327,7 +331,7 @@ internal sealed partial class MongoExpressionTranslator
     /// array itself (<c>b.Home.Notes</c> → <c>Home.Notes</c>), for use as a native projection leaf.
     /// </summary>
     /// <remarks>
-    /// Inherits <see cref="TryResolveEmbeddedCollectionPath"/>'s guards: the final hop must be an embedded collection
+    /// Inherits <see cref="TryResolveEmbeddedCollectionPath(Expression, out string?, out ITypeBase?, out bool)"/>'s guards: the final hop must be an embedded collection
     /// (so a same-named scalar can't match) and two-scope mode declines; restricted to OWNED collections (an entity-typed
     /// element): a whole complex collection is a complex value leaf (<see cref="TryTranslateComplexValue"/>), read through
     /// the complex materializer. Safe from by-name retargeting because <see cref="NativeProjectionBinder"/> builds this
@@ -1118,7 +1122,10 @@ internal sealed partial class MongoExpressionTranslator
             case MethodCallExpression call
                 when TryMatchQuantifierMethod(call, out var quantifier, out var quantifierSource, out var elementLambda):
             {
-                if (!TryResolveEmbeddedCollectionPath(Unwrap(quantifierSource), out var arrayPath, out var elementType, out var sourceIsOuter))
+                var quantifierUse = elementLambda is null && quantifier == MongoQuantifierKind.Any ? ReferencedUse.Presence : ReferencedUse.Array;
+                if (!TryResolveEmbeddedCollectionPath(
+                        Unwrap(quantifierSource), out var arrayPath, out var elementType, out var sourceIsOuter,
+                        out var quantifierLookup, quantifierUse))
                 {
                     // A bare Any() over a primitive collection property is the same "count >= 1" node as the owned form.
                     // Any(pred)/All(pred) over a primitive collection stay declined.
@@ -1145,7 +1152,7 @@ internal sealed partial class MongoExpressionTranslator
                     // representation for cardinality lets !Any() fall out of the negator's inversion.
                     return new MongoBinaryExpression(
                         MongoBinaryOperator.GreaterThanOrEqual,
-                        new MongoSizeExpression(arrayPath, typeof(int), nullSafe: true),
+                        new MongoSizeExpression(arrayPath, typeof(int), nullSafe: true, countSource: quantifierLookup),
                         new MongoConstantExpression(1, forSerialization: null));
                 }
 
@@ -1975,11 +1982,13 @@ internal sealed partial class MongoExpressionTranslator
         }
 
         if (TryMatchCountExpression(node, out var countSource, out var countPredicate)
-            && TryResolveEmbeddedCollectionPath(countSource, out var arrayPath, out var countElementType, out var countSourceIsOuter)
+            && TryResolveEmbeddedCollectionPath(
+                countSource, out var arrayPath, out var countElementType, out var countSourceIsOuter,
+                out var countLookup, countPredicate is null ? ReferencedUse.Count : ReferencedUse.Array)
             && !countSourceIsOuter)
         {
             if (countPredicate is null)
-                return new MongoSizeExpression(arrayPath, node.Type, nullSafe: true);
+                return new MongoSizeExpression(arrayPath, node.Type, nullSafe: true, countSource: countLookup);
 
             // Filtered count: the predicate translates like a quantifier's, with the same correlated guard.
             if (!TryCreateElementPredicateTranslator(countPredicate, countElementType, out var countElementTranslator, out _)
@@ -2019,14 +2028,17 @@ internal sealed partial class MongoExpressionTranslator
         if (node is MethodCallExpression { Method.Name: nameof(Enumerable.Any) or nameof(Enumerable.All) } quantifierValueCall
             && ReferencedCollectionResolver is not null
             && TryMatchQuantifierMethod(quantifierValueCall, out var valueQuantifier, out var valueQuantifierSource, out var valueQuantifierLambda)
-            && TryResolveEmbeddedCollectionPath(valueQuantifierSource, out var valueQuantifierPath, out var valueQuantifierElementType, out var valueQuantifierOuter)
+            && TryResolveEmbeddedCollectionPath(
+                valueQuantifierSource, out var valueQuantifierPath, out var valueQuantifierElementType, out var valueQuantifierOuter,
+                out var valueQuantifierLookup,
+                valueQuantifierLambda is null && quantifierValueCall.Method.Name == nameof(Enumerable.Any) ? ReferencedUse.Presence : ReferencedUse.Array)
             && !valueQuantifierOuter)
         {
             if (valueQuantifierLambda is null)
             {
                 return new MongoBinaryExpression(
                     MongoBinaryOperator.GreaterThanOrEqual,
-                    new MongoSizeExpression(valueQuantifierPath, typeof(int), nullSafe: true),
+                    new MongoSizeExpression(valueQuantifierPath, typeof(int), nullSafe: true, countSource: valueQuantifierLookup),
                     new MongoConstantExpression(1, forSerialization: null));
             }
 

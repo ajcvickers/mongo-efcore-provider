@@ -14,6 +14,11 @@
  */
 
 using Microsoft.EntityFrameworkCore;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
+using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using System.Collections;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Extensions;
@@ -22,7 +27,7 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// The entities an <c>Include</c> of a collection loads have their owned types. Without them, saving a tracked one overwrites the stored
+/// The entities an <c>Include</c> or a projection of a collection loads have their owned types. Without them, saving a tracked one overwrites the stored
 /// owned data with nulls and empty arrays.
 /// </summary>
 [XUnitCollection("QueryTests")]
@@ -76,12 +81,19 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
         public Region? Author { get; set; }
     }
 
+    // Has no derived types, so that the native reader can stream it.
     public class Toy
     {
         public int Id { get; set; }
         public int? KidId { get; set; }
         public string Name { get; set; } = "";
         public Paint? Paint { get; set; }
+        public List<Part> Parts { get; set; } = [];
+    }
+
+    public class Part
+    {
+        public string Code { get; set; } = "";
     }
 
     public class Paint
@@ -118,7 +130,7 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
         public int Id { get; set; }
     }
 
-    private class OwnedDataDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode, bool autoInclude = false)
+    private class OwnedDataDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode, Action<ModelBuilder>? configure = null)
         : DbContext(new DbContextOptionsBuilder<OwnedDataDbContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, b => b.UseQueryProvider(mode))
             .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
@@ -148,25 +160,28 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
                 k.HasMany(x => x.Toys).WithOne().HasForeignKey(x => x.KidId);
                 k.HasMany(x => x.Mentored).WithOne().HasForeignKey(x => x.MentorId);
             });
-            if (autoInclude)
-            {
-                mb.Entity<Kid>().Navigation(x => x.Region).AutoInclude();
-                mb.Entity<Region>().Navigation(x => x.Country).AutoInclude();
-            }
-
             mb.Entity<SpecialKid>().OwnsOne(x => x.Medal);
             mb.Entity<SpecialRegion>().OwnsOne(x => x.Crest);
             mb.Entity<Toy>(t =>
             {
                 t.ToCollection("toys" + suffix);
                 t.OwnsOne(x => x.Paint);
+                t.OwnsMany(x => x.Parts);
             });
             mb.Entity<Region>(r =>
             {
                 r.ToCollection("regions" + suffix);
                 r.OwnsOne(x => x.Flag);
             });
+
+            configure?.Invoke(mb);
         }
+    }
+
+    private static void AutoIncludeRegionAndCountry(ModelBuilder mb)
+    {
+        mb.Entity<Kid>().Navigation(x => x.Region).AutoInclude();
+        mb.Entity<Region>().Navigation(x => x.Country).AutoInclude();
     }
 
     private static readonly string[] Collections = ["kids", "toys", "regions"];
@@ -191,7 +206,8 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
             """,
             "{ _id: 2, _t: 'Kid', ParentId: 1, MentorId: 1, RegionId: null, Name: 'bob', School: null, Notes: [] }",
             "{ _id: 3, _t: 'SpecialKid', ParentId: 1, MentorId: 1, RegionId: null, Name: 'cat', School: { Title: 'low', Teacher: null }, Notes: [], Medal: { Rank: 'gold' } }");
-        Insert("toys", "{ _id: 1, KidId: 1, Name: 'car', Paint: { Color: 'red' } }", "{ _id: 2, KidId: 1, Name: 'ball', Paint: null }");
+        Insert("toys", "{ _id: 1, KidId: 1, Name: 'car', Paint: { Color: 'red' }, Parts: [{ Code: 'a' }, { Code: 'b' }] }",
+            "{ _id: 2, KidId: 1, Name: 'ball', Paint: null, Parts: [] }");
         return suffix;
     }
 
@@ -253,7 +269,11 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
             db => db.Parents.Include(p => p.Kids),
             db => db.Parents.Include(p => p.Kids).ThenInclude(k => k.Region),
             db => db.Parents.Include(p => p.Kids).ThenInclude(k => k.Toys),
-            db => db.Kids.Include(k => k.Mentored)
+            db => db.Kids.Include(k => k.Mentored),
+            db => db.Parents.Select(p => new { p.Id, Kids = p.Kids.ToList() }),
+            db => db.Parents.Select(p => p.Kids.ToList()),
+            db => db.Kids.Select(k => new { k.Id, Mentored = k.Mentored.ToList() }),
+            db => db.Kids.Select(k => new { k.Id, Toys = k.Toys.ToList() })
         ];
 
         foreach (var query in queries)
@@ -297,11 +317,149 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
     public void Automatic_includes_that_are_not_translated_are_refused(MongoQueryProvider mode, bool tracked)
     {
         // Region is included automatically, and so is the second hop from it, which was left null.
-        using var db = new OwnedDataDbContext(database, Seed(), mode, autoInclude: true);
+        using var db = new OwnedDataDbContext(database, Seed(), mode, AutoIncludeRegionAndCountry);
         var source = tracked ? db.Parents.Include(p => p.Kids) : db.Parents.Include(p => p.Kids).AsNoTracking();
 
         Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(() => source.ToList()).Message);
         Assert.Equal("ann[high/may|n1,n2|-|] bob[-/-||-|] cat[low/-||-|]gold",
             string.Join(" ", source.IgnoreAutoIncludes().ToList().Single().Kids.OrderBy(k => k.Id).Select(Describe)));
+    }
+
+    public static readonly TheoryData<MongoQueryProvider, bool> AllModes = new()
+    {
+        { MongoQueryProvider.NativeOnly, true }, { MongoQueryProvider.NativeOnly, false },
+        { MongoQueryProvider.Native, true }, { MongoQueryProvider.Native, false },
+        { MongoQueryProvider.DriverLinq, true }, { MongoQueryProvider.DriverLinq, false }
+    };
+
+    private OwnedDataDbContext CreateContext(MongoQueryProvider mode, bool tracked, Action<ModelBuilder>? configure = null)
+    {
+        var db = new OwnedDataDbContext(database, Seed(), mode, configure);
+        db.ChangeTracker.QueryTrackingBehavior = tracked ? QueryTrackingBehavior.TrackAll : QueryTrackingBehavior.NoTracking;
+        return db;
+    }
+
+    private static string DescribeAll(IEnumerable<Kid> kids)
+        => string.Join(" ", kids.OrderBy(k => k.Id).Select(Describe));
+
+    [Theory]
+    [MemberData(nameof(AllModes))]
+    public void Projected_entities_have_their_owned_types(MongoQueryProvider mode, bool tracked)
+    {
+        using var db = CreateContext(mode, tracked);
+
+        Assert.Equal("ann[high/may|n1,n2|-|] bob[-/-||-|] cat[low/-||-|]gold",
+            DescribeAll(db.Parents.Select(p => new { p.Id, Kids = p.Kids.ToList() }).ToList().Single().Kids));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllModes))]
+    public void Projected_collection_that_is_not_translated_is_refused(MongoQueryProvider mode, bool tracked)
+    {
+        using var db = CreateContext(mode, tracked);
+
+        Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(
+            () => db.Parents.Select(p => new { p.Id, Kids = p.Kids.ToArray() }).ToList()).Message);
+        Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(
+            () => db.Parents.Select(p => new { p.Id, p.Kids }).ToList()).Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Projected_entities_have_their_owned_types_when_only_the_collection_is_selected(MongoQueryProvider mode, bool tracked)
+    {
+        using var db = CreateContext(mode, tracked);
+        Assert.Equal("ann[high/may|n1,n2|-|] bob[-/-||-|] cat[low/-||-|]gold",
+            DescribeAll(db.Parents.Select(p => p.Kids.ToList()).ToList().Single()));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllModes))]
+    public void Projected_entities_of_the_root_type_have_their_own_owned_types(MongoQueryProvider mode, bool tracked)
+    {
+        using var db = CreateContext(mode, tracked);
+        var ann = db.Kids.Where(k => k.Id == 1).Select(k => new { k.Name, k.School!.Title, Mentored = k.Mentored.ToList() }).ToList().Single();
+
+        Assert.Equal("ann high bob[-/-||-|] cat[low/-||-|]gold", $"{ann.Name} {ann.Title} {DescribeAll(ann.Mentored)}");
+    }
+
+    [Theory]
+    [MemberData(nameof(AllModes))]
+    public void Automatic_includes_of_projected_entities_are_loaded_or_refused(MongoQueryProvider mode, bool tracked)
+    {
+        using (var db = CreateContext(mode, tracked, mb => mb.Entity<Kid>().Navigation(x => x.Region).AutoInclude()))
+        {
+            // The join of a reference is not translated in a projected collection.
+            Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(
+                () => db.Parents.Select(p => new { p.Id, Kids = p.Kids.ToList() }).ToList()).Message);
+        }
+
+        using (var db = CreateContext(mode, tracked, mb => mb.Entity<Kid>().Navigation(x => x.Toys).AutoInclude()))
+        {
+            Assert.Equal("ann[high/may|n1,n2|-|car:red,ball:-] bob[-/-||-|] cat[low/-||-|]gold",
+                DescribeAll(db.Parents.Select(p => new { p.Id, Kids = p.Kids.ToList() }).ToList().Single().Kids));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllModes))]
+    public void Missing_required_owned_type_of_a_projected_entity_throws(MongoQueryProvider mode, bool tracked)
+    {
+        // As for a query of the entities themselves.
+        using var db = CreateContext(mode, tracked, mb => mb.Entity<Kid>().Navigation(x => x.School).IsRequired());
+        var expected = Assert.ThrowsAny<Exception>(() => db.Kids.ToList());
+        var actual = Assert.ThrowsAny<Exception>(() => db.Parents.Select(p => new { p.Id, Kids = p.Kids.ToList() }).ToList());
+
+        Assert.Equal(expected.GetType(), actual.GetType());
+        Assert.Contains("School", actual.Message);
+    }
+
+    private static void AssertStreams<T>(IQueryable<T> query)
+    {
+        var enumerator = ((IEnumerable)query).GetEnumerator();
+        try
+        {
+            var rowType = enumerator.GetType().GetGenericArguments()[0];
+            Assert.True(
+                MongoProjectedRowState.IsRowType(rowType),
+                $"Expected the streaming projection reader, but the cursor yields {rowType}.");
+        }
+        finally
+        {
+            (enumerator as IDisposable)?.Dispose();
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllModes))]
+    public void Projected_entities_that_are_streamed_have_their_owned_types(MongoQueryProvider mode, bool tracked)
+    {
+        using var db = CreateContext(mode, tracked);
+        var query = db.Kids.Where(k => k.Id == 1).Select(k => new { k.Id, Toys = k.Toys.ToList() });
+
+        Assert.Equal(["car:red:ab", "ball:-:"], query.ToList().Single().Toys.OrderBy(t => t.Id)
+            .Select(t => $"{t.Name}:{t.Paint?.Color ?? "-"}:{string.Concat(t.Parts.Select(p => p.Code))}"));
+        if (mode == MongoQueryProvider.NativeOnly)
+        {
+            AssertStreams(query);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Collection_projected_twice_or_beside_the_root_has_its_owned_types(MongoQueryProvider mode, bool tracked)
+    {
+        const string expected = "ann[high/may|n1,n2|-|] bob[-/-||-|] cat[low/-||-|]gold";
+
+        using (var db = CreateContext(mode, tracked))
+        {
+            var row = db.Parents.Select(p => new { p.Id, First = p.Kids.ToList(), Second = p.Kids.ToList() }).ToList().Single();
+            Assert.Equal([expected, expected], [DescribeAll(row.First), DescribeAll(row.Second)]);
+        }
+
+        using (var db = CreateContext(mode, tracked))
+        {
+            Assert.Equal(expected, DescribeAll(db.Parents.Select(p => new { Kids = p.Kids.ToList(), p }).ToList().Single().Kids));
+        }
     }
 }

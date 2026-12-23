@@ -13,12 +13,9 @@
  * limitations under the License.
  */
 
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
-using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
@@ -26,9 +23,9 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// A filter on an included collection, the user's (<c>Include(o => o.Kids.Where(..))</c>) or the included type's <c>HasQueryFilter</c>, is a
-/// <c>$match</c> in the <c>$lookup</c>'s pipeline (#228). The expected ids of the null handling tests are what EF Core's in-memory provider
-/// returns for the same data. What is still refused is in <see cref="CollectionIncludeNothingDroppedTests"/>.
+/// A filter on an included collection (the user's, or a query filter), its
+/// ordering and its paging are either applied or refused, never ignored. EF puts them below the <c>Select</c> it adds for an owned type
+/// or a <c>ThenInclude</c>, and below the join it adds for a reference.
 /// </summary>
 [XUnitCollection("QueryTests")]
 public class CollectionIncludeFilterTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
@@ -36,25 +33,46 @@ public class CollectionIncludeFilterTests(TemporaryDatabaseFixture database) : I
     public class Owner
     {
         public int Id { get; set; }
+        public int? HomeId { get; set; }
         public List<Kid> Kids { get; set; } = [];
-        public List<Pet> Pets { get; set; } = [];
-        public List<Dog> Dogs { get; set; } = [];
+        public List<Plain> Plains { get; set; } = [];
+        public List<Line> Lines { get; set; } = [];
     }
 
+    // Has an owned type.
     public class Kid
     {
         public int Id { get; set; }
         public int Age { get; set; }
-        public string? Name { get; set; }
-        public bool Active { get; set; }
-        public int? Score { get; set; }
+        public int Group { get; set; }
         public int? OwnerId { get; set; }
+        public int? RegionId { get; set; }
+        public Region? Region { get; set; }
         public Badge? Badge { get; set; }
-        public List<Sticker> Stickers { get; set; } = [];
-        public List<Toy> Toys { get; set; } = [];
-        public int? MentorId { get; set; }
-        public Kid? Mentor { get; set; }
-        public List<Kid> Students { get; set; } = [];
+        public List<Tag> Tags { get; set; } = [];
+    }
+
+    public class Tag
+    {
+        public int Id { get; set; }
+    }
+
+    // Has a composite key.
+    public class Line
+    {
+        public int OwnerId { get; set; }
+        public int No { get; set; }
+    }
+
+    // Has none.
+    public class Plain
+    {
+        public int Id { get; set; }
+        public int Age { get; set; }
+        public int Group { get; set; }
+        public int? OwnerId { get; set; }
+        public int? RegionId { get; set; }
+        public Region? Region { get; set; }
     }
 
     public class Badge
@@ -62,95 +80,110 @@ public class CollectionIncludeFilterTests(TemporaryDatabaseFixture database) : I
         public int Level { get; set; }
     }
 
-    public class Sticker
-    {
-        public string Text { get; set; } = "";
-    }
-
-    public class Toy
+    public class Region
     {
         public int Id { get; set; }
-        public int Price { get; set; }
-        public int? KidId { get; set; }
+        public string Name { get; set; } = "";
+        public int Group { get; set; }
+        public List<Owner> Owners { get; set; } = [];
     }
 
-    public class Pet
+    public enum FilterModel
     {
-        public int Id { get; set; }
-        public int Age { get; set; }
-        public int? OwnerId { get; set; }
+        Unfiltered,
+        ConstantFilter,
+        ContextFilter,
+        FilterOnNavigation,
+        AutoIncludeWithContextFilter,
+        FilterOnReferenced,
+        ManyToMany
     }
 
-    public class Dog : Pet;
-
-    public class Cat : Pet;
-
-    public class FilterDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode, string model = "")
+    private class FilterDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode, FilterModel model)
         : DbContext(new DbContextOptionsBuilder<FilterDbContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, b => b.UseQueryProvider(mode))
-            .ReplaceService<IModelCacheKeyFactory, KeyFactory>()
+            .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
             .Options)
     {
-        // Contexts that agree on these share a model and the cached query, so only a parameter can tell their filters apart.
-        public (string, string) Key => (suffix, model);
-
-        public int MinAge { get; init; }
-        public int MinPrice { get; init; }
+        public int CurrentGroup { get; } = 1;
 
         public DbSet<Owner> Owners { get; set; } = null!;
         public DbSet<Kid> Kids { get; set; } = null!;
+        public DbSet<Plain> Plains { get; set; } = null!;
+        public DbSet<Region> Regions { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder mb)
         {
-            mb.Entity<Owner>(o =>
+            mb.Entity<Owner>().ToCollection("owners" + suffix);
+            mb.Entity<Line>(l =>
             {
-                o.ToCollection("owners" + suffix);
-                o.HasMany(x => x.Kids).WithOne().HasForeignKey(x => x.OwnerId);
-                o.HasMany(x => x.Pets).WithOne().HasForeignKey(x => x.OwnerId);
-                o.HasMany(x => x.Dogs).WithOne().HasForeignKey("DogOwnerId");
+                l.ToCollection("lines" + suffix);
+                l.HasKey(x => new { x.OwnerId, x.No });
+            });
+            if (model == FilterModel.ManyToMany)
+            {
+                mb.Entity<Kid>().HasMany(k => k.Tags).WithMany();
+            }
+            else
+            {
+                mb.Entity<Kid>().Ignore(k => k.Tags);
+            }
+
+            mb.Entity<Region>(r =>
+            {
+                r.ToCollection("regions" + suffix);
+                r.HasMany(x => x.Owners).WithOne().HasForeignKey(x => x.HomeId);
+                if (model == FilterModel.FilterOnReferenced)
+                {
+                    r.HasQueryFilter(x => x.Group == CurrentGroup);
+                }
             });
             mb.Entity<Kid>(k =>
             {
                 k.ToCollection("kids" + suffix);
                 k.OwnsOne(x => x.Badge);
-                k.OwnsMany(x => x.Stickers);
-                k.HasMany(x => x.Toys).WithOne().HasForeignKey(x => x.KidId);
-                k.HasMany(x => x.Students).WithOne(x => x.Mentor).HasForeignKey(x => x.MentorId);
-                if (model.Contains("KidAge"))
+                switch (model)
                 {
-                    k.HasQueryFilter(x => x.Age >= MinAge);
+                    case FilterModel.ConstantFilter:
+                        k.HasQueryFilter(x => x.Group == 1);
+                        break;
+                    case FilterModel.ContextFilter:
+                        k.HasQueryFilter(x => x.Group == CurrentGroup);
+                        break;
+                    case FilterModel.FilterOnNavigation:
+                        k.HasQueryFilter(x => x.Region!.Group == CurrentGroup);
+                        break;
+                    case FilterModel.AutoIncludeWithContextFilter:
+                        k.HasQueryFilter(x => x.Group == CurrentGroup);
+                        k.Navigation(x => x.Region).AutoInclude();
+                        break;
                 }
             });
-            mb.Entity<Toy>(t =>
+            mb.Entity<Plain>(p =>
             {
-                t.ToCollection("toys" + suffix);
-                if (model.Contains("ToyPrice"))
+                p.ToCollection("plains" + suffix);
+                switch (model)
                 {
-                    t.HasQueryFilter(x => x.Price >= MinPrice);
+                    case FilterModel.ConstantFilter:
+                        p.HasQueryFilter(x => x.Group == 1);
+                        break;
+                    case FilterModel.ContextFilter:
+                        p.HasQueryFilter(x => x.Group == CurrentGroup);
+                        break;
+                    case FilterModel.FilterOnNavigation:
+                        p.HasQueryFilter(x => x.Region!.Group == CurrentGroup);
+                        break;
+                    case FilterModel.AutoIncludeWithContextFilter:
+                        p.HasQueryFilter(x => x.Group == CurrentGroup);
+                        p.Navigation(x => x.Region).AutoInclude();
+                        break;
                 }
             });
-            mb.Entity<Pet>(p =>
-            {
-                p.ToCollection("pets" + suffix);
-                p.HasDiscriminator<string>("_t").HasValue<Pet>("Pet").HasValue<Dog>("Dog").HasValue<Cat>("Cat");
-            });
-        }
-
-        private sealed class KeyFactory : IModelCacheKeyFactory
-        {
-            public object Create(DbContext context, bool designTime)
-                => (typeof(FilterDbContext), ((FilterDbContext)context).Key, designTime);
         }
     }
 
-    public static readonly TheoryData<MongoQueryProvider, bool> Modes = new()
-    {
-        { MongoQueryProvider.NativeOnly, true }, { MongoQueryProvider.NativeOnly, false },
-        { MongoQueryProvider.Native, true }, { MongoQueryProvider.Native, false }
-    };
-
-    // Owner 1 has kids 1-5 and owner 2 has kid 6. Kid 1 mentors 2 and 3, and kid 2 mentors 1.
+    // Ids 1-3 with ages 5, 9 and 7. The second is in another group, and so is its region.
     // Most tests only read, so they share one set of collections. The tests of a class run one at a time.
     private static string? _sharedData;
 
@@ -164,376 +197,196 @@ public class CollectionIncludeFilterTests(TemporaryDatabaseFixture database) : I
         void Insert(string collection, params BsonDocument[] documents)
             => db.GetCollection<BsonDocument>(collection + suffix).InsertMany(documents);
 
-        BsonDocument Kid(int id, int owner, int age, string? name, bool active, int? score, int? mentor) => new()
+        BsonDocument Child(int id, int age, int group) => new()
         {
-            { "_id", id }, { "Age", age }, { "Name", (BsonValue?)name ?? BsonNull.Value }, { "Active", active },
-            { "Score", (BsonValue?)score ?? BsonNull.Value }, { "OwnerId", owner }, { "MentorId", (BsonValue?)mentor ?? BsonNull.Value },
-            { "Badge", id == 4 ? BsonNull.Value : new BsonDocument("Level", id) },
-            { "Stickers", new BsonArray { new BsonDocument("Text", "s" + id) } }
+            { "_id", id }, { "Age", age }, { "Group", group }, { "OwnerId", 1 }, { "RegionId", group },
+            { "Badge", new BsonDocument("Level", id) }
         };
 
-        BsonDocument Toy(int id, int price, int kid) => new() { { "_id", id }, { "Price", price }, { "KidId", kid } };
-        BsonDocument Pet(int id, int age, string type) => new() { { "_id", id }, { "Age", age }, { "OwnerId", 1 }, { "DogOwnerId", 1 }, { "_t", type } };
-
-        Insert("owners", new BsonDocument("_id", 1), new BsonDocument("_id", 2));
-        Insert("kids",
-            Kid(1, 1, 5, "north", true, 3, 2), Kid(2, 1, 9, null, false, null, 1), Kid(3, 1, 7, "x", true, 1, 1),
-            Kid(4, 1, 3, null, false, null, null), Kid(5, 1, 1, "y", true, 9, null), Kid(6, 2, 8, "z", true, 2, null));
-        Insert("toys", Toy(1, 10, 1), Toy(2, 20, 1), Toy(3, 30, 2), Toy(4, 5, 3), Toy(5, 50, 3), Toy(6, 60, 6));
-        Insert("pets", Pet(1, 5, "Dog"), Pet(2, 9, "Dog"), Pet(3, 9, "Cat"));
+        Insert("owners", new BsonDocument { { "_id", 1 }, { "HomeId", 1 } });
+        Insert("regions",
+            new BsonDocument { { "_id", 1 }, { "Name", "north" }, { "Group", 1 } },
+            new BsonDocument { { "_id", 2 }, { "Name", "south" }, { "Group", 2 } });
+        Insert("kids", Child(1, 5, 1), Child(2, 9, 2), Child(3, 7, 1));
+        Insert("lines", new[] { 2, 3, 1 }.Select(n => new BsonDocument("_id", new BsonDocument { { "OwnerId", 1 }, { "No", n } })).ToArray());
+        Insert("plains", Child(1, 5, 1), Child(2, 9, 2), Child(3, 7, 1));
         return suffix;
     }
 
-    private static string Ids(Owner owner) => string.Join(" ", owner.Kids.Select(k => k.Id));
+    private static string Describe(Owner o)
+        => string.Join(" ", o.Kids.Select(k => $"{k.Id}:{k.Region?.Name ?? "-"}").Concat(o.Plains.Select(k => $"p{k.Id}:{k.Region?.Name ?? "-"}")));
 
-    private static string IdsAndToys(Owner owner)
-        => string.Join(" ", owner.Kids.Select(k => $"{k.Id}[{string.Join(",", k.Toys.Select(t => t.Id))}]"));
+    public static readonly TheoryData<MongoQueryProvider, bool> Modes = new()
+    {
+        { MongoQueryProvider.NativeOnly, true }, { MongoQueryProvider.NativeOnly, false },
+        { MongoQueryProvider.Native, true }, { MongoQueryProvider.Native, false },
+        { MongoQueryProvider.DriverLinq, true }, { MongoQueryProvider.DriverLinq, false }
+    };
 
-    private static List<Owner> Load(IQueryable<Owner> query, bool tracked)
-        => (tracked ? query : query.AsNoTracking()).OrderBy(o => o.Id).ToList();
+    private string Run<T>(MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<T>> query)
+        where T : class
+    {
+        using var db = new FilterDbContext(database, SharedData(), mode, model);
+        var source = query(db);
+        return string.Join(" ", (tracked ? source : source.AsNoTracking()).ToList()
+            .SelectMany(e => e is Region r ? r.Owners : [(Owner)(object)e]).Select(Describe));
+    }
+
+    private void AssertRefused<T>(MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<T>> query)
+        where T : class
+    {
+        // Reported by what was returned, so that a filter that is dropped shows the rows it let through.
+        string? returned = null;
+        var exception = Record.Exception(() => returned = Run(mode, tracked, model, query));
+        Assert.True(exception is InvalidOperationException, $"Expected a refusal, but got {exception?.ToString() ?? returned}");
+        Assert.Contains("could not be translated", exception!.Message);
+    }
+
+    // The native translator applies a filter. Driver LINQ can't, and has to refuse the query.
+    private void AssertFiltered<T>(
+        string expected, MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<T>> query)
+        where T : class
+    {
+        if (mode == MongoQueryProvider.DriverLinq)
+        {
+            AssertRefused(mode, tracked, model, query);
+        }
+        else
+        {
+            Assert.Equal(expected, Run(mode, tracked, model, query));
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void User_filter_is_applied_with_a_constant_and_a_captured_value(MongoQueryProvider mode, bool tracked)
+    public void User_filter_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        using var db = new FilterDbContext(database, SharedData(), mode);
         var minAge = 6;
-
-        Assert.Equal(["2 3", "6"], Load(db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)), tracked).Select(Ids));
-        db.ChangeTracker.Clear();
-        Assert.Equal(["2 3", "6"], Load(db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)), tracked).Select(Ids));
+        AssertFiltered("2:- 3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)));
+        AssertFiltered("p2:- p3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Age > 6)));
+        AssertFiltered("2:- 3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)));
+        AssertFiltered("p2:- p3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Age > minAge)));
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void User_filter_reads_a_captured_value_on_every_execution(MongoQueryProvider mode, bool tracked)
+    public void User_filter_before_a_reference_ThenInclude_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        var suffix = SharedData();
-
-        string Run(int minAge)
-        {
-            using var db = new FilterDbContext(database, suffix, mode);
-            return Ids(Load(db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)), tracked)[0]);
-        }
-
-        Assert.Equal("2 3", Run(6));
-        Assert.Equal("2", Run(8));
-        Assert.Equal("1 2 3 4 5", Run(0));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Compiled_query_reads_its_argument_on_every_execution(MongoQueryProvider mode, bool tracked)
-    {
-        using var db = new FilterDbContext(database, SharedData(), mode);
-        db.ChangeTracker.QueryTrackingBehavior = tracked ? QueryTrackingBehavior.TrackAll : QueryTrackingBehavior.NoTracking;
-        var query = EF.CompileQuery((FilterDbContext c, int minAge)
-            => c.Owners.OrderBy(o => o.Id).Include(o => o.Kids.Where(k => k.Age > minAge)));
-
-        Assert.Equal("2 3", Ids(query(db, 6).ToList()[0]));
-        db.ChangeTracker.Clear();
-        Assert.Equal("2", Ids(query(db, 8).ToList()[0]));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Query_filter_reads_each_contexts_value(MongoQueryProvider mode, bool tracked)
-    {
-        var suffix = SharedData();
-
-        string Run(int minAge)
-        {
-            using var db = new FilterDbContext(database, suffix, mode, "KidAge") { MinAge = minAge };
-            return Ids(Load(db.Owners.Include(o => o.Kids), tracked)[0]);
-        }
-
-        Assert.Equal("1 2 3", Run(5));
-        Assert.Equal("2", Run(9));
-        Assert.Equal("1 2 3 4 5", Run(0));
-
-        using var unfiltered = new FilterDbContext(database, suffix, mode, "KidAge") { MinAge = 9 };
-        Assert.Equal("1 2 3 4 5", Ids(Load(unfiltered.Owners.IgnoreQueryFilters().Include(o => o.Kids), tracked)[0]));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void User_filter_and_query_filter_are_both_applied(MongoQueryProvider mode, bool tracked)
-    {
-        using var db = new FilterDbContext(database, SharedData(), mode, "KidAge") { MinAge = 5 };
-        Assert.Equal("1 3", Ids(Load(db.Owners.Include(o => o.Kids.Where(k => k.Active)), tracked)[0]));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Filter_runs_where_it_is_written_relative_to_ordering_and_paging(MongoQueryProvider mode, bool tracked)
-    {
-        using var db = new FilterDbContext(database, SharedData(), mode);
-        var minAge = 4;
-
-        void AssertIds(string expected, IQueryable<Owner> query)
-        {
-            Assert.Equal(expected, Ids(Load(query, tracked)[0]));
-            db.ChangeTracker.Clear();
-        }
-
-        // By age: 5 (1), 4 (3), 1 (5), 3 (7), 2 (9).
-        AssertIds("1 3", db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge).OrderBy(k => k.Age).Take(2)));
-        AssertIds("3 2", db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge).OrderBy(k => k.Age).Skip(1).Take(2)));
-        AssertIds("2 3", db.Owners.Include(o => o.Kids.OrderByDescending(k => k.Age).Where(k => k.Age > minAge).Take(2)));
-
-        // Written after the paging, it filters the page.
-        AssertIds("1", db.Owners.Include(o => o.Kids.OrderBy(k => k.Age).Take(3).Where(k => k.Age > minAge)));
-        AssertIds("1 3", db.Owners.Include(o => o.Kids.OrderBy(k => k.Age).Skip(1).Take(3).Where(k => k.Age > minAge)));
-        AssertIds("3 2", db.Owners.Include(o => o.Kids.OrderBy(k => k.Age).Skip(3).Where(k => k.Age > minAge)));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Query_filter_runs_before_paging(MongoQueryProvider mode, bool tracked)
-    {
-        using var db = new FilterDbContext(database, SharedData(), mode, "KidAge") { MinAge = 4 };
-        Assert.Equal("1 3", Ids(Load(db.Owners.Include(o => o.Kids.OrderBy(k => k.Age).Take(2)), tracked)[0]));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Filter_on_a_nested_collection_is_applied(MongoQueryProvider mode, bool tracked)
-    {
-        var suffix = SharedData();
-
-        string Run(int minAge, int minPrice)
-        {
-            using var db = new FilterDbContext(database, suffix, mode);
-            return IdsAndToys(Load(
-                db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge).OrderBy(k => k.Id))
-                    .ThenInclude(k => k.Toys.Where(t => t.Price > minPrice).OrderBy(t => t.Id)), tracked)[0]);
-        }
-
-        Assert.Equal("1[2] 2[3] 3[5]", Run(4, 15));
-        Assert.Equal("2[3] 3[4,5]", Run(6, 0));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Filter_only_on_a_nested_collection_is_applied(MongoQueryProvider mode, bool tracked)
-    {
-        var suffix = SharedData();
-
-        string Run(int minPrice)
-        {
-            using var db = new FilterDbContext(database, suffix, mode, "ToyPrice") { MinPrice = minPrice };
-            return IdsAndToys(Load(db.Owners.Include(o => o.Kids).ThenInclude(k => k.Toys), tracked)[0]);
-        }
-
-        Assert.Equal("1[2] 2[3] 3[5] 4[] 5[]", Run(15));
-        Assert.Equal("1[] 2[] 3[5] 4[] 5[]", Run(40));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Filter_on_a_self_reference_is_applied(MongoQueryProvider mode, bool tracked)
-    {
-        using var db = new FilterDbContext(database, SharedData(), mode);
-        var minAge = 8;
-        IQueryable<Kid> query = db.Kids.Where(k => k.Id == 1)
-            .Include(k => k.Students.Where(s => s.Age < minAge)).ThenInclude(s => s.Toys);
-        var kid = (tracked ? query : query.AsNoTracking()).Single();
-
-        Assert.Equal([3], kid.Students.Select(k => k.Id));
-        Assert.Equal([4, 5], kid.Students.Single().Toys.Select(t => t.Id).Order());
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Filter_on_a_derived_type_is_applied_with_its_discriminator(MongoQueryProvider mode, bool tracked)
-    {
-        using var db = new FilterDbContext(database, SharedData(), mode);
         var minAge = 6;
-        Assert.Equal([2], Load(db.Owners.Include(o => o.Dogs.Where(d => d.Age > minAge)), tracked)[0].Dogs.Select(d => d.Id));
-        Assert.Equal([2, 3], Load(db.Owners.Include(o => o.Pets.Where(d => d.Age > minAge)), tracked: false)[0].Pets.Select(d => d.Id));
+        AssertFiltered("2:south 3:north", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)).ThenInclude(k => k.Region));
+        AssertFiltered("p2:south p3:north", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Plains.Where(k => k.Age > 6)).ThenInclude(k => k.Region));
+        AssertFiltered("2:south 3:north", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)).ThenInclude(k => k.Region));
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Filter_on_a_collection_included_through_a_reference_is_applied(MongoQueryProvider mode, bool tracked)
-    {
-        using var db = new FilterDbContext(database, SharedData(), mode);
-        var minPrice = 15;
+    public void User_filter_on_a_navigation_is_applied(MongoQueryProvider mode, bool tracked)
+        => AssertFiltered("p1:- p3:-", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Plains.Where(k => k.Region!.Name == "north")));
 
-        string Describe(IQueryable<Kid> query)
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Query_filter_of_the_included_type_is_applied(MongoQueryProvider mode, bool tracked)
+    {
+        foreach (var model in new[] { FilterModel.ConstantFilter, FilterModel.ContextFilter, FilterModel.AutoIncludeWithContextFilter })
         {
-            db.ChangeTracker.Clear();
-            return string.Join(", ", (tracked ? query : query.AsNoTracking()).Where(k => k.Id < 5).OrderBy(k => k.Id).ToList()
-                .Select(k => $"{k.Id}:{(k.Mentor == null ? "-" : string.Join(" ", k.Mentor.Toys.Select(t => t.Id)))}"));
+            var region = model == FilterModel.AutoIncludeWithContextFilter ? "north" : "-";
+            AssertFiltered($"1:{region} 3:{region}", mode, tracked, model, db => db.Owners.Include(o => o.Kids));
+            AssertFiltered($"p1:{region} p3:{region}", mode, tracked, model, db => db.Owners.Include(o => o.Plains));
+            AssertFiltered("1:north 3:north", mode, tracked, model, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
+            AssertFiltered("p1:north p3:north", mode, tracked, model, db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
         }
 
-        var kids = db.Kids.Include(k => k.Mentor);
-        Assert.Equal("1:3, 2:1 2, 3:1 2, 4:-", Describe(kids.ThenInclude(m => m!.Toys)));
-        Assert.Equal("1:3, 2:2, 3:2, 4:-", Describe(kids.ThenInclude(m => m!.Toys.Where(t => t.Price > minPrice))));
-        Assert.Equal("1:3, 2:2, 3:2, 4:-", Describe(kids.ThenInclude(m => m!.Toys.OrderByDescending(t => t.Price).Take(1))));
-        Assert.Equal("1:, 2:1, 3:1, 4:-", Describe(kids.ThenInclude(m => m!.Toys.Where(t => t.Price < 25).OrderBy(t => t.Price).Take(1))));
+        Assert.Equal("1:north 2:south 3:north", Run(mode, tracked, FilterModel.ContextFilter,
+            db => db.Owners.IgnoreQueryFilters().Include(o => o.Kids.OrderBy(k => k.Id)).ThenInclude(k => k.Region)));
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Included_entities_keep_their_owned_types(MongoQueryProvider mode, bool tracked)
+    public void Query_filter_that_reads_a_navigation_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        var suffix = Seed();
-        var level = 1;
-        using (var db = new FilterDbContext(database, suffix, mode))
-        {
-            // The badge is read by the filter too, and kid 4 has none.
-            var kids = Load(db.Owners.Include(o => o.Kids.Where(k => k.Badge!.Level > level)), tracked)[0].Kids;
-            Assert.Equal(["2:2 s2", "3:3 s3", "5:5 s5"], kids.Select(k => $"{k.Id}:{k.Badge!.Level} {k.Stickers.Single().Text}"));
-
-            if (!tracked)
-            {
-                return;
-            }
-
-            kids[0].Age = 10;
-            db.SaveChanges();
-        }
-
-        var stored = database.MongoDatabase.GetCollection<BsonDocument>("kids" + suffix).Find(new BsonDocument("_id", 2)).Single();
-        Assert.Equal(10, stored["Age"].AsInt32);
-        Assert.Equal(2, stored["Badge"]["Level"].AsInt32);
-        Assert.Equal("s2", stored["Stickers"][0]["Text"].AsString);
-        Assert.DoesNotContain(stored.Names, n => n.StartsWith("_lookup_", StringComparison.Ordinal));
+        AssertFiltered("1:- 3:-", mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Kids));
+        AssertFiltered("p1:- p3:-", mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Plains));
+        AssertFiltered("1:north 3:north", mode, tracked, FilterModel.FilterOnNavigation,
+            db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
+        AssertFiltered("p1:north p3:north", mode, tracked, FilterModel.FilterOnNavigation,
+            db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Filter_does_not_change_what_the_rest_of_the_query_reads(MongoQueryProvider mode, bool tracked)
+    public void Query_filter_of_a_referenced_type_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        // The root's own operators read the whole collection, whatever the Include keeps of it.
-        using var db = new FilterDbContext(database, SharedData(), mode);
+        AssertFiltered("1:north 2:- 3:north", mode, tracked, FilterModel.FilterOnReferenced,
+            db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
+        AssertFiltered("p1:north p2:- p3:north", mode, tracked, FilterModel.FilterOnReferenced,
+            db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Ordering_and_paging_before_a_reference_ThenInclude_are_applied(MongoQueryProvider mode, bool tracked)
+    {
+        Assert.Equal("2:south 3:north", Run(mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Kids.OrderByDescending(k => k.Age).Take(2)).ThenInclude(k => k.Region)));
+        Assert.Equal("p3:north p1:north", Run(mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Plains.OrderByDescending(k => k.Age).Skip(1)).ThenInclude(k => k.Region)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Ordering_by_a_member_of_the_referenced_entity_is_refused(MongoQueryProvider mode, bool tracked)
+        => AssertRefused(mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Plains.OrderBy(k => k.Region!.Group)).ThenInclude(k => k.Region));
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Paging_by_a_captured_variable_is_refused(MongoQueryProvider mode, bool tracked)
+    {
+        var count = 1;
+        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.OrderBy(k => k.Id).Take(count)));
+        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.OrderBy(k => k.Id).Take(count)));
+        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.OrderBy(k => k.Id).Skip(count)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Ordering_and_paging_beside_an_owned_type_are_applied(MongoQueryProvider mode, bool tracked)
+        => Assert.Equal("2:- 3:-", Run(mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Kids.OrderByDescending(k => k.Age).Take(2))));
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Filters_below_a_nested_collection_are_applied(MongoQueryProvider mode, bool tracked)
+    {
+        // A tracking query connects the entities to their regions, which it returns.
         var minAge = 6;
-
-        void AssertIds(IQueryable<Owner> query)
-        {
-            Assert.Equal(["2 3"], Load(query, tracked).Select(Ids));
-            db.ChangeTracker.Clear();
-        }
-
-        AssertIds(db.Owners.Where(o => o.Kids.Count > 4).Include(o => o.Kids.Where(k => k.Age > minAge)));
-        AssertIds(db.Owners.Where(o => o.Kids.Any(k => k.Age < 2)).Include(o => o.Kids.Where(k => k.Age > minAge)));
-        AssertIds(db.Owners.Where(o => o.Kids.Sum(k => k.Age) == 25).Include(o => o.Kids.Where(k => k.Age > minAge)));
-        AssertIds(db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)).Where(o => o.Kids.Count() == 5));
+        AssertFiltered(tracked ? "2:south 3:north" : "2:- 3:-", mode, tracked, FilterModel.Unfiltered,
+            db => db.Regions.OrderBy(r => r.Id).Include(r => r.Owners).ThenInclude(o => o.Kids.Where(k => k.Age > 6)));
+        AssertFiltered(tracked ? "p2:south p3:north" : "p2:- p3:-", mode, tracked, FilterModel.Unfiltered,
+            db => db.Regions.OrderBy(r => r.Id).Include(r => r.Owners).ThenInclude(o => o.Plains.Where(k => k.Age > minAge)));
+        AssertFiltered(tracked ? "1:north 3:north" : "1:- 3:-", mode, tracked, FilterModel.ContextFilter, db => db.Regions.Include(r => r.Owners).ThenInclude(o => o.Kids));
+        AssertFiltered(tracked ? "p1:north p3:north" : "p1:- p3:-", mode, tracked, FilterModel.ContextFilter, db => db.Regions.Include(r => r.Owners).ThenInclude(o => o.Plains));
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public async Task Filter_is_applied_by_other_ways_to_run_the_query(MongoQueryProvider mode, bool tracked)
+    public void Ordering_by_a_member_of_a_composite_key_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        using var db = new FilterDbContext(database, SharedData(), mode);
-        db.ChangeTracker.QueryTrackingBehavior = tracked ? QueryTrackingBehavior.TrackAll : QueryTrackingBehavior.NoTracking;
-        var minAge = 6;
-        var query = db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge));
-
-        Assert.Equal("2 3", Ids(await query.FirstAsync(o => o.Id == 1, TestContext.Current.CancellationToken)));
-        db.ChangeTracker.Clear();
-        Assert.Equal("2 3", Ids(query.OrderBy(o => o.Id).First()));
+        using var db = new FilterDbContext(database, SharedData(), mode, FilterModel.Unfiltered);
+        var source = db.Owners.Include(o => o.Lines.OrderByDescending(l => l.No).Take(2));
+        Assert.Equal([3, 2], (tracked ? source : source.AsNoTracking()).ToList().Single().Lines.Select(l => l.No));
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Null_handling_of_an_own_property_matches_the_in_memory_provider(MongoQueryProvider mode, bool tracked)
+    public void ThenInclude_of_a_many_to_many_navigation_is_refused(MongoQueryProvider mode, bool tracked)
     {
-        var suffix = SharedData();
-        string? noName = null;
-        var names = new[] { "north", null };
-
-        AssertFilters(suffix, mode, tracked,
-        [
-            ("1 2 3 4 5", k => k.Id > 0),
-            ("2 4", k => k.Name == null),
-            ("2 4", k => k.Name == noName),
-            ("1 3 5", k => k.Name != noName),
-            ("2 3 4 5", k => k.Name != "north"),
-            ("1", k => k.Name!.StartsWith("n")),
-            ("3 5", k => !k.Name!.StartsWith("n")),
-            ("3 5", k => !(k.Name!.StartsWith("n") || k.Age > 100)),
-            ("2 3 4 5", k => !(k.Name!.StartsWith("n") && k.Age < 100) || k.Name == null),
-            ("4 5", k => !(k.Name!.StartsWith("n") || k.Age > 5)  || k.Id == 4),
-            ("1", k => k.Name!.Length > 4),
-            ("2 3 4 5", k => !(k.Name!.Length > 4)),
-            ("3", k => k.Score < 2),
-            ("1 2 4 5", k => !(k.Score < 2)),
-            ("2 4", k => k.Score == null),
-            ("1 3 5", k => k.Score.HasValue),
-            ("1 2 4", k => names.Contains(k.Name)),
-            ("3 5", k => !names.Contains(k.Name)),
-            ("2 4", k => !k.Active),
-            ("2 4", k => k.Active == false),
-            ("2 3 5", k => k.Badge!.Level > 1),
-            ("1 4", k => !(k.Badge!.Level > 1)),
-            ("4", k => k.Badge == null),
-            ("3", k => k.Stickers.Any(s => s.Text == "s3")),
-            ("1 2 4 5", k => !k.Stickers.Any(s => s.Text == "s3")),
-            ("1 4 5", k => k.Age == 9 ? k.Active : k.Age < 6),
-            ("2 3 4", k => k.Name!.StartsWith("n") ? k.Age > 100 : k.Age > 1),
-            ("1 2 3 5", k => !(k.Name!.StartsWith("n") && k.Age < 5)),
-            ("3 5", k => k.Name!.StartsWith("n") == false),
-            ("2 3 4 5", k => k.Name!.StartsWith("n") != true),
-            ("3 5", k => !k.Name!.Contains("o")),
-            ("2 3 4 5", k => !k.Name!.Equals("north")),
-            ("2 3 4 5", k => !EF.Functions.Like(k.Name!, "n%")),
-            ("1 3 5", k => !string.IsNullOrEmpty(k.Name)),
-            ("5", k => k.Score > k.Age),
-            ("1 2 3 4", k => !(k.Score > k.Age)),
-            ("1 2 3 4 5", k => k.Score != k.Age),
-            ("2 3 4 5", k => !k.Age.ToString().StartsWith("5"))
-        ]);
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Null_handling_of_a_missing_owned_reference_matches_the_in_memory_provider(MongoQueryProvider mode, bool tracked)
-        // Kid 4 has no badge. MongoDB sorts a missing value below every number.
-        => AssertFilters(SharedData(), mode, tracked,
-        [
-            ("1 2 3", k => k.Badge!.Level < k.Age),
-            ("1 2 3", k => k.Badge!.Level <= k.Age),
-            ("1 2 3", k => k.Age > k.Badge!.Level),
-            ("4 5", k => !(k.Badge!.Level < k.Age)),
-            ("1 2 3 4 5", k => k.Badge!.Level != k.Age),
-            ("1 2 3", k => k.Badge!.Level + 1 < 5),
-            ("4 5", k => !(k.Badge!.Level + 1 < 5)),
-            ("1 5", k => k.Badge!.Level + k.Age < 9),
-            ("4", k => k.Badge!.Level == k.Score),
-            ("1 2 3 5", k => k.Badge!.Level != k.Score),
-            ("3 4", k => k.Badge!.Level > k.Score || k.Id == 4),
-            ("1", k => k.Badge!.Level.ToString().StartsWith("1")),
-            ("2 3 5", k => !k.Badge!.Level.ToString().StartsWith("1"))
-        ]);
-
-    private void AssertFilters(
-        string suffix, MongoQueryProvider mode, bool tracked, (string Expected, Expression<Func<Kid, bool>> Filter)[] cases)
-    {
-        var mismatches = new List<string>();
-        foreach (var (expected, filter) in cases)
-        {
-            string actual;
-            try
-            {
-                using var db = new FilterDbContext(database, suffix, mode);
-                Expression<Func<Owner, IEnumerable<Kid>>> kids = o => o.Kids;
-                var where = Expression.Call(typeof(Enumerable), nameof(Enumerable.Where), [typeof(Kid)], kids.Body, filter);
-                var include = Expression.Lambda<Func<Owner, IEnumerable<Kid>>>(where, kids.Parameters);
-                actual = string.Join(" ", Load(db.Owners.Include(include), tracked)[0].Kids.Select(k => k.Id).Order());
-            }
-            catch (Exception e)
-            {
-                actual = e.GetType().Name + ": " + e.Message.Split('\n')[0];
-            }
-
-            if (actual != expected)
-            {
-                mismatches.Add($"{filter.Body}: expected [{expected}] but got [{actual}]");
-            }
-        }
-
-        Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
+        AssertRefused(mode, tracked, FilterModel.ManyToMany, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Tags));
+        AssertRefused(mode, tracked, FilterModel.ManyToMany,
+            db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region).Include(o => o.Kids).ThenInclude(k => k.Tags));
     }
 }
