@@ -1,6 +1,6 @@
 # Fork notes
 
-This fork publishes NuGet packages as **Prolepsis.MongoDB.EntityFrameworkCore**. It is an unofficial build of
+This fork publishes NuGet packages as **Prolepsis.EntityFrameworkCore.MongoDB**. It is an unofficial build of
 [mongodb/mongo-efcore-provider](https://github.com/mongodb/mongo-efcore-provider) that includes changes not (yet) merged upstream,
 and may stay well ahead of upstream. Assembly names and namespaces are unchanged, so it is a drop-in replacement for
 `MongoDB.EntityFrameworkCore` (reference one or the other, not both).
