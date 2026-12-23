@@ -20,7 +20,7 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 5,010 |
+| `// Fails:` tag lines | 1,206 | 5,006 |
 | Distinct tagged test methods, any EF version | 1,175 | 3,662 |
 | ... active in the EF8 build | 1,064 | 2,729 |
 | ... active in the EF9 build | 1,141 | 3,259 |
@@ -48,9 +48,9 @@ Ten largest tickets (distinct overridden methods, all EF versions):
 
 | Ticket | Methods | Subject |
 | --- | --- | --- |
-| EF-X526 | 724 | Query shape (navigation/projection/set operation) not translated |
+| EF-X526 | 728 | Query shape (navigation/projection/set operation) not translated |
 | EF-X101 | 8 | Entities added without an explicit key get Id 0 (no int/long key generation), so tracking/saving them ... |
-| EF-X530 | 222 | Wrong results compared with the reference (client) evaluation |
+| EF-X530 | 214 | Wrong results compared with the reference (client) evaluation |
 | EF-216 | 311 | Navigations that cross collection boundaries cannot be translated; surfaces as Unsupported cross-DbSet... |
 | EF-X102 | 8 | Relationship discovery between root entity types fails at model build (Unable to determine the relatio... |
 | EF-X527 | 185 | Expression not supported by the driver LINQ translator |
@@ -290,11 +290,11 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X522 | Generated int key not assigned (no value generation), so tracking conflicts | 47 |
 | EF-X523 | Model validation rejects the relationship (owned/nested owned or ambiguous FK) | 2 |
 | EF-X525 | **Resolved** (#212): the filters of the included collections were ignored on EF8/EF9. The query is now refused, as on EF10 and EF11 (re-tagged **EF-X526**) | 0 |
-| EF-X526 | Query shape (navigation/projection/set operation) not translated | 724 |
+| EF-X526 | Query shape (navigation/projection/set operation) not translated | 728 |
 | EF-X527 | Expression not supported by the driver LINQ translator | 185 |
 | EF-X528 | Server error executing the generated pipeline | 6 |
 | EF-X529 | NullReferenceException during query execution/materialization | 3 |
-| EF-X530 | Wrong results compared with the reference (client) evaluation | 222 |
+| EF-X530 | Wrong results compared with the reference (client) evaluation | 214 |
 | EF-X531 | ArgumentNullException (null string/source argument) during translation or materialization | 10 |
 | EF-X532 | GroupBy over all columns builds an invalid materialization expression (QueryingEnumerable not assignable) | 9 |
 | EF-X533 | Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) | 38 |

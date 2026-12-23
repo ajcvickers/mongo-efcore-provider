@@ -627,8 +627,8 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Include_collection_ThenInclude_two_references(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
-        await SpecFails.EitherAsync(() => base.Include_collection_ThenInclude_two_references(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Include_collection_ThenInclude_two_references(async), "could not be translated");
     }
 
     public override async Task Include_collection_followed_by_complex_includes_and_projecting_the_included_collection(bool async)
@@ -845,26 +845,22 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
         await SpecFails.ThrowsAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter2(async), "could not be translated");
     }
 
-#if (EF10 || EF11)
     public override async Task Filtered_include_variable_used_inside_filter(bool async)
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
         await SpecFails.ThrowsAsync(() => base.Filtered_include_variable_used_inside_filter(async), "could not be translated");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Filtered_include_context_accessed_inside_filter(bool async)
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
         await SpecFails.ThrowsAsync(() => base.Filtered_include_context_accessed_inside_filter(async), "could not be translated");
     }
-#endif
 
     public override async Task Filtered_include_context_accessed_inside_filter_correlated(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
-        await SpecFails.EitherAsync(() => base.Filtered_include_context_accessed_inside_filter_correlated(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Filtered_include_context_accessed_inside_filter_correlated(async), "could not be translated");
     }
 
     public override async Task Filtered_include_include_parameter_used_inside_filter_throws(bool async)
@@ -900,8 +896,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "let" : { "localField" : "$_id" }, "
 
     public override async Task Filtered_include_Take_with_another_Take_on_top_level(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_Take_with_another_Take_on_top_level(async), "Failure");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_Take_with_another_Take_on_top_level(async), "Failure");
     }
 
     public override async Task Filtered_include_Skip_Take_with_another_Skip_Take_on_top_level(bool async)
@@ -1375,22 +1371,6 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$co
     {
         // Fails: Argument exception while translating or materializing EF-X603
         await SpecFails.ThrowsAsync<global::System.ArgumentNullException>(() => base.LeftJoin_with_Any_on_outer_source_and_projecting_collection_from_inner(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Filtered_include_variable_used_inside_filter(bool async)
-    {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
-        await SpecFails.EitherAsync(() => base.Filtered_include_variable_used_inside_filter(async), "Failure");
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Filtered_include_context_accessed_inside_filter(bool async)
-    {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
-        await SpecFails.EitherAsync(() => base.Filtered_include_context_accessed_inside_filter(async), "Failure");
     }
 #endif
 
