@@ -114,6 +114,48 @@ public class JoinScopeOrderBySlotPopulationTests
         Assert.IsType<MongoConditionalExpression>(sortOp.Orderings[1].KeySelector);
     }
 
+    // The root of a join scope is the document itself, so the key is a plain path: a computed copy of it would stop an index from
+    // providing the order.
+    [Fact]
+    public void Root_field_sort_key_over_a_join_is_a_plain_field()
+    {
+        var mongoQ = TranslateJoinQuery((owners, orders) =>
+            orders.Join(owners, r => r.OwnerId, o => o.Id, (r, o) => new { r, o })
+                .OrderByDescending(x => x.r.Total));
+
+        AssertPlainSort(mongoQ, ("Total", false));
+    }
+
+    [Fact]
+    public void Root_field_sort_key_over_chained_joins_is_a_plain_field()
+    {
+        var mongoQ = TranslateJoinQuery((owners, orders) =>
+            orders.Join(owners, r => r.OwnerId, o => o.Id, (r, o) => new { r, o })
+                .Join(owners, x => x.r.OwnerId, o => o.Id, (x, o2) => new { x.r, x.o, o2 })
+                .OrderBy(x => x.r.Total));
+
+        AssertPlainSort(mongoQ, ("Total", true));
+    }
+
+    [Fact]
+    public void Repeated_root_field_sort_key_over_a_join_is_dropped()
+    {
+        // $sort can't name a field twice, and the two spellings are only recognized as one key once translated.
+        var mongoQ = TranslateJoinQuery((owners, orders) =>
+            orders.Join(owners, r => r.OwnerId, o => o.Id, (r, o) => new { r, o })
+                .OrderBy(x => x.r.Total).ThenBy(x => x.r.OwnerId).ThenByDescending(x => EF.Property<decimal>(x.r, "Total")));
+
+        AssertPlainSort(mongoQ, ("Total", true), ("OwnerId", true));
+    }
+
+    private static void AssertPlainSort(MongoQueryExpression mongoQ, params (string Path, bool Ascending)[] expected)
+    {
+        var sortOp = Assert.IsType<MongoSortOp>(Assert.Single(mongoQ.Select.PipelineOps));
+        Assert.Equal(
+            expected,
+            sortOp.Orderings.Select(o => (Assert.IsType<MongoFieldExpression>(o.KeySelector).ElementName, o.Ascending)));
+    }
+
     [Fact]
     public void Conditional_sort_key_over_a_required_reference_join_declines()
     {

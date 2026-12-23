@@ -498,7 +498,7 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
         AssertMql(
             """
-Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "$or" : [{ "_lookup_Orders.CustomerID" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }] } }, { "$set" : { "__sort0" : "$City" } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "$or" : [{ "_lookup_Orders.CustomerID" : { "$eq" : "ALFKI" } }, { "_id" : { "$eq" : "ANATR" } }] } }, { "$sort" : { "City" : 1 } }
 """);
     }
 
