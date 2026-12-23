@@ -14,6 +14,8 @@
  */
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Infrastructure; // IsEFPropertyMethod()
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -37,6 +39,10 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// questions (<see cref="Truth"/>), and hands the translator the leaves. A part that can't be translated exactly makes the whole filter
 /// untranslatable, and the caller fails the query.
 /// </para>
+/// <para>
+/// A leaf can read the element and one of the references joined to it (<see cref="NativeIncludeScopes"/>). A reference that matched nothing
+/// is null, and so is all that is read through it.
+/// </para>
 /// </remarks>
 internal sealed class NativeIncludeFilterTranslator
 {
@@ -49,17 +55,36 @@ internal sealed class NativeIncludeFilterTranslator
         IsNotFalse
     }
 
-    private readonly MongoExpressionTranslator _translator;
+    private readonly NativeIncludeScopes _scopes;
+    private readonly IReadOnlyList<NativeIncludeScopes.JoinedReference> _references;
+    private readonly MongoExpressionTranslator _elementTranslator;
 
-    private NativeIncludeFilterTranslator(IEntityType elementType, ParameterExpression element)
-        => _translator = new MongoExpressionTranslator(elementType, element);
+    private NativeIncludeFilterTranslator(NativeIncludeScopes scopes, IReadOnlyList<NativeIncludeScopes.JoinedReference> references)
+    {
+        _scopes = scopes;
+        _references = references;
+        _elementTranslator = new MongoExpressionTranslator(scopes.ElementType, scopes.Element);
+    }
 
     /// <summary>
-    /// Translates <paramref name="filter"/> over the documents of <paramref name="elementType"/>, or returns <see langword="null"/>. The
-    /// caller must have ruled out a filter that reads the including entity: this class would take it for the element.
+    /// Translates <paramref name="filter"/>, a predicate over <paramref name="source"/>, or returns <see langword="null"/>. Marks the
+    /// references it reads. The caller must have ruled out a filter that reads the including entity: this class would take it for the element.
     /// </summary>
-    public static MongoExpression? Translate(IEntityType elementType, LambdaExpression filter)
-        => new NativeIncludeFilterTranslator(elementType, filter.Parameters[0]).Translate(filter.Body, Truth.IsTrue);
+    public static MongoExpression? Translate(NativeIncludeScopes scopes, LambdaExpression filter, Expression source)
+    {
+        if (scopes.Rewrite(filter, source, out var references) is not { } body
+            || new NativeIncludeFilterTranslator(scopes, references).Translate(body, Truth.IsTrue) is not { } translated)
+        {
+            return null;
+        }
+
+        foreach (var reference in references)
+        {
+            reference.MarkRead();
+        }
+
+        return translated;
+    }
 
     private MongoExpression? Translate(Expression node, Truth truth)
     {
@@ -129,6 +154,17 @@ internal sealed class NativeIncludeFilterTranslator
 
     private MongoExpression? TranslateLeaf(Expression leaf, Truth truth)
     {
+        // `k.Region == null`: whether the $lookup matched a document.
+        if (leaf is BinaryExpression { NodeType: ExpressionType.Equal or ExpressionType.NotEqual } nullCheck
+            && (GetReference(nullCheck.Left) ?? GetReference(nullCheck.Right)) is { } reference)
+        {
+            var other = GetReference(nullCheck.Left) is null ? nullCheck.Left : nullCheck.Right;
+            return other.RemoveConvert() is ConstantExpression { Value: null }
+                ? new MongoLookupNullCheckExpression(
+                    reference.Lookup.As, isNotNull: (truth is Truth.IsTrue or Truth.IsNotFalse) == (nullCheck.NodeType == ExpressionType.NotEqual))
+                : null;
+        }
+
         // `k.Badge.Shiny`: missing, so neither true nor false, when the badge is. Each comparison and its $not match a missing element as
         // needed.
         if (IsMember(leaf) && !IsMemberOfElement(leaf))
@@ -162,14 +198,30 @@ internal sealed class NativeIncludeFilterTranslator
             : Combine(MongoBinaryOperator.OrElse, TranslateTwoValued(Expression.Equal(receiver, isNull)), translated);
     }
 
+    private NativeIncludeScopes.JoinedReference? GetReference(Expression node)
+        => _references.FirstOrDefault(r => r.Parameter == node.RemoveConvert());
+
     private MongoExpression? TranslateTwoValued(Expression node)
-        => _translator.TryTranslate(node, out var result) ? result : null;
+    {
+        var translator = _references.Where(r => node.ReferencesParameter(r.Parameter)).ToList() switch
+        {
+            [] => _elementTranslator,
+            [var reference] => new MongoExpressionTranslator(
+                reference.Lookup.TargetEntityType, _scopes.Element, _scopes.ElementType, reference.Lookup.As)
+            {
+                InnerMayBeMissing = true
+            },
+            _ => null
+        };
+
+        return translator?.TryTranslate(node, out var result) == true ? result : null;
+    }
 
     /// <summary>
     /// Whether <paramref name="predicate"/> is null when something it reads is, rather than true or false: a boolean member of something that
     /// may be missing, or an instance method called on something that may be null. EF Core turns <c>a.Equals(b)</c> into a comparison.
     /// </summary>
-    private static bool CanBeNull(Expression predicate)
+    private bool CanBeNull(Expression predicate)
         => predicate.RemoveConvert() switch
         {
             UnaryExpression { NodeType: ExpressionType.Not } not => CanBeNull(not.Operand),
@@ -198,9 +250,9 @@ internal sealed class NativeIncludeFilterTranslator
            || node is MethodCallExpression call && call.Method.IsEFPropertyMethod();
 
     // Read directly from the element, which is there, and not through another entity or an owned type.
-    private static bool IsMemberOfElement(Expression member)
+    private bool IsMemberOfElement(Expression member)
         => (member is MemberExpression access ? access.Expression : ((MethodCallExpression)member).Arguments[0])!.RemoveConvert()
-            is ParameterExpression;
+            == _scopes.Element;
 
     // Something whose stored or given value is compared, not a predicate to evaluate.
     private static bool IsComparand(Expression node)

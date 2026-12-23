@@ -307,8 +307,9 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void User_filter_on_a_navigation_is_refused(MongoQueryProvider mode, bool tracked)
-        => AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Region!.Name == "north")));
+    public void User_filter_on_a_navigation_is_applied(MongoQueryProvider mode, bool tracked)
+        => AssertFiltered("p1:- p3:-", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Plains.Where(k => k.Region!.Name == "north")));
 
     [Theory]
     [MemberData(nameof(Modes))]
@@ -329,20 +330,24 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Query_filter_that_reads_a_navigation_is_refused(MongoQueryProvider mode, bool tracked)
+    public void Query_filter_that_reads_a_navigation_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Kids));
-        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Plains));
-        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
-        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
+        AssertFiltered("1:- 3:-", mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Kids));
+        AssertFiltered("p1:- p3:-", mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Plains));
+        AssertFiltered("1:north/3 3:north/3", mode, tracked, FilterModel.FilterOnNavigation,
+            db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
+        AssertFiltered("p1:north/3 p3:north/3", mode, tracked, FilterModel.FilterOnNavigation,
+            db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Query_filter_of_a_referenced_type_is_refused(MongoQueryProvider mode, bool tracked)
+    public void Query_filter_of_a_referenced_type_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        AssertRefused(mode, tracked, FilterModel.FilterOnReferenced, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
-        AssertRefused(mode, tracked, FilterModel.FilterOnReferenced, db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
+        AssertFiltered("1:north/3 2:- 3:north/3", mode, tracked, FilterModel.FilterOnReferenced,
+            db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
+        AssertFiltered("p1:north/3 p2:- p3:north/3", mode, tracked, FilterModel.FilterOnReferenced,
+            db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
     }
 
     [Theory]

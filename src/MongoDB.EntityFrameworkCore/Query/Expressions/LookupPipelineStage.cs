@@ -34,6 +34,9 @@ internal abstract class LookupPipelineStage
     /// </summary>
     public abstract bool IsNativeOnly { get; }
 
+    /// <summary>The alias this stage writes to if it is a <c>$lookup</c>, otherwise <see langword="null"/>.</summary>
+    public virtual string? LookupAlias => null;
+
     public abstract override bool Equals(object? obj);
 
     public abstract override int GetHashCode();
@@ -49,6 +52,10 @@ internal sealed class LookupDocumentStage(BsonDocument document) : LookupPipelin
 
     /// <inheritdoc />
     public override bool IsNativeOnly => false;
+
+    /// <inheritdoc />
+    public override string? LookupAlias
+        => Document.TryGetValue("$lookup", out var lookup) ? lookup["as"].AsString : null;
 
     public override bool Equals(object? obj) => obj is LookupDocumentStage other && Document.Equals(other.Document);
 
@@ -84,12 +91,16 @@ internal sealed class LookupNestedStage(LookupExpression lookup) : LookupPipelin
     /// <inheritdoc />
     public override bool IsNativeOnly => true;
 
+    /// <inheritdoc />
+    public override string LookupAlias => Lookup.As;
+
     public override bool Equals(object? obj)
         => obj is LookupNestedStage other
            && Lookup.From == other.Lookup.From
            && Lookup.LocalField == other.Lookup.LocalField
            && Lookup.ForeignField == other.Lookup.ForeignField
            && Lookup.As == other.Lookup.As
+           && Lookup.ExcludesNullLocalKey == other.Lookup.ExcludesNullLocalKey
            && Lookup.PipelineStages.SequenceEqual(other.Lookup.PipelineStages);
 
     public override int GetHashCode() => HashCode.Combine(Lookup.From, Lookup.LocalField, Lookup.ForeignField, Lookup.As);

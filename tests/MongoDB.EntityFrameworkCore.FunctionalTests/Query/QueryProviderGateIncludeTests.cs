@@ -452,19 +452,25 @@ public class QueryProviderGateIncludeTests(TemporaryDatabaseFixture database)
     }
 
     [Fact]
-    public void Filtered_Include_still_falls_back()
+    public void Filtered_Include_runs_native()
     {
         var customersName = TemporaryDatabaseFixtureBase.CreateCollectionName("GateFilteredCustomers") + Guid.NewGuid().ToString("N")[..8];
         var ordersName = TemporaryDatabaseFixtureBase.CreateCollectionName("GateFilteredOrders") + Guid.NewGuid().ToString("N")[..8];
         var orderDetailsName = TemporaryDatabaseFixtureBase.CreateCollectionName("GateFilteredOrderDetails") + Guid.NewGuid().ToString("N")[..8];
 
-        using var db = new NestedOrderCustomerDbContext(database, ordersName, customersName, orderDetailsName);
+        var customerId = ObjectId.GenerateNewId();
+        database.MongoDatabase.GetCollection<BsonDocument>(customersName).InsertOne(
+            new BsonDocument { { "_id", customerId }, { "name", "Alice" } });
+        database.MongoDatabase.GetCollection<BsonDocument>(ordersName).InsertMany([
+            new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "desc", "Order 1" }, { "cust_id", customerId }, { "Freight", 0.0 } },
+            new BsonDocument { { "_id", ObjectId.GenerateNewId() }, { "desc", "Order 2" }, { "cust_id", customerId }, { "Freight", 2.0 } }
+        ]);
 
-        // A filtered-Include predicate is rejected before the native/driver-LINQ fork (see
-        // CrossCollectionIncludeTests.Filtered_collection_include_predicate_is_not_silently_dropped), so it
-        // throws InvalidOperationException in every mode.
-        Assert.Throws<InvalidOperationException>(
-            () => db.Customers.Include(c => c.Orders.Where(o => o.Freight > 0)).ToList());
+        // Under the context's default NativeOnly, so succeeding proves native.
+        using var db = new NestedOrderCustomerDbContext(database, ordersName, customersName, orderDetailsName);
+        var customer = db.Customers.Include(c => c.Orders.Where(o => o.Freight > 0)).ToList().Single();
+
+        Assert.Equal(["Order 2"], customer.Orders.Select(o => o.OrderDescription));
     }
 
     // Projected collection-navigation Count runs native via $size over $lookup.
