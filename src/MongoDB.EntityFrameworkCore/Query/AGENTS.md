@@ -110,13 +110,15 @@ Scope, joins, grouping:
     driver-LINQ bridge's constructor does, and `ToLookupStageDocument` throws without a renderer).
   - **`NativeIncludeFilterTranslator` decides null handling, and matches the in-memory provider**: it asks of each part whether it is true, false,
     not true or not false, instead of negating a rendered predicate. A bare bool or a string method over something missing is null, and so is
-    its negation. The root translator differs there (`!x.Name.StartsWith(..)` matches a null `Name`), so don't swap one for the other.
+    its negation. The root translator differs there (`!x.Name.StartsWith(..)` matches a null `Name`), so don't swap one for the other. Its
+    translators set `ReadsMissingAsNull`: in `$expr` a missing value sorts below every number, so `k.Badge.Level < k.Age` would let through an
+    element with no badge.
   - **`NativeIncludeScopes` resolves `ti.Outer`/`ti.Inner` from the shape of the source**, and builds a joined reference's `$lookup`. The join runs
     where nav-expansion put it, only if a filter reads it or the referenced type has a query filter; otherwise a ThenInclude adds its own
     (`AddReferenceLookupStages`, which skips a reference that is already there: a second, unfiltered `$lookup` under the same alias would undo the
     filter). A joined document that no ThenInclude reads is `$unset`. A reference of a reference has an alias at the element's root,
     because a `$lookup` into a missing sub-document creates it.
-  - Refused: a leaf that reads two references, a sort key read through a reference, a composite foreign key, and a filter that reads a
+  - Refused: a leaf that reads two references, or a reference and an owned type, a sort key read through a reference, a composite foreign key, and a filter that reads a
     navigation which the referenced type's own query filter also reads (nav-expansion reuses the join inside the reference's subquery).
   - The element shaper includes the element's owned navigations (`WrapWithNestedCollectionIncludes`), and `BsonDocumentInjectingExpressionVisitor`
     must visit them, or an absent owned reference of an element is materialized rather than read as null.

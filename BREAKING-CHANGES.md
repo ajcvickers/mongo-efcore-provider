@@ -231,7 +231,7 @@ If your application depended on the unfiltered result, remove the `Where` from t
 
 #### Old behavior
 
-This applies to an `Include` of a collection of entities stored in another MongoDB collection. A filter on such a collection cannot be translated, and normally throws. In the following cases, parts of the query were silently ignored instead:
+This applies to an `Include` of a collection of entities stored in another MongoDB collection. A filter on such a collection could not be translated, and normally threw. In the following cases, parts of the query were silently ignored instead:
 
 - The included entity type has an owned type, the `Include` is followed by a `ThenInclude`, or the included type has an auto-included reference. A `Where`, `OrderBy`, `Skip` or `Take` in the `Include` was ignored, and so was a `HasQueryFilter` on the included type, such as a tenant or soft-delete filter.
 - On EF Core 8 and 9, a `Where` in the `Include`, or a `HasQueryFilter`, uses a captured variable or a member of the context, for example `HasQueryFilter(o => o.TenantId == CurrentTenant)`. The filter was ignored.
@@ -251,9 +251,9 @@ Data was also left out without an error. The owned types of an included entity, 
 
 - `Where`, `HasQueryFilter`, `OrderBy`, and `Skip` and `Take` with a constant are applied. The filters can read a reference navigation of the included entity (`o => o.Customer.IsActive`), and the referenced type's own `HasQueryFilter` is applied to it.
 - `null` is treated as it is by EF Core's in-memory provider, also when an optional navigation is missing: `o => o.Customer.Region != "North"` includes an order without a customer, and `o => !o.Customer.IsActive` does not. When the navigation is required, an order without a customer is not included.
-- A filter that can't be translated throws `InvalidOperationException` ("could not be translated"), as do `Skip` and `Take` with a captured variable. So does every filter with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and where `MongoQueryProvider.Native` falls back to it.
+- An `OrderBy` whose key is not a mapped property of the included entity or of its owned types, such as `o => o.Customer.Name`, throws `InvalidOperationException` ("could not be translated").
+- A filter that can't be translated throws `InvalidOperationException` ("could not be translated"), as do `Skip` and `Take` with a captured variable. So does every filter with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and where `MongoQueryProvider.Native` falls back to it. This includes a filter that would exclude nothing, so a query that returned the right entities can throw now.
 - Included entities, and the entities referenced from them, are loaded with their owned types. As for any other query, a document without a value for a required owned navigation throws.
-- This includes a filter that excluded nothing, so a query that returned the right entities can throw now if its filter can't be translated.
 - The two forms of `ThenInclude` that were left `null` throw `InvalidOperationException` ("could not be translated").
 
 #### Why
@@ -262,7 +262,7 @@ The previous results were wrong. They contained entities that the query, or the 
 
 #### Mitigations
 
-If the query now throws, load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, or use `IgnoreQueryFilters()` for a `HasQueryFilter`.
+If you selected `MongoQueryProvider.DriverLinq`, use the default provider, which applies the filters. If the query still throws, load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, or use `IgnoreQueryFilters()` for a `HasQueryFilter`.
 
 ### A `null` or missing value for a required property of a composite-key entity now throws
 

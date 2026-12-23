@@ -482,9 +482,31 @@ public class CollectionIncludeFilterTests(TemporaryDatabaseFixture database) : I
             ("1 3 5", k => !string.IsNullOrEmpty(k.Name)),
             ("5", k => k.Score > k.Age),
             ("1 2 3 4", k => !(k.Score > k.Age)),
-            ("1 2 3 4 5", k => k.Score != k.Age)
+            ("1 2 3 4 5", k => k.Score != k.Age),
+            ("2 3 4 5", k => !k.Age.ToString().StartsWith("5"))
         ]);
     }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Null_handling_of_a_missing_owned_reference_matches_the_in_memory_provider(MongoQueryProvider mode, bool tracked)
+        // Kid 4 has no badge. MongoDB sorts a missing value below every number.
+        => AssertFilters(SharedData(), mode, tracked,
+        [
+            ("1 2 3", k => k.Badge!.Level < k.Age),
+            ("1 2 3", k => k.Badge!.Level <= k.Age),
+            ("1 2 3", k => k.Age > k.Badge!.Level),
+            ("4 5", k => !(k.Badge!.Level < k.Age)),
+            ("1 2 3 4 5", k => k.Badge!.Level != k.Age),
+            ("1 2 3", k => k.Badge!.Level + 1 < 5),
+            ("4 5", k => !(k.Badge!.Level + 1 < 5)),
+            ("1 5", k => k.Badge!.Level + k.Age < 9),
+            ("4", k => k.Badge!.Level == k.Score),
+            ("1 2 3 5", k => k.Badge!.Level != k.Score),
+            ("3 4", k => k.Badge!.Level > k.Score || k.Id == 4),
+            ("1", k => k.Badge!.Level.ToString().StartsWith("1")),
+            ("2 3 5", k => !k.Badge!.Level.ToString().StartsWith("1"))
+        ]);
 
     private void AssertFilters(
         string suffix, MongoQueryProvider mode, bool tracked, (string Expected, Expression<Func<Kid, bool>> Filter)[] cases)

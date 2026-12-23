@@ -100,7 +100,8 @@ public class CollectionIncludeNavigationFilterTests(TemporaryDatabaseFixture dat
         KidZone = 1,
         RegionActive = 2,
         RegionCountry = 4,
-        RequiredRegion = 8
+        RequiredRegion = 8,
+        NamedFilters = 16
     }
 
     public class NavDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode, Filters model = Filters.Plain)
@@ -145,6 +146,14 @@ public class CollectionIncludeNavigationFilterTests(TemporaryDatabaseFixture dat
                 {
                     k.HasQueryFilter(x => x.Region!.Zone >= MinZone);
                 }
+
+#if EF10 || EF11
+                if (model.HasFlag(Filters.NamedFilters))
+                {
+                    k.HasQueryFilter("zone", x => x.Region!.Zone >= MinZone);
+                    k.HasQueryFilter("active", x => x.Region!.Active);
+                }
+#endif
             });
             mb.Entity<Locker>(l =>
             {
@@ -305,6 +314,7 @@ public class CollectionIncludeNavigationFilterTests(TemporaryDatabaseFixture dat
             ("1 4 5", k => k.Region!.Zone == 1 ? k.Age > 4 : k.Age < 4),
             ("1 2", k => k.Region!.Zone + 1 < 5),
             ("1", k => k.Region!.Zone + k.Age < 9),
+            ("2 3", k => !k.Region!.Zone.ToString().StartsWith("1")),
             ("1", k => k.Region!.Id == 1),
             ("1", k => EF.Property<int>(k.Region!, "Zone") == 1),
             ("1 3", k => k.Region!.Country!.Name == "land"),
@@ -347,6 +357,21 @@ public class CollectionIncludeNavigationFilterTests(TemporaryDatabaseFixture dat
         AssertKids("1 2 3 4 5", mode, tracked, Filters.KidZone,
             db => db.Owners.IgnoreQueryFilters().Include(o => o.Kids.OrderBy(k => k.Id)), minZone: 3);
     }
+
+#if EF10 || EF11
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Named_query_filters_are_applied_unless_ignored(MongoQueryProvider mode, bool tracked)
+    {
+        AssertKids("3", mode, tracked, Filters.NamedFilters, db => db.Owners.Include(o => o.Kids.OrderBy(k => k.Id)), minZone: 2);
+        AssertKids("1 3", mode, tracked, Filters.NamedFilters,
+            db => db.Owners.IgnoreQueryFilters(["zone"]).Include(o => o.Kids.OrderBy(k => k.Id)), minZone: 2);
+        AssertKids("2:? 3:south", mode, tracked, Filters.NamedFilters,
+            db => db.Owners.IgnoreQueryFilters(["active"]).Include(o => o.Kids.OrderBy(k => k.Id)).ThenInclude(k => k.Region), minZone: 2);
+        AssertKids("1 2 3 4 5", mode, tracked, Filters.NamedFilters,
+            db => db.Owners.IgnoreQueryFilters(["zone", "active"]).Include(o => o.Kids.OrderBy(k => k.Id)), minZone: 2);
+    }
+#endif
 
     [Theory]
     [MemberData(nameof(Modes))]
@@ -552,6 +577,8 @@ public class CollectionIncludeNavigationFilterTests(TemporaryDatabaseFixture dat
         AssertRefused(Filters.Plain, db => db.Owners.Include(o => o.Kids.Where(k => IsWanted(k.Region!.Zone))));
         AssertRefused(Filters.Plain, db => db.Owners.Include(o => o.Kids.Where(k => k.Region!.Active && IsWanted(k.Age))));
         AssertRefused(Filters.Plain, db => db.Owners.Include(o => o.Kids.Where(k => k.Region!.Zone == k.Mentor!.Age)));
+        AssertRefused(Filters.Plain, db => db.Owners.Include(o => o.Kids.Where(k => k.Badge!.Level <= k.Region!.Zone)));
+        AssertRefused(Filters.Plain, db => db.Owners.Include(o => o.Kids.Where(k => k.Badge!.Level + 1 < k.Region!.Zone)));
         AssertRefused(Filters.Plain, db => db.Owners.Include(o => o.Kids.OrderBy(k => k.Region!.Zone)));
 
         AssertRefused(Filters.Plain, db => db.Owners.Include(o => o.Kids.Where(k => k.Toys.Any(t => t.Maker!.Zone == 1))));

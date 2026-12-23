@@ -63,7 +63,7 @@ internal sealed class NativeIncludeFilterTranslator
     {
         _scopes = scopes;
         _references = references;
-        _elementTranslator = new MongoExpressionTranslator(scopes.ElementType, scopes.Element);
+        _elementTranslator = new MongoExpressionTranslator(scopes.ElementType, scopes.Element) { ReadsMissingAsNull = true };
     }
 
     /// <summary>
@@ -192,6 +192,17 @@ internal sealed class NativeIncludeFilterTranslator
             return null;
         }
 
+        // An int is null too when what it is read from is missing.
+        if (receiver.Type.IsValueType && !receiver.Type.IsNullableType())
+        {
+            if (IsMemberOfElement(receiver))
+            {
+                return translated;
+            }
+
+            receiver = Expression.Convert(receiver, receiver.Type.MakeNullable());
+        }
+
         var isNull = Expression.Constant(null, receiver.Type);
         return truth is Truth.IsFalse
             ? Combine(MongoBinaryOperator.AndAlso, TranslateTwoValued(Expression.NotEqual(receiver, isNull)), translated)
@@ -209,7 +220,7 @@ internal sealed class NativeIncludeFilterTranslator
             [var reference] => new MongoExpressionTranslator(
                 reference.Lookup.TargetEntityType, _scopes.Element, _scopes.ElementType, reference.Lookup.As)
             {
-                InnerMayBeMissing = true
+                ReadsMissingAsNull = true
             },
             _ => null
         };
