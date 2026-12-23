@@ -636,8 +636,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// go through this, or a lookup carrying <see cref="LookupExpression.PipelineStages"/> gets silently
     /// flattened and loses them (EF-374).
     /// </summary>
-    private static BsonDocument BuildLookupDocument(LookupExpression lookup)
-        => lookup.ToLookupStageDocument();
+    private static LookupPipelineStage BuildLookupDocument(LookupExpression lookup)
+        => lookup.HasNativeOnlyStages ? new LookupNestedStage(lookup) : lookup.ToLookupStageDocument();
 
     /// <summary>
     /// Extract filtered Include operations (OrderBy, Skip, Take) from a subquery expression
@@ -654,7 +654,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     {
         // Walks outermost-first; consecutive OrderBy/ThenBy keys are buffered and flushed as one $sort, since a later
         // $sort would re-sort from scratch and discard earlier keys.
-        var stages = new List<BsonDocument>();
+        var stages = new List<LookupPipelineStage>();
         var sortKeys = new List<(string Field, int Direction)>();
         var current = navigationExpression;
         var sawFkCorrelation = false;
@@ -690,17 +690,26 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                     FlushSortKeys(sortKeys, stages);
 
                     // The synthetic FK-correlation Where is dropped ($lookup localField/foreignField handles it). A user
-                    // filtered-Include predicate or HasQueryFilter also lowers to a Where but is NOT translated into the
-                    // sub-pipeline $match; dropping it would return wrong data (bypassing a soft-delete/tenant filter): fail.
-                    // There is one correlation: another predicate that reads the parent is a filter too.
-                    if (!sawFkCorrelation && IsFkCorrelationPredicate(methodCall.Arguments[1].UnwrapLambdaFromQuote()))
+                    // filtered-Include predicate or HasQueryFilter also lowers to a Where: a $match, in its place among the other
+                    // stages. Dropping it would return wrong data (bypassing a soft-delete/tenant filter), so fail if it can't be
+                    // translated. There is one correlation: another predicate that reads the parent is a filter too, and isn't.
+                    var predicate = methodCall.Arguments[1].UnwrapLambdaFromQuote();
+                    var readsParent = IsFkCorrelationPredicate(predicate);
+                    if (!sawFkCorrelation && readsParent)
                     {
                         sawFkCorrelation = true;
-                        current = methodCall.Arguments[0];
-                        break;
+                    }
+                    else if (!readsParent && NativeTranslation.NativeIncludeFilterTranslator.Translate(targetEntityType, predicate) is { } match)
+                    {
+                        stages.Add(new LookupFilterStage(match, predicate));
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException(CoreStrings.TranslationFailed(navigationExpression.Print()));
                     }
 
-                    throw new InvalidOperationException(CoreStrings.TranslationFailed(navigationExpression.Print()));
+                    current = methodCall.Arguments[0];
+                    break;
 
                 // The Select nav-expansion adds for the element's owned auto-includes and ThenIncludes projects nothing: the user's
                 // operators and any query filter are below it.
@@ -763,7 +772,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// Emits one $sort stage from the buffered sort keys, if any, and clears the buffer.
     /// </summary>
     /// <remarks>Keys are buffered last-first, so they're walked in reverse to restore key order.</remarks>
-    private static void FlushSortKeys(List<(string Field, int Direction)> sortKeys, List<BsonDocument> stages)
+    private static void FlushSortKeys(List<(string Field, int Direction)> sortKeys, List<LookupPipelineStage> stages)
     {
         if (sortKeys.Count == 0)
         {
@@ -812,6 +821,9 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// </summary>
     private sealed class OuterReferenceDetector(IReadOnlyList<ParameterExpression> ownParameters) : ExpressionVisitor
     {
+        // The parameters of lambdas inside the predicate (`k => k.Stickers.Any(s => ..)`), which are its own too.
+        private readonly List<ParameterExpression> _nestedParameters = [];
+
         public bool ReferencesOuter { get; private set; }
 
         [return: NotNullIfNotNull(nameof(node))]
@@ -831,9 +843,15 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             return base.Visit(node);
         }
 
+        protected override Expression VisitLambda<T>(Expression<T> node)
+        {
+            _nestedParameters.AddRange(node.Parameters);
+            return base.VisitLambda(node);
+        }
+
         protected override Expression VisitParameter(ParameterExpression node)
         {
-            if (!ownParameters.Contains(node) && !NativeTranslation.NativeQueryParameter.TryGetQueryParameterName(node, out _))
+            if (!ownParameters.Contains(node) && !_nestedParameters.Contains(node) && !NativeTranslation.NativeQueryParameter.TryGetQueryParameterName(node, out _))
             {
                 ReferencesOuter = true;
             }

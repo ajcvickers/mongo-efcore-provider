@@ -218,10 +218,16 @@ internal sealed class LookupExpression
 
     /// <summary>
     /// Pipeline stages to apply inside the $lookup for filtered Includes
-    /// (e.g., OrderBy, Skip, Take on the included collection).
+    /// (e.g., Where, OrderBy, Skip, Take on the included collection).
     /// When non-empty, the pipeline form of $lookup is used instead of localField/foreignField.
     /// </summary>
-    public List<BsonDocument> PipelineStages { get; } = [];
+    public List<LookupPipelineStage> PipelineStages { get; } = [];
+
+    /// <summary>
+    /// Whether a stage of the sub-pipeline, at any depth, filters an included collection (<see cref="LookupPipelineStage.IsNativeOnly"/>).
+    /// Only the native renderer applies it, so any other consumer must refuse the query rather than return the rows it excludes.
+    /// </summary>
+    public bool HasNativeOnlyStages => PipelineStages.Exists(s => s.IsNativeOnly);
 
     /// <summary>
     /// The filter of an explicit join's inner side (<see cref="LookupPipelineKind.FilteredJoinInner"/>), relative to the
@@ -472,7 +478,8 @@ internal sealed class LookupExpression
     /// <summary>
     /// A collection Include reached via <c>ThenInclude</c> off a reference Include: "flat multi-lookup mode" prefixes
     /// <see cref="LocalField"/> and <see cref="As"/> with the reference lookup's alias
-    /// (<c>"_lookup_Mid._lookup_Leaves"</c>). Otherwise like <see cref="IsNativeCollectionLookup"/>.
+    /// (<c>"_lookup_Mid._lookup_Leaves"</c>). Otherwise like <see cref="IsNativeCollectionLookup"/>, except that it may be filtered, paged or
+    /// narrowed to a derived type, or have ThenIncludes of its own: none of these changes what an element looks like.
     /// </summary>
     public bool IsTransitiveCollectionLookup
     {
@@ -484,7 +491,10 @@ internal sealed class LookupExpression
             }
 
             var plainAlias = GetLookupAlias(navigation);
-            return !HasPipeline && !ForceUnwind && As != plainAlias
+            return (!HasPipeline
+                    || PipelineKind is LookupPipelineKind.FilteredInclude or LookupPipelineKind.NestedInclude
+                        or LookupPipelineKind.DiscriminatorNarrowed)
+                && !ForceUnwind && As != plainAlias
                 && As.EndsWith("." + plainAlias, System.StringComparison.Ordinal);
         }
     }
@@ -518,16 +528,19 @@ internal sealed class LookupExpression
     /// form (<c>let</c> + <c>pipeline</c>) when <see cref="HasPipeline"/>. Shared by every construction site so they
     /// can't drift on shape.
     /// </summary>
-    public BsonDocument ToLookupStageDocument()
+    /// <param name="renderStage">
+    /// Renders a stage of the sub-pipeline. Without it a <see cref="LookupPipelineStage.IsNativeOnly"/> stage throws.
+    /// </param>
+    public BsonDocument ToLookupStageDocument(System.Func<LookupPipelineStage, BsonDocument>? renderStage = null)
     {
         if (CompositeKey != null)
         {
-            return CompositeKeyLookupStageDocument(CompositeKey);
+            return CompositeKeyLookupStageDocument(CompositeKey, renderStage);
         }
 
         if (ExcludesNullLocalKey)
         {
-            return PipelineLookupStage(NullExcludingLet(), NullExcludingMatch());
+            return PipelineLookupStage(NullExcludingLet(), NullExcludingMatch(), renderStage);
         }
 
         if (!HasPipeline)
@@ -543,15 +556,22 @@ internal sealed class LookupExpression
 
         return PipelineLookupStage(
             new BsonDocument("localField", $"${LocalField}"),
-            new BsonDocument("$eq", new BsonArray { $"${ForeignField}", "$$localField" }));
+            new BsonDocument("$eq", new BsonArray { $"${ForeignField}", "$$localField" }),
+            renderStage);
     }
 
-    private BsonDocument PipelineLookupStage(BsonValue let, BsonValue matchExpression)
+    private BsonDocument PipelineLookupStage(
+        BsonValue let, BsonValue matchExpression, System.Func<LookupPipelineStage, BsonDocument>? renderStage)
     {
         var pipeline = new BsonArray { new BsonDocument("$match", new BsonDocument("$expr", matchExpression)) };
         foreach (var stage in PipelineStages)
         {
-            pipeline.Add(stage);
+            pipeline.Add(renderStage is not null
+                ? renderStage(stage)
+                : stage is LookupDocumentStage { Document: var document }
+                    ? document
+                    : throw new NativeTranslation.NativeTranslationNotSupportedException(
+                        $"The filter on the included collection '{As}' is only applied by the native translator."));
         }
 
         return new BsonDocument("$lookup", new BsonDocument
@@ -565,10 +585,11 @@ internal sealed class LookupExpression
 
     // Anonymous-type key equality is member-wise EqualityComparer<T>.Default, so null equals null. Aggregation $eq
     // answers false for null vs missing, so a part that may be null is $ifNull-normalized on both sides.
-    private BsonDocument CompositeKeyLookupStageDocument(IReadOnlyList<LookupKeyPair> keys)
+    private BsonDocument CompositeKeyLookupStageDocument(
+        IReadOnlyList<LookupKeyPair> keys, System.Func<LookupPipelineStage, BsonDocument>? renderStage)
     {
         var (let, match) = CompositeKeyLetAndMatch(keys);
-        return PipelineLookupStage(let, match);
+        return PipelineLookupStage(let, match, renderStage);
     }
 
     /// <summary>

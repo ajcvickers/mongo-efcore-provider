@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace MongoDB.EntityFrameworkCore.Query.Expressions;
@@ -158,6 +159,15 @@ internal sealed partial class MongoQueryExpression
                     && !lookup.HasOuterConditions
                     && !lookup.ExcludesNullLocalKey)),
             $"AddLookup would drop state of '{lookup.As}': only navigation lookups merge, and a correlated-array lookup must get a unique alias.");
+
+        // One of the two would lose its filter, or gain the other's.
+        if ((existing.HasNativeOnlyStages || lookup.HasNativeOnlyStages)
+            && !existing.PipelineStages.SequenceEqual(lookup.PipelineStages))
+        {
+            throw new InvalidOperationException(CoreStrings.TranslationFailedWithDetails(
+                $"DbSet<{lookup.TargetEntityType.ShortName()}>()", "The query reads the collection both with and without a filter, or with two filters."));
+        }
+
         if (!existing.HasPipeline && lookup.HasPipeline)
         {
             existing.PipelineStages.AddRange(lookup.PipelineStages);

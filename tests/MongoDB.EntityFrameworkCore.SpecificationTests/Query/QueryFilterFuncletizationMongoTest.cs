@@ -364,8 +364,12 @@ MultiContextFilter.{ "$match" : { "IsEnabled" : { "$eq" : true }, "BossId" : { "
 
     public override void Using_multiple_entities_with_filters_reuses_parameters()
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        SpecFails.Throws(() => base.Using_multiple_entities_with_filters_reuses_parameters(), "could not be translated");
+        base.Using_multiple_entities_with_filters_reuses_parameters();
+
+        AssertMql(
+            """
+DeDupeFilter1.{ "$match" : { "Tenant" : { "$eq" : 1 } } }, { "$lookup" : { "from" : "DeDupeFilter3", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$DeDupeFilter1Id", "$$localField"] } } }, { "$match" : { "Tenant" : { "$eq" : 1 } } }], "as" : "_lookup_DeDupeFilter3s" } }, { "$lookup" : { "from" : "DeDupeFilter2", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$DeDupeFilter1Id", "$$localField"] } } }, { "$match" : { "TenantX" : { "$eq" : 1 } } }], "as" : "_lookup_DeDupeFilter2s" } }
+""");
     }
 
     private void AssertMql(params string[] expected)

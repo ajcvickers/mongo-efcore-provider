@@ -207,6 +207,11 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
     }
 
     // Ids 1-3 with ages 5, 9 and 7. The second is another tenant's, and is in another tenant's region.
+    // Most tests only read, so they share one set of collections. The tests of a class run one at a time.
+    private static string? _sharedData;
+
+    private string SharedData() => _sharedData ??= Seed();
+
     private string Seed()
     {
         var suffix = "_" + Guid.NewGuid().ToString("N")[..8];
@@ -248,7 +253,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
 
     private string Run(MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<Owner>> query)
     {
-        using var db = new FilterDbContext(database, Seed(), mode, model);
+        using var db = new FilterDbContext(database, SharedData(), mode, model);
         var source = query(db);
         return Describe((tracked ? source : source.AsNoTracking()).ToList().Single());
     }
@@ -262,42 +267,74 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         Assert.Contains("could not be translated", exception!.Message);
     }
 
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void User_filter_is_refused(MongoQueryProvider mode, bool tracked)
+    // The native translator applies a filter. Driver LINQ can't, and has to refuse the query.
+    private void AssertFiltered(
+        string expected, MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<Owner>> query)
     {
-        var minAge = 6;
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)));
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Age > 6)));
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)));
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Age > minAge)));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void User_filter_before_a_reference_ThenInclude_is_refused(MongoQueryProvider mode, bool tracked)
-    {
-        var minAge = 6;
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)).ThenInclude(k => k.Region));
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Age > 6)).ThenInclude(k => k.Region));
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)).ThenInclude(k => k.Region));
-        AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Region!.Name == "north")));
-    }
-
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Query_filter_of_the_included_type_is_refused(MongoQueryProvider mode, bool tracked)
-    {
-        foreach (var model in new[] { FilterModel.ConstantFilter, FilterModel.ContextFilter, FilterModel.FilterOnNavigation, FilterModel.AutoIncludeWithContextFilter })
+        if (mode == MongoQueryProvider.DriverLinq)
         {
-            AssertRefused(mode, tracked, model, db => db.Owners.Include(o => o.Kids));
-            AssertRefused(mode, tracked, model, db => db.Owners.Include(o => o.Plains));
-            AssertRefused(mode, tracked, model, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
-            AssertRefused(mode, tracked, model, db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
+            AssertRefused(mode, tracked, model, query);
+        }
+        else
+        {
+            Assert.Equal(expected, Run(mode, tracked, model, query));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void User_filter_is_applied(MongoQueryProvider mode, bool tracked)
+    {
+        var minAge = 6;
+        AssertFiltered("2:- 3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)));
+        AssertFiltered("p2:- p3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Age > 6)));
+        AssertFiltered("2:- 3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)));
+        AssertFiltered("p2:- p3:-", mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Age > minAge)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void User_filter_before_a_reference_ThenInclude_is_applied(MongoQueryProvider mode, bool tracked)
+    {
+        var minAge = 6;
+        AssertFiltered("2:south 3:north/3", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)).ThenInclude(k => k.Region));
+        AssertFiltered("p2:south p3:north/3", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Plains.Where(k => k.Age > 6)).ThenInclude(k => k.Region));
+        AssertFiltered("2:south 3:north/3", mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Kids.Where(k => k.Age > minAge)).ThenInclude(k => k.Region));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void User_filter_on_a_navigation_is_refused(MongoQueryProvider mode, bool tracked)
+        => AssertRefused(mode, tracked, FilterModel.Unfiltered, db => db.Owners.Include(o => o.Plains.Where(k => k.Region!.Name == "north")));
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Query_filter_of_the_included_type_is_applied(MongoQueryProvider mode, bool tracked)
+    {
+        foreach (var model in new[] { FilterModel.ConstantFilter, FilterModel.ContextFilter, FilterModel.AutoIncludeWithContextFilter })
+        {
+            var region = model == FilterModel.AutoIncludeWithContextFilter ? "north/3" : "-";
+            AssertFiltered($"1:{region} 3:{region}", mode, tracked, model, db => db.Owners.Include(o => o.Kids));
+            AssertFiltered($"p1:{region} p3:{region}", mode, tracked, model, db => db.Owners.Include(o => o.Plains));
+            AssertFiltered("1:north/3 3:north/3", mode, tracked, model, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
+            AssertFiltered("p1:north/3 p3:north/3", mode, tracked, model, db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
         }
 
         Assert.Equal("1:north/3 2:south 3:north/3", Run(mode, tracked, FilterModel.ContextFilter,
             db => db.Owners.IgnoreQueryFilters().Include(o => o.Kids.OrderBy(k => k.Id)).ThenInclude(k => k.Region)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Query_filter_that_reads_a_navigation_is_refused(MongoQueryProvider mode, bool tracked)
+    {
+        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Kids));
+        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Plains));
+        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region));
+        AssertRefused(mode, tracked, FilterModel.FilterOnNavigation, db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
     }
 
     [Theory]
@@ -349,7 +386,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
     [MemberData(nameof(Modes))]
     public void Ordering_by_a_member_of_a_composite_key_is_applied(MongoQueryProvider mode, bool tracked)
     {
-        using var db = new FilterDbContext(database, Seed(), mode, FilterModel.Unfiltered);
+        using var db = new FilterDbContext(database, SharedData(), mode, FilterModel.Unfiltered);
         var source = db.Owners.Include(o => o.Lines.OrderByDescending(l => l.No).Take(2));
         Assert.Equal([3, 2], (tracked ? source : source.AsNoTracking()).ToList().Single().Lines.Select(l => l.No));
     }

@@ -21,6 +21,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
@@ -153,6 +154,14 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                 $"The join onto '{filteredJoinLookup.TargetEntityType.DisplayName()}' filters its inner side, which the "
                 + "driver-LINQ translation would silently drop, returning unfiltered rows. Only the native translator "
                 + "honors it; use MongoQueryProvider.Native or NativeOnly, or filter after the join.");
+        }
+
+        // The filter of an included collection is rendered on each execution by the native renderer, and by nothing else.
+        if (_pendingLookups.FirstOrDefault(l => l.HasNativeOnlyStages) is { } filteredIncludeLookup)
+        {
+            throw new InvalidOperationException(CoreStrings.TranslationFailedWithDetails(
+                $"DbSet<{filteredIncludeLookup.TargetEntityType.ShortName()}>()",
+                "It is an included collection with a filter, which only the native translator supports. Use MongoQueryProvider.Native or NativeOnly, in a query that the native translator can run."));
         }
 
         // The sort, skip or limit of an element stage belongs to a projected list or first element (`c.Orders.OrderBy(..).ToList()`), which
