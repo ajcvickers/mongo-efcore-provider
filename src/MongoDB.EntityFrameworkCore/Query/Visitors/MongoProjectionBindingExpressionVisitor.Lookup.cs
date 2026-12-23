@@ -42,8 +42,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// <c>Enumerable.ToList(Queryable.Select(Queryable.Where(DbSet&lt;Target&gt;(), joinPredicate), selector))</c>
     /// where there is no enclosing <see cref="IncludeExpression"/> to register the $lookup. This binds the
     /// projection to a <see cref="CollectionShaperExpression"/> over a dedicated <c>_lookup_&lt;Nav&gt;</c>
-    /// array (added as a $lookup on the query), mirroring the cross-collection Include path including any
-    /// nested ThenInclude $lookups carried by the selector.
+    /// array (added as a $lookup on the query), mirroring the cross-collection Include path including the
+    /// owned types and any nested $lookups carried by the selector.
     /// </summary>
     private bool TryBindProjectedCollectionNavigation(
         MethodCallExpression methodCallExpression,
@@ -157,14 +157,13 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         }
 
         var lookupAlias = LookupExpression.GetLookupAlias(navigation);
-        var objectArrayProjection = new ObjectArrayProjectionExpression(
+        var objectArrayProjection = CreateIncludedArrayProjection(
             navigation, outerEntityProjection.ParentAccessExpression, lookupAlias);
 
         Expression innerShaperExpression = CreateNullableEntityShaper(
             navigation.TargetEntityType, objectArrayProjection.InnerProjection);
 
-        innerShaperExpression = WrapSelectorWithNestedCollectionIncludes(
-            selectorBody, innerShaperExpression, objectArrayProjection);
+        innerShaperExpression = WrapWithElementIncludes(selectorBody, innerShaperExpression, objectArrayProjection);
 
         var collectionShaper = new CollectionShaperExpression(
             objectArrayProjection,
@@ -351,56 +350,6 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             correlationPredicate.Body, outerEntityType, outerShaper, targetEntityType, requireEmbedded: false, out var navigation)
             ? navigation
             : null;
-
-    /// <summary>
-    /// Wrap an element shaper with nested ThenInclude collection includes extracted from the selector lambda
-    /// body of a projected collection navigation (the <c>o =&gt; Include(o, nav, ...)</c> body of the
-    /// <c>Select(source, …)</c> call). <paramref name="selectorBody"/> is the lambda body the caller has
-    /// already unwrapped and validated as an entity-materializing selector.
-    /// </summary>
-    private Expression WrapSelectorWithNestedCollectionIncludes(
-        Expression selectorBody,
-        Expression innerShaper,
-        ObjectArrayProjectionExpression parentArrayProjection)
-    {
-        var includes = new List<IncludeExpression>();
-        var body = selectorBody;
-        while (body is IncludeExpression include)
-        {
-            includes.Add(include);
-            body = include.EntityExpression;
-        }
-
-        if (includes.Count == 0)
-        {
-            return innerShaper;
-        }
-
-        var result = innerShaper;
-        for (var i = includes.Count - 1; i >= 0; i--)
-        {
-            var include = includes[i];
-            if (include.Navigation is INavigation nav && !nav.IsEmbedded() && nav.IsCollection)
-            {
-                var nestedLookupAlias = LookupExpression.GetLookupAlias(nav);
-                var nestedArrayProjection = new ObjectArrayProjectionExpression(
-                    nav, parentArrayProjection.InnerProjection.ParentAccessExpression, nestedLookupAlias, null);
-
-                var nestedInnerShaper = CreateNullableEntityShaper(
-                    nav.TargetEntityType, nestedArrayProjection.InnerProjection);
-
-                var nestedCollectionShaper = new CollectionShaperExpression(
-                    nestedArrayProjection,
-                    nestedInnerShaper,
-                    nav,
-                    nav.TargetEntityType.ClrType);
-
-                result = new IncludeExpression(result, nestedCollectionShaper, nav, include.SetLoaded);
-            }
-        }
-
-        return result;
-    }
 
     /// <summary>
     /// For a collection Include whose declaring entity is a joined entity read from a root-level cross-collection
@@ -880,11 +829,22 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
 
         var selectorArg = selectCall.Arguments[1].UnwrapQuote();
 
-        if (selectorArg is not LambdaExpression lambda)
-            return innerShaper;
+        return selectorArg is LambdaExpression lambda
+            ? WrapWithElementIncludes(lambda.Body, innerShaper, parentArrayProjection)
+            : innerShaper;
+    }
 
+    /// <summary>
+    /// Wrap <paramref name="innerShaper"/> with the IncludeExpressions in <paramref name="selectorBody"/>, the body of the selector
+    /// nav-expansion puts over the elements of an included or projected collection.
+    /// </summary>
+    private Expression WrapWithElementIncludes(
+        Expression selectorBody,
+        Expression innerShaper,
+        ObjectArrayProjectionExpression parentArrayProjection)
+    {
         var includes = new List<IncludeExpression>();
-        var body = lambda.Body;
+        var body = selectorBody;
         while (body is IncludeExpression include)
         {
             includes.Add(include);

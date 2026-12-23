@@ -65,7 +65,7 @@ Scope, joins, grouping:
   The user's operators and the target's `HasQueryFilter` are below the `Select` nav-expansion adds for owned types and
   ThenIncludes, and below the `Join`/`LeftJoin` of a reference, so stopping there dropped them. Only the one FK correlation is skipped;
   on EF8/EF9 a query parameter is a `ParameterExpression` and must not be taken for the parent.
-- **An included element's shaper includes its owned navigations** (`WrapWithNestedCollectionIncludes`). Without them a tracked element
+- **The shaper of an included or projected collection's element includes its owned navigations** (`WrapWithElementIncludes`). Without them a tracked element
   overwrites its stored owned data on the next save. Its `RootReferenceExpression` has an identity (`CreateIncludedArrayProjection`),
   because the query root may be of the same type.
 - **Collection Include over a join scope** is native only on the root scope. A join holding the Include's

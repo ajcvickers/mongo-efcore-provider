@@ -43,8 +43,6 @@ An `OrderBy` on a property of the included entity's composite key was not applie
 - An `OrderBy` on a member of a referenced entity or an owned type throws the same exception. It was ignored, or sorted by the included entity's own property of the same name.
 - The forms of `ThenInclude` that were left `null` or empty throw the same exception. A navigation configured with `AutoInclude()` throws in the same places, so an `Include` with no `ThenInclude` can throw too.
 
-Selecting a collection instead of including it, for example `Select(c => new { c.Id, Orders = c.Orders.ToList() })`, is not changed: it still loads the entities without their owned types. **Do not save entities loaded that way**; use an `Include`, or add `AsNoTracking()`.
-
 #### Why
 
 The previous results were wrong, and could destroy data. They contained entities that the query, or the model's own filter, excluded, and entities with data missing that is in the database.
@@ -54,6 +52,31 @@ The previous results were wrong, and could destroy data. They contained entities
 Load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, use `IgnoreQueryFilters()` for a `HasQueryFilter`, or `IgnoreAutoIncludes()` for a navigation configured with `AutoInclude()`.
 
 If your application saved entities loaded by such an `Include`, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
+
+### A selected collection of entities is loaded with its owned types
+
+#### Old behavior
+
+Selecting a whole collection of entities stored in another MongoDB collection loaded the entities without their owned types. The owned navigations were `null` or empty, and changing and saving one of the entities overwrote the stored owned data with those empty values:
+
+```csharp
+// Order has OwnsOne(o => o.ShippingAddress) and OwnsMany(o => o.Lines)
+var customer = db.Customers.Select(c => new { c.Id, Orders = c.Orders.ToList() }).First();
+customer.Orders[0].Status = "Shipped";
+db.SaveChanges(); // also stored ShippingAddress: null and Lines: []
+```
+
+#### New behavior
+
+The entities are loaded with their owned types, so saving them keeps the stored data. So are the entities of a further collection that is configured with `AutoInclude()`. As for any other query, a document without a value for a required owned navigation throws.
+
+#### Why
+
+The previous result was missing data that is in the database, and could destroy it.
+
+#### Mitigations
+
+None are needed to read the data. If your application saved entities loaded this way, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
 
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
