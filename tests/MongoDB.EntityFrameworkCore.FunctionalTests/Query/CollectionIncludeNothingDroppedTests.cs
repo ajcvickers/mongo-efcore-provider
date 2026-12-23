@@ -35,6 +35,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         public int Id { get; set; }
         public List<Kid> Kids { get; set; } = [];
         public List<Plain> Plains { get; set; } = [];
+        public List<Line> Lines { get; set; } = [];
     }
 
     // Has owned types.
@@ -48,6 +49,19 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         public Region? Region { get; set; }
         public Badge? Badge { get; set; }
         public List<Sticker> Stickers { get; set; } = [];
+        public List<Tag> Tags { get; set; } = [];
+    }
+
+    public class Tag
+    {
+        public int Id { get; set; }
+    }
+
+    // Has a composite key.
+    public class Line
+    {
+        public int OwnerId { get; set; }
+        public int No { get; set; }
     }
 
     // Has none.
@@ -101,7 +115,8 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         ContextFilter,
         FilterOnNavigation,
         AutoIncludeWithContextFilter,
-        FilterOnReferenced
+        FilterOnReferenced,
+        ManyToMany
     }
 
     private class FilterDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode, FilterModel model)
@@ -122,6 +137,20 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         protected override void OnModelCreating(ModelBuilder mb)
         {
             mb.Entity<Owner>().ToCollection("owners" + suffix);
+            mb.Entity<Line>(l =>
+            {
+                l.ToCollection("lines" + suffix);
+                l.HasKey(x => new { x.OwnerId, x.No });
+            });
+            if (model == FilterModel.ManyToMany)
+            {
+                mb.Entity<Kid>().HasMany(k => k.Tags).WithMany();
+            }
+            else
+            {
+                mb.Entity<Kid>().Ignore(k => k.Tags);
+            }
+
             mb.Entity<Country>().ToCollection("countries" + suffix);
             mb.Entity<Region>(r =>
             {
@@ -199,6 +228,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
             new BsonDocument { { "_id", 1 }, { "Name", "north" }, { "Tenant", 1 }, { "CountryId", 1 }, { "Flag", new BsonDocument("Stripes", 3) } },
             new BsonDocument { { "_id", 2 }, { "Name", "south" }, { "Tenant", 2 }, { "CountryId", BsonNull.Value }, { "Flag", BsonNull.Value } });
         Insert("kids", Child(1, 5, 1), Child(2, 9, 2), Child(3, 7, 1));
+        Insert("lines", new[] { 2, 3, 1 }.Select(n => new BsonDocument("_id", new BsonDocument { { "OwnerId", 1 }, { "No", n } })).ToArray());
         Insert("plains", Child(1, 5, 1), Child(2, 9, 2), Child(3, 7, 1));
         return suffix;
     }
@@ -313,5 +343,23 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
             db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Stickers).ThenInclude(s => s.Region));
         AssertRefused(mode, tracked, FilterModel.Unfiltered,
             db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region).ThenInclude(r => r!.Country));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Ordering_by_a_member_of_a_composite_key_is_applied(MongoQueryProvider mode, bool tracked)
+    {
+        using var db = new FilterDbContext(database, Seed(), mode, FilterModel.Unfiltered);
+        var source = db.Owners.Include(o => o.Lines.OrderByDescending(l => l.No).Take(2));
+        Assert.Equal([3, 2], (tracked ? source : source.AsNoTracking()).ToList().Single().Lines.Select(l => l.No));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ThenInclude_of_a_many_to_many_navigation_is_refused(MongoQueryProvider mode, bool tracked)
+    {
+        AssertRefused(mode, tracked, FilterModel.ManyToMany, db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Tags));
+        AssertRefused(mode, tracked, FilterModel.ManyToMany,
+            db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Region).Include(o => o.Kids).ThenInclude(k => k.Tags));
     }
 }

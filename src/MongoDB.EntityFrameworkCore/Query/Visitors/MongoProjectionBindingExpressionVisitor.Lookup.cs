@@ -560,8 +560,14 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
 
         // The includes of one element are siblings on the entity axis, in any order.
         var current = (Expression)includeExpr;
-        while (current is IncludeExpression { Navigation: INavigation nav } nested)
+        while (current is IncludeExpression nested)
         {
+            if (nested.Navigation is not INavigation nav)
+            {
+                // A many-to-many navigation is not translated. Ending the walk here would also lose the includes below it.
+                throw new InvalidOperationException(CoreStrings.TranslationFailed(subquery.Print()));
+            }
+
             if (nav.IsEmbedded())
             {
                 // The element's owned auto-include needs no stage. An include of another collection past it does, and is not
