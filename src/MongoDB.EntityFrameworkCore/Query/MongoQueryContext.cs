@@ -99,7 +99,7 @@ public class MongoQueryContext : QueryContext
 
     /// <summary>
     /// Starts materializing entities as a <see cref="QueryTrackingBehavior.NoTracking"/> query would, until the matching <see cref="EndUntracked"/>:
-    /// EF's identity lookup finds nothing and <c>StartTracking</c> starts nothing, so the instances are built from the stored document alone and
+    /// EF's identity lookup finds nothing and <see cref="StartTrackingOrDefer"/> starts nothing, so the instances are built from the stored document alone and
     /// are never the ones the context tracks. It is used for the elements an element leaf's scalar selector reads from, which must see the stored row
     /// as a relational provider reads a column (<see cref="Query.NativeTranslation.ElementSelectorKind.ScalarMembersOnly"/>). It takes precedence over a row's deferred tracking, which is
     /// left as it was. Calls nest.
@@ -128,7 +128,7 @@ public class MongoQueryContext : QueryContext
 
     /// <summary>
     /// Starts deferring the tracking of the row being materialized: until <see cref="EndDeferral"/>, EF's identity lookup and
-    /// <c>StartTracking</c> calls are recorded rather than performed.
+    /// <see cref="StartTrackingOrDefer"/> calls are recorded rather than performed.
     /// </summary>
     internal void BeginDeferral()
     {
@@ -240,9 +240,19 @@ public class MongoQueryContext : QueryContext
     /// <inheritdoc />
     public override InternalEntityEntry StartTracking(IEntityType entityType, object entity, ValueBuffer valueBuffer)
     {
+        ThrowIfNotTracking();
+        return ComplexDiscriminatorSeeding.Seed(base.StartTracking(entityType, entity, valueBuffer));
+    }
+
+    /// <summary>
+    /// What EF's materializers call in place of <c>StartTracking</c> (see <see cref="Visitors.DeferrableTrackingExpressionVisitor"/>): returns
+    /// <see langword="null"/> when the entity is not tracked, or not yet, which <c>StartTracking</c> must not do.
+    /// </summary>
+    internal InternalEntityEntry? StartTrackingOrDefer(IEntityType entityType, object entity, ValueBuffer valueBuffer)
+    {
         if (_untrackedDepth > 0)
         {
-            return null!;
+            return null;
         }
 
         if (!_deferring)
@@ -251,7 +261,7 @@ public class MongoQueryContext : QueryContext
         }
 
         DeferTracking(entityType, entity, valueBuffer.IsEmpty, valueBuffer);
-        return null!;
+        return null;
     }
 
     internal static ValueBuffer EmptyShadowValues => ValueBuffer.Empty;
@@ -264,9 +274,19 @@ public class MongoQueryContext : QueryContext
     /// <inheritdoc />
     public override InternalEntityEntry StartTracking(IEntityType entityType, object entity, in ISnapshot snapshot)
     {
+        ThrowIfNotTracking();
+        return ComplexDiscriminatorSeeding.Seed(base.StartTracking(entityType, entity, snapshot));
+    }
+
+    /// <summary>
+    /// What EF's materializers call in place of <c>StartTracking</c> (see <see cref="Visitors.DeferrableTrackingExpressionVisitor"/>): returns
+    /// <see langword="null"/> when the entity is not tracked, or not yet, which <c>StartTracking</c> must not do.
+    /// </summary>
+    internal InternalEntityEntry? StartTrackingOrDefer(IEntityType entityType, object entity, ISnapshot snapshot)
+    {
         if (_untrackedDepth > 0)
         {
-            return null!;
+            return null;
         }
 
         if (!_deferring)
@@ -275,7 +295,7 @@ public class MongoQueryContext : QueryContext
         }
 
         DeferTracking(entityType, entity, ReferenceEquals(snapshot, Snapshot.Empty), snapshot);
-        return null!;
+        return null;
     }
 
     internal static ISnapshot EmptyShadowValues => Snapshot.Empty;
@@ -294,6 +314,16 @@ public class MongoQueryContext : QueryContext
         }
 
         (_pending ?? Promote()).Complete(entityType, entity, shadowValues);
+    }
+
+    // EF reads the entry StartTracking returns, and there is none to give it here. Failing is better than tracking a row the caller may never read.
+    private void ThrowIfNotTracking()
+    {
+        if (_deferring || _untrackedDepth > 0)
+        {
+            throw new InvalidOperationException(
+                "Internal error - a materializer started tracking an entity directly while its tracking was deferred or switched off.");
+        }
     }
 
     // Moves the row's inline record, if any, into a full MongoPendingTracking.
