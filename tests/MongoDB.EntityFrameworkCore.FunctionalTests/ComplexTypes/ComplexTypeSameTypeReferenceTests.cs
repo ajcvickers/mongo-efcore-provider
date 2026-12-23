@@ -257,15 +257,14 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
     [Fact]
     public void Include_of_same_type_navigations_reads_each_document()
     {
-        // A collection Include of the same type over this model (it has an OWNED reference) fails loudly in every mode:
-        // PRE-EXISTING and not complex-specific (reproduced with no complex property: "variable 'bsonArray3Object' ...
-        // referenced from scope '', but it is not defined"); listed for the owner, pinned so a fix is noticed.
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
-        {
-            var ex = Assert.Throws<InvalidOperationException>(() => Tracking(SeedOwned(db => [.. db.People.Include(p => p.Referrals).ToList()
-                .Select(p => p.Name)], "IncludeReferrals" + mode))(mode));
-            Assert.Contains("referenced from scope", ex.Message);
-        }
+        // With an OWNED reference on the type, the root and the included elements each read their own Card (#212). The elements are root
+        // documents of the root's own type, so a shaper that did not tell the two apart read one from the other's variable.
+        var owned = SeedOwned(db => [.. db.People.Include(p => p.Referrals).OrderBy(p => p.Name).ToList()
+            .Select(p => $"{p.Name}|{p.Card.Tag}|{p.Badge.Code}|"
+                         + string.Join(",", p.Referrals.Select(r => $"{r.Name}:{r.Card.Tag}:{r.Badge.Code}").Order()))]);
+        string[] ownedRows = ["Boss|c-boss|B-boss|Dev:c-dev:B-dev,Guest:c-guest:B-guest", "Dev|c-dev|B-dev|", "Guest|c-guest|B-guest|"];
+        Native(Tracking(owned), ownedRows);
+        Native(NoTracking(owned), ownedRows);
 
         // Without the owned reference the same Include reads each document.
         Native(Tracking(Seed(db => [.. db.People.Include(p => p.Referrals).OrderBy(p => p.Name).ToList()

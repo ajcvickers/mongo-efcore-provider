@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MongoDB.Driver.Core.Events;
 using MongoDB.EntityFrameworkCore.Extensions;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Update;
@@ -401,6 +402,158 @@ public class SaveChangesTransactionTests(TemporaryDatabaseFixture database)
             Assert.Single(db.Employees,
                 e => e is {Id: "E1", Name: "Roy Williams", JobTitle: "Senior Office Manager", RowVersion: 2});
             Assert.Single(db.Suppliers, e => e is {Id: "S1", Name: "Friendly Corp.", Address: "100 Main St.", RowVersion: 2});
+        }
+    }
+
+    [Theory]
+    [InlineData(1)] // Cancelled between the two writes, so the second write is what gets cancelled.
+    [InlineData(2)] // Cancelled after the last write, so the commit is what gets cancelled.
+    public async Task SaveChangesAsync_cancelled_aborts_implicit_transaction_on_server(int cancelAfterWrites)
+    {
+        var tempDatabaseFixture = await TemporaryDatabaseFixture.CreateInitializedAsync();
+        var mongoDatabase = tempDatabaseFixture.MongoDatabase;
+
+        {
+            await using var db = new MultiEntityDbContext(mongoDatabase);
+            await db.Database.EnsureCreatedAsync();
+            db.Add(new Customer {Id = "C1", Name = "Original", SalesRegion = "EMEA"});
+            db.Add(new Supplier {Id = "S1", Name = "Original", Address = "123 Main St."});
+            await db.SaveChangesAsync();
+        }
+
+        // Only the wire shows whether the abort happened: the driver swallows abort failures and marks the
+        // transaction aborted on the client even when abortTransaction was never sent.
+        var clientSettings = MongoClientSettings.FromConnectionString(tempDatabaseFixture.TestServer.ConnectionString);
+        var commandSpy = CommandCaptureSpy.AttachTo(clientSettings);
+        using var cts = new CancellationTokenSource();
+        var writesSucceeded = 0;
+        clientSettings.ClusterConfigurator += builder => builder.Subscribe<CommandSucceededEvent>(e =>
+        {
+            if (e.CommandName == "update" && Interlocked.Increment(ref writesSucceeded) == cancelAfterWrites)
+            {
+                cts.Cancel();
+            }
+        });
+
+        using var spyClient = new MongoClient(clientSettings);
+
+        {
+            await using var db = new MultiEntityDbContext(spyClient.GetDatabase(mongoDatabase.DatabaseNamespace.DatabaseName));
+            // One write in each of two collections, so the save uses an implicit transaction and two commands.
+            (await db.Customers.SingleAsync()).Name = "Changed";
+            (await db.Suppliers.SingleAsync()).Name = "Changed";
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => db.SaveChangesAsync(cts.Token));
+        }
+
+        Assert.Equal(cancelAfterWrites, commandSpy.CommandNames.Count(name => name == "update"));
+        Assert.DoesNotContain("commitTransaction", commandSpy.CommandNames);
+
+        var customerLocked = await IsLockedByAnotherTransaction("customers", "C1");
+        var supplierLocked = await IsLockedByAnotherTransaction("suppliers", "S1");
+
+        Assert.Multiple(
+            () => Assert.Contains("abortTransaction", commandSpy.CommandNames),
+            () => Assert.False(customerLocked, "The customer is still locked by the cancelled save."),
+            () => Assert.False(supplierLocked, "The supplier is still locked by the cancelled save."));
+
+        // A write outside a transaction would wait for the lock. One inside a transaction fails at once with a
+        // WriteConflict, so this needs no timeout.
+        async Task<bool> IsLockedByAnotherTransaction(string collectionName, string id)
+        {
+            using var session = await mongoDatabase.Client.StartSessionAsync();
+            session.StartTransaction();
+            try
+            {
+                await mongoDatabase.GetCollection<BsonDocument>(collectionName).UpdateOneAsync(
+                    session,
+                    Builders<BsonDocument>.Filter.Eq("_id", id),
+                    Builders<BsonDocument>.Update.Set("Name", "Second writer"));
+                return false;
+            }
+            catch (MongoCommandException exception) when (exception.CodeName == "WriteConflict")
+            {
+                return true;
+            }
+            finally
+            {
+                await session.AbortTransactionAsync();
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)] // Cancelled before the commit is sent, as the driver gets a connection for it.
+    [InlineData(true)] // Cancelled after the commit is sent, while the driver waits for the reply.
+    public async Task SaveChangesAsync_cancelled_during_commit_completes_the_save(bool commitSent)
+    {
+        var tempDatabaseFixture = await TemporaryDatabaseFixture.CreateInitializedAsync();
+        var mongoDatabase = tempDatabaseFixture.MongoDatabase;
+
+        {
+            await using var db = new MultiEntityDbContext(mongoDatabase);
+            await db.Database.EnsureCreatedAsync();
+            db.Add(new Customer {Id = "C1", Name = "Original", SalesRegion = "EMEA"});
+            db.Add(new Supplier {Id = "S1", Name = "Original", Address = "123 Main St."});
+            await db.SaveChangesAsync();
+        }
+
+        var clientSettings = MongoClientSettings.FromConnectionString(tempDatabaseFixture.TestServer.ConnectionString);
+        var commandSpy = CommandCaptureSpy.AttachTo(clientSettings);
+        using var cts = new CancellationTokenSource();
+        var writesSucceeded = 0;
+        int? commitRequestId = null;
+        clientSettings.ClusterConfigurator += builder =>
+        {
+            builder.Subscribe<CommandSucceededEvent>(e =>
+            {
+                if (e.CommandName == "update")
+                {
+                    writesSucceeded++;
+                }
+            });
+            builder.Subscribe<ConnectionPoolCheckingOutConnectionEvent>(_ =>
+            {
+                // Both writes are done, so this connection is for the commit.
+                if (!commitSent && writesSucceeded == 2)
+                {
+                    cts.Cancel();
+                }
+            });
+            builder.Subscribe<CommandStartedEvent>(e =>
+            {
+                if (e.CommandName == "commitTransaction")
+                {
+                    commitRequestId = e.RequestId;
+                }
+            });
+            builder.Subscribe<ConnectionSentMessagesEvent>(e =>
+            {
+                if (commitSent && e.RequestId == commitRequestId)
+                {
+                    cts.Cancel();
+                }
+            });
+        };
+
+        using var spyClient = new MongoClient(clientSettings);
+
+        {
+            await using var db = new MultiEntityDbContext(spyClient.GetDatabase(mongoDatabase.DatabaseNamespace.DatabaseName));
+            (await db.Customers.SingleAsync()).Name = "Changed";
+            (await db.Suppliers.SingleAsync()).Name = "Changed";
+
+            // Reporting this as cancelled would be wrong: once the commit is sent, the changes are saved.
+            Assert.Equal(2, await db.SaveChangesAsync(cts.Token));
+            Assert.False(db.ChangeTracker.HasChanges());
+        }
+
+        Assert.True(cts.IsCancellationRequested);
+        Assert.Single(commandSpy.CommandNames, name => name == "commitTransaction");
+
+        {
+            await using var db = new MultiEntityDbContext(mongoDatabase);
+            Assert.Equal("Changed", (await db.Customers.SingleAsync()).Name);
+            Assert.Equal("Changed", (await db.Suppliers.SingleAsync()).Name);
         }
     }
 }

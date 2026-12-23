@@ -297,8 +297,8 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Multi_level_include_correct_PK_is_chosen_as_the_join_predicate_for_queries_that_join_same_table_multiple_times(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Multi_level_include_correct_PK_is_chosen_as_the_join_predicate_for_queries_that_join_same_table_multiple_times(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Multi_level_include_correct_PK_is_chosen_as_the_join_predicate_for_queries_that_join_same_table_multiple_times(async), "could not be translated");
     }
 
     public override async Task Multiple_complex_includes(bool async)
@@ -539,8 +539,8 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Include_collection_ThenInclude_two_references(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
-        await SpecFails.EitherAsync(() => base.Include_collection_ThenInclude_two_references(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Include_collection_ThenInclude_two_references(async), "could not be translated");
     }
 
     public override async Task Include_collection_followed_by_complex_includes_and_projecting_the_included_collection(bool async)
@@ -551,8 +551,8 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Include_collection_multiple(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include_collection_multiple(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Include_collection_multiple(async), "could not be translated");
     }
 
     public override async Task Include_ThenInclude_ThenInclude_followed_by_two_nested_selects(bool async)
@@ -569,14 +569,14 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Include_collection_multiple_with_filter(bool async)
     {
-        // Fails: Cross-document navigation access issue EF-216
-        await SpecFails.ThrowsAsync(() => base.Include_collection_multiple_with_filter(async), "Unsupported cross-DbSet query");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Include_collection_multiple_with_filter(async), "could not be translated");
     }
 
     public override async Task Include_collection_multiple_with_filter_EF_Property(bool async)
     {
-        // Fails: Cross-document navigation access issue EF-216
-        await SpecFails.ThrowsAsync(() => base.Include_collection_multiple_with_filter_EF_Property(async), "Unsupported cross-DbSet query");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Include_collection_multiple_with_filter_EF_Property(async), "could not be translated");
     }
 
     public override async Task Including_reference_navigation_and_projecting_collection_navigation(bool async)
@@ -715,14 +715,14 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Filtered_include_same_filter_set_on_same_navigation_twice_followed_by_ThenIncludes(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_same_filter_set_on_same_navigation_twice_followed_by_ThenIncludes(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Filtered_include_same_filter_set_on_same_navigation_twice_followed_by_ThenIncludes(async), "could not be translated");
     }
 
     public override async Task Filtered_include_multiple_multi_level_includes_with_first_level_using_filter_include_on_one_of_the_chains_only(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_multiple_multi_level_includes_with_first_level_using_filter_include_on_one_of_the_chains_only(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Filtered_include_multiple_multi_level_includes_with_first_level_using_filter_include_on_one_of_the_chains_only(async), "could not be translated");
     }
 
     public override async Task Filtered_include_and_non_filtered_include_on_same_navigation1(bool async)
@@ -739,20 +739,20 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Filtered_include_and_non_filtered_include_followed_by_then_include_on_same_navigation(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_and_non_filtered_include_followed_by_then_include_on_same_navigation(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Filtered_include_and_non_filtered_include_followed_by_then_include_on_same_navigation(async), "could not be translated");
     }
 
     public override async Task Filtered_include_complex_three_level_with_middle_having_filter1(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter1(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter1(async), "could not be translated");
     }
 
     public override async Task Filtered_include_complex_three_level_with_middle_having_filter2(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter2(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter2(async), "could not be translated");
     }
 
     public override async Task Filtered_include_variable_used_inside_filter(bool async)
@@ -769,8 +769,8 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Filtered_include_context_accessed_inside_filter_correlated(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
-        await SpecFails.EitherAsync(() => base.Filtered_include_context_accessed_inside_filter_correlated(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Filtered_include_context_accessed_inside_filter_correlated(async), "could not be translated");
     }
 
     public override async Task Filtered_include_include_parameter_used_inside_filter_throws(bool async)
@@ -806,8 +806,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "let" : { "localField" : "$_id" }, "
 
     public override async Task Filtered_include_Take_with_another_Take_on_top_level(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_Take_with_another_Take_on_top_level(async), "Failure");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_Take_with_another_Take_on_top_level(async), "Failure");
     }
 
     public override async Task Filtered_include_Skip_Take_with_another_Skip_Take_on_top_level(bool async)
@@ -1005,8 +1005,6 @@ LevelOne.{ "$match" : { "Name" : { "$in" : ["L1 01", "L1 02"] } } }, { "$group" 
 LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : ["$_id", 1] }, "then" : { "$literal" : "01" }, "else" : { "$cond" : { "if" : { "$eq" : ["$_id", 2] }, "then" : { "$literal" : "02" }, "else" : { "$cond" : { "if" : { "$eq" : ["$_id", 3] }, "then" : { "$literal" : "03" }, "else" : { "$literal" : null } } } } } } }, { "$literal" : "02" }] } } }, { "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "OneToMany_Optional_Inverse2Id", "pipeline" : [{ "$sort" : { "_id" : 1 } }], "as" : "_lookup_Level2_OneToMany_Optional_Inverse2Id__id_f1" } }, { "$project" : { "Collection" : "$_lookup_Level2_OneToMany_Optional_Inverse2Id__id_f1", "Condition" : { "$cond" : { "if" : { "$eq" : ["$_id", 1] }, "then" : { "$literal" : "01" }, "else" : { "$cond" : { "if" : { "$eq" : ["$_id", 2] }, "then" : { "$literal" : "02" }, "else" : { "$cond" : { "if" : { "$eq" : ["$_id", 3] }, "then" : { "$literal" : "03" }, "else" : { "$literal" : null } } } } } } }, "_id" : 0 } }
 """);
     }
-
-
 
 
 

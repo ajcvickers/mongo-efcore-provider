@@ -363,16 +363,12 @@ public sealed class MongoTransaction(
             return;
         }
 
-        // Rollback is what normally detaches this transaction from the manager. It is skipped when the session's transaction has
-        // already ended, and it does not get that far when it throws, so Dispose detaches in those cases itself.
-        var detach = false;
         try
         {
             if (_transactionState == TransactionState.Active)
             {
                 if (SessionTransactionHasEnded)
                 {
-                    detach = true;
                     transactionLogger.TransactionRollbackSkipped(this, false);
                 }
                 else
@@ -380,11 +376,6 @@ public sealed class MongoTransaction(
                     Rollback();
                 }
             }
-        }
-        catch
-        {
-            detach = true;
-            throw;
         }
         finally
         {
@@ -398,9 +389,11 @@ public sealed class MongoTransaction(
             }
             finally
             {
-                if (detach)
+                // A commit or rollback that succeeds detaches this transaction from the manager. It is still current if one failed
+                // (including the rollback above), or if the rollback was skipped.
+                if (transactionManager?.CurrentTransaction == this)
                 {
-                    transactionManager?.ResetState();
+                    transactionManager.ResetState();
                 }
             }
         }
@@ -432,15 +425,12 @@ public sealed class MongoTransaction(
             return;
         }
 
-        // See Dispose.
-        var detach = false;
         try
         {
             if (_transactionState == TransactionState.Active)
             {
                 if (SessionTransactionHasEnded)
                 {
-                    detach = true;
                     transactionLogger.TransactionRollbackSkipped(this, true);
                 }
                 else
@@ -448,11 +438,6 @@ public sealed class MongoTransaction(
                     await RollbackAsync().ConfigureAwait(false);
                 }
             }
-        }
-        catch
-        {
-            detach = true;
-            throw;
         }
         finally
         {
@@ -463,7 +448,8 @@ public sealed class MongoTransaction(
             }
             finally
             {
-                if (detach && transactionManager is not null)
+                // See Dispose.
+                if (transactionManager?.CurrentTransaction == this)
                 {
                     await transactionManager.ResetStateAsync().ConfigureAwait(false);
                 }

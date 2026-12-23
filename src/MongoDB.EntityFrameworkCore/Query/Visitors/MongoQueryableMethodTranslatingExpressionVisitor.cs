@@ -751,7 +751,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         //   (MongoProjectionBindingExpressionVisitor's existingIncompatibleLookup), keeping later joins' localFields valid.
         //   Paging recorded between joins would be deferred past every $lookup, so it declines.
         else if (TryGetCollectionIncludeOverJoinScope(selector) is { } collectionInclude
-                 && (collectionInclude.EntityExpression is MemberExpression { Member.Name: "Outer", Expression: ParameterExpression }
+                 && (collectionInclude.EntityExpression.UnwrapIncludes() is MemberExpression { Member.Name: "Outer", Expression: ParameterExpression }
                      || mongoQueryExpression.Select.JoinScope is { Levels.Count: > 1 }))
         {
             BindCollectionIncludeOverJoinScope(mongoQueryExpression, selector, collectionInclude);
@@ -973,7 +973,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         else if (select.JoinScope is { Levels.Count: > 1 } includeChainScope)
         {
             if (NativeJoinScopeTranslator.TryResolveBareScopeLeaf(
-                    includeChainScope, selector.Parameters[0], collectionInclude.EntityExpression, out var includeScopeIndex)
+                    includeChainScope, selector.Parameters[0], collectionInclude.EntityExpression.UnwrapIncludes(), out var includeScopeIndex)
                 && includeScopeIndex == 0
                 && !select.HasPagingDeferredPastAChainJoin
                 && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _))
@@ -1256,9 +1256,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
 
         // EF auto-Includes owned navigations of the projected side, so this unwrap can arrive Include-wrapped; unwrap only
         // embedded navigations (as IsOwnedEmbeddedIncludeSelector does): a cross-collection Include needs a $lookup and must
-        // keep tripping the guard.
+        // keep tripping the guard, also when it is nested past an owned one (Include(o => o.Address.Region), whose join this
+        // unwrap follows): the shaper does not read that join, so accepting it would leave Region null (#231).
         var body = selector.Body;
-        while (body is IncludeExpression { Navigation: INavigation navigation } include && navigation.IsEmbedded())
+        while (body is IncludeExpression { Navigation: INavigation navigation } include
+               && navigation.IsEmbedded()
+               && !HasNonEmbeddedThenInclude(include.NavigationExpression))
         {
             body = include.EntityExpression;
         }

@@ -39,7 +39,7 @@ public class InheritanceRelationshipsQueryMongoTest : InheritanceRelationshipsQu
 
         AssertMql(
             """
-BaseEntities.{ "$match" : { "Name" : "Derived1(4)" } }, { "$lookup" : { "from" : "BaseCollectionsOnBase", "localField" : "_id", "foreignField" : "BaseParentId", "as" : "_lookup_BaseCollectionOnBase" } }, { "$limit" : 2 }
+BaseEntities.{ "$match" : { "Name" : { "$eq" : "Derived1(4)" } } }, { "$limit" : 2 }, { "$lookup" : { "from" : "BaseCollectionsOnBase", "localField" : "_id", "foreignField" : "BaseParentId", "as" : "_lookup_BaseCollectionOnBase" } }
 """);
     }
 
@@ -346,7 +346,7 @@ ReferencesOnDerived.{ "$lookup" : { "from" : "BaseEntities", "let" : { "localFie
 
         AssertMql(
             """
-BaseEntities.{ "$match" : { "_t" : "DerivedInheritanceRelationshipEntity" } }, { "$lookup" : { "from" : "BaseCollectionsOnBase", "localField" : "_id", "foreignField" : "BaseParentId", "as" : "_lookup_BaseCollectionOnBase" } }
+BaseEntities.{ "$match" : { "_t" : { "$eq" : "DerivedInheritanceRelationshipEntity" } } }, { "$lookup" : { "from" : "BaseCollectionsOnBase", "localField" : "_id", "foreignField" : "BaseParentId", "as" : "_lookup_BaseCollectionOnBase" } }
 """);
     }
 
@@ -356,7 +356,7 @@ BaseEntities.{ "$match" : { "_t" : "DerivedInheritanceRelationshipEntity" } }, {
 
         AssertMql(
             """
-BaseEntities.{ "$match" : { "_t" : "DerivedInheritanceRelationshipEntity" } }, { "$lookup" : { "from" : "BaseCollectionsOnDerived", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_BaseCollectionOnDerived" } }
+BaseEntities.{ "$match" : { "_t" : { "$eq" : "DerivedInheritanceRelationshipEntity" } } }, { "$lookup" : { "from" : "BaseCollectionsOnDerived", "localField" : "_id", "foreignField" : "ParentId", "as" : "_lookup_BaseCollectionOnDerived" } }
 """);
     }
 
@@ -366,7 +366,7 @@ BaseEntities.{ "$match" : { "_t" : "DerivedInheritanceRelationshipEntity" } }, {
 
         AssertMql(
             """
-BaseEntities.{ "$match" : { "_t" : "DerivedInheritanceRelationshipEntity" } }, { "$lookup" : { "from" : "BaseCollectionsOnDerived", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$DerivedInheritanceRelationshipEntityId", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["DerivedCollectionOnDerived"] } } }], "as" : "_lookup_DerivedCollectionOnDerived" } }
+BaseEntities.{ "$match" : { "_t" : { "$eq" : "DerivedInheritanceRelationshipEntity" } } }, { "$lookup" : { "from" : "BaseCollectionsOnDerived", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$DerivedInheritanceRelationshipEntityId", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["DerivedCollectionOnDerived"] } } }], "as" : "_lookup_DerivedCollectionOnDerived" } }
 """);
     }
 
@@ -422,10 +422,15 @@ NestedCollections.{ "$lookup" : { "from" : "BaseReferencesOnBase", "localField" 
 """);
     }
 
-    // Fails: hierarchy materialization fails: no discriminator matches the stored value EF-X519
-    public override Task Nested_include_with_inheritance_collection_reference(bool async)
-        => SpecFails.ThrowsAsync(() => base.Nested_include_with_inheritance_collection_reference(async), "No discriminators matched");
+    public override async Task Nested_include_with_inheritance_collection_reference(bool async)
+    {
+        await base.Nested_include_with_inheritance_collection_reference(async);
 
+        AssertMql(
+            """
+BaseEntities.{ "$lookup" : { "from" : "BaseCollectionsOnBase", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$BaseParentId", "$$localField"] } } }, { "$lookup" : { "from" : "NestedReferences", "localField" : "_id", "foreignField" : "ParentCollectionId", "as" : "_lookup_NestedReference" } }, { "$unwind" : { "path" : "$_lookup_NestedReference", "preserveNullAndEmptyArrays" : true } }], "as" : "_lookup_BaseCollectionOnBase" } }
+""");
+    }
 
     public override async Task Nested_include_with_inheritance_collection_reference_reverse(bool async)
     {

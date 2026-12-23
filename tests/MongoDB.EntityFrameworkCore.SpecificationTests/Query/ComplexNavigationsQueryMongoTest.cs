@@ -1427,7 +1427,7 @@ LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToOne_Optional_
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelThree", "localField" : "_id", "foreignField" : "OneToMany_Optional_Inverse3Id", "as" : "_lookup_OneToMany_Optional2" } }, { "$match" : { "_lookup_OneToMany_Optional2.0" : { "$exists" : true } } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelThree", "localField" : "_id", "foreignField" : "OneToMany_Optional_Inverse3Id", "pipeline" : [{ "$limit" : 1 }, { "$project" : { "_id" : 1 } }], "as" : "_lookup_OneToMany_Optional2" } }, { "$match" : { "_lookup_OneToMany_Optional2.0" : { "$exists" : true } } }, { "$project" : { "Name" : "$Name", "_id" : 0 } }
 """);
     }
 

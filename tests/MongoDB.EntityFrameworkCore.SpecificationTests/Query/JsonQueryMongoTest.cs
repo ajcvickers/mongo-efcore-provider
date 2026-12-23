@@ -35,9 +35,15 @@ public class JsonQueryMongoTest : JsonQueryTestBase<JsonQueryMongoTest.JsonQuery
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
 #if EF11
-    // Fails: TargetInvocationException while translating or materializing the query EF-X526
-    public override Task Entity_including_collection_with_json_AsNoTrackingWithIdentityResolution(bool async)
-        => SpecFails.ThrowsAsync(() => base.Entity_including_collection_with_json_AsNoTrackingWithIdentityResolution(async));
+    public override async Task Entity_including_collection_with_json_AsNoTrackingWithIdentityResolution(bool async)
+    {
+        await base.Entity_including_collection_with_json_AsNoTrackingWithIdentityResolution(async);
+
+        AssertMql(
+            """
+EntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesBasic", "localField" : "_id", "foreignField" : "EntityBasicId", "as" : "_lookup_JsonEntityBasics" } }
+""");
+    }
 
     // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
     public override Task Entity_including_collection_with_json_and_separate_json_projection_AsNoTrackingWithIdentityResolution(bool async)
@@ -302,9 +308,15 @@ JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }
 """);
     }
 
-    // Fails: KeyNotFoundException while translating or materializing the query EF-X526
-    public override Task Basic_json_projection_owned_collection_root_NoTrackingWithIdentityResolution(bool async)
-        => SpecFails.ThrowsAsync(() => base.Basic_json_projection_owned_collection_root_NoTrackingWithIdentityResolution(async));
+    public override async Task Basic_json_projection_owned_collection_root_NoTrackingWithIdentityResolution(bool async)
+    {
+        await base.Basic_json_projection_owned_collection_root_NoTrackingWithIdentityResolution(async);
+
+        AssertMql(
+            """
+JsonEntitiesBasic.{ "$project" : { "OwnedCollectionRoot" : "$OwnedCollectionRoot", "_id" : "$_id" } }
+""");
+    }
 
     public override async Task Basic_json_projection_owned_reference_branch_NoTrackingWithIdentityResolution(bool async)
     {
@@ -1106,9 +1118,15 @@ JsonEntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesBasicForCollection", "lo
 """);
     }
 
-    // Fails: TargetInvocationException while translating or materializing the query EF-X526
-    public override Task Entity_including_collection_with_json(bool async)
-        => SpecFails.ThrowsAsync(() => base.Entity_including_collection_with_json(async));
+    public override async Task Entity_including_collection_with_json(bool async)
+    {
+        await base.Entity_including_collection_with_json(async);
+
+        AssertMql(
+            """
+EntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesBasic", "localField" : "_id", "foreignField" : "EntityBasicId", "as" : "_lookup_JsonEntityBasics" } }
+""");
+    }
 
     public override async Task Json_with_include_on_entity_collection_and_reference(bool async)
     {
