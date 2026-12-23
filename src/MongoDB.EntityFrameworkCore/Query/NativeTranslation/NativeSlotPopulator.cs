@@ -519,7 +519,15 @@ internal static class NativeSlotPopulator
                  && NativeJoinScopeTranslator.TryTranslateValue(
                      singleLevelScope, keySelector.Parameters[0], keySelector.Body, out var joinSortKey)
                  && StoredOrdering.SortKeyPreservesClrOrdering(joinSortKey))
-            record(new MongoOrdering(joinSortKey, ascending));
+        {
+            // The scope's root is the document itself, so the key is an ordinary field: as a MongoOuterFieldExpression it would be sorted
+            // through a $set copy, which no index can serve, and AppendThenBy would not recognize a repeat of it.
+            record(new MongoOrdering(
+                joinSortKey is MongoOuterFieldExpression { NullSafe: false } root
+                    ? new MongoFieldExpression(root.Property, root.ElementName)
+                    : joinSortKey,
+                ascending));
+        }
         // Sort key reaching a single-level join's Inner side, deferred into PostJoinOps so it lowers after the $lookup/$unwind. Collection navigations are allowed
         // (as in the Where Inner arm): a $sort changes neither row count nor identity.
         else if (mongoQ.Select.JoinScope is { Levels.Count: 1 } innerSortScope
