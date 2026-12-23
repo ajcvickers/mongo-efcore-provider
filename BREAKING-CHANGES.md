@@ -249,10 +249,11 @@ Data was also left out without an error. The owned types of an included entity, 
 
 #### New behavior
 
-- `OrderBy`, and `Skip` and `Take` with a constant, are applied.
-- A `Where`, a `HasQueryFilter`, and `Skip` or `Take` with a captured variable throw `InvalidOperationException` ("could not be translated").
+- `Where`, `HasQueryFilter`, `OrderBy`, and `Skip` and `Take` with a constant are applied. The filters can read a reference navigation of the included entity (`o => o.Customer.IsActive`), and the referenced type's own `HasQueryFilter` is applied to it.
+- `null` is treated as it is by EF Core's in-memory provider, also when an optional navigation is missing: `o => o.Customer.Region != "North"` includes an order without a customer, and `o => !o.Customer.IsActive` does not. When the navigation is required, an order without a customer is not included.
+- A filter that can't be translated throws `InvalidOperationException` ("could not be translated"), as do `Skip` and `Take` with a captured variable. So does every filter with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and where `MongoQueryProvider.Native` falls back to it.
 - Included entities, and the entities referenced from them, are loaded with their owned types. As for any other query, a document without a value for a required owned navigation throws.
-- This includes a filter that excluded nothing, so a query that returned the right entities can throw now. With `HasQueryFilter(o => o.Customer.IsActive)` on `Order` and `HasQueryFilter(c => c.IsActive)` on `Customer`, `db.Customers.Include(c => c.Orders)` is such a query. Support for filters that read a navigation is planned ([#228](https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/228)).
+- This includes a filter that excluded nothing, so a query that returned the right entities can throw now if its filter can't be translated.
 - The two forms of `ThenInclude` that were left `null` throw `InvalidOperationException` ("could not be translated").
 
 #### Why
@@ -261,7 +262,7 @@ The previous results were wrong. They contained entities that the query, or the 
 
 #### Mitigations
 
-Load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, or use `IgnoreQueryFilters()` for a `HasQueryFilter`.
+If the query now throws, load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, or use `IgnoreQueryFilters()` for a `HasQueryFilter`.
 
 ### A `null` or missing value for a required property of a composite-key entity now throws
 
