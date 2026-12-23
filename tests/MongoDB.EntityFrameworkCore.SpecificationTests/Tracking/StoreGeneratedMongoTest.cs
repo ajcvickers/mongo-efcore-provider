@@ -257,7 +257,7 @@ public class StoreGeneratedMongoTest(StoreGeneratedMongoTest.StoreGeneratedMongo
 #else
     // Fails: Other unexpected exception from query execution EF-X605
     public override Task Before_save_use_ignores_value_if_not_set(string propertyName, string expectedValue)
-        => SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoBulkWriteException<global::MongoDB.Bson.BsonDocument>>(() => base.Before_save_use_ignores_value_if_not_set(propertyName, expectedValue));
+        => SpecFails.ThrowsAsync<global::MongoDB.Whippet.MongoBulkWriteException<global::MongoDB.Bson.BsonDocument>>(() => base.Before_save_use_ignores_value_if_not_set(propertyName, expectedValue));
 #endif
 #else
     // Fails: Other unexpected exception from query execution EF-X605

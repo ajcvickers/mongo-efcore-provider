@@ -807,7 +807,7 @@ def main() -> int:
             f'(default server + Atlas server).')
         say(f'Atlas Local image: {image_info}')
     if os.environ.get('DRIVER_VERSION'):
-        say(f'DRIVER_VERSION={os.environ["DRIVER_VERSION"]} is set and applies to the builds.')
+        say('DRIVER_VERSION is set but has no effect on the build: the driver is the external/whippet submodule.')
     say(f'Output: {out}')
 
     started = time.time()

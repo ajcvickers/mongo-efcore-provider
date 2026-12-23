@@ -19,7 +19,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 
@@ -121,7 +121,7 @@ public class NativeStringCaseInsensitiveMatchTests(TemporaryDatabaseFixture data
         // Native falls back to driver-LINQ, which throws for this shape
         // (see DriverLinq_field_to_field_OrdinalIgnoreCase_throws_for_every_case).
         using var native = CreateContext(collection, MongoQueryProvider.Native);
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(
             () => native.Entities.AsNoTracking().Where(predicate).Select(x => x.Label).ToList());
     }
 
@@ -147,7 +147,7 @@ public class NativeStringCaseInsensitiveMatchTests(TemporaryDatabaseFixture data
         Assert.StartsWith(t, s, StringComparison.OrdinalIgnoreCase);
 
         using var native = CreateContext(collection, MongoQueryProvider.Native);
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(
             () => native.Entities.AsNoTracking()
                 .Where(x => x.S.StartsWith(x.T, StringComparison.OrdinalIgnoreCase))
                 .Select(x => x.Label).ToList());
@@ -163,7 +163,7 @@ public class NativeStringCaseInsensitiveMatchTests(TemporaryDatabaseFixture data
             ("row", "Seattle", "Sea"));
 
         using var driverLinq = CreateContext(collection, MongoQueryProvider.DriverLinq);
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(
             () => driverLinq.Entities.AsNoTracking()
                 .Where(x => x.S.StartsWith(x.T, StringComparison.OrdinalIgnoreCase))
                 .Select(x => x.Label).ToList());

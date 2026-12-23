@@ -18,7 +18,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Query.Internal;
-using MongoDB.Driver.Linq;
+using MongoDB.Whippet.Linq;
 
 namespace MongoDB.EntityFrameworkCore;
 

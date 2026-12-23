@@ -23,7 +23,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Diagnostics;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
@@ -109,7 +109,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
 
         using (var db = SingleEntityDbContext.Create(collection, loggerFactory))
         {
-            var options = new Driver.TransactionOptions(readConcern: new Optional<ReadConcern>(ReadConcern.Majority));
+            var options = new MongoDB.Whippet.TransactionOptions(readConcern: new Optional<ReadConcern>(ReadConcern.Majority));
             using var transaction = db.Database.BeginTransaction(options);
             var entity = db.Entities.First();
             entity.name = "updated";
@@ -146,7 +146,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
 
         await using (var db = SingleEntityDbContext.Create(collection, loggerFactory))
         {
-            var options = new Driver.TransactionOptions(readConcern: new Optional<ReadConcern>(ReadConcern.Majority));
+            var options = new MongoDB.Whippet.TransactionOptions(readConcern: new Optional<ReadConcern>(ReadConcern.Majority));
             var transaction = await db.Database.BeginTransactionAsync(options);
             var entity = await db.Entities.FirstOrDefaultAsync();
             entity!.name = "updated";
@@ -2514,7 +2514,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     public void An_enlisted_transaction_reports_the_options_the_owner_started_the_transaction_with()
     {
         var collection = database.NewCollection<SimpleEntity>();
-        var options = new Driver.TransactionOptions(readConcern: ReadConcern.Majority, writeConcern: WriteConcern.WMajority);
+        var options = new MongoDB.Whippet.TransactionOptions(readConcern: ReadConcern.Majority, writeConcern: WriteConcern.WMajority);
 
         using var owner = SingleEntityDbContext.Create(collection);
         owner.Database.BeginTransaction(options);
@@ -2537,7 +2537,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
     public void A_transaction_enlisted_through_a_session_reports_the_options_the_session_started_it_with()
     {
         var collection = database.NewCollection<SimpleEntity>();
-        var options = new Driver.TransactionOptions(readConcern: ReadConcern.Snapshot, writeConcern: WriteConcern.WMajority);
+        var options = new MongoDB.Whippet.TransactionOptions(readConcern: ReadConcern.Snapshot, writeConcern: WriteConcern.WMajority);
 
         using var session = database.Client.StartSession();
         session.StartTransaction(options);
@@ -2759,7 +2759,7 @@ public class TransactionTests(TemporaryDatabaseFixture database)
         var session = DispatchProxy.Create<IClientSessionHandle, AbortFailsSession>();
         ((AbortFailsSession)(object)session).Inner = inner;
 
-        var transaction = MongoTransaction.Start(session, db, async, new Driver.TransactionOptions(), manager, logger);
+        var transaction = MongoTransaction.Start(session, db, async, new MongoDB.Whippet.TransactionOptions(), manager, logger);
         manager.CurrentTransaction = transaction;
 
         // Disposing the transaction directly (a using block) and disposing the context's manager (what disposing the context does)

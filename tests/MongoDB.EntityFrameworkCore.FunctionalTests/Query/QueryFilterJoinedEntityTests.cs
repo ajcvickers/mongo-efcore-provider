@@ -21,7 +21,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using Xunit;
@@ -40,7 +40,7 @@ public class QueryFilterJoinedEntityTests(TemporaryDatabaseFixture database)
             action();
         }
         catch (Exception e) when (e is InvalidOperationException or ArgumentException or NotSupportedException
-                                      or MongoDB.Driver.Linq.ExpressionNotSupportedException
+                                      or MongoDB.Whippet.Linq.ExpressionNotSupportedException
                                       or MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException)
         {
         }

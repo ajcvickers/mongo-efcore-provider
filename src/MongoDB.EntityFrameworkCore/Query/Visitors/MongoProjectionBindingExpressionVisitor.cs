@@ -2105,7 +2105,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             return false;
         }
 
-        if (methodCallExpression.Method is { Name: "Field", DeclaringType.FullName: "MongoDB.Driver.Mql" })
+        if (methodCallExpression.Method is { Name: "Field", DeclaringType.FullName: "MongoDB.Whippet.Mql" })
         {
             return true;
         }

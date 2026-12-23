@@ -14,7 +14,7 @@
  */
 
 // MongoQueryableMethodTranslatingExpressionVisitor.VisitMethodCall admits only Queryable, MongoQueryableExtensions and
-// MongoDB.Driver.Linq.MongoQueryable (plus, on EF9+, the EntityFrameworkQueryableExtensions bulk operators, which it forwards to the
+// MongoDB.Whippet.Linq.MongoQueryable (plus, on EF9+, the EntityFrameworkQueryableExtensions bulk operators, which it forwards to the
 // base). A queryable extension method declared anywhere else must still produce EF's canonical translation failure. This pins that
 // gate on every EF version: it is deliberately not #if'd, because the gate exists on every version and the EF9+ bulk early-return
 // sits directly above it.

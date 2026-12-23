@@ -73,9 +73,9 @@ public class ComplexTypeCompositionTests(TemporaryDatabaseFixture database) : IC
     {
         // No driver-LINQ oracle for Intersect/Except (Query AGENTS.md): pinned as native, DriverLinq refusing.
         PerMode(Clients(db => Sorted(db.Clients.Select(c => c.Billing.City).Intersect(db.Clients.Select(c => c.Shipping.City)))),
-            ["Oslo", "Paris", "Rome"], Serves, Serves, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("not supported||Expression not supported"));
+            ["Oslo", "Paris", "Rome"], Serves, Serves, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("not supported||Expression not supported"));
         PerMode(Clients(db => Sorted(db.Clients.Select(c => c.Billing.City).Except(db.Clients.Select(c => c.Shipping.City)))),
-            ["Hidden"], Serves, Serves, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("not supported||Expression not supported"));
+            ["Hidden"], Serves, Serves, Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>("not supported||Expression not supported"));
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public class ComplexTypeCompositionTests(TemporaryDatabaseFixture database) : IC
         var collections = Seed(database, nameof(Filtered_Include_ThenBy_and_Take_through_complex_leaves_sort_by_the_leaves));
         var orders = database.MongoDatabase.GetCollection<MongoDB.Bson.BsonDocument>(collections.Orders);
         orders.UpdateOne(new MongoDB.Bson.BsonDocument("City", "Lima"), new MongoDB.Bson.BsonDocument("$set", new MongoDB.Bson.BsonDocument("City", "Zurich")));
-        var ann = MongoDB.Driver.IFindFluentExtensions.Single(MongoDB.Driver.IMongoCollectionExtensions.Find(orders, new MongoDB.Bson.BsonDocument("Rank", 1)))["ClientId"];
+        var ann = MongoDB.Whippet.IFindFluentExtensions.Single(MongoDB.Whippet.IMongoCollectionExtensions.Find(orders, new MongoDB.Bson.BsonDocument("Rank", 1)))["ClientId"];
         orders.InsertOne(new MongoDB.Bson.BsonDocument
         {
             { "_id", MongoDB.Bson.ObjectId.GenerateNewId() }, { "ClientId", ann }, { "City", "Athens" }, { "Rank", 6 },

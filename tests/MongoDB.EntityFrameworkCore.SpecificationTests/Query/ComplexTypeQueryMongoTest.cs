@@ -320,7 +320,7 @@ Customer.{ "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }, { "$pr
         await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Select_complex_type_Distinct(async));
     }
 
-    // Fails under DriverLinq: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: (c.ShippingAddress = EF-X904
+    // Fails under DriverLinq: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: (c.ShippingAddress = EF-X904
     public override Task Complex_type_equals_complex_type(bool async)
         // The native translator refuses whole-value equality here (NativeOnly); Fails: Query shape not translated natively #35
         => MongoSpecTestHelpers.IsDriverLinq
@@ -598,7 +598,7 @@ ValuedCustomer.{ "$match" : { "ShippingAddress.ZipCode" : { "$eq" : 7728 } } }, 
         await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Select_struct_complex_type_Distinct(async));
     }
 
-    // Fails under DriverLinq: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: (v.ShippingAddress = EF-X905
+    // Fails under DriverLinq: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: (v.ShippingAddress = EF-X905
     public override Task Struct_complex_type_equals_struct_complex_type(bool async)
         => MongoSpecTestHelpers.IsDriverLinq ? SpecFails.ThrowsAsync(() => base.Struct_complex_type_equals_struct_complex_type(async)) : base.Struct_complex_type_equals_struct_complex_type(async);
 

@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
-using MongoDB.Driver;
+using MongoDB.Whippet;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
@@ -118,7 +118,7 @@ public class NativeOwnedArrayPruningTests(TemporaryDatabaseFixture database)
         var suffix = Seed();
         var commands = new List<string>();
         var settings = database.Client.Settings.Clone();
-        settings.ClusterConfigurator = b => b.Subscribe<MongoDB.Driver.Core.Events.CommandStartedEvent>(e =>
+        settings.ClusterConfigurator = b => b.Subscribe<MongoDB.Whippet.Core.Events.CommandStartedEvent>(e =>
         {
             if (e.CommandName == "aggregate" && e.Command["aggregate"].AsString == "PruneOrders" + suffix)
             {

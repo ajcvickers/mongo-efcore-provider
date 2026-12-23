@@ -32,27 +32,27 @@ public class MiscellaneousTranslationsMongoTest : MiscellaneousTranslationsTestB
         => TestHelpers.AssertAllMethodsOverridden(GetType());
 
 #if EF11
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
     public override Task Byte_Parse()
         => SpecFails.ThrowsAsync(() => base.Byte_Parse());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
     public override Task Decimal_Parse()
         => SpecFails.ThrowsAsync(() => base.Decimal_Parse());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
     public override Task Double_Parse()
         => SpecFails.ThrowsAsync(() => base.Double_Parse());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
     public override Task Short_Parse()
         => SpecFails.ThrowsAsync(() => base.Short_Parse());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
     public override Task Int_Parse()
         => SpecFails.ThrowsAsync(() => base.Int_Parse());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: Parse(ToString(b.Int EF-X800
     public override Task Long_Parse()
         => SpecFails.ThrowsAsync(() => base.Long_Parse());
 
@@ -86,35 +86,35 @@ public class MiscellaneousTranslationsMongoTest : MiscellaneousTranslationsTestB
     public override Task Random_new_Next_with_two_args()
         => SpecFails.ThrowsAsync(() => base.Random_new_Next_with_two_args());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToBoolean(b.Bool). EF-X802
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToBoolean(b.Bool). EF-X802
     public override Task Convert_ToBoolean()
         => SpecFails.ThrowsAsync(() => base.Convert_ToBoolean());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToByte(b.Bool). EF-X803
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToByte(b.Bool). EF-X803
     public override Task Convert_ToByte()
         => SpecFails.ThrowsAsync(() => base.Convert_ToByte());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToDecimal(b.Bool). EF-X804
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToDecimal(b.Bool). EF-X804
     public override Task Convert_ToDecimal()
         => SpecFails.ThrowsAsync(() => base.Convert_ToDecimal());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToDouble(b.Bool). EF-X805
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToDouble(b.Bool). EF-X805
     public override Task Convert_ToDouble()
         => SpecFails.ThrowsAsync(() => base.Convert_ToDouble());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToIntN(b.Bool). EF-X806
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToIntN(b.Bool). EF-X806
     public override Task Convert_ToInt16()
         => SpecFails.ThrowsAsync(() => base.Convert_ToInt16());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToIntN(b.Bool). EF-X806
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToIntN(b.Bool). EF-X806
     public override Task Convert_ToInt32()
         => SpecFails.ThrowsAsync(() => base.Convert_ToInt32());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToIntN(b.Bool). EF-X806
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToIntN(b.Bool). EF-X806
     public override Task Convert_ToInt64()
         => SpecFails.ThrowsAsync(() => base.Convert_ToInt64());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ToString(b.Bool). EF-X807
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ToString(b.Bool). EF-X807
     public override Task Convert_ToString()
         => SpecFails.ThrowsAsync(() => base.Convert_ToString());
 

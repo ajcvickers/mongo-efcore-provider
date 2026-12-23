@@ -29,7 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MongoDB.EntityFrameworkCore\MongoDB.EntityFrameworkCore.csproj" />
-    <PackageReference Include="MongoDB.Driver.Encryption" Version="$(CSharpDriverVersion)" />
+    <ProjectReference Include="..\..\external\whippet\src\MongoDB.Driver.Encryption\MongoDB.Driver.Encryption.csproj" />
     <Compile Remove="Design\Generated\**" />
   </ItemGroup>
 

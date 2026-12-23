@@ -7,7 +7,11 @@ The MongoDB database provider for [Entity Framework Core](https://github.com/dot
 
 - **Multi-EF-version targeting via build *configurations*, not target frameworks:** `Debug|Release EF10`, `EF11`
   (EF10 `net10.0`, EF11 `net11.0`), selected by the `EF10`/`EF11` define constant (see the `.csproj`). This branch (`prolepsis`) has no EF8 or EF9
-  configuration. The test projects target `net11.0` for every EF version, so they run the shipped `net10.0` assembly on a .NET 11 runtime. EF and driver versions are pinned in `Versions.props`; `DRIVER_VERSION` overrides the driver.
+  configuration. The test projects target `net11.0` for every EF version, so they run the shipped `net10.0` assembly on a .NET 11 runtime. EF versions are pinned in `Versions.props`.
+- **The driver is Whippet, built from source.** `external/whippet` is a git submodule of `prolepsis-dotnet/whippet` (a fork of the 3.x driver; namespace `MongoDB.Whippet`, project files
+  still named `MongoDB.Driver*`), used through `ProjectReference`. Run `git -c core.longpaths=true submodule update --init` after cloning, and again after switching branches or pulling. It is built
+  under the provider's configuration names, so every configuration has its own output folders and different configurations can be built at the same time.
+  On Linux and macOS the first build needs `gpg`, to verify the libmongocrypt download. `DRIVER_VERSION` has no effect.
 - `src/` is `<Nullable>enable</Nullable>`. `EF1001` is suppressed: the provider intentionally uses EF internals.
 - xUnit with **plain `Assert.*`** (no FluentAssertions). `UnitTests` and `FunctionalTests` use xUnit v3
   (`xunit.v3`); `SpecificationTests` uses xUnit v2 for EF10 and xUnit v3 for EF11 (`#if EF11`; EF11's
@@ -21,7 +25,7 @@ The MongoDB database provider for [Entity Framework Core](https://github.com/dot
 - **Preserve file BOMs.** Annotate new `src/` types for nullability.
 - **Warnings fail the build** in every project and configuration (`TreatWarningsAsErrors` in the root `Directory.Build.props`).
   `CS1591` (missing XML comment) and the NuGet audit warnings `NU1901`-`NU1904` are exempt.
-  `CS0618` (obsolete API) is also exempt when `DRIVER_VERSION` overrides the pinned driver. Fix a new warning rather than
+  Fix a new warning rather than
   suppressing it; add a `NoWarn` only with a comment saying why.
 - Version-conditional code uses `#if EF10` and `#if EF11` (and their negations); see `Storage/MongoTypeMappingSource.cs`,
   `Query/QueryingEnumerable.cs`.
@@ -84,7 +88,6 @@ registers BSON serializers at load.
 |---|---|
 | CSFLE / Queryable Encryption | `CRYPT_SHARED_LIB_PATH` (unset ⇒ those tests skip silently) |
 | MongoDB connection | `MONGODB_URI` or `ATLAS_URI` (otherwise Docker auto-spins) |
-| Driver-version override | `DRIVER_VERSION` |
 
 See `tests/MongoDB.EntityFrameworkCore.SpecificationTests/AGENTS.md` for baseline regeneration,
 `MONGODB_EF_QUERY_PROVIDER` (query provider for all test suites; `MONGODB_EF_NATIVE_ONLY=1` is an alias for `NativeOnly`)

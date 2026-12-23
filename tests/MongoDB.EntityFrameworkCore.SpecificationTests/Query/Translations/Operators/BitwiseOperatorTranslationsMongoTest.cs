@@ -50,7 +50,7 @@ public class BitwiseOperatorTranslationsMongoTest : BitwiseOperatorTranslationsT
     public override Task Xor()
         => base.Xor();
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: ((b.Int == Convert(b EF-X809
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: ((b.Int == Convert(b EF-X809
     public override Task Xor_over_boolean()
         => SpecFails.ThrowsAsync(() => base.Xor_over_boolean());
 
@@ -72,11 +72,11 @@ public class BitwiseOperatorTranslationsMongoTest : BitwiseOperatorTranslationsT
     public override Task And_with_logical_or()
         => base.And_with_logical_or();
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: (b.Int << N). EF-X810
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: (b.Int << N). EF-X810
     public override Task Left_shift()
         => SpecFails.ThrowsAsync(() => base.Left_shift());
 
-    // Fails: MongoDB.Driver.Linq.ExpressionNotSupportedException : Expression not supported: (b.Int >> N). EF-X811
+    // Fails: MongoDB.Whippet.Linq.ExpressionNotSupportedException : Expression not supported: (b.Int >> N). EF-X811
     public override Task Right_shift()
         => SpecFails.ThrowsAsync(() => base.Right_shift());
 

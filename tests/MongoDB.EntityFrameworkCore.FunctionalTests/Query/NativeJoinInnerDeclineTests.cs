@@ -88,7 +88,7 @@ public class NativeJoinInnerDeclineTests(TemporaryDatabaseFixture database)
         // into the correlated $lookup (EF-X022 in the spec suite).
         using var db = CreateContext(MongoQueryProvider.Native, nameof(Join_with_ordered_inner_is_rejected_by_the_driver));
 
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => db.Orders
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => db.Orders
             .Join(db.Regions.OrderBy(r => r.Country).Select(r => new { r.Country, r.Continent }),
                 o => o.Country, r => r.Country, (o, r) => new { o.Country, r.Continent })
             .ToArray());
@@ -142,7 +142,7 @@ public class NativeJoinInnerDeclineTests(TemporaryDatabaseFixture database)
         using var db = CreateContext(MongoQueryProvider.Native,
             nameof(GroupBy_over_Join_with_uncorrelated_ordered_paged_inner_never_returns_wrong_data));
 
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => db.Orders
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => db.Orders
             .Join(db.Regions.OrderBy(r => r.Country).Skip(0).Take(2), o => o.Country, r => r.Country,
                 (o, r) => new { o.Country, r.Continent, o.Amount })
             .GroupBy(x => x.Continent)
@@ -150,7 +150,7 @@ public class NativeJoinInnerDeclineTests(TemporaryDatabaseFixture database)
             .ToArray());
 
         // Same hazard with a Where between the join and the GroupBy.
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => db.Orders
+        Assert.Throws<MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => db.Orders
             .Join(db.Regions.OrderBy(r => r.Country).Take(2), o => o.Country, r => r.Country,
                 (o, r) => new { o.Country, r.Continent, o.Amount })
             .Where(x => x.Amount > 0)

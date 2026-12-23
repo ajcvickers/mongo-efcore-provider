@@ -34,75 +34,75 @@ public class DateOnlyTranslationsMongoTest : DateOnlyTranslationsTestBase<MongoP
     // <generated>
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddDays()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddDays(), "Expression not supported: b.DateOnly.AddDays(3).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddDays(), "Expression not supported: b.DateOnly.AddDays(3).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddMonths()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddMonths(), "Expression not supported: b.DateOnly.AddMonths(3).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddMonths(), "Expression not supported: b.DateOnly.AddMonths(3).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task AddYears()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddYears(), "Expression not supported: b.DateOnly.AddYears(3).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.AddYears(), "Expression not supported: b.DateOnly.AddYears(3).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Day()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Day(), "Expression not supported: b.DateOnly.Day because serializer for System");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Day(), "Expression not supported: b.DateOnly.Day because serializer for System");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task DayNumber()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.DayNumber(), "Expression not supported: b.DateOnly.DayNumber because serializer for ");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.DayNumber(), "Expression not supported: b.DateOnly.DayNumber because serializer for ");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task DayNumber_subtraction()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.DayNumber_subtraction(), "Expression not supported: b.DateOnly.DayNumber because serializer for ");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.DayNumber_subtraction(), "Expression not supported: b.DateOnly.DayNumber because serializer for ");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task DayOfWeek()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.DayOfWeek(), "Expression not supported: b.DateOnly.DayOfWeek because serializer for ");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.DayOfWeek(), "Expression not supported: b.DateOnly.DayOfWeek because serializer for ");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task DayOfYear()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.DayOfYear(), "Expression not supported: b.DateOnly.DayOfYear because serializer for ");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.DayOfYear(), "Expression not supported: b.DateOnly.DayOfYear because serializer for ");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task FromDateTime()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.FromDateTime(), "Expression not supported: FromDateTime(b.DateTime).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.FromDateTime(), "Expression not supported: FromDateTime(b.DateTime).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task FromDateTime_compared_to_constant_and_parameter()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.FromDateTime_compared_to_constant_and_parameter(), "Expression not supported: FromDateTime(b.DateTime).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.FromDateTime_compared_to_constant_and_parameter(), "Expression not supported: FromDateTime(b.DateTime).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task FromDateTime_compared_to_property()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.FromDateTime_compared_to_property(), "Expression not supported: FromDateTime(b.DateTime).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.FromDateTime_compared_to_property(), "Expression not supported: FromDateTime(b.DateTime).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Month()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Month(), "Expression not supported: b.DateOnly.Month because serializer for Syst");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Month(), "Expression not supported: b.DateOnly.Month because serializer for Syst");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task ToDateTime_constant_DateTime_with_property_TimeOnly()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_constant_DateTime_with_property_TimeOnly(), "Expression not supported:");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_constant_DateTime_with_property_TimeOnly(), "Expression not supported:");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task ToDateTime_property_with_constant_TimeOnly()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_property_with_constant_TimeOnly(), "Expression not supported: b.DateOnly.ToDateTime(");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_property_with_constant_TimeOnly(), "Expression not supported: b.DateOnly.ToDateTime(");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task ToDateTime_property_with_property_TimeOnly()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_property_with_property_TimeOnly(), "Expression not supported: b.DateOnly.ToDateTime(b.TimeOnly).");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_property_with_property_TimeOnly(), "Expression not supported: b.DateOnly.ToDateTime(b.TimeOnly).");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task ToDateTime_with_complex_DateTime()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_with_complex_DateTime(), "Expression not supported: b.DateOnly.AddYears(1).ToDateTime(b.TimeOnly");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_with_complex_DateTime(), "Expression not supported: b.DateOnly.AddYears(1).ToDateTime(b.TimeOnly");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task ToDateTime_with_complex_TimeOnly()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_with_complex_TimeOnly(), "Expression not supported: b.DateOnly.ToDateTime(b.TimeOnly.AddHours(1)");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.ToDateTime_with_complex_TimeOnly(), "Expression not supported: b.DateOnly.ToDateTime(b.TimeOnly.AddHours(1)");
 
     // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
     public override Task Year()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Year(), "Expression not supported: b.DateOnly.Year because serializer for Syste");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Year(), "Expression not supported: b.DateOnly.Year because serializer for Syste");
     // </generated>
 
     private void AssertMql(params string[] expected)

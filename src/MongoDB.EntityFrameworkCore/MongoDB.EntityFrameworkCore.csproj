@@ -49,7 +49,7 @@
     <InternalsVisibleTo Include="MongoDB.EntityFrameworkCore.SpecificationTests" />
     <InternalsVisibleTo Include="MongoDB.EntityFrameworkCore.FunctionalTests" />
     <PackageReference Remove="Microsoft.SourceLink.GitHub" />
-    <PackageReference Include="MongoDB.Driver" Version="$(CSharpDriverVersion)" />
+    <ProjectReference Include="..\..\external\whippet\src\MongoDB.Driver\MongoDB.Driver.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(Configuration)' == 'Release EF10' Or '$(Configuration)' == 'Debug EF10' ">

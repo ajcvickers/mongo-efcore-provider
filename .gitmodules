@@ -1,0 +1,4 @@
+[submodule "external/whippet"]
+	path = external/whippet
+	url = https://github.com/prolepsis-dotnet/whippet.git
+	branch = prolepsis

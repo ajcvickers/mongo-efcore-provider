@@ -70,7 +70,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     }
 
     private static readonly Type[] AllowedQueryableExtensions =
-        [typeof(Queryable), typeof(MongoQueryableExtensions), typeof(Driver.Linq.MongoQueryable)];
+        [typeof(Queryable), typeof(MongoQueryableExtensions), typeof(MongoDB.Whippet.Linq.MongoQueryable)];
 
 
     /// <summary>

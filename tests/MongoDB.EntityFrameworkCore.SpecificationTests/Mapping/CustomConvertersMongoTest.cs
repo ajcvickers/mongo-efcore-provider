@@ -140,7 +140,7 @@ public class CustomConvertersMongoTest(CustomConvertersMongoTest.CustomConverter
 
     // Fails: Two documents with a null in a unique index collide (the converter maps the nullable value to null) EF-X207
     public override Task Can_query_and_update_with_nullable_converter_on_unique_index()
-        => SpecFails.Async<global::MongoDB.Driver.MongoBulkWriteException<global::MongoDB.Bson.BsonDocument>>(() => base.Can_query_and_update_with_nullable_converter_on_unique_index(), "duplicate key");
+        => SpecFails.Async<global::MongoDB.Whippet.MongoBulkWriteException<global::MongoDB.Bson.BsonDocument>>(() => base.Can_query_and_update_with_nullable_converter_on_unique_index(), "duplicate key");
 
     public override Task Can_query_custom_type_not_mapped_by_default_equality(bool async)
         => base.Can_query_custom_type_not_mapped_by_default_equality(async);
@@ -226,7 +226,7 @@ public class CustomConvertersMongoTest(CustomConvertersMongoTest.CustomConverter
 
     // Fails: Driver LINQ translation rejects expression over converted property, indexer or subquery EF-X314
     public override void Infer_type_mapping_from_in_subquery_to_item()
-        => SpecFails.Sync<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Infer_type_mapping_from_in_subquery_to_item(), "Expression not supported: ");
+        => SpecFails.Sync<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Infer_type_mapping_from_in_subquery_to_item(), "Expression not supported: ");
 
     public override Task Object_to_string_conversion()
         => base.Object_to_string_conversion();
@@ -261,11 +261,11 @@ public class CustomConvertersMongoTest(CustomConvertersMongoTest.CustomConverter
 
     // Fails: Driver LINQ translation rejects expression over converted property, indexer or subquery EF-X314
     public override Task Value_conversion_is_appropriately_used_for_join_condition()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Value_conversion_is_appropriately_used_for_join_condition(), "Expression not supported: b => new ");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Value_conversion_is_appropriately_used_for_join_condition(), "Expression not supported: b => new ");
 
     // Fails: Driver LINQ translation rejects expression over converted property, indexer or subquery EF-X314
     public override Task Value_conversion_is_appropriately_used_for_left_join_condition()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Value_conversion_is_appropriately_used_for_left_join_condition(), "Expression not supported: b => new ");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Value_conversion_is_appropriately_used_for_left_join_condition(), "Expression not supported: b => new ");
 
     // Fails: Query over converted property fails binding ValueConverterSerializer EF-X303
     public override void Value_conversion_on_enum_collection_contains()
@@ -293,7 +293,7 @@ public class CustomConvertersMongoTest(CustomConvertersMongoTest.CustomConverter
 
     // Fails: Driver LINQ translation rejects expression over converted property, indexer or subquery EF-X314
     public override Task Where_bool_gets_converted_to_equality_when_value_conversion_is_used_using_indexer()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.Where_bool_gets_converted_to_equality_when_value_conversion_is_used_using_indexer(), "Expression not supported: b.get_Item(\"IndexerVisible\").");
+        => SpecFails.Async<global::MongoDB.Whippet.Linq.ExpressionNotSupportedException>(() => base.Where_bool_gets_converted_to_equality_when_value_conversion_is_used_using_indexer(), "Expression not supported: b.get_Item(\"IndexerVisible\").");
 
 #if EF11
     public override Task Where_bool_with_value_conversion_inside_comparison_doesnt_get_converted_twice()

@@ -278,6 +278,8 @@ If EF-322d itself lands upstream: sync (4.1–4.3), then take the pending fork-o
    publishing, and creates a GitHub release with the packages.
 
 Notes:
+- Not usable yet: `prolepsis` builds Whippet from the `external/whippet` submodule. Publishing needs a published `Prolepsis.Whippet` and a switch back to a package reference;
+  the workflow refuses to run until then.
 - Published versions can be unlisted but never deleted. Don't use real version tags for experiments.
 - Don't move a tag that has been published. Fix `future`, merge it into `prolepsis` and bump the revision.
 - A `.0` revision publishes as the three-part version (`v10.0.5.0` → `10.0.5`). Start at `.1`.
@@ -286,6 +288,14 @@ Notes:
   package that depends on a prerelease EF Core triggers NuGet's NU5104 warning and misleads consumers. The tag pattern and the
   first-number rule work with the suffix.
 - The publish workflow lives on `prolepsis` only. Never put it on an upstream-bound branch.
+
+### The Whippet submodule (`prolepsis` only)
+
+- Get it with `git -c core.longpaths=true submodule update --init`, after cloning and whenever a pull or branch switch moves it. The `longpaths` setting is needed on Windows, because
+  a submodule does not inherit it from the clone.
+- To move the provider to a newer Whippet: `git -C external/whippet fetch origin`, then `git -C external/whippet checkout <commit>`, build, run `/test-all`, and commit `external/whippet`. The
+  commit must already be pushed to `prolepsis-dotnet/whippet`.
+- Code merged from `future` still says `MongoDB.Driver`. Rename it to `MongoDB.Whippet` in the merge.
 
 ---
 
