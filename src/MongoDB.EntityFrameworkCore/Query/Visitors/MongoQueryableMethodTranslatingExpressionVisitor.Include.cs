@@ -40,16 +40,35 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     /// single-level root collection <c>Include</c>. Its <c>$lookup</c> is registered later by
     /// <see cref="MongoProjectionBindingExpressionVisitor"/>, so the Select must not be marked non-representable.
     /// </summary>
+    /// <remarks>
+    /// The root's owned auto-includes nest in the same selector and are transparent, as in <see cref="TryWalkIncludeChain"/>. A selector
+    /// of owned includes only is <see cref="IsOwnedEmbeddedIncludeSelector"/>'s.
+    /// </remarks>
     private static bool IsSingleLevelCollectionIncludeSelector(LambdaExpression selector)
     {
         // Sibling collection Includes (Include(c => c.Orders).Include(c => c.Tags)) nest through EntityExpression; each is its own
         // root-level $lookup, registered when the projection binder visits it.
         var body = selector.Body;
         var sawInclude = false;
-        while (body is IncludeExpression { Navigation: INavigation { IsCollection: true } navigation } includeExpression
-               && !navigation.IsEmbedded())
+        while (body is IncludeExpression { Navigation: INavigation navigation } includeExpression)
         {
-            sawInclude = true;
+            if (navigation.IsEmbedded())
+            {
+                // Owned data lives in the root document; an include of another collection nested past it needs its own $lookup.
+                if (HasNonEmbeddedThenInclude(includeExpression.NavigationExpression))
+                {
+                    return false;
+                }
+            }
+            else if (navigation.IsCollection)
+            {
+                sawInclude = true;
+            }
+            else
+            {
+                return false;
+            }
+
             body = includeExpression.EntityExpression;
         }
 
@@ -61,19 +80,40 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     /// <c>Outer</c>/<c>Inner</c> hop chain) : a single-level non-embedded collection <c>Include</c> over one side of a user
     /// <c>Join</c>/<c>GroupJoin</c>/<c>LeftJoin</c>. Structural only: the caller resolves which scope the hop chain names and
     /// must gate the join through <see cref="NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope"/> before confirming it.
+    /// Owned auto-includes of the same entity are transparent, so the hop chain is under every include
+    /// (<see cref="ExpressionExtensionMethods.UnwrapIncludes"/>), not directly under the returned one.
     /// </summary>
     internal static IncludeExpression? TryGetCollectionIncludeOverJoinScope(LambdaExpression selector)
     {
         if (selector.Parameters.Count != 1
-            || !selector.Parameters[0].Type.IsTransparentIdentifierType()
-            || selector.Body is not IncludeExpression { Navigation: INavigation navigation } includeExpression
-            || !navigation.IsCollection
-            || navigation.IsEmbedded())
+            || !selector.Parameters[0].Type.IsTransparentIdentifierType())
         {
             return null;
         }
 
-        var hop = includeExpression.EntityExpression;
+        IncludeExpression? collectionInclude = null;
+        var hop = selector.Body;
+        while (hop is IncludeExpression { Navigation: INavigation navigation } include)
+        {
+            if (navigation.IsEmbedded())
+            {
+                if (HasNonEmbeddedThenInclude(include.NavigationExpression))
+                {
+                    return null;
+                }
+            }
+            else if (navigation.IsCollection && collectionInclude is null)
+            {
+                collectionInclude = include;
+            }
+            else
+            {
+                return null;
+            }
+
+            hop = include.EntityExpression;
+        }
+
         if (hop is not MemberExpression)
         {
             return null;
@@ -84,7 +124,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             hop = member.Expression;
         }
 
-        return hop == selector.Parameters[0] ? includeExpression : null;
+        return hop == selector.Parameters[0] ? collectionInclude : null;
     }
 
     /// <summary>
@@ -207,17 +247,18 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             }
 
             // Follow this level's linear ThenInclude chain (NavigationExpression axis).
-            var thenIncludeLevel = include;
+            var thenIncludeExpression = include.NavigationExpression;
             var thenIncludeTargetType = navigation.TargetEntityType;
-            while (thenIncludeLevel.NavigationExpression is IncludeExpression { Navigation: INavigation thenNav } thenInclude)
+            while (thenIncludeExpression is IncludeExpression { Navigation: INavigation thenNav } thenInclude)
             {
                 if (thenNav.IsEmbedded())
                 {
-                    // Owned auto-include: lives in the same document (EF-368). With nothing non-embedded nested past
-                    // it, this level's ThenInclude chain ends here.
-                    if (!HasNonEmbeddedThenInclude(thenInclude))
+                    // Owned auto-include: lives in the same document (EF-368). With nothing non-embedded nested past it, it is
+                    // transparent, like an owned sibling on the root: the level's own ThenInclude may be listed beside it.
+                    if (!HasNonEmbeddedThenInclude(thenInclude.NavigationExpression))
                     {
-                        break;
+                        thenIncludeExpression = thenInclude.EntityExpression;
+                        continue;
                     }
 
                     // A reference Include declared on the owned type (Include(Buyer).ThenInclude(Address).ThenInclude(Region)): the
@@ -231,15 +272,15 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
                     referenceLevels.Add(behindOwned);
                     transitiveLevels.Add(behindOwned);
-                    thenIncludeLevel = behindOwned;
+                    thenIncludeExpression = behindOwned.NavigationExpression;
                     thenIncludeTargetType = ((INavigation)behindOwned.Navigation!).TargetEntityType;
                     continue;
                 }
 
-                if (thenInclude.EntityExpression is IncludeExpression
+                if (HasNonEmbeddedThenInclude(thenInclude.EntityExpression)
                     || thenNav.DeclaringEntityType != thenIncludeTargetType)
                 {
-                    // A sibling off a ThenInclude, or a hop not declared on the previous hop's target.
+                    // A non-owned sibling off a ThenInclude, or a hop not declared on the previous hop's target.
                     return false;
                 }
 
@@ -258,7 +299,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
                 referenceLevels.Add(thenInclude);
                 transitiveLevels.Add(thenInclude);
-                thenIncludeLevel = thenInclude;
+                thenIncludeExpression = thenInclude.NavigationExpression;
                 thenIncludeTargetType = thenNav.TargetEntityType;
             }
 
@@ -504,11 +545,20 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     /// <summary>
     /// Whether <paramref name="navigationExpression"/> is, or contains through further embedded hops, an
     /// <see cref="IncludeExpression"/> with a non-embedded navigation: a real <c>ThenInclude</c> past the looked-up document,
-    /// not an owned auto-include living in the same document. Recurses both axes; known shapes are already rejected by the
+    /// not an owned auto-include living in the same document. An include from an element of an owned collection is in the <c>Select</c>
+    /// of that collection's subquery. Recurses both axes; known shapes are already rejected by the
     /// <c>Joins.Count != chain.Count</c> check, so the recursion is defence in depth.
     /// </summary>
-    private static bool HasNonEmbeddedThenInclude(Expression navigationExpression)
+    internal static bool HasNonEmbeddedThenInclude(Expression navigationExpression)
     {
+        if (navigationExpression is MaterializeCollectionNavigationExpression
+            {
+                Subquery: MethodCallExpression { Method.Name: nameof(Queryable.Select) } select
+            })
+        {
+            return HasNonEmbeddedThenInclude(select.Arguments[1].UnwrapLambdaFromQuote().Body);
+        }
+
         if (navigationExpression is not IncludeExpression nested)
         {
             return false;

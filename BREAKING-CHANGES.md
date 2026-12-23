@@ -227,6 +227,42 @@ The previous result was wrong: the query returned rows that its own `Where` excl
 
 If your application depended on the unfiltered result, remove the `Where` from the join's inner source and filter after the join, or apply the filter you actually want explicitly. Queries that already filtered the inner source correctly (for example by filtering after the join) are unaffected. To have the filter honored, select `MongoQueryProvider.Native`.
 
+### An `Include` of a collection no longer ignores filters, ordering, paging and owned types
+
+#### Old behavior
+
+This applies to an `Include` of a collection of entities stored in another MongoDB collection. A filter on such a collection cannot be translated, and normally throws. In the following cases, parts of the query were silently ignored instead:
+
+- The included entity type has an owned type, the `Include` is followed by a `ThenInclude`, or the included type has an auto-included reference. A `Where`, `OrderBy`, `Skip` or `Take` in the `Include` was ignored, and so was a `HasQueryFilter` on the included type, such as a tenant or soft-delete filter.
+- On EF Core 8 and 9, a `Where` in the `Include`, or a `HasQueryFilter`, uses a captured variable or a member of the context, for example `HasQueryFilter(o => o.TenantId == CurrentTenant)`. The filter was ignored.
+- `Skip` or `Take` uses a captured variable. The paging was ignored.
+- The target of a reference `ThenInclude` has a `HasQueryFilter`. That filter was ignored.
+- A `Where` in the `Include`, or a `HasQueryFilter` on the included type, reads a navigation, for example `HasQueryFilter(o => o.Customer.IsActive)`. The filter was ignored, with or without an owned type or a `ThenInclude`.
+
+```csharp
+// Order has an owned type
+db.Customers.Include(c => c.Orders.Where(o => !o.Cancelled))                             // loaded the cancelled orders too
+db.Customers.Include(c => c.Orders.Where(o => !o.Cancelled)).ThenInclude(o => o.Shipper) // the same, with or without an owned type
+```
+
+Data was also left out without an error. The owned types of an included entity, and of an entity referenced from it by a `ThenInclude`, were not loaded: the owned navigations were `null` or empty. A `ThenInclude` from the included entity's owned type to another collection, and a second `ThenInclude` past a referenced entity, left the navigation `null`.
+
+#### New behavior
+
+- `OrderBy`, and `Skip` and `Take` with a constant, are applied.
+- A `Where`, a `HasQueryFilter`, and `Skip` or `Take` with a captured variable throw `InvalidOperationException` ("could not be translated").
+- Included entities, and the entities referenced from them, are loaded with their owned types. As for any other query, a document without a value for a required owned navigation throws.
+- This includes a filter that excluded nothing, so a query that returned the right entities can throw now. With `HasQueryFilter(o => o.Customer.IsActive)` on `Order` and `HasQueryFilter(c => c.IsActive)` on `Customer`, `db.Customers.Include(c => c.Orders)` is such a query. Support for filters that read a navigation is planned ([#228](https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/228)).
+- The two forms of `ThenInclude` that were left `null` throw `InvalidOperationException` ("could not be translated").
+
+#### Why
+
+The previous results were wrong. They contained entities that the query, or the model's own filter, excluded, and entities with data missing that is in the database.
+
+#### Mitigations
+
+Load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, or use `IgnoreQueryFilters()` for a `HasQueryFilter`.
+
 ### A `null` or missing value for a required property of a composite-key entity now throws
 
 #### Old behavior

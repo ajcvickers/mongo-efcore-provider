@@ -2198,8 +2198,12 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignF
 
     public override async Task ThenInclude_collection_on_derived_after_derived_collection(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.ThenInclude_collection_on_derived_after_derived_collection(async), "Failure");
+        await base.ThenInclude_collection_on_derived_after_derived_collection(async);
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "let" : { "localField" : "$_id.Nickname" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$LeaderNickname", "$$localField"] } } }, { "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignField" : "LeaderNickname", "as" : "_lookup_Reports" } }], "as" : "_lookup_Reports" } }
+""");
     }
 
     public override async Task ThenInclude_reference_on_derived_after_derived_collection(bool async)
@@ -2222,8 +2226,8 @@ Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$_i
 
     public override async Task Include_on_derived_multi_level(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include_on_derived_multi_level(async), "Failure");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Include_on_derived_multi_level(async), "could not be translated");
     }
 
     public override async Task Include_collection_and_invalid_navigation_using_string_throws(bool async)
