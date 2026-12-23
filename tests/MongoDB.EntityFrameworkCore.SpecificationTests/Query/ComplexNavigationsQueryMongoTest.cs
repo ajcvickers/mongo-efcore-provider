@@ -2101,7 +2101,7 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" 
 
         AssertMql(
             """
-LevelOne.{ "$match" : { "Name" : { "$eq" : "Foo" } } }, { "$limit" : 1 }
+LevelOne.{ "$match" : { "Name" : { "$eq" : "Foo" } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 
