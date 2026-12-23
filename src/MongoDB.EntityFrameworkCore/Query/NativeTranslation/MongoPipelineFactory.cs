@@ -928,7 +928,8 @@ internal sealed class MongoPipelineFactory
         int index,
         IReadOnlyDictionary<string, object?> parameterValues)
     {
-        var (name, serializer, isArray, regexKind, entityMemberProperty, arrayElementIndex, regexOptions, compositeKeys) =
+        var (name, serializer, isArray, regexKind, entityMemberProperty, arrayElementIndex, regexOptions, compositeKeys,
+                stringComparison) =
             _placeholders.Entries[index];
 
         // Coerces to the serializer's ValueType (which differs from the property ClrType the compile-time path
@@ -997,6 +998,10 @@ internal sealed class MongoPipelineFactory
                     + $"was expected to be an array/list or tuple but was '{rawValue?.GetType().Name ?? "null"}'.")
             };
         }
+
+        // Parameterized string.Compare/CompareTo: the operators depend on whether the value is null.
+        if (stringComparison is { } relation)
+            return MongoQueryLanguageRenderer.StringComparisonOperators(relation, BsonValue.Create(rawValue));
 
         // Parameterized StartsWith/EndsWith/Contains/Like: escape and anchor per execution; a Regex.IsMatch pattern
         // passes through verbatim. Matches MongoQueryLanguageRenderer.RenderRegex's constant branch.

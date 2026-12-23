@@ -286,6 +286,43 @@ public class NativeCardinalityTests(TemporaryDatabaseFixture database) : IClassF
         Assert.False(empty.Entities.Any());
     }
 
+    // Any/All read only whether a row survived, so the row sent back is a placeholder, whatever the query's rows look like.
+    [Fact]
+    public void Any_and_All_do_not_return_the_document()
+    {
+        var logs = new List<string>();
+        var collection = database.NewCollection<ValueEntity>();
+        collection.Seed([NumericProject(1), NumericProject(2), NumericProject(2)]);
+        using var db = SingleEntityDbContext.Create(
+            collection,
+            optionsBuilderAction: b =>
+            {
+                b.LogTo(logs.Add).EnableSensitiveDataLogging()
+                    .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
+            });
+
+        AssertAnswer(true, q => q.Any());
+        AssertAnswer(true, q => q.Any(e => e.Value == 2));
+        AssertAnswer(false, q => q.Any(e => e.Value == 3));
+        AssertAnswer(false, q => q.All(e => e.Value == 2));
+        AssertAnswer(true, q => q.All(e => e.Value > 0));
+        AssertAnswer(true, q => q.OrderBy(e => e.Value).Skip(2).Any());
+        AssertAnswer(false, q => q.OrderBy(e => e.Value).Skip(3).Any());
+        AssertAnswer(true, q => q.Select(e => e.Value).Distinct().Any());
+        AssertAnswer(true, q => q.GroupBy(e => e.Value).Select(g => new { g.Key, Count = g.Count() }).Any(g => g.Count == 2));
+        AssertAnswer(false, q => q.GroupBy(e => e.Value).Select(g => new { g.Key, Count = g.Count() }).Any(g => g.Count == 3));
+        AssertAnswer(true, q => q.Where(e => e.Value == 3).Union(q.Where(e => e.Value == 1)).Any());
+
+        void AssertAnswer(bool expected, Func<IQueryable<ValueEntity>, bool> query)
+        {
+            logs.Clear();
+            Assert.Equal(expected, query(db.Entities));
+            var mql = Assert.Single(logs, l => l.Contains("Executed MQL query"));
+            Assert.EndsWith("{ \"$limit\" : 1 }, { \"$project\" : { \"_v\" : { \"$literal\" : null }, \"_id\" : 0 } }])", mql.TrimEnd());
+        }
+    }
+
     // Comparison-predicate All(...) goes native: the binder negates the translated tree via
     // MongoExpressionNegator ($not-wrapped comparison).
     [Fact]
