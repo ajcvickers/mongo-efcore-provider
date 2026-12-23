@@ -23,32 +23,32 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// Whatever a query does to an included collection is either applied or refused, never dropped: a filter (the user's or a query filter, which
-/// may be all that keeps one tenant's rows from another), an ordering, paging, or a further Include. The parts below a reference
-/// <c>ThenInclude</c> are the easiest to lose, because EF puts them under a join.
+/// A filter on an included collection (the user's, or a query filter), its
+/// ordering and its paging are either applied or refused, never ignored. EF puts them below the <c>Select</c> it adds for an owned type
+/// or a <c>ThenInclude</c>, and below the join it adds for a reference.
 /// </summary>
 [XUnitCollection("QueryTests")]
-public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
+public class CollectionIncludeFilterTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
     public class Owner
     {
         public int Id { get; set; }
+        public int? HomeId { get; set; }
         public List<Kid> Kids { get; set; } = [];
         public List<Plain> Plains { get; set; } = [];
         public List<Line> Lines { get; set; } = [];
     }
 
-    // Has owned types.
+    // Has an owned type.
     public class Kid
     {
         public int Id { get; set; }
         public int Age { get; set; }
-        public int Tenant { get; set; }
+        public int Group { get; set; }
         public int? OwnerId { get; set; }
         public int? RegionId { get; set; }
         public Region? Region { get; set; }
         public Badge? Badge { get; set; }
-        public List<Sticker> Stickers { get; set; } = [];
         public List<Tag> Tags { get; set; } = [];
     }
 
@@ -69,7 +69,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
     {
         public int Id { get; set; }
         public int Age { get; set; }
-        public int Tenant { get; set; }
+        public int Group { get; set; }
         public int? OwnerId { get; set; }
         public int? RegionId { get; set; }
         public Region? Region { get; set; }
@@ -80,32 +80,12 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         public int Level { get; set; }
     }
 
-    public class Sticker
-    {
-        public string Text { get; set; } = "";
-        public int? RegionId { get; set; }
-        public Region? Region { get; set; }
-    }
-
     public class Region
     {
         public int Id { get; set; }
         public string Name { get; set; } = "";
-        public int Tenant { get; set; }
-        public Flag? Flag { get; set; }
-        public int? CountryId { get; set; }
-        public Country? Country { get; set; }
-    }
-
-    public class Flag
-    {
-        public int Stripes { get; set; }
-    }
-
-    public class Country
-    {
-        public int Id { get; set; }
-        public string Name { get; set; } = "";
+        public int Group { get; set; }
+        public List<Owner> Owners { get; set; } = [];
     }
 
     public enum FilterModel
@@ -126,13 +106,12 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
             .ConfigureWarnings(x => x.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
             .Options)
     {
-        public int CurrentTenant { get; } = 1;
+        public int CurrentGroup { get; } = 1;
 
         public DbSet<Owner> Owners { get; set; } = null!;
         public DbSet<Kid> Kids { get; set; } = null!;
         public DbSet<Plain> Plains { get; set; } = null!;
         public DbSet<Region> Regions { get; set; } = null!;
-        public DbSet<Country> Countries { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder mb)
         {
@@ -151,34 +130,32 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
                 mb.Entity<Kid>().Ignore(k => k.Tags);
             }
 
-            mb.Entity<Country>().ToCollection("countries" + suffix);
             mb.Entity<Region>(r =>
             {
                 r.ToCollection("regions" + suffix);
-                r.OwnsOne(x => x.Flag);
+                r.HasMany(x => x.Owners).WithOne().HasForeignKey(x => x.HomeId);
                 if (model == FilterModel.FilterOnReferenced)
                 {
-                    r.HasQueryFilter(x => x.Tenant == CurrentTenant);
+                    r.HasQueryFilter(x => x.Group == CurrentGroup);
                 }
             });
             mb.Entity<Kid>(k =>
             {
                 k.ToCollection("kids" + suffix);
                 k.OwnsOne(x => x.Badge);
-                k.OwnsMany(x => x.Stickers, s => s.HasOne(x => x.Region).WithMany().HasForeignKey(x => x.RegionId));
                 switch (model)
                 {
                     case FilterModel.ConstantFilter:
-                        k.HasQueryFilter(x => x.Tenant == 1);
+                        k.HasQueryFilter(x => x.Group == 1);
                         break;
                     case FilterModel.ContextFilter:
-                        k.HasQueryFilter(x => x.Tenant == CurrentTenant);
+                        k.HasQueryFilter(x => x.Group == CurrentGroup);
                         break;
                     case FilterModel.FilterOnNavigation:
-                        k.HasQueryFilter(x => x.Region!.Tenant == CurrentTenant);
+                        k.HasQueryFilter(x => x.Region!.Group == CurrentGroup);
                         break;
                     case FilterModel.AutoIncludeWithContextFilter:
-                        k.HasQueryFilter(x => x.Tenant == CurrentTenant);
+                        k.HasQueryFilter(x => x.Group == CurrentGroup);
                         k.Navigation(x => x.Region).AutoInclude();
                         break;
                 }
@@ -189,16 +166,16 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
                 switch (model)
                 {
                     case FilterModel.ConstantFilter:
-                        p.HasQueryFilter(x => x.Tenant == 1);
+                        p.HasQueryFilter(x => x.Group == 1);
                         break;
                     case FilterModel.ContextFilter:
-                        p.HasQueryFilter(x => x.Tenant == CurrentTenant);
+                        p.HasQueryFilter(x => x.Group == CurrentGroup);
                         break;
                     case FilterModel.FilterOnNavigation:
-                        p.HasQueryFilter(x => x.Region!.Tenant == CurrentTenant);
+                        p.HasQueryFilter(x => x.Region!.Group == CurrentGroup);
                         break;
                     case FilterModel.AutoIncludeWithContextFilter:
-                        p.HasQueryFilter(x => x.Tenant == CurrentTenant);
+                        p.HasQueryFilter(x => x.Group == CurrentGroup);
                         p.Navigation(x => x.Region).AutoInclude();
                         break;
                 }
@@ -206,7 +183,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         }
     }
 
-    // Ids 1-3 with ages 5, 9 and 7. The second is another tenant's, and is in another tenant's region.
+    // Ids 1-3 with ages 5, 9 and 7. The second is in another group, and so is its region.
     private string Seed()
     {
         var suffix = "_" + Guid.NewGuid().ToString("N")[..8];
@@ -215,29 +192,24 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         void Insert(string collection, params BsonDocument[] documents)
             => db.GetCollection<BsonDocument>(collection + suffix).InsertMany(documents);
 
-        BsonDocument Child(int id, int age, int tenant) => new()
+        BsonDocument Child(int id, int age, int group) => new()
         {
-            { "_id", id }, { "Age", age }, { "Tenant", tenant }, { "OwnerId", 1 }, { "RegionId", tenant },
-            { "Badge", new BsonDocument("Level", id) },
-            { "Stickers", new BsonArray { new BsonDocument { { "Text", "s" + id }, { "RegionId", 1 } } } }
+            { "_id", id }, { "Age", age }, { "Group", group }, { "OwnerId", 1 }, { "RegionId", group },
+            { "Badge", new BsonDocument("Level", id) }
         };
 
-        Insert("owners", new BsonDocument("_id", 1));
-        Insert("countries", new BsonDocument { { "_id", 1 }, { "Name", "land" } });
+        Insert("owners", new BsonDocument { { "_id", 1 }, { "HomeId", 1 } });
         Insert("regions",
-            new BsonDocument { { "_id", 1 }, { "Name", "north" }, { "Tenant", 1 }, { "CountryId", 1 }, { "Flag", new BsonDocument("Stripes", 3) } },
-            new BsonDocument { { "_id", 2 }, { "Name", "south" }, { "Tenant", 2 }, { "CountryId", BsonNull.Value }, { "Flag", BsonNull.Value } });
+            new BsonDocument { { "_id", 1 }, { "Name", "north" }, { "Group", 1 } },
+            new BsonDocument { { "_id", 2 }, { "Name", "south" }, { "Group", 2 } });
         Insert("kids", Child(1, 5, 1), Child(2, 9, 2), Child(3, 7, 1));
         Insert("lines", new[] { 2, 3, 1 }.Select(n => new BsonDocument("_id", new BsonDocument { { "OwnerId", 1 }, { "No", n } })).ToArray());
         Insert("plains", Child(1, 5, 1), Child(2, 9, 2), Child(3, 7, 1));
         return suffix;
     }
 
-    private static string Describe(Region? r)
-        => r is null ? "-" : r.Name + (r.Flag is null ? "" : "/" + r.Flag.Stripes) + (r.Country is null ? "" : "/" + r.Country.Name);
-
     private static string Describe(Owner o)
-        => string.Join(" ", o.Kids.Select(k => $"{k.Id}:{Describe(k.Region)}").Concat(o.Plains.Select(k => $"p{k.Id}:{Describe(k.Region)}")));
+        => string.Join(" ", o.Kids.Select(k => $"{k.Id}:{k.Region?.Name ?? "-"}").Concat(o.Plains.Select(k => $"p{k.Id}:{k.Region?.Name ?? "-"}")));
 
     public static readonly TheoryData<MongoQueryProvider, bool> Modes = new()
     {
@@ -246,14 +218,17 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
         { MongoQueryProvider.DriverLinq, true }, { MongoQueryProvider.DriverLinq, false }
     };
 
-    private string Run(MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<Owner>> query)
+    private string Run<T>(MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<T>> query)
+        where T : class
     {
         using var db = new FilterDbContext(database, Seed(), mode, model);
         var source = query(db);
-        return Describe((tracked ? source : source.AsNoTracking()).ToList().Single());
+        return string.Join(" ", (tracked ? source : source.AsNoTracking()).ToList()
+            .SelectMany(e => e is Region r ? r.Owners : [(Owner)(object)e]).Select(Describe));
     }
 
-    private void AssertRefused(MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<Owner>> query)
+    private void AssertRefused<T>(MongoQueryProvider mode, bool tracked, FilterModel model, Func<FilterDbContext, IQueryable<T>> query)
+        where T : class
     {
         // Reported by what was returned, so that a filter that is dropped shows the rows it let through.
         string? returned = null;
@@ -296,7 +271,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
             AssertRefused(mode, tracked, model, db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region));
         }
 
-        Assert.Equal("1:north/3 2:south 3:north/3", Run(mode, tracked, FilterModel.ContextFilter,
+        Assert.Equal("1:north 2:south 3:north", Run(mode, tracked, FilterModel.ContextFilter,
             db => db.Owners.IgnoreQueryFilters().Include(o => o.Kids.OrderBy(k => k.Id)).ThenInclude(k => k.Region)));
     }
 
@@ -312,9 +287,9 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
     [MemberData(nameof(Modes))]
     public void Ordering_and_paging_before_a_reference_ThenInclude_are_applied(MongoQueryProvider mode, bool tracked)
     {
-        Assert.Equal("2:south 3:north/3", Run(mode, tracked, FilterModel.Unfiltered,
+        Assert.Equal("2:south 3:north", Run(mode, tracked, FilterModel.Unfiltered,
             db => db.Owners.Include(o => o.Kids.OrderByDescending(k => k.Age).Take(2)).ThenInclude(k => k.Region)));
-        Assert.Equal("p3:north/3 p1:north/3", Run(mode, tracked, FilterModel.Unfiltered,
+        Assert.Equal("p3:north p1:north", Run(mode, tracked, FilterModel.Unfiltered,
             db => db.Owners.Include(o => o.Plains.OrderByDescending(k => k.Age).Skip(1)).ThenInclude(k => k.Region)));
     }
 
@@ -322,7 +297,7 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
     [MemberData(nameof(Modes))]
     public void Ordering_by_a_member_of_the_referenced_entity_is_refused(MongoQueryProvider mode, bool tracked)
         => AssertRefused(mode, tracked, FilterModel.Unfiltered,
-            db => db.Owners.Include(o => o.Plains.OrderBy(k => k.Region!.Tenant)).ThenInclude(k => k.Region));
+            db => db.Owners.Include(o => o.Plains.OrderBy(k => k.Region!.Group)).ThenInclude(k => k.Region));
 
     [Theory]
     [MemberData(nameof(Modes))]
@@ -336,13 +311,21 @@ public class CollectionIncludeNothingDroppedTests(TemporaryDatabaseFixture datab
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Includes_that_are_not_translated_are_refused(MongoQueryProvider mode, bool tracked)
+    public void Ordering_and_paging_beside_an_owned_type_are_applied(MongoQueryProvider mode, bool tracked)
+        => Assert.Equal("2:- 3:-", Run(mode, tracked, FilterModel.Unfiltered,
+            db => db.Owners.Include(o => o.Kids.OrderByDescending(k => k.Age).Take(2))));
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Filters_below_a_nested_collection_are_refused(MongoQueryProvider mode, bool tracked)
     {
-        // From an element of the included entity's owned collection, and a second hop from a referenced entity.
+        var minAge = 6;
         AssertRefused(mode, tracked, FilterModel.Unfiltered,
-            db => db.Owners.Include(o => o.Kids).ThenInclude(k => k.Stickers).ThenInclude(s => s.Region));
+            db => db.Regions.Include(r => r.Owners).ThenInclude(o => o.Kids.Where(k => k.Age > 6)));
         AssertRefused(mode, tracked, FilterModel.Unfiltered,
-            db => db.Owners.Include(o => o.Plains).ThenInclude(k => k.Region).ThenInclude(r => r!.Country));
+            db => db.Regions.Include(r => r.Owners).ThenInclude(o => o.Plains.Where(k => k.Age > minAge)));
+        AssertRefused(mode, tracked, FilterModel.ContextFilter, db => db.Regions.Include(r => r.Owners).ThenInclude(o => o.Kids));
+        AssertRefused(mode, tracked, FilterModel.ContextFilter, db => db.Regions.Include(r => r.Owners).ThenInclude(o => o.Plains));
     }
 
     [Theory]

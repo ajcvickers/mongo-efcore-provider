@@ -453,7 +453,7 @@ Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$limit" : 2 }, { "$
 
         AssertMql(
             """
-Customers.{ "$match" : { "ContactTitle" : { "$eq" : "Owner" } } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$match" : { "_lookup_Orders.2" : { "$exists" : true } } }, { "$project" : { "Id" : "$_id", "TotalOrders" : { "$size" : "$_lookup_Orders" }, "_id" : 0 } }
+Customers.{ "$match" : { "ContactTitle" : { "$eq" : "Owner" } } }, { "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$count" : "n" }], "as" : "_lookup_Orders" } }, { "$match" : { "$expr" : { "$gt" : [{ "$ifNull" : [{ "$arrayElemAt" : ["$_lookup_Orders.n", 0] }, 0] }, 2] } } }, { "$project" : { "Id" : "$_id", "TotalOrders" : { "$ifNull" : [{ "$arrayElemAt" : ["$_lookup_Orders.n", 0] }, 0] }, "_id" : 0 } }
 """);
     }
 

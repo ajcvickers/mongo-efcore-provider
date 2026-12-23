@@ -268,17 +268,7 @@ Orders.
         await SpecFails.ThrowsAsync<System.Exception>(
             () => base.Included_one_to_many_query_with_client_eval(async));
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-                """
-                Products.
-                """);
-        }
+        AssertMql();
     }
 
     private void AssertMql(params string[] expected)
