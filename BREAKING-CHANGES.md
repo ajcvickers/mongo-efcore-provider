@@ -40,7 +40,7 @@ An `OrderBy` on a property of the included entity's composite key was not applie
 - Included entities, and the entities referenced from them, are loaded with their owned types, so saving them keeps the stored data. As for any other query, a document without a value for a required owned navigation throws.
 - `OrderBy`, and `Skip` and `Take` with a constant, are applied.
 - A `Where`, a `HasQueryFilter`, and `Skip` or `Take` with a captured variable throw `InvalidOperationException` ("could not be translated"). This includes a filter that excluded nothing, so a query that returned the right entities can throw now.
-- An `OrderBy` on a member of a referenced entity or an owned type throws the same exception. It was ignored, or sorted by the included entity's own property of the same name.
+- An `OrderBy` on a member of an owned type is applied, and one on a member of a referenced entity throws the same exception. It was ignored, or sorted by the included entity's own property of the same name.
 - The forms of `ThenInclude` that were left `null` or empty throw the same exception. A navigation configured with `AutoInclude()` throws in the same places, so an `Include` with no `ThenInclude` can throw too.
 
 #### Why
