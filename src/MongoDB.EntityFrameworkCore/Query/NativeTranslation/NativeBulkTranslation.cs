@@ -118,16 +118,17 @@ internal sealed class NativeBulkTranslation
     }
 
     // The single-command filter is the AND of every Where's predicate. The stages left out change no document's membership in the
-    // affected set: ordering and whole-entity Distinct (a $group by the whole document, then back to the document), and the lookup
-    // (and its left $unwind) of an Include, which loads related data only. The bulk-source classifier guarantees no Where reads that
-    // lookup (a predicate on a navigation is refused), so nothing dropped here is read by a predicate kept. Any other stage (paging,
-    // an inner unwind, a projection) could change which documents match, so it declines rather than being silently left out.
+    // affected set: ordering and whole-entity Distinct (a $group by the whole document, then back to the document), and a lookup (and
+    // its left $unwind) that only loads related data or is only sorted by. A predicate that reads a lookup's field declines: one command
+    // cannot join, and no stored document has the field, so `!c.Orders.Any()` would match every document. Any other stage (paging, an
+    // inner unwind, a projection) could change which documents match, so it declines rather than being silently left out.
     private static bool TryBuildFilter(
         IReadOnlyList<MongoPipelineStage> stages, out MongoPipelineFactory? filter, out string? declined)
     {
         filter = null;
         declined = null;
         MongoExpression? predicate = null;
+        var lookupAliases = new List<string>();
         foreach (var stage in stages)
         {
             switch (stage)
@@ -138,7 +139,11 @@ internal sealed class NativeBulkTranslation
                         : new MongoBinaryExpression(MongoBinaryOperator.AndAlso, predicate, match.Predicate);
                     break;
 
-                case MongoSortStage or MongoAddFieldsStage or MongoUnsetStage or MongoGroupByRootStage or MongoLookupStage:
+                case MongoLookupStage lookup:
+                    lookupAliases.Add(lookup.Lookup.As);
+                    break;
+
+                case MongoSortStage or MongoAddFieldsStage or MongoUnsetStage or MongoGroupByRootStage:
                 case MongoReplaceRootStage { MergeOwnerKeySentinels: false }:
                 case MongoUnwindStage { PreserveNullAndEmptyArrays: true }:
                     break;
@@ -151,7 +156,14 @@ internal sealed class NativeBulkTranslation
 
         if (predicate is not null)
         {
-            filter = MongoPipelineFactory.Create([new MongoMatchStage(predicate)], Renderer);
+            var match = MongoPipelineFactory.Create([new MongoMatchStage(predicate)], Renderer);
+            if (lookupAliases.FirstOrDefault(match.MayReadField) is { } alias)
+            {
+                declined = $"the filter reads '{alias}', which is joined from another collection, and a single command cannot join";
+                return false;
+            }
+
+            filter = match;
         }
 
         return true;
