@@ -48,6 +48,16 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
         public List<Kid> Mentored { get; set; } = [];
     }
 
+    public class SpecialKid : Kid
+    {
+        public Medal? Medal { get; set; }
+    }
+
+    public class Medal
+    {
+        public string Rank { get; set; } = "";
+    }
+
     public class School
     {
         public string Title { get; set; } = "";
@@ -88,6 +98,16 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
         public Country? Country { get; set; }
     }
 
+    public class SpecialRegion : Region
+    {
+        public Crest? Crest { get; set; }
+    }
+
+    public class Crest
+    {
+        public string Motto { get; set; } = "";
+    }
+
     public class Flag
     {
         public int Stripes { get; set; }
@@ -98,7 +118,7 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
         public int Id { get; set; }
     }
 
-    private class OwnedDataDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode)
+    private class OwnedDataDbContext(TemporaryDatabaseFixture database, string suffix, MongoQueryProvider mode, bool autoInclude = false)
         : DbContext(new DbContextOptionsBuilder<OwnedDataDbContext>()
             .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, b => b.UseQueryProvider(mode))
             .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
@@ -128,6 +148,14 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
                 k.HasMany(x => x.Toys).WithOne().HasForeignKey(x => x.KidId);
                 k.HasMany(x => x.Mentored).WithOne().HasForeignKey(x => x.MentorId);
             });
+            if (autoInclude)
+            {
+                mb.Entity<Kid>().Navigation(x => x.Region).AutoInclude();
+                mb.Entity<Region>().Navigation(x => x.Country).AutoInclude();
+            }
+
+            mb.Entity<SpecialKid>().OwnsOne(x => x.Medal);
+            mb.Entity<SpecialRegion>().OwnsOne(x => x.Crest);
             mb.Entity<Toy>(t =>
             {
                 t.ToCollection("toys" + suffix);
@@ -155,22 +183,23 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
             => database.MongoDatabase.GetCollection<BsonDocument>(collection + suffix).InsertMany(documents.Select(BsonDocument.Parse));
 
         Insert("parents", "{ _id: 1 }");
-        Insert("regions", "{ _id: 1, Name: 'north', CountryId: null, Flag: { Stripes: 3 } }");
+        Insert("regions", "{ _id: 1, _t: 'SpecialRegion', Name: 'north', CountryId: null, Flag: { Stripes: 3 }, Crest: { Motto: 'lion' } }");
         Insert("kids",
             """
-            { _id: 1, ParentId: 1, MentorId: null, RegionId: 1, Name: 'ann', School: { Title: 'high', Teacher: { Name: 'may' } },
+            { _id: 1, _t: 'Kid', ParentId: 1, MentorId: null, RegionId: 1, Name: 'ann', School: { Title: 'high', Teacher: { Name: 'may' } },
               Notes: [{ AuthorId: null, Text: 'n1' }, { AuthorId: null, Text: 'n2' }] }
             """,
-            "{ _id: 2, ParentId: 1, MentorId: 1, RegionId: null, Name: 'bob', School: null, Notes: [] }",
-            "{ _id: 3, ParentId: 1, MentorId: 1, RegionId: null, Name: 'cat', School: { Title: 'low', Teacher: null }, Notes: [] }");
+            "{ _id: 2, _t: 'Kid', ParentId: 1, MentorId: 1, RegionId: null, Name: 'bob', School: null, Notes: [] }",
+            "{ _id: 3, _t: 'SpecialKid', ParentId: 1, MentorId: 1, RegionId: null, Name: 'cat', School: { Title: 'low', Teacher: null }, Notes: [], Medal: { Rank: 'gold' } }");
         Insert("toys", "{ _id: 1, KidId: 1, Name: 'car', Paint: { Color: 'red' } }", "{ _id: 2, KidId: 1, Name: 'ball', Paint: null }");
         return suffix;
     }
 
     private static string Describe(Kid k)
         => $"{k.Name}[{k.School?.Title ?? "-"}/{k.School?.Teacher?.Name ?? "-"}|{string.Join(",", k.Notes.Select(n => n.Text))}|"
-           + $"{(k.Region is null ? "-" : k.Region.Name + (k.Region.Flag?.Stripes.ToString() ?? "-"))}|"
-           + $"{string.Join(",", k.Toys.OrderBy(t => t.Id).Select(t => t.Name + ":" + (t.Paint?.Color ?? "-")))}]";
+           + $"{(k.Region is null ? "-" : k.Region.Name + (k.Region.Flag?.Stripes.ToString() ?? "-") + (k.Region as SpecialRegion)?.Crest?.Motto)}|"
+           + $"{string.Join(",", k.Toys.OrderBy(t => t.Id).Select(t => t.Name + ":" + (t.Paint?.Color ?? "-")))}]"
+           + (k is SpecialKid s ? s.Medal?.Rank ?? "-" : "");
 
     public static readonly TheoryData<MongoQueryProvider, bool> Modes = new()
     {
@@ -188,18 +217,18 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
     [Theory]
     [MemberData(nameof(Modes))]
     public void Included_entities_have_their_owned_types(MongoQueryProvider mode, bool tracked)
-        => Assert.Equal("ann[high/may|n1,n2|-|] bob[-/-||-|] cat[low/-||-|]", Run(mode, tracked, db => db.Parents.Include(p => p.Kids)));
+        => Assert.Equal("ann[high/may|n1,n2|-|] bob[-/-||-|] cat[low/-||-|]gold", Run(mode, tracked, db => db.Parents.Include(p => p.Kids)));
 
     [Theory]
     [MemberData(nameof(Modes))]
     public void Entities_referenced_from_included_ones_have_their_owned_types(MongoQueryProvider mode, bool tracked)
-        => Assert.Equal("ann[high/may|n1,n2|north3|] bob[-/-||-|] cat[low/-||-|]",
+        => Assert.Equal("ann[high/may|n1,n2|north3lion|] bob[-/-||-|] cat[low/-||-|]gold",
             Run(mode, tracked, db => db.Parents.Include(p => p.Kids).ThenInclude(k => k.Region)));
 
     [Theory]
     [MemberData(nameof(Modes))]
     public void Entities_of_a_nested_collection_have_their_owned_types(MongoQueryProvider mode, bool tracked)
-        => Assert.Equal("ann[high/may|n1,n2|-|car:red,ball:-] bob[-/-||-|] cat[low/-||-|]",
+        => Assert.Equal("ann[high/may|n1,n2|-|car:red,ball:-] bob[-/-||-|] cat[low/-||-|]gold",
             Run(mode, tracked, db => db.Parents.Include(p => p.Kids).ThenInclude(k => k.Toys)));
 
     [Theory]
@@ -211,7 +240,7 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
         var ann = (tracked ? source : source.AsNoTracking()).ToList().Single();
 
         Assert.Equal("ann[high/may|n1,n2|-|]", Describe(ann));
-        Assert.Equal(["bob[-/-||-|]", "cat[low/-||-|]"], ann.Mentored.OrderBy(k => k.Id).Select(Describe));
+        Assert.Equal(["bob[-/-||-|]", "cat[low/-||-|]gold"], ann.Mentored.OrderBy(k => k.Id).Select(Describe));
     }
 
     [Theory]
@@ -261,5 +290,18 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
         var secondHop = Assert.Throws<InvalidOperationException>(() => Run(mode, tracked,
             db => db.Parents.Include(p => p.Kids).ThenInclude(k => k.Region).ThenInclude(r => r!.Country)));
         Assert.Contains("could not be translated", secondHop.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Automatic_includes_that_are_not_translated_are_refused(MongoQueryProvider mode, bool tracked)
+    {
+        // Region is included automatically, and so is the second hop from it, which was left null.
+        using var db = new OwnedDataDbContext(database, Seed(), mode, autoInclude: true);
+        var source = tracked ? db.Parents.Include(p => p.Kids) : db.Parents.Include(p => p.Kids).AsNoTracking();
+
+        Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(() => source.ToList()).Message);
+        Assert.Equal("ann[high/may|n1,n2|-|] bob[-/-||-|] cat[low/-||-|]gold",
+            string.Join(" ", source.IgnoreAutoIncludes().ToList().Single().Kids.OrderBy(k => k.Id).Select(Describe)));
     }
 }
