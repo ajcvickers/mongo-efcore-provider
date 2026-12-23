@@ -900,27 +900,27 @@ BasicTypesEntities.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$limit" : 2 }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, 1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$gt" : "Seattle" } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, -1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$not" : { "$gte" : "Seattle" } } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, 1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$not" : { "$gt" : "Seattle" } } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, 1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$not" : { "$gt" : "Seattle" } } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, -1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$gte" : "Seattle" } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, -1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$gte" : "Seattle" } } }
 """);
     }
 
@@ -1052,27 +1052,27 @@ BasicTypesEntities.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$limit" : 2 }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, 1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$gt" : "Seattle" } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, -1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$not" : { "$gte" : "Seattle" } } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, 1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$not" : { "$gt" : "Seattle" } } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$lt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, 1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$not" : { "$gt" : "Seattle" } } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, -1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$gte" : "Seattle" } } }
 """,
             //
             """
-BasicTypesEntities.{ "$match" : { "$expr" : { "$gt" : [{ "$cmp" : [{ "$ifNull" : ["$String", null] }, { "$literal" : "Seattle" }] }, -1] } } }
+BasicTypesEntities.{ "$match" : { "String" : { "$gte" : "Seattle" } } }
 """);
     }
 

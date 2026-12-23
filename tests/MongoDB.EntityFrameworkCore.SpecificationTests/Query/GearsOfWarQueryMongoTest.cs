@@ -4743,7 +4743,7 @@ Gears.{ "$match" : { "Rank" : { "$eq" : 1 } } }
 
         AssertMql(
             """
-Cities.{ "$match" : { "$expr" : { "$eq" : [{ "$cmp" : ["$Location", { "$literal" : "Unknown" }] }, 0] } } }
+Cities.{ "$match" : { "Location" : { "$eq" : "Unknown" } } }
 """);
     }
 
