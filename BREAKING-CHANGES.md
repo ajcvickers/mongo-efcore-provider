@@ -168,6 +168,42 @@ The old results depended on how the array was stored and on how the query was wr
 
 To exclude entities whose array is too short from a `!=` or `== null` comparison, also test the length: `x.Nums.Count > 1 && x.Nums[1] != 2`.
 
+### Selecting a non-nullable value of a reference that is not there now throws
+
+#### Old behavior
+
+Selecting a non-nullable value of an entity referenced from another MongoDB collection returned the default value of its type when there is no such entity, because the foreign key is `null` or refers to a document that doesn't exist:
+
+```csharp
+db.Orders.Select(o => o.Customer.Rank).ToList(); // 0 for an order without a customer
+db.Orders.Select(o => new { o.Id, CustomerId = o.Customer.Id }).ToList(); // also 0
+```
+
+So did a value from the right-hand side of a left join, and a value selected by a conditional (`new { Rank = o.IsPaid ? 0 : o.Customer.Rank }`). `Select(o => o.Customer.Rank).Min()` could return `0` for the same reason.
+
+#### New behavior
+
+The query throws `InvalidOperationException` with the message of reading the `Value` of a `null` `Nullable<T>` ("Nullable object must have a value." up to .NET 10), as it does with EF Core's relational providers. `Select(o => o.Customer.Rank).Min()` and `.Max()` skip the entities that are not there, and throw if there are no others.
+
+A value that is `null`, or not used, when the entity is not there is not affected: `(int?)o.Customer.Rank`, `o.Customer.Name`, `o.Customer == null ? -1 : o.Customer.Rank`, a comparison such as `o.Customer.Rank > 3`, or a condition in a `Where`. Neither is an entity that is there, but whose document has no element for the property.
+
+A query that runs through the driver's LINQ provider still returns the default value in most cases. That is every query with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and with the default provider a query it cannot translate itself:
+
+- the selected property has a value converter, or belongs to an owned type of the referenced entity
+- a conditional is the whole selected value: `Select(o => o.IsPaid ? 0 : o.Customer.Rank)`
+- the whole selected value belongs to a second reference, and the query also sorts or pages: `OrderBy(o => o.Id).Select(o => o.Customer.Region.Size)`
+- the value is selected inside the aggregate: `Min(o => o.Customer.Rank)` or `Max(o => o.Customer.Rank)`
+
+The exception is a value selected beside the entity and an `Include` of the reference, `Include(o => o.Customer).Select(o => new { o, o.Customer.Rank })`, which now throws with every query provider that runs it.
+
+#### Why
+
+The value could not be told from one that is stored in the database.
+
+#### Mitigations
+
+Cast the value to its nullable type, and supply a default if you want one: `(int?)o.Customer.Rank` or `(int?)o.Customer.Rank ?? 0`.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.

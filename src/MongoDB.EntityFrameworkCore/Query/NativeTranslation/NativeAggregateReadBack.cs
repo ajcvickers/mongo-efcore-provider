@@ -15,6 +15,7 @@
 
 using System;
 using Microsoft.EntityFrameworkCore;
+using System.Linq;
 using Microsoft.EntityFrameworkCore.Metadata;
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
@@ -80,6 +81,15 @@ internal static class NativeAggregateReadBack
         => operand is MongoFieldExpression && MongoAggregationExpressionRenderer.ReadsThroughOptionalComplexParent(operand);
 
     /// <summary>
+    /// Whether <paramref name="cardinality"/> reduces a projected value of an optional reference
+    /// (<see cref="MongoProjection.ThrowsWhenUnmatched"/>). A reference that isn't there is ordinary data: the reduction skips it, as SQL's
+    /// <c>MIN</c>/<c>MAX</c> do, and throws when it leaves no value (<see cref="ReadWrappedValue"/>).
+    /// </summary>
+    internal static bool SkipsUnmatched(MongoSelectDefinition select, MongoCardinality cardinality)
+        => cardinality.Selector is MongoElementRefExpression { Path: var alias }
+           && select.Projection.Any(p => p.Alias == alias && p.ThrowsWhenUnmatched);
+
+    /// <summary>
     /// The operand a terminal aggregate's <c>$group</c> accumulator reduces. For a <see cref="ReducesWrappedValue"/> aggregate whose
     /// operand may be MISSING where driver-LINQ renders null (a widening the translator dropped and the driver renders as
     /// <c>$toLong</c>; see <see cref="MongoAggregationExpressionRenderer.MayAnswerUnfaithfulMissing"/>), MISSING is mapped to null
@@ -114,6 +124,10 @@ internal static class NativeAggregateReadBack
     /// </summary>
     internal static BsonValue? ReadWrappedValue(BsonValue wrapped, Type resultType)
     {
+        // Every operand was skipped (SkipsUnmatched).
+        if (wrapped.IsBsonNull)
+            throw new InvalidOperationException(RuntimeNullableValueMessage.Text);
+
         if (wrapped is not BsonDocument document || !document.TryGetValue(WrappedValueField, out var value))
             return null;
 

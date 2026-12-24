@@ -20,12 +20,12 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 4,937 |
-| Distinct tagged test methods, any EF version | 1,175 | 3,629 |
+| `// Fails:` tag lines | 1,206 | 4,936 |
+| Distinct tagged test methods, any EF version | 1,175 | 3,628 |
 | ... active in the EF8 build | 1,064 | 2,718 |
 | ... active in the EF9 build | 1,141 | 3,243 |
-| ... active in the EF10 build | 882 | 3,375 |
-| ... active in the EF11 build | not measured | 3,386 |
+| ... active in the EF10 build | 882 | 3,374 |
+| ... active in the EF11 build | not measured | 3,385 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
 Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 19,101 passed / 89 skipped,
@@ -349,7 +349,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X850 | Navigations suites: query results have null associate navigations (documents in the other collection are not loaded or fixed up). Not root-caused; may mix several causes | 32 |
 | EF-X851 | Unsupported cross-DbSet query: the associate is a separate collection and the query needs a join | 14 |
 | EF-X852 | Query over associate documents in a separate collection cannot be translated (subquery/SelectMany/aggregate) | 11 |
-| EF-X853 | Different exception type than the relational providers throw (NullReference / ExpressionNotSupported / NotSupported) | 5 |
+| EF-X853 | Different exception type than the relational providers throw (NullReference / ExpressionNotSupported / NotSupported) | 4 |
 | EF-X854 | Unmapped associate property: driver `ExpressionNotSupportedException` instead of EF `InvalidOperationException` | 1 |
 | EF-X855 | Untranslatable client method in projection: driver `ExpressionNotSupportedException` instead of client evaluation | 2 |
 | EF-X856 | SelectMany over a nested collection of an optional/required associate cannot be translated | 3 |

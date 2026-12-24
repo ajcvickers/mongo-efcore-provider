@@ -575,6 +575,15 @@ Rendering (null/missing/dialect semantics):
   did; an explicit BSON null throws** (a `bool` reads false). Covers root leaves
   (`BsonBinding.GetScalarProjectionValueAtElement`) and join-scope leaves (`ReadsJoinScopeBareScalarThroughProperty`).
   Whole-entity reads stay strict. The exception TYPE for malformed stored data is not contract; value-vs-throw is.
+- **A non-nullable value of an optional reference that isn't there throws; it is not D-F10's MISSING element (#244).** Both are MISSING after the
+  `$lookup`, so a join-scope leaf is projected as null when the joined document has no KEY (`NativeJoinScopeProjectionBinder.CreateValueProjection`,
+  every position a value is selected from: a bare field, a conditional's branches, the fallback of `??`; and `Math.Sign`/`Min`/`Max`, which would absorb it), and the shaper throws on that null
+  (`MongoProjection.ThrowsWhenUnmatched`) while MISSING still reads `default`. `Expression` stays the bare leaf, by which everything classifies and
+  resolves it; only what renders the value uses `MongoProjection.ServerExpression` (`$project`, a projected `Distinct`'s key). A new consumer that
+  renders a projection must too, or the null never arrives. A terminal `Min`/`Max` over such a leaf skips the null, as SQL does, and throws if nothing
+  else is left (`NativeAggregateReadBack.SkipsUnmatched`). The driver-LINQ push-down still answers `default`, so the shapes that
+  fall back do too: a converter, an owned member, a bare `c ? 0 : o.Customer.Rank`, `Min(o => o.Customer.Rank)`. Binding one natively (#217) must
+  go through `CreateValueProjection`, or skip the null.
 - **A null parameter for a non-nullable property serializes as BSON null** (`BsonValueSerializer.SerializeNullAware`), so
   `x.Rank == p` with `int? p = null` matches null/missing rows, as driver-LINQ did.
 - **`StructuralPath` is the single walker of mixed owned/complex hop chains for the native translator's member-chain and
@@ -841,6 +850,8 @@ Shapers and projections:
   - **Values are serialized by the array's ITEM serializer** (`TranslateElementValue`), and relational operators, `Max` and `Min` need
     `IsServerOrdered`: a `Guid`, `TimeSpan` or `DateTimeOffset` does not sort as in .NET.
   - **`Distinct` (`$setUnion`) has no order**, so nothing positional composes after it (`MongoArrayExpression.IsOrdered`).
+  - **An array of an optional reference that isn't there is empty** (`o.Customer.Nums.Count(..)` is 0, `Any` is false), as a collection subquery is
+    in relational providers, so `CreateValueProjection` (#244) leaves these nodes alone. An item of it is null, and a non-nullable read of that throws.
   - **A property with an empty element name is not stored** (`IsStored`): the translator declines the synthesized key of an owned element instead of reading
     a field `""`. The driver-LINQ fallback would do just that, so the fallback gate refuses it
     (`UnstoredOwnedKeyRefusal`, called by `ThrowIfDriverLinqMisreads`). A `Select` inside a projection reads materialized elements and is left alone.

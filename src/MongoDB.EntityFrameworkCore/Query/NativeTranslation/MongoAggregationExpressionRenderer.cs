@@ -1380,8 +1380,9 @@ internal static partial class MongoAggregationExpressionRenderer
     /// <summary>
     /// Whether a join-scope projection leaf <paramref name="node"/> read back as <paramref name="readType"/> is a bare
     /// stored scalar of a non-nullable property read as its own type (<c>o.Customer!.Rank</c>), which the Projection
-    /// route reads through that property like a root bare leaf (D-F10): a MISSING element (an unmatched optional
-    /// reference, or a document omitting the field) reads <c>default</c> as driver-LINQ did; an explicit null throws,
+    /// route reads through that property like a root bare leaf (D-F10): a MISSING element (a document
+    /// omitting the field; an unmatched optional reference is null instead, see <c>MongoProjection.ThrowsWhenUnmatched</c>)
+    /// reads <c>default</c> as driver-LINQ did; an explicit null throws,
     /// except a <c>bool</c> (<see cref="DriverReadsNullAsDefault"/>). The single predicate behind
     /// <c>MongoProjectionBindingRemovingExpressionVisitor.TryCreateJoinScopeBareScalarRead</c>.
     /// </summary>
