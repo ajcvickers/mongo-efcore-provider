@@ -1184,16 +1184,16 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$co
 #if EF8 || EF9
     public override async Task Multiple_complex_includes_self_ref(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Multiple_complex_includes_self_ref(async));
+        // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Multiple_complex_includes_self_ref(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task Multiple_complex_includes_self_ref_EF_Property(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Multiple_complex_includes_self_ref_EF_Property(async));
+        // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Multiple_complex_includes_self_ref_EF_Property(async));
     }
 #endif
 

@@ -7683,16 +7683,16 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #if EF8 || EF9
     public override async Task DateTimeOffset_to_unix_time_milliseconds(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_to_unix_time_milliseconds(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.DateTimeOffset_to_unix_time_milliseconds(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task DateTimeOffset_to_unix_time_seconds(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_to_unix_time_seconds(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.DateTimeOffset_to_unix_time_seconds(async));
     }
 #endif
 
