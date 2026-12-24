@@ -160,14 +160,22 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         var lookupAlias = LookupExpression.GetLookupAlias(navigation);
 
         // As for an Include, the array goes in the document of the entity it belongs to, which is where the shaper reads it from.
-        var ownerPath = outerEntityProjection.ParentAccessExpression switch
+        string ownerPath;
+        switch (outerEntityProjection.ParentAccessExpression)
         {
-            RootReferenceExpression => QueryExpression.UsesDriverJoinFields ? "_outer." : "",
-            ObjectAccessExpression { AccessExpression: RootReferenceExpression } joined
-                => QueryExpression.UsesDriverJoinFields ? "_inner." : $"{joined.Name}.",
-            _ => throw new InvalidOperationException(CoreStrings.TranslationFailed(methodCallExpression.Print()))
-        };
-        lookup.LocalField = ownerPath + lookup.LocalField;
+            case RootReferenceExpression:
+                ownerPath = QueryExpression.UsesDriverJoinFields ? "_outer." : "";
+                lookup.LocalField = ownerPath + lookup.LocalField;
+                break;
+            case ObjectAccessExpression { AccessExpression: RootReferenceExpression } joined:
+                var joinedPath = QueryExpression.UsesDriverJoinFields ? "_inner" : joined.Name;
+                ownerPath = $"{joinedPath}.";
+                lookup.ReadLocalFieldThrough(joinedPath, QueryExpression.IsJoinedDocumentOptional(joinedPath));
+                break;
+            default:
+                throw new InvalidOperationException(CoreStrings.TranslationFailed(methodCallExpression.Print()));
+        }
+
         lookup.As = ownerPath + lookup.As;
         lookup.IsProjectedCollection = true;
 

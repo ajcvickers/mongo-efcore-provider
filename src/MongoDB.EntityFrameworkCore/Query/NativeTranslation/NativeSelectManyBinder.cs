@@ -233,7 +233,7 @@ internal static class NativeSelectManyBinder
 
         var scope2 = LookupExpression.GetLookupAlias(navigation);
         var lookup2 = new LookupExpression(navigation, forceUnwind: true) { PreserveNullAndEmptyArrays = false };
-        lookup2.LocalField = level1Source.InnerScopePath + "." + lookup2.LocalField;
+        lookup2.ReadLocalFieldThrough(level1Source.InnerScopePath, mayBeMissing: false);
         mongoQ.AddLookup(lookup2);
         mongoQ.Select.AddUnwindSource(MongoUnwindSource.Reference(scope2, navigation.TargetEntityType, lookup2));
         return true;

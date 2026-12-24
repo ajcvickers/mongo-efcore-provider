@@ -298,8 +298,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         {
             // Transitive join: match against the already-unwound intermediate document; an owned/embedded navigation (EF-380)
             // inserts its path between the intermediate's alias and the field.
-            var throughAlias = embeddedPath != null ? $"{throughJoin.Alias}.{embeddedPath}" : throughJoin.Alias;
-            lookup.LocalField = $"{throughAlias}.{lookup.LocalField}";
+            lookup.ReadLocalFieldThrough(throughJoin.Alias, throughJoin.IsLeftOuter, embeddedPath);
         }
         else if (embeddedPath != null)
         {
@@ -491,17 +490,24 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             })
             .ToList();
 
+        // The key can be null in a document that is there, and then it still matches null (#243).
+        var parentGuard = throughJoin is { IsLeftOuter: true }
+            ? LookupParentGuard.Create(
+                throughJoin.Alias,
+                pairs.Select(p => (p.Outer.IsNullable, LookupExpression.GetFieldPath(p.Inner), p.Inner.IsNullable)).ToList())
+            : null;
+
         return keyPairs.Count == 1
             ? new LookupExpression(
                 innerEntityType, innerEntityType.GetCollectionName(), keyPairs[0].LocalField, keyPairs[0].ForeignField,
                 joinInfo.Alias, forceUnwind: true)
             {
-                PreserveNullAndEmptyArrays = joinInfo.IsLeftOuter
+                PreserveNullAndEmptyArrays = joinInfo.IsLeftOuter, ParentGuard = parentGuard
             }
             : new LookupExpression(
                 innerEntityType, innerEntityType.GetCollectionName(), keyPairs, joinInfo.Alias, forceUnwind: true)
             {
-                PreserveNullAndEmptyArrays = joinInfo.IsLeftOuter
+                PreserveNullAndEmptyArrays = joinInfo.IsLeftOuter, ParentGuard = parentGuard
             };
     }
 

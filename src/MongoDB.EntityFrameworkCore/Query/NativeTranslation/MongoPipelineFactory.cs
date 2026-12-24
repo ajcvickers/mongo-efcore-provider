@@ -555,6 +555,13 @@ internal sealed class MongoPipelineFactory
         if (outerGate is not null)
             stages.Add(outerGate);
 
+        // The key and pipeline form without a `let` of its own adds the guard itself.
+        if (compositeLet is not null && lookup.ParentGuard is { } guard)
+        {
+            guard.AddLet(compositeLet);
+            stages.Add(guard.ToMatchStage());
+        }
+
         // A null local key that must match nothing needs the let form; the filter then follows the key match.
         if (lookup.ExcludesNullLocalKey)
             stages.Add(new BsonDocument("$match", new BsonDocument("$expr", lookup.NullExcludingMatch())));
@@ -614,18 +621,7 @@ internal sealed class MongoPipelineFactory
             });
         }
 
-        var plain = new BsonDocument
-        {
-            { "from", lookup.From },
-            { "localField", lookup.LocalField },
-            { "foreignField", lookup.ForeignField }
-        };
-        if (outerLet.ElementCount > 0)
-            plain.Add("let", outerLet);
-
-        plain.Add("pipeline", stages);
-        plain.Add("as", lookup.As);
-        return new BsonDocument("$lookup", plain);
+        return lookup.ToKeyedLookupStageDocument(stages, outerLet);
     }
 
     private static BsonDocument RenderLookup(
@@ -642,33 +638,14 @@ internal sealed class MongoPipelineFactory
         // A lookup only a Count reads brings back the count, not every related document.
         if (lookup.RendersAsCount)
         {
-            return new BsonDocument("$lookup", new BsonDocument
-            {
-                { "from", lookup.From },
-                { "localField", lookup.LocalField },
-                { "foreignField", lookup.ForeignField },
-                { "pipeline", new BsonArray { new BsonDocument("$count", LookupExpression.CountField) } },
-                { "as", lookup.As }
-            });
+            return lookup.ToKeyedLookupStageDocument([new BsonDocument("$count", LookupExpression.CountField)]);
         }
 
         // A lookup only a bare Any reads brings back one id, and the scan stops at the first match.
         if (lookup.RendersAsPresence)
         {
-            return new BsonDocument("$lookup", new BsonDocument
-            {
-                { "from", lookup.From },
-                { "localField", lookup.LocalField },
-                { "foreignField", lookup.ForeignField },
-                {
-                    "pipeline", new BsonArray
-                    {
-                        new BsonDocument("$limit", 1),
-                        new BsonDocument("$project", new BsonDocument("_id", 1))
-                    }
-                },
-                { "as", lookup.As }
-            });
+            return lookup.ToKeyedLookupStageDocument(
+                [new BsonDocument("$limit", 1), new BsonDocument("$project", new BsonDocument("_id", 1))]);
         }
 
         // CorrelatedReducer uses localField/foreignField plus a pipeline ($match/$sort/$limit:1): an indexable
@@ -676,15 +653,8 @@ internal sealed class MongoPipelineFactory
         // which have no single equality field at this level.
         if (lookup.PipelineKind == LookupPipelineKind.CorrelatedReducer)
         {
-            var lookupDoc = new BsonDocument
-            {
-                { "from", lookup.From },
-                { "localField", lookup.LocalField },
-                { "foreignField", lookup.ForeignField },
-                { "pipeline", new BsonArray(lookup.PipelineStages.Select(s => RenderLookupPipelineStage(s, renderer, placeholders))) },
-                { "as", lookup.As }
-            };
-            return new BsonDocument("$lookup", lookupDoc);
+            return lookup.ToKeyedLookupStageDocument(
+                new BsonArray(lookup.PipelineStages.Select(s => RenderLookupPipelineStage(s, renderer, placeholders))));
         }
 
         return lookup.ToLookupStageDocument(s => RenderLookupPipelineStage(s, renderer, placeholders));
