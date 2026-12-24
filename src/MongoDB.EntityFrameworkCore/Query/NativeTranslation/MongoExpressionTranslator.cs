@@ -790,6 +790,10 @@ internal sealed partial class MongoExpressionTranslator
             case BinaryExpression be when IsComparison(be.NodeType):
                 return TranslateComparison(be);
 
+            // x.Flags.HasFlag(flag); see MongoExpressionTranslator.Bitwise.cs.
+            case MethodCallExpression hasFlagCall when IsHasFlag(hasFlagCall):
+                return TryTranslateHasFlag(hasFlagCall, out var hasFlag) ? hasFlag : null;
+
             // string.Equals with an explicit StringComparison; see MongoExpressionTranslator.StringEquals.cs.
             case MethodCallExpression stringEqualsCall
                 when TryTranslateStringEqualsWithComparison(stringEqualsCall, out var stringEquals):
@@ -1839,6 +1843,11 @@ internal sealed partial class MongoExpressionTranslator
         if (TryCreateRuntimeClockParameter(node, forSerialization: null) is { } runtimeClock)
             return runtimeClock;
 
+        // Integer and enum & | ^ ~, with the casts around them. Ahead of the casts, which would become $toInt, and of the generic bool
+        // Not/&/| hand-offs below, which assume a boolean predicate.
+        if (TryTranslateBitwise(node, allowNumericWidening, out var bitwise))
+            return bitwise;
+
         if (node is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
         {
             var fromType = unary.Operand.Type.UnwrapNullableType();
@@ -1864,7 +1873,10 @@ internal sealed partial class MongoExpressionTranslator
                 // An enum field's cast to its underlying type relabels the stored integer (identity-like): stage the
                 // field bare, as the driver does, so a MISSING field stays MISSING (driver-LINQ read default) rather
                 // than $toInt's null. A computed enum (`(int)o.OrderDate.DayOfWeek`) keeps its $toInt.
+                // An enum constant or parameter is written as that number too, so it can be the operand of a query operator.
                 return converted is MongoFieldExpression or MongoOuterFieldExpression && IsEnumUnderlyingRelabel(fromType, toType)
+                       || converted is MongoConstantExpression { ForSerialization: null } or MongoParameterExpression { ForSerialization: null }
+                       && fromType.IsEnum && IsStoredWithClrBits(fromType) && IsIdentityLikeConvert(fromType, toType)
                     ? converted
                     : new MongoConvertExpression(converted, toType);
             }
@@ -2124,29 +2136,6 @@ internal sealed partial class MongoExpressionTranslator
             return new MongoBinaryExpression(arithOp, left, right);
         }
 
-        // Integer & | ^ ~ → $bitAnd/$bitOr/$bitXor/$bitNot, which null-propagate like the lifted C# operators. Ahead of
-        // the generic bool Not/&/| hand-offs below, which assume a boolean predicate.
-        if (node is BinaryExpression bitwise && MapBitwiseOperator(bitwise) is { } bitwiseOp)
-        {
-            var left = TranslateOperand(bitwise.Left, allowNumericWidening);
-            if (left is null)
-                return null;
-
-            var right = TranslateOperand(bitwise.Right, allowNumericWidening);
-            if (right is null)
-                return null;
-
-            return new MongoBinaryExpression(bitwiseOp, left, right);
-        }
-
-        if (node is UnaryExpression { NodeType: ExpressionType.Not } bitwiseNot && IsBitwiseInteger(bitwiseNot.Type))
-        {
-            var complemented = TranslateOperand(bitwiseNot.Operand, allowNumericWidening);
-            return complemented is null
-                ? null
-                : new MongoUnaryExpression(MongoUnaryOperator.BitNot, complemented, bitwiseNot.Type);
-        }
-
         // Unary minus → $subtract:[0, x], matching the driver's shape. Numeric only, so e.g. TimeSpan negation
         // still declines.
         if (node is UnaryExpression { NodeType: ExpressionType.Negate or ExpressionType.NegateChecked } negate
@@ -2166,6 +2155,7 @@ internal sealed partial class MongoExpressionTranslator
 
         if (node is MethodCallExpression { Type: var predicateType } predicateCall && predicateType == typeof(bool)
             && (TryMatchRegexMethod(predicateCall, out _, out _, out _, out _)
+                || IsHasFlag(predicateCall)
                 || predicateCall.Method.DeclaringType == typeof(string)
                 || predicateCall.Method.DeclaringType == typeof(System.Text.RegularExpressions.Regex)))
             return TranslateNode(node);

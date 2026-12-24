@@ -16,6 +16,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using Microsoft.EntityFrameworkCore.Metadata;
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
@@ -56,6 +57,7 @@ internal sealed partial class MongoQueryLanguageRenderer
                 => RenderStringComparison(comparedField, relation, comparedValue, placeholders),
             MongoBinaryExpression moduloComparison
                 when TryRenderModuloComparison(moduloComparison) is { } moduloForm => moduloForm,
+            MongoBinaryExpression bitTest when IsBitTest(bitTest) => TryRenderBitTest(bitTest, placeholders)!,
             MongoUnaryExpression unary => RenderUnary(unary, placeholders),
             MongoFieldExpression field => RenderBareField(field, placeholders),
             MongoLookupNullCheckExpression lookupNullCheck => RenderLookupNullCheck(lookupNullCheck),
@@ -357,11 +359,12 @@ internal sealed partial class MongoQueryLanguageRenderer
     /// <summary>
     /// Whether <paramref name="node"/> is a comparison that has a query-operator form other than a plain
     /// <c>{ field: { $op: value } }</c> and whose operator and inverted operator are exact complements over every document,
-    /// null and missing included, in both dialects: a string <c>Compare</c>/<c>CompareTo</c>, or a modulo equality.
+    /// null and missing included, in both dialects: a string <c>Compare</c>/<c>CompareTo</c>, a modulo equality, or a flag test.
     /// </summary>
     internal static bool HasPartitioningOperatorForm(MongoExpression node)
         => node is MongoBinaryExpression binary
-           && (TryMatchStringComparison(binary, out _, out _, out _) || TryRenderModuloComparison(binary) is not null);
+           && (TryMatchStringComparison(binary, out _, out _, out _) || TryRenderModuloComparison(binary) is not null
+               || IsBitTest(binary));
 
     /// <summary>
     /// Matches <c>$cmp(field, value) OP k</c> (either operand order) for a constant or parameter string as the equivalent
@@ -489,6 +492,112 @@ internal sealed partial class MongoQueryLanguageRenderer
         return new BsonDocument(
             field.ElementName, binary.Operator == MongoBinaryOperator.Equal ? body : new BsonDocument("$not", body));
     }
+
+    private static bool IsBitTest(MongoBinaryExpression binary)
+        => TryRenderBitTest(binary, placeholders: null) is not null;
+
+    /// <summary>
+    /// Renders <c>(field &amp; mask) == expected</c> (or <c>!=</c>) as <c>$bitsAllSet</c>/<c>$bitsAllClear</c>, or <see langword="null"/>
+    /// to fall to <c>$expr</c>. The query operators work on every supported server, where <c>$bitAnd</c> needs 6.3.
+    /// </summary>
+    /// <remarks>
+    /// The operators match no null or missing value, for which C# answers false, so <c>!=</c> is their <c>$not</c>. A parameter mask is
+    /// compared with itself or zero; any other parameter stays <c>$expr</c>. With no <paramref name="placeholders"/> this only answers
+    /// whether there is a form.
+    /// </remarks>
+    private static BsonDocument? TryRenderBitTest(MongoBinaryExpression binary, PlaceholderTable? placeholders)
+    {
+        if (binary.Operator is not (MongoBinaryOperator.Equal or MongoBinaryOperator.NotEqual))
+            return null;
+
+        var (masked, expected) = binary.Left is MongoBinaryExpression { Operator: MongoBinaryOperator.BitAnd } left
+            ? (left, binary.Right)
+            : (binary.Right as MongoBinaryExpression, binary.Left);
+        if (masked is not { Operator: MongoBinaryOperator.BitAnd })
+            return null;
+
+        var (field, mask) = masked.Left is MongoFieldExpression leftField
+            ? (leftField, masked.Right)
+            : (masked.Right as MongoFieldExpression, masked.Left);
+        if (field is null
+            || !MongoExpressionTranslator.IsStoredWithClrBits(field.Property.ClrType)
+            || !StoredSerialization.HasDefaultKeySerialization(field.Property))
+        {
+            return null;
+        }
+
+        BsonValue? body = (mask, expected) switch
+        {
+            (MongoConstantExpression { ForSerialization: null } m, MongoConstantExpression { ForSerialization: null } e)
+                when ToBits(m.Value) is { } maskBits && ToBits(e.Value) is { } expectedBits && (expectedBits & ~maskBits) == 0
+                => BitTestOperators(maskBits, expectedBits),
+            (MongoParameterExpression m, MongoConstantExpression { ForSerialization: null } e)
+                when IsPlainParameter(m) && ToBits(e.Value) is 0
+                => placeholders?.CreateBitTestPlaceholder(m.Name, BitTestExpectation.Zero, m.ArrayElementIndex) ?? BsonNull.Value,
+            (MongoParameterExpression m, MongoParameterExpression e) when IsSamePlainParameter(m, e)
+                => placeholders?.CreateBitTestPlaceholder(m.Name, BitTestExpectation.Mask, m.ArrayElementIndex) ?? BsonNull.Value,
+            // HasFlag of a nullable parameter; see MongoExpressionTranslator.TryTranslateHasFlag.
+            (MongoParameterExpression m, MongoCoalesceExpression
+                {
+                    Left: MongoParameterExpression e, Right: MongoConstantExpression { Value: false }
+                }) when IsSamePlainParameter(m, e)
+                => placeholders?.CreateBitTestPlaceholder(m.Name, BitTestExpectation.NonNullMask, m.ArrayElementIndex) ?? BsonNull.Value,
+            _ => null
+        };
+
+        return body is null
+            ? null
+            : new BsonDocument(
+                field.ElementName, binary.Operator == MongoBinaryOperator.Equal ? body : new BsonDocument("$not", body));
+
+        static bool IsSamePlainParameter(MongoParameterExpression mask, MongoParameterExpression expected)
+            => IsPlainParameter(mask) && IsPlainParameter(expected)
+               && mask.Name == expected.Name && mask.ArrayElementIndex == expected.ArrayElementIndex;
+
+        static bool IsPlainParameter(MongoParameterExpression parameter)
+            => parameter is
+            {
+                ForSerialization: null, ExplicitSerializer: null, RuntimeEvaluator: null, ExtractFromEntityValue: false,
+                ExtractEntityKeyFromArrayElements: false
+            };
+    }
+
+    /// <summary>
+    /// The operator document for a parameterized <c>(field &amp; value) == expected</c>. A null <paramref name="value"/> matches every row
+    /// or none; see <see cref="BitTestExpectation"/>.
+    /// </summary>
+    internal static BsonDocument ParameterBitTestOperators(object? value, BitTestExpectation expected)
+    {
+        if (value is null)
+            return new BsonDocument(expected == BitTestExpectation.Mask ? "$nin" : "$in", new BsonArray());
+
+        var mask = ToBits(value)
+                   ?? throw new NativeTranslationNotSupportedException($"Cannot test the bits of a value of type '{value.GetType().Name}'.");
+        return BitTestOperators(mask, expected == BitTestExpectation.Zero ? 0 : mask);
+    }
+
+    private static BsonDocument BitTestOperators(long mask, long expected)
+    {
+        // Both are needed when some of the tested bits must be set and others clear. An empty mask still rejects null and missing.
+        var operators = new BsonDocument();
+        if (expected != 0)
+            operators.Add("$bitsAllSet", BitMask(expected));
+        if ((mask & ~expected) != 0 || expected == 0)
+            operators.Add("$bitsAllClear", BitMask(mask & ~expected));
+        return operators;
+    }
+
+    // The server refuses a negative mask, but takes the positions of its bits. A stored number is sign-extended to 64 bits.
+    private static BsonValue BitMask(long mask)
+        => mask >= 0
+            ? mask <= int.MaxValue ? new BsonInt32((int)mask) : new BsonInt64(mask)
+            : new BsonArray(Enumerable.Range(0, 64).Where(bit => (mask >> bit & 1) != 0));
+
+    // The sign-extended bits of a signed integer, a byte or ushort, or an enum of one; null for anything else.
+    internal static long? ToBits(object? value)
+        => value is not null && MongoExpressionTranslator.IsStoredWithClrBits(value.GetType())
+            ? Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture)
+            : null;
 
     private static BsonDocument MoreThan(string arrayPath, int index)
         => new($"{arrayPath}.{index}", new BsonDocument("$exists", true));

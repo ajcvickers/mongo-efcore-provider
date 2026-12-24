@@ -669,7 +669,14 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
             Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"));
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.At.Ticks < 1)))), [], NotNative,
             NullElementRefusal, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Marks.HasFlag(Mark.A))))), [], NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"));
+        // An enum's flags: a null element has none. $bitAnd needs MongoDB 6.3.
+        if (database.TestServer.SupportsBitwiseOperators)
+        {
+            var driverRefuses = Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported");
+            PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Marks.HasFlag(Mark.A))))), ["full", "mixed"], Serves, Serves, driverRefuses);
+            PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => !p.Marks.HasFlag(Mark.A))))), ["mixed", "null"], Serves, Serves, driverRefuses);
+        }
+
         // A primitive-collection leaf on an element: Contains has no native element-scope rendering ($in over an array field is
         // query-dialect only) and the fallback's $in over the null element's missing array is a server error that fails the whole
         // query (#40), so Native refuses it at the gate; explicit DriverLinq runs the driver. Its size is native

@@ -263,6 +263,25 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
         ["owned_select_max"] = (x => x.Addresses.Max(a => a.Zip) == 20, x => MaxOf(x.Addresses.Select(a => a.Zip)) == 20),
         ["owned_select_sum"] = (x => x.Addresses.Sum(a => a.Zip) == 30, x => x.Addresses.Sum(a => a.Zip) == 30),
 
+        // Bitwise operators and HasFlag
+        ["bits_index_eq"] = (x => (x.Nums[1] & 2) == 2, x => (At(x.Nums, 1) & 2) == 2),
+        ["bits_index_eq_0"] = (x => (x.Nums[1] & 1) == 0, x => (At(x.Nums, 1) & 1) == 0),
+        ["bits_index_ne_0"] = (x => (x.Nums[1] & 1) != 0, x => (At(x.Nums, 1) & 1) != 0),
+        ["bits_index_short"] = (x => (x.Shorts[0] & 1) == 1, x => (At(x.Shorts, 0) & 1) == 1),
+        ["bits_any"] = (x => x.Nums.Any(n => (n & 1) == 1), x => x.Nums.Any(n => (n & 1) == 1)),
+        ["bits_any_nullable"] = (x => x.NNums.Any(n => (n & 1) == 0), x => x.NNums.Any(n => (n & 1) == 0)),
+        ["bits_all"] = (x => x.Nums.All(n => (n & 1) == 1), x => x.Nums.All(n => (n & 1) == 1)),
+        ["bits_count_or"] = (x => x.Nums.Count(n => (n | 1) == 3) == 1, x => x.Nums.Count(n => (n | 1) == 3) == 1),
+        ["bits_where_not"] = (x => x.Nums.Where(n => ~n < -2).Count() == 2, x => x.Nums.Where(n => ~n < -2).Count() == 2),
+        ["bits_owned_any"] = (x => x.Addresses.Any(a => (a.Zip & 4) == 4), x => x.Addresses.Any(a => (a.Zip & 4) == 4)),
+        ["bits_owned_item"] = (x => (x.Addresses[0].Zip & 2) == 2, x => (RefAt(x.Addresses, 0)?.Zip & 2) == 2),
+        ["bits_owned_nullable"] = (x => (x.Addresses[0].Floor & 1) == 1, x => (RefAt(x.Addresses, 0)?.Floor & 1) == 1),
+        ["flag_index"] = (x => x.Colors[0].HasFlag(Color.Blue), x => At(x.Colors, 0)?.HasFlag(Color.Blue) == true),
+        ["flag_index_past_end"] = (x => x.Colors[9].HasFlag(Color.Red), x => false),
+        ["flag_any"] = (x => x.Colors.Any(c => c.HasFlag(Color.Green)), x => x.Colors.Any(c => c.HasFlag(Color.Green))),
+        ["flag_all"] = (x => x.Colors.All(c => c.HasFlag(Color.Blue)), x => x.Colors.All(c => c.HasFlag(Color.Blue))),
+        ["flag_of_item"] = (x => x.Colors.Any(c => c.HasFlag(x.Colors[0])), x => x.Colors.Any(c => c.HasFlag(x.Colors[0]))),
+
         // Combined
         ["guarded_index"] = (x => x.Nums.Count > 1 && x.Nums[1] == 2, x => x.Nums.Count > 1 && x.Nums[1] == 2),
         ["or_index"] = (x => x.Nums[0] == 7 || x.Tags[0] == "a", x => At(x.Nums, 0) == 7 || RefAt(x.Tags, 0) == "a"),
@@ -308,6 +327,10 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
         Twice(p => x => x.Nums[1] == p, p => x => At(x.Nums, 1) == p, 2, 8);
         Twice(p => x => x.Nums[1] < p, p => x => At(x.Nums, 1) < p, 2, 8);
         Twice(p => x => x.Nums.Any(n => n > p), p => x => x.Nums.Any(n => n > p), 2, 8);
+        Twice(p => x => (x.Nums[1] & p) == p, p => x => (At(x.Nums, 1) & p) == p, 2, 1);
+        Twice(p => x => x.Nums.Any(n => (n & p) == 0), p => x => x.Nums.Any(n => (n & p) == 0), 1, 2);
+        Twice(p => x => x.Addresses.Any(a => (a.Zip & p) == p), p => x => x.Addresses.Any(a => (a.Zip & p) == p), 4, 2);
+        Twice(p => x => x.Colors.Any(c => c.HasFlag((Color)p)), p => x => x.Colors.Any(c => c.HasFlag((Color)p)), 1, 2);
         Twice(p => x => x.Nums.All(n => n < p), p => x => x.Nums.All(n => n < p), 2, 8);
         Twice(p => x => x.Nums.Count(n => n > p) == 1, p => x => x.Nums.Count(n => n > p) == 1, 2, 9);
         Twice(p => x => x.Nums.Skip(p).Contains(3), p => x => x.Nums.Skip(p).Contains(3), -1, 1);
@@ -366,6 +389,10 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
         ["lastordefault_string"] = Projects(x => x.Tags.LastOrDefault(), x => x.Tags.LastOrDefault()),
         ["count_pred"] = Projects(x => x.Nums.Count(n => n > 1), x => x.Nums.Count(n => n > 1)),
         ["skip_count"] = Projects(x => x.Nums.Skip(1).Count(), x => x.Nums.Skip(1).Count()),
+        ["bits"] = Projects(x => (int?)(x.Nums[1] & 3), x => At(x.Nums, 1) & 3),
+        ["bits_any"] = Projects(x => x.Nums.Any(n => (n & 1) == 1), x => x.Nums.Any(n => (n & 1) == 1)),
+        ["flag_index"] = Projects(x => x.Colors[0].HasFlag(Color.Blue), x => At(x.Colors, 0)?.HasFlag(Color.Blue) == true),
+        ["flag_where"] = Projects(x => x.Colors.Count(c => c.HasFlag(Color.Green)), x => x.Colors.Count(c => c.HasFlag(Color.Green))),
         ["sum"] = Projects(x => x.Nums.Sum(), x => x.Nums.Sum()),
         ["max_nullable"] = Projects(x => x.NNums.Max(), x => x.NNums.Max()),
         ["max_as_nullable"] = Projects(x => (int?)x.Nums.Max(), x => MaxOf(x.Nums)),

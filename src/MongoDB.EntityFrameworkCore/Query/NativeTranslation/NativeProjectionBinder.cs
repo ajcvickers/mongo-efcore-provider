@@ -1459,6 +1459,14 @@ internal static class NativeProjectionBinder
             return true;
         }
 
+        // Integer or enum bitwise leaf (`x.Flags & F.A`, `~x.N`): always an operator document, answering null for a null operand.
+        if (MongoExpressionTranslator.IsBitwiseShape(leafExpression)
+            && translator.TryTranslateValue(leafExpression, out var bitwise))
+        {
+            result = bitwise;
+            return true;
+        }
+
         // `x.When.TimeOfDay`: only ever a whole projection leaf (MongoDatePart.TimeOfDay), read back through BsonSerializerFactory.TimeOfDayMillisecondsSerializer.
         if (translator.TryTranslateTimeOfDayLeaf(leafExpression, out var timeOfDay))
         {
@@ -2352,7 +2360,10 @@ internal static class NativeProjectionBinder
                     Operator: MongoBinaryOperator.Add or MongoBinaryOperator.Subtract
                     or MongoBinaryOperator.Multiply or MongoBinaryOperator.Divide
                     or MongoBinaryOperator.IntegerDivide or MongoBinaryOperator.Modulo
-                } when IsArrayFreeComputedSubtree(leaf):
+                    or MongoBinaryOperator.BitAnd or MongoBinaryOperator.BitOr or MongoBinaryOperator.BitXor
+                }
+                or MongoUnaryExpression { Operator: MongoUnaryOperator.BitNot }
+                when IsArrayFreeComputedSubtree(leaf):
                 break;
 
             // Gate 1c: conditional/date-part (`x.Flag ? x.Posts.Count : 0` needs the same subtree check).
