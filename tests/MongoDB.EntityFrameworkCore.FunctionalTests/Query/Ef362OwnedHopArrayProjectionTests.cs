@@ -217,10 +217,10 @@ public class Ef362OwnedHopArrayProjectionTests(TemporaryDatabaseFixture database
 
 
     [Fact]
-    public void Owned_hop_scalar_beside_the_whole_owned_reference_declines_on_the_path_collision()
+    public void Owned_hop_scalar_beside_the_whole_owned_reference_is_read_from_it()
     {
-        // `Home` and `Home.City` collide as $project paths, so the dotted scalar can't take its path as its alias.
-        var collection = Seed(nameof(Owned_hop_scalar_beside_the_whole_owned_reference_declines_on_the_path_collision));
+        // `Home` and `Home.City` collide as $project paths, so only `Home` is projected and the scalar is read from it.
+        var collection = Seed(nameof(Owned_hop_scalar_beside_the_whole_owned_reference_is_read_from_it));
 
         List<string> Run(MongoQueryProvider mode)
         {
@@ -232,7 +232,7 @@ public class Ef362OwnedHopArrayProjectionTests(TemporaryDatabaseFixture database
                 .ToList();
         }
 
-        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(MongoQueryProvider.NativeOnly));
+        Assert.Equal(["NYC", "LA", "SF", "DC"], Run(MongoQueryProvider.NativeOnly));
         Assert.Equal(["NYC", "LA", "SF", "DC"], Run(MongoQueryProvider.Native));
         Assert.Equal(["NYC", "LA", "SF", "DC"], Run(MongoQueryProvider.DriverLinq));
     }

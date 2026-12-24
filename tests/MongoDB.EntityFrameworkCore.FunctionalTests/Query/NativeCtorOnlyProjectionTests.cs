@@ -166,26 +166,14 @@ public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : 
         return database.OpenCollection<Blog>(coll.CollectionNamespace.CollectionName);
     }
 
-    // Deliberate decline: the sub-case 2 path calls TryBindAsBareProjection with a placeholder alias, which never
-    // passes the owned-nav-entity-leaf arm's `alias == ownedNavElementName` gate. Falls back under Native; throws
-    // under NativeOnly.
-    [Fact]
-    public void Select_with_owned_nav_entity_ctor_only_dto_still_declines_under_native_only()
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Select_with_owned_nav_entity_ctor_only_dto_reads_the_owned_entity(MongoQueryProvider mode)
     {
-        var collection = SeedBlogWithAddress(
-            nameof(Select_with_owned_nav_entity_ctor_only_dto_still_declines_under_native_only));
-        using var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel);
-
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.Select(b => new AddressDto(b.Address)).ToList());
-    }
-
-    [Fact]
-    public void Select_with_owned_nav_entity_ctor_only_dto_still_works_under_default_native_mode_via_fallback()
-    {
-        var collection = SeedBlogWithAddress(
-            nameof(Select_with_owned_nav_entity_ctor_only_dto_still_works_under_default_native_mode_via_fallback));
-        using var db = CreateContext(collection, MongoQueryProvider.Native, BlogModel);
+        var collection = SeedBlogWithAddress(nameof(Select_with_owned_nav_entity_ctor_only_dto_reads_the_owned_entity) + mode);
+        using var db = CreateContext(collection, mode, BlogModel);
 
         // AsNoTracking: a tracking query rejects projecting an owned entity without its owner (EF constraint).
         var results = db.Entities.AsNoTracking().Select(b => new AddressDto(b.Address)).ToList();

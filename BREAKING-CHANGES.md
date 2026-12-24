@@ -154,6 +154,31 @@ The default `MongoQueryProvider` is now `Native`: the provider's own query trans
 
 The first entry below is the change of default. Where the native translator answers a query differently from the driver's LINQ provider, the differences are listed in [Differences between the native translator and the driver's LINQ provider](#differences-between-the-native-translator-and-the-drivers-linq-provider) and now apply by default.
 
+### Selecting an owned object by itself now returns the stored object
+
+#### Old behavior
+
+When the model uses an owned type only once, a query that selected the owned object by itself read it from the wrong place in the document. It returned `null` for every row, or threw `InvalidOperationException` if the navigation is required:
+
+```csharp
+// Customer has OwnsOne(c => c.Address)
+var addresses = db.Customers.AsNoTracking().Select(c => c.Address).ToList(); // all null
+```
+
+Selecting an owned collection of an owned object by itself (`c => c.Address.Tags`) threw `InvalidOperationException` ("required but not present") when a document has no `Address`.
+
+#### New behavior
+
+The stored objects are returned, and `null` for a document that has none. The owned collection of an owned object that is not there is empty, as it already was in `new { c.Address.Tags }`. This includes an `Address` that is configured as required.
+
+#### Why
+
+The previous result was wrong.
+
+#### Mitigations
+
+None are needed. Remove any workaround for the `null` values.
+
 ### The default query provider is now `Native`
 
 #### Old behavior
