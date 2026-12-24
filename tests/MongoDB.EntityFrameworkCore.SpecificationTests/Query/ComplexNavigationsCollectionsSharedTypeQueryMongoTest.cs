@@ -1231,8 +1231,8 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$co
 #if EF8 || EF9
     public override async Task Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(async), "could not be translated");
+        // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(async));
     }
 #endif
 

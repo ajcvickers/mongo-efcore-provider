@@ -200,6 +200,56 @@ The previous results differ from the ones that EF Core defines for these queries
 
 `UseQueryProvider(MongoQueryProvider.DriverLinq)` restores the previous results. A condition that is there to work around them, such as `o.Customer != null &&` before `<`, does no harm and can stay.
 
+### An `Include` of a collection compares every property of a composite foreign key
+
+#### Old behavior
+
+An `Include` of a collection whose foreign key has two or more properties compared only the first one. In a no-tracking query, every entity got all the included entities that match on that property:
+
+```csharp
+// Item has HasForeignKey(i => new { i.CrateA, i.CrateB }); the crates are (1, 1) and (1, 2)
+var crates = db.Crates.Include(c => c.Items).AsNoTracking().ToList(); // both crates had the items of both
+```
+
+A tracking query returned the right entities, but read the others too.
+
+#### New behavior
+
+All the properties are compared, so each entity gets its own included entities.
+
+#### Why
+
+The previous results were wrong.
+
+#### Mitigations
+
+None needed. Code that filtered the additional entities out keeps working.
+
+### `Distinct` throws after selecting one of two joined entities
+
+#### Old behavior
+
+`Distinct` after a `Select` that chooses between joined entities with `??` or `?:` compared the joined documents together instead of the chosen entity, so it could return an entity more than once:
+
+```csharp
+var query = (from n in db.Nodes
+             join p in db.Nodes on n.ParentId equals p.Id into parents
+             from p in parents.DefaultIfEmpty()
+             select p ?? n).Distinct(); // a node with two children was returned twice
+```
+
+#### New behavior
+
+The query throws `InvalidOperationException` ("could not be translated"), with every query provider.
+
+#### Why
+
+The previous results were wrong.
+
+#### Mitigations
+
+After `AsEnumerable()`, call `Distinct` in a tracking query, or `DistinctBy` with the key in any query.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.

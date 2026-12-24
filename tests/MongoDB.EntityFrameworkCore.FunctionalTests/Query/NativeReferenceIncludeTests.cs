@@ -250,27 +250,19 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.All(nativeResults, l => Assert.NotNull(l.Order.Buyer));
     }
 
-    [Fact]
-    public void Deep_ThenInclude_through_embedded_hop_returns_correct_data_via_fallback()
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Deep_ThenInclude_through_embedded_hop_returns_correct_data(MongoQueryProvider mode)
     {
-        // The shape above declines natively and falls back under Native mode. Pins that the fallback populates
-        // Region: the join-stripping bridge (MongoEFToLinqTranslatingExpressionVisitor.LeftJoin.cs) must scope
-        // the second $lookup's localField under the first alias ("_lookup_Buyer.Address.RegionId"). On EF8/EF9
-        // this relies on the LeftJoin shim being admitted (see IsEf8Ef9LeftJoinShim).
-        using var nativeDb = CreateContext(MongoQueryProvider.Native,
-            nameof(Deep_ThenInclude_through_embedded_hop_returns_correct_data_via_fallback) + "_Native");
-        var nativeResults = nativeDb.Orders.Include(o => o.Buyer).ThenInclude(b => b.Address).ThenInclude(a => a.Region)
-            .ToList();
+        // The second $lookup reads its key in the owned type of the first one's document (`_lookup_Buyer.Address.RegionId`). On EF8/EF9 the
+        // driver's path relies on the LeftJoin shim being admitted (see IsEf8Ef9LeftJoinShim).
+        using var db = CreateContext(mode, nameof(Deep_ThenInclude_through_embedded_hop_returns_correct_data) + "_" + mode);
+        var results = db.Orders.Include(o => o.Buyer).ThenInclude(b => b.Address).ThenInclude(a => a.Region).ToList();
 
-        using var driverDb = CreateContext(MongoQueryProvider.DriverLinq,
-            nameof(Deep_ThenInclude_through_embedded_hop_returns_correct_data_via_fallback) + "_DriverLinq");
-        var driverResults = driverDb.Orders.Include(o => o.Buyer).ThenInclude(b => b.Address).ThenInclude(a => a.Region)
-            .ToList();
-
-        Assert.Equal(3, nativeResults.Count);
-        Assert.Equal(3, driverResults.Count);
-        Assert.All(nativeResults, o => Assert.Equal("Midwest", o.Buyer.Address.Region?.Name));
-        Assert.All(driverResults, o => Assert.Equal("Midwest", o.Buyer.Address.Region?.Name));
+        Assert.Equal(3, results.Count);
+        Assert.All(results, o => Assert.Equal("Midwest", o.Buyer.Address.Region?.Name));
     }
 
     [Fact]
