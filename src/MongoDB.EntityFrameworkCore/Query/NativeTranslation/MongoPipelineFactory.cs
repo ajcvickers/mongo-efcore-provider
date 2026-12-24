@@ -403,6 +403,9 @@ internal sealed class MongoPipelineFactory
         var body = new BsonDocument();
         foreach (var field in fields)
         {
+            if (field.InsideProjectedDocument)
+                continue;
+
             body.Add(
                 field.Alias,
                 field.PrunedElementFields is { } keptFields && field.Expression is MongoElementRefExpression arrayRef

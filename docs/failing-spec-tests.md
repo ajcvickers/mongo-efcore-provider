@@ -20,12 +20,12 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 4,936 |
-| Distinct tagged test methods, any EF version | 1,175 | 3,628 |
+| `// Fails:` tag lines | 1,206 | 4,933 |
+| Distinct tagged test methods, any EF version | 1,175 | 3,625 |
 | ... active in the EF8 build | 1,064 | 2,718 |
 | ... active in the EF9 build | 1,141 | 3,243 |
-| ... active in the EF10 build | 882 | 3,374 |
-| ... active in the EF11 build | not measured | 3,385 |
+| ... active in the EF10 build | 882 | 3,371 |
+| ... active in the EF11 build | not measured | 3,382 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
 Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 19,101 passed / 89 skipped,
@@ -357,8 +357,6 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X858 | Distinct/Select over an owned collection (`EF.Property<List<T>>.AsQueryable()`) cannot be translated | 3 |
 | EF-X859 | GroupBy over an owned collection: driver `ExpressionNotSupportedException` | 1 |
 | EF-X860 | **Resolved** (#214). Formerly: Nested aggregate over an owned collection inside a Select cannot be translated | 0 |
-| EF-X861 | Projecting through an optional owned associate that is null throws `NullReferenceException` | 2 |
-| EF-X862 | Nested collection of a null optional owned associate throws "required but not present in BsonDocument" | 1 |
 | EF-X863 | Projection over an owned collection materializes different values than expected (strings differ) | 3 |
 | EF-X864 | Set operation over different owned collections fails in the server aggregate (`MongoCommandException`) | 1 |
 | EF-X865 | Equality between owned associates: driver `ExpressionNotSupportedException` | 3 |
