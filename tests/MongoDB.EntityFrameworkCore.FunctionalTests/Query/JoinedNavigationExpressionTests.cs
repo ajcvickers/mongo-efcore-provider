@@ -67,6 +67,21 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         ["Where_list_Count"] = Where(o => o.Where(x => x.Customer!.Codes.Count == 2), x => x.Customer?.Codes.Count == 2),
         ["OrderBy_list_Count"] = (db => db.Orders.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Codes.Count).ThenBy(x => x.Id).Select(x => (object)x.Id), o => o.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Codes.Count).ThenBy(x => x.Id).Select(x => (object)x.Id)),
 
+        // Bits and flags
+        ["Where_bits_zero"] = Where(o => o.Where(x => (x.Customer!.Rank & 1) == 0), x => (x.Customer?.Rank & 1) == 0),
+        ["Where_bits_not_zero"] = Where(o => o.Where(x => (x.Customer!.Rank & 1) != 0), x => (x.Customer?.Rank & 1) != 0),
+        ["Where_bits_across"] = Where(o => o.Where(x => (x.Customer!.Rank & x.Total) == x.Total || (x.Customer.Region!.Size | 1) == x.Total), x => (x.Customer?.Rank & x.Total) == x.Total || (x.Customer?.Region?.Size | 1) == x.Total),
+        ["Where_bits_two_levels"] = Where(o => o.Where(x => (x.Customer!.Region!.Size & 3) == 3 || x.Total == 9), x => (x.Customer?.Region?.Size & 3) == 3 || x.Total == 9),
+        ["Where_flag"] = Where(o => o.Where(x => x.Customer!.Kind.HasFlag(Kinds.B)), x => x.Customer?.Kind.HasFlag(Kinds.B) == true),
+        ["Where_flag_or"] = Where(o => o.Where(x => x.Customer!.Kind.HasFlag(Kinds.B) || x.Total == 9), x => x.Customer?.Kind.HasFlag(Kinds.B) == true || x.Total == 9),
+        ["Where_flag_across"] = Where(o => o.Where(x => x.Customer!.Kind.HasFlag(x.Wanted)), x => x.Customer?.Kind.HasFlag(x.Wanted) == true),
+        ["Where_flag_from_reference"] = Where(o => o.Where(x => x.Wanted.HasFlag(x.Customer!.Kind)), x => x.Customer != null && x.Wanted.HasFlag(x.Customer.Kind)),
+        ["Where_flag_two_references"] = Where(o => o.Where(x => x.Customer!.Kind.HasFlag(x.Other!.Kind)), x => x.Customer != null && x.Other != null && x.Customer.Kind.HasFlag(x.Other.Kind)),
+        ["Where_enum_mask_across"] = Where(o => o.Where(x => (x.Customer!.Kind & x.Wanted) == Kinds.B), x => (x.Customer?.Kind & x.Wanted) == Kinds.B),
+        ["Where_enum_mask_across_none"] = Where(o => o.Where(x => (x.Customer!.Kind & x.Wanted) == Kinds.None), x => (x.Customer?.Kind & x.Wanted) == Kinds.None),
+        ["Select_bits_across"] = (db => db.Orders.OrderBy(x => x.Id).Select(x => new { V = (int?)(x.Customer!.Rank & x.Total) }).AsEnumerable().Select(x => (object?)x.V), o => o.Select(x => (object?)(x.Customer?.Rank & x.Total))),
+        ["OrderBy_bits_across"] = (db => db.Orders.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Rank ^ x.Total).ThenBy(x => x.Id).Select(x => (object)x.Id), o => o.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Rank ^ x.Total).ThenBy(x => x.Id).Select(x => (object)x.Id)),
+
         // Several joins to one entity type, also the root's
         ["Select_previous_previous"] = (db => db.Orders.OrderBy(x => x.Id).Select(x => x.Previous!.Previous).AsEnumerable().Select(x => (object?)x?.Id), o => o.Select(x => (object?)x.Previous?.Previous?.Id)),
         ["Select_previous_previous_in_a_row"] = (db => db.Orders.OrderBy(x => x.Id).Select(x => new { x.Id, P = x.Previous!.Previous }).AsEnumerable().Select(x => (object?)$"{x.Id}:{x.P?.Id}"), o => o.Select(x => (object?)$"{x.Id}:{x.Previous?.Previous?.Id}")),
@@ -238,37 +253,39 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
 
     // An operator over a value that the shaper builds, which may only turn up after the query was taken to be native: the right rows or a refusal.
     [Theory]
-    [InlineData("distinct")]
-    [InlineData("distinct_count")]
-    [InlineData("concat")]
-    [InlineData("union")]
+    [InlineData("distinct", true)]
+    [InlineData("distinct_count", true)]
+    [InlineData("concat", true)]
+    [InlineData("union", true)]
     [InlineData("where")]
     [InlineData("order")]
     [InlineData("select")]
     [InlineData("group")]
     [InlineData("any")]
-    [InlineData("bare_distinct")]
-    [InlineData("chain_distinct")]
+    [InlineData("bare_distinct", true)]
+    [InlineData("chain_distinct", true)]
     [InlineData("reverse")]
     [InlineData("last")]
-    public void An_operator_over_a_value_built_by_the_shaper_is_right_or_refused(string shape)
+    public void An_operator_over_a_value_built_by_the_shaper_is_right_or_refused(string shape, bool refused = false)
     {
         var expected = Run(Objects().AsQueryable());
-        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        using (var db = Setup(MongoQueryProvider.NativeOnly))
         {
-            using var db = Setup(mode);
-            List<string> actual;
-            try
+            if (refused)
             {
-                actual = Run(db.Orders);
+                Assert.Throws<NativeTranslationNotSupportedException>(() => Run(db.Orders));
             }
-            catch (Exception e) when (e is InvalidOperationException or NotSupportedException)
+            else
             {
-                Refused.Add($"{shape} {mode} {e.GetType().Name}: {e.Message}");
-                continue;
+                Assert.Equal(expected, Run(db.Orders));
             }
+        }
 
-            Assert.Equal(expected, actual);
+        // Driver LINQ reads the null of a set operation's second source as an object with default values: #249.
+        if (shape is not ("concat" or "union"))
+        {
+            using var db = Setup(MongoQueryProvider.Native);
+            Assert.Equal(expected, Run(db.Orders));
         }
 
         List<string> Run(IQueryable<Order> orders)
@@ -311,8 +328,6 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         static List<string> Sorted(IQueryable<Outer> rows)
             => rows.AsEnumerable().Select(ShowOuter).Order().ToList();
     }
-
-    private static readonly System.Collections.Concurrent.ConcurrentBag<string> Refused = [];
 
     // A customer that the query filter hides is a missing one in every expression, and the filter's value is read for each query.
     [Theory]
@@ -418,22 +433,22 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
     // An order without a customer, by a null and by a missing foreign key, and a customer without a name, region or address in both ways.
     private static readonly string[] OrderDocuments =
     [
-        "{ _id: 1, CustomerId: 1, OtherId: 1, Ship: { City: 'Paris' }, Total: 5, Label: 'Ann' }",
-        "{ _id: 2, CustomerId: null, OtherId: null, Total: 5, Label: null }",
-        "{ _id: 3, Total: 2 }",
-        "{ _id: 4, PreviousId: 1, Ship: { }, CustomerId: 2, OtherId: 1, Total: 4, Label: 'South' }",
-        "{ _id: 5, PreviousId: 4, CustomerId: 3, OtherId: 2, Total: 4, Label: 'x' }",
-        "{ _id: 6, CustomerId: 4, Total: 1, Label: '' }",
-        "{ _id: 7, PreviousId: 5, Ship: { City: null }, CustomerId: 1, OtherId: 4, Total: 8, Label: 'North' }",
-        "{ _id: 8, OtherId: 1, Total: 9, Label: 'x' }"
+        "{ _id: 1, Wanted: 1, CustomerId: 1, OtherId: 1, Ship: { City: 'Paris' }, Total: 5, Label: 'Ann' }",
+        "{ _id: 2, Wanted: 2, CustomerId: null, OtherId: null, Total: 5, Label: null }",
+        "{ _id: 3, Wanted: 0, Total: 2 }",
+        "{ _id: 4, Wanted: 2, PreviousId: 1, Ship: { }, CustomerId: 2, OtherId: 1, Total: 4, Label: 'South' }",
+        "{ _id: 5, Wanted: 6, PreviousId: 4, CustomerId: 3, OtherId: 2, Total: 4, Label: 'x' }",
+        "{ _id: 6, Wanted: 1, CustomerId: 4, Total: 1, Label: '' }",
+        "{ _id: 7, Wanted: 3, PreviousId: 5, Ship: { City: null }, CustomerId: 1, OtherId: 4, Total: 8, Label: 'North' }",
+        "{ _id: 8, Wanted: 2, OtherId: 1, Total: 9, Label: 'x' }"
     ];
 
     private static readonly string[] CustomerDocuments =
     [
-        "{ _id: 1, Name: 'Ann', Rank: 9, Codes: ['Ann', 'b'], Contacts: [{ City: 'Rome' }, { City: null }], Bonus: 3, Active: true, RegionId: 1, Address: { City: 'Rome' } }",
-        "{ _id: 2, Name: 'Bob', Rank: 2, Codes: ['b'], Contacts: [], Bonus: null, Active: false, RegionId: null, Address: null }",
-        "{ _id: 3, Name: null, Rank: 4, Codes: [], Contacts: [{ City: 'Oslo' }], Active: true, Address: { City: null } }",
-        "{ _id: 4, Rank: 1, Codes: ['', 'North'], Contacts: [{ }], Active: false, RegionId: 2, Address: { } }"
+        "{ _id: 1, Name: 'Ann', Rank: 9, Kind: 3, Codes: ['Ann', 'b'], Contacts: [{ City: 'Rome' }, { City: null }], Bonus: 3, Active: true, RegionId: 1, Address: { City: 'Rome' } }",
+        "{ _id: 2, Name: 'Bob', Rank: 2, Kind: 2, Codes: ['b'], Contacts: [], Bonus: null, Active: false, RegionId: null, Address: null }",
+        "{ _id: 3, Name: null, Rank: 4, Kind: 4, Codes: [], Contacts: [{ City: 'Oslo' }], Active: true, Address: { City: null } }",
+        "{ _id: 4, Rank: 1, Kind: 0, Codes: ['', 'North'], Contacts: [{ }], Active: false, RegionId: 2, Address: { } }"
     ];
 
     private static readonly string[] RegionDocuments =
@@ -451,7 +466,7 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
             d => d["_id"].AsInt32,
             d => new Customer
             {
-                Id = d["_id"].AsInt32, Name = Text(d, "Name"), Rank = d["Rank"].AsInt32, Bonus = Number(d, "Bonus"), Codes = Codes(d),
+                Id = d["_id"].AsInt32, Name = Text(d, "Name"), Rank = d["Rank"].AsInt32, Kind = (Kinds)d["Kind"].AsInt32, Bonus = Number(d, "Bonus"), Codes = Codes(d),
                 Contacts = d["Contacts"].AsBsonArray.Select(c => new Place { City = Text(c.AsBsonDocument, "City") }).ToList(),
                 Active = d["Active"].AsBoolean, Address = Place(d, "Address"),
                 Region = Number(d, "RegionId") is { } region ? regions[region] : null
@@ -460,7 +475,7 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         var orders = OrderDocuments.Select(BsonDocument.Parse).Select(
             d => new Order
             {
-                Id = d["_id"].AsInt32, Total = d["Total"].AsInt32, Label = Text(d, "Label"), Ship = Place(d, "Ship"),
+                Id = d["_id"].AsInt32, Total = d["Total"].AsInt32, Wanted = (Kinds)d["Wanted"].AsInt32, Label = Text(d, "Label"), Ship = Place(d, "Ship"),
                 Customer = Number(d, "CustomerId") is { } customer ? customers[customer] : null,
                 Other = Number(d, "OtherId") is { } other ? customers[other] : null
             }).ToList();
@@ -500,6 +515,15 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
             => database.OpenCollection(collection).Insert(documents.Select(BsonDocument.Parse).ToArray());
     }
 
+    [Flags]
+    public enum Kinds
+    {
+        None = 0,
+        A = 1,
+        B = 2,
+        C = 4
+    }
+
     public class Order
     {
         public int Id { get; set; }
@@ -510,6 +534,7 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         public int? PreviousId { get; set; }
         public Order? Previous { get; set; }
         public int Total { get; set; }
+        public Kinds Wanted { get; set; }
         public string? Label { get; set; }
         public Place? Ship { get; set; }
     }
@@ -519,6 +544,7 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         public int Id { get; set; }
         public string? Name { get; set; }
         public int Rank { get; set; }
+        public Kinds Kind { get; set; }
         public int? Bonus { get; set; }
         public bool Active { get; set; }
         public int? RegionId { get; set; }

@@ -20,12 +20,12 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 4,936 |
-| Distinct tagged test methods, any EF version | 1,175 | 3,636 |
-| ... active in the EF8 build | 1,064 | 2,706 |
-| ... active in the EF9 build | 1,141 | 3,236 |
-| ... active in the EF10 build | 882 | 3,369 |
-| ... active in the EF11 build | not measured | 3,393 |
+| `// Fails:` tag lines | 1,206 | 4,910 |
+| Distinct tagged test methods, any EF version | 1,175 | 3,621 |
+| ... active in the EF8 build | 1,064 | 2,692 |
+| ... active in the EF9 build | 1,141 | 3,220 |
+| ... active in the EF10 build | 882 | 3,353 |
+| ... active in the EF11 build | not measured | 3,377 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
 Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 18,159 passed / 73 skipped,
@@ -48,13 +48,13 @@ Ten largest tickets (distinct overridden methods, all EF versions):
 
 | Ticket | Methods | Subject |
 | --- | --- | --- |
-| EF-X526 | 701 | Query shape (navigation/projection/set operation) not translated |
+| EF-X526 | 693 | Query shape (navigation/projection/set operation) not translated |
 | EF-X101 | 8 | Entities added without an explicit key get Id 0 (no int/long key generation), so tracking/saving them ... |
-| EF-X530 | 249 | Wrong results compared with the reference (client) evaluation |
+| EF-X530 | 245 | Wrong results compared with the reference (client) evaluation |
 | EF-216 | 311 | Navigations that cross collection boundaries cannot be translated; surfaces as Unsupported cross-DbSet... |
 | EF-X102 | 8 | Relationship discovery between root entity types fails at model build (Unable to determine the relatio... |
-| EF-X527 | 183 | Expression not supported by the driver LINQ translator |
-| EF-X600 | 185 | Query translates natively but returns different data than the expected result  |
+| EF-X527 | 181 | Expression not supported by the driver LINQ translator |
+| EF-X600 | 182 | Query translates natively but returns different data than the expected result  |
 | EF-149 | 147 | GroupBy translation is severely limited; most non-trivial group-by shapes fail to translate. |
 | EF-X001 | 136 | Sub-query selection across DbSets is not translated |
 | EF-X316 | 121 | Collections of exotic element types / geometry types cannot be mapped (JsonTypes model) |
@@ -194,7 +194,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X020 | ~~Cross-collection Include/join/navigation not translated on EF8/EF9 (works on EF10)~~ — resolved, no remaining tags | 2 |
 | EF-X021 | Filtered Include / query filter on cross-collection target not translated | 0 |
 | EF-X022 | Join/GroupJoin whose inner source is a filtered or ordered sub-query is rejected | 14 |
-| EF-X024 | `Where`/entity materialization over a flattened multi-join chain onto ambiguous same-navigation or navigation-less siblings is not translated | 2 |
+| EF-X024 | `Where`/entity materialization over a flattened multi-join chain onto ambiguous same-navigation or navigation-less siblings is not translated | 0 |
 | EF-X016 | Bulk `ExecuteUpdate`/`ExecuteDelete` source restricted to a single collection scoped by `Where` | 55 |
 | EF-X400 | **Fixed:** `DbUpdateConcurrencyException` is now raised through `ISaveChangesInterceptor.ThrowingConcurrencyException[Async]` (#104); a suppressed conflict is counted as applied, like the relational providers | 0 |
 | EF-X401 | Ambiguous foreign key discovery between a join/owned type and its owner (`Both relationships ... could use {'PostId'}`) | 3 |
@@ -287,19 +287,19 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X519 | **Resolved** (#212): the only `// Fails:` tags left are in `#else` arms that no EF version compiles. Formerly: hierarchy materialization fails: discriminator value does not match the requested type | 0 |
 | EF-X520 | ElementAt/indexer call is rebuilt with the wrong number of arguments | 4 |
 | EF-X521 | Left join on entity with owned navigations throws ArgumentNullException (key) | 1 |
-| EF-X522 | Generated int key not assigned (no value generation), so tracking conflicts | 47 |
+| EF-X522 | Generated int key not assigned (no value generation), so tracking conflicts | 48 |
 | EF-X523 | Model validation rejects the relationship (owned/nested owned or ambiguous FK) | 2 |
 | EF-X525 | **Resolved** (#212): the filters of the included collections were ignored on EF8/EF9. The query is now refused, as on EF10 and EF11 (re-tagged **EF-X526**) | 0 |
-| EF-X526 | Query shape (navigation/projection/set operation) not translated | 701 |
-| EF-X527 | Expression not supported by the driver LINQ translator | 183 |
+| EF-X526 | Query shape (navigation/projection/set operation) not translated | 693 |
+| EF-X527 | Expression not supported by the driver LINQ translator | 181 |
 | EF-X528 | Server error executing the generated pipeline | 6 |
 | EF-X529 | NullReferenceException during query execution/materialization | 3 |
-| EF-X530 | Wrong results compared with the reference (client) evaluation | 249 |
+| EF-X530 | Wrong results compared with the reference (client) evaluation | 245 |
 | EF-X531 | ArgumentNullException (null string/source argument) during translation or materialization | 10 |
 | EF-X532 | GroupBy over all columns builds an invalid materialization expression (QueryingEnumerable not assignable) | 9 |
 | EF-X533 | Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) | 38 |
 | EF-X534 | Join key selector that is a sub-query: serializer cannot be created for MongoQuery | 7 |
-| EF-X535 | Skip/Take/Distinct between two cross-collection joins (Include/ThenInclude) not supported | 13 |
+| EF-X535 | Skip/Take/Distinct between two cross-collection joins (Include/ThenInclude) not supported | 12 |
 | EF-X537 | Single/First over query results finds the wrong number of rows (duplicate or missing rows) | 0 |
 | EF-X539 | Fixed for the many-to-many fixtures (#65). A join entity type that has no `DbSet` and is reached through a navigation (`JoinOneToTwoExtra.JoinEntities`, or a skip navigation's `UsingEntity<T>()`) was owned by convention, so `Set<JoinOneToTwo>()` threw. The join entity type of a skip navigation, and a type that holds a collection of an independent entity type, are no longer owned, so `ManyToManyQueryMongoFixture`, `ManyToManyNoTrackingQueryMongoFixture` and `ManyToManyTrackingMongoFixture` need no workaround. One ad hoc test still pins the failure: it calls `Set<T>()` on a type that is embedded by design | 1 |
 | EF-X540 | Result mismatch whose assertion failure surfaces as TypeLoadException (xunit.assert version skew), hiding the wrong-result cause | 3 |
@@ -308,17 +308,17 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X543 | Property converted to nullable/other type in a projection: no coercion operator defined (int to string) | 1 |
 | EF-X544 | Model validation: an owned entity type used in multiple navigations is rejected (fixed for EF9 and later by #65; still pinned on EF8) | 0 |
 | EF-X545 | Model validation: cannot determine the relationship represented by a navigation (fixed for EF9 and later by #65; still pinned on EF8) | 0 |
-| EF-X546 | Filter on a nested DTO via an interface: serializer value type mismatch | 1 |
+| EF-X546 | Filter on a nested DTO via an interface: serializer value type mismatch | 0 |
 | EF-X547 | Single-property primary key with a name other than Id must be mapped to '_id' (test model does not) | 3 |
 | EF-X538 | Fixed (#65). A type deriving from a root entity type that was first reached through a navigation (the base type's navigation to its derived type, with no `DbSet` for the derived type) was owned by convention, which cut it off from its base type's hierarchy and broke the explicit one-to-one between the two ("the dependent side could not be determined"). Such a type is no longer auto-owned, so `InheritanceRelationshipsQueryMongoFixture` no longer needs `DoNotOwnTypes` | 0 |
 | EF-X548 | `JsonQueryTestBase<>`: saving a `uint[]`, `List<uint>` or `ulong[]` property holding a value above `Int32.MaxValue` / `Int64.MaxValue` throws `OverflowException` (`UInt32Serializer` goes through `RepresentationConverter.ToInt32`). The fixture clamps those seed values so the rest of the suite runs; the tests that compare them with the expected data (the `TestUnsignedInt32Collection` family) still fail with a value mismatch | 34 |
 | EF-X549 | A JSON-owned collection that is indexed (`ElementAt`/indexer), projected or composed in a subquery is not translated (`The LINQ expression 'EF.Property<List<JsonOwned...>>(...)' could not be translated`) | 81 |
-| EF-X600 | Query translates natively but returns different data than the expected result (found when re-baselining the port against `future`; not yet triaged) | 185 |
+| EF-X600 | Query translates natively but returns different data than the expected result (found when re-baselining the port against `future`; not yet triaged) | 182 |
 | EF-X601 | The server rejects the generated pipeline (`MongoCommandException`) | 5 |
 | EF-X602 | Serialization/format error (`FormatException`) while translating or materializing | 38 |
 | EF-X603 | `ArgumentException` / `ArgumentNullException` while translating or materializing | 67 |
-| EF-X604 | `InvalidOperationException` from query execution or materialization | 63 |
-| EF-X605 | Other unexpected exception from query execution | 112 |
+| EF-X604 | `InvalidOperationException` from query execution or materialization | 62 |
+| EF-X605 | Other unexpected exception from query execution | 110 |
 | EF-X607 | **Fixed:** a concurrency conflict now logs `CoreEventId.OptimisticConcurrencyException` (#104) before `DbUpdateConcurrencyException` is thrown | 0 |
 | EF-X700 | **Withdrawn.** Was reported as a regression (`InheritanceQuery` base-type queries returning an extra row). It was test pollution in the port: `Setting_foreign_key_to_a_different_type_throws` expects a foreign key violation, MongoDB has none, so its `SaveChanges` persisted a Kiwi that later count-based tests saw, depending on the run order. The class now drops and re-seeds its database after the two tests that write (`ResetDatabaseAsync`); the three tests pass | 0 |
 | EF-X701 | **Fixed:** an unset list parameter (a context member used by a query filter, or a null captured list) is serialized as an empty list instead of throwing `NullReferenceException` | 0 |
