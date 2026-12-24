@@ -38,9 +38,8 @@ public class NavigationsProjectionMongoTest(NavigationsMongoFixture fixture)
     public override Task Select_property_on_optional_associate(QueryTrackingBehavior queryTrackingBehavior)
         => base.Select_property_on_optional_associate(queryTrackingBehavior);
 
-    // Fails: Different exception type than the relational providers throw (NullReference / ExpressionNotSupported / NotSupported) EF-X853
     public override Task Select_value_type_property_on_null_associate_throws(QueryTrackingBehavior queryTrackingBehavior)
-        => SpecFails.ThrowsAsync(() => base.Select_value_type_property_on_null_associate_throws(queryTrackingBehavior));
+        => base.Select_value_type_property_on_null_associate_throws(queryTrackingBehavior);
 
     public override Task Select_nullable_value_type_property_on_null_associate(QueryTrackingBehavior queryTrackingBehavior)
         => base.Select_nullable_value_type_property_on_null_associate(queryTrackingBehavior);

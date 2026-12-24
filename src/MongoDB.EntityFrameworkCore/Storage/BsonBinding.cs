@@ -26,6 +26,7 @@ using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Options;
 using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.EntityFrameworkCore.Extensions;
+using MongoDB.EntityFrameworkCore.Query;
 using MongoDB.EntityFrameworkCore.Serializers;
 
 namespace MongoDB.EntityFrameworkCore.Storage;
@@ -540,8 +541,7 @@ internal static class BsonBinding
 
         if (call.Method == ReferenceDocumentOrNullMethodInfo)
         {
-            // The property's own read refuses a document that lacks it.
-            required = call.Arguments[0];
+            required = Expression.Call(null, RequireReferenceDocumentMethodInfo, call.Arguments);
             return true;
         }
 
@@ -571,7 +571,7 @@ internal static class BsonBinding
 
     internal static BsonDocument RequireReferenceDocument(BsonDocument? document, string keyElementName)
         => ReferenceDocumentOrNull(document, keyElementName)
-           ?? throw new InvalidOperationException("Nullable object must have a value.");
+           ?? throw new InvalidOperationException(RuntimeNullableValueMessage.Text);
 
     /// <summary>
     /// Create the expression which reads an array of a joined entity's document, or <see langword="null"/> when the join matched no document

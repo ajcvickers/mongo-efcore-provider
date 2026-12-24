@@ -407,7 +407,7 @@ internal sealed class MongoPipelineFactory
                 field.Alias,
                 field.PrunedElementFields is { } keptFields && field.Expression is MongoElementRefExpression arrayRef
                     ? RenderPrunedArray(arrayRef.Path, keptFields)
-                    : MongoAggregationExpressionRenderer.RenderBranch(field.Expression, placeholders));
+                    : MongoAggregationExpressionRenderer.RenderBranch(field.ServerExpression, placeholders));
         }
 
         return body;
@@ -447,12 +447,21 @@ internal sealed class MongoPipelineFactory
     private static BsonDocument RenderGroup(MongoGroupAccumulatorStage stage, PlaceholderTable placeholders)
     {
         var operand = MongoAggregationExpressionRenderer.RenderOperand(stage.Operand, placeholders);
+        if (stage.WrapsOperand)
+        {
+            var wrapped = new BsonDocument(NativeAggregateReadBack.WrappedValueField, operand);
+            operand = stage.SkipsNullOperand
+                ? new BsonDocument("$cond", new BsonArray
+                {
+                    new BsonDocument("$eq", new BsonArray { operand, BsonNull.Value }), BsonNull.Value, wrapped
+                })
+                : wrapped;
+        }
+
         return new BsonDocument("$group", new BsonDocument
         {
             { "_id", BsonNull.Value },
-            { stage.OutputField, new BsonDocument(
-                stage.Accumulator,
-                stage.WrapsOperand ? new BsonDocument(NativeAggregateReadBack.WrappedValueField, operand) : operand) }
+            { stage.OutputField, new BsonDocument(stage.Accumulator, operand) }
         });
     }
 
