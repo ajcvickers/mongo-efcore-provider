@@ -4324,19 +4324,19 @@ Gears.{ "$set" : { "__sort0" : { "$in" : ["$_id.SquadId", { "$literal" : [] }] }
 
         AssertMql(
             """
-Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : ["$Rank", 1] }, 1] } } }
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 1 } } }
 """,
             //
             """
-Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : ["$Rank", null] }, null] } } }
+Gears.{ "$match" : { "Rank" : { "$nin" : [] } } }
 """,
             //
             """
-Gears.{ "$match" : { "$expr" : { "$ne" : [{ "$bitOr" : ["$Rank", 2] }, 2] } } }
+Gears.{ "$match" : { "$expr" : { "$ne" : [{ "$bitOr" : ["$Rank", 2] }, { "$literal" : 2 }] } } }
 """,
             //
             """
-Gears.{ "$match" : { "$expr" : { "$ne" : [{ "$bitOr" : ["$Rank", null] }, null] } } }
+Gears.{ "$match" : { "$expr" : { "$ne" : [{ "$bitOr" : ["$Rank", null] }, { "$literal" : null }] } } }
 """);
     }
 
@@ -4364,23 +4364,43 @@ Gears.{ "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$
         await SpecFails.ThrowsAsync(() => base.Conditional_expression_with_test_being_simplified_to_constant_complex(isAsync), "Unsupported cross-DbSet query");
     }
 
+#if EF11
     public override async Task Bitwise_operation_with_non_null_parameter_optimizes_null_checks(bool async)
     {
         await base.Bitwise_operation_with_non_null_parameter_optimizes_null_checks(async);
 
         AssertMql(
             """
-Gears.{ "$match" : { "Rank" : { "$bitsAnySet" : 134 } } }
+Gears.{ "$match" : { "Rank" : { "$not" : { "$bitsAllClear" : 134 } } } }
 """,
             //
             """
-Gears.{ "$project" : { "_v" : { "$eq" : [{ "$bitOr" : ["$Rank", 134] }, 134] }, "_id" : 0 } }
+Gears.{ "$project" : { "_v" : { "$eq" : [{ "$bitOr" : ["$Rank", 134] }, { "$literal" : 134 }] }, "_id" : 0 } }
 """,
             //
             """
-Gears.{ "$project" : { "_v" : { "$eq" : [{ "$bitOr" : ["$Rank", "$Rank", 134, "$Rank", 134] }, 134] }, "_id" : 0 } }
+Gears.{ "$project" : { "_v" : { "$eq" : [{ "$bitOr" : [{ "$bitOr" : [{ "$bitOr" : [{ "$bitOr" : ["$Rank", "$Rank"] }, 134] }, "$Rank"] }, 134] }, { "$literal" : 134 }] }, "_id" : 0 } }
 """);
     }
+#else
+    public override async Task Bitwise_operation_with_non_null_parameter_optimizes_null_checks(bool async)
+    {
+        await base.Bitwise_operation_with_non_null_parameter_optimizes_null_checks(async);
+
+        AssertMql(
+            """
+Gears.{ "$match" : { "Rank" : { "$not" : { "$bitsAllClear" : 134 } } } }
+""",
+            //
+            """
+Gears.{ "$project" : { "_v" : { "$eq" : [{ "$bitOr" : ["$Rank", 134] }, { "$literal" : 134 }] }, "_id" : 0 } }
+""",
+            //
+            """
+Gears.{ "$project" : { "_v" : { "$eq" : [{ "$bitOr" : ["$Rank", { "$bitOr" : ["$Rank", { "$bitOr" : [134, { "$bitOr" : ["$Rank", 134] }] }] }] }, { "$literal" : 134 }] }, "_id" : 0 } }
+""");
+    }
+#endif
 
     public override async Task Bitwise_operation_with_null_arguments(bool async)
     {
@@ -4396,19 +4416,19 @@ Weapons.{ "$match" : { "$expr" : { "$eq" : [{ "$bitOr" : ["$AmmunitionType", 2] 
 """,
             //
             """
-Weapons.{ "$match" : { "$expr" : { "$eq" : [{ "$bitOr" : ["$AmmunitionType", 2] }, null] } } }
+Weapons.{ "$match" : { "$expr" : { "$eq" : [{ "$bitOr" : ["$AmmunitionType", 2] }, { "$literal" : null }] } } }
 """,
             //
             """
-Weapons.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : ["$AmmunitionType", null] }, null] } } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$nin" : [] } } }
 """,
             //
             """
-Weapons.{ "$match" : { "$expr" : { "$ne" : [{ "$bitAnd" : ["$AmmunitionType", 2] }, 0] } } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$not" : { "$bitsAllClear" : 2 } } } }
 """,
             //
             """
-Weapons.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : ["$AmmunitionType", 1] }, 1] } } }
+Weapons.{ "$match" : { "AmmunitionType" : { "$bitsAllSet" : 1 } } }
 """);
     }
 
@@ -5620,8 +5640,20 @@ Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }
 #if EF8 || EF9
     public override async Task Where_bitwise_and_integral(bool async)
     {
-        // Fails: Enum flags bitwise/closure typed as a different type: ConvertIntegralTypeToEnumSerializer lacks IHasRepresentationSerializer EF-X542
-        await SpecFails.ThrowsAsync(() => base.Where_bitwise_and_integral(async), "IHasRepresentationSerializer");
+        await base.Where_bitwise_and_integral(async);
+
+        AssertMql(
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 1 } } }
+""",
+            //
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 1 } } }
+""",
+            //
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 1 } } }
+""");
     }
 #endif
 
@@ -5696,7 +5728,7 @@ Gears.{ "$match" : { "$expr" : { "$gt" : [{ "$bitOr" : ["$Rank", 2] }, 0] } } }
 
         AssertMql(
             """
-Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }, { "$project" : { "BitwiseTrue" : { "$eq" : [{ "$bitAnd" : ["$Rank", 2] }, 2] }, "BitwiseFalse" : { "$eq" : [{ "$bitAnd" : ["$Rank", 2] }, 4] }, "BitwiseValue" : { "$bitAnd" : ["$Rank", 2] }, "_id" : 0 } }, { "$limit" : 1 }
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }, { "$limit" : 1 }, { "$project" : { "BitwiseTrue" : { "$eq" : [{ "$bitAnd" : ["$Rank", 2] }, 2] }, "BitwiseFalse" : { "$eq" : [{ "$bitAnd" : ["$Rank", 2] }, 4] }, "BitwiseValue" : { "$bitAnd" : ["$Rank", 2] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -5704,8 +5736,33 @@ Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }, { "$project" : { "Bitwi
 #if EF8 || EF9
     public override async Task Where_enum_has_flag(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Where_enum_has_flag(async), "Expression not supported");
+        if (!TestServer.SupportsBitwiseOperators)
+        {
+            return;
+        }
+
+        await base.Where_enum_has_flag(async);
+
+        AssertMql(
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }
+""",
+            //
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 18 } } }
+""",
+            //
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 1 } } }
+""",
+            //
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 1 } } }
+""",
+            //
+            """
+Gears.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : [2, "$Rank"] }, "$Rank"] } } }
+""");
     }
 #endif
 
@@ -5760,8 +5817,17 @@ Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }
 #if EF8 || EF9
     public override async Task Select_enum_has_flag(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Select_enum_has_flag(async), "Expression not supported");
+        if (!TestServer.SupportsBitwiseOperators)
+        {
+            return;
+        }
+
+        await base.Select_enum_has_flag(async);
+
+        AssertMql(
+            """
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }, { "$limit" : 1 }, { "$project" : { "hasFlagTrue" : { "$eq" : [{ "$bitAnd" : ["$Rank", 2] }, 2] }, "hasFlagFalse" : { "$eq" : [{ "$bitAnd" : ["$Rank", 4] }, 4] }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -7681,6 +7747,9 @@ Weapons.{ "$project" : { "_v" : { "$and" : [{ "$eq" : ["$AmmunitionType", 1] }, 
         await SpecFails.ThrowsAsync(() => base.Navigation_based_on_complex_expression6(async), "TypeLoadException");
     }
 #endif
+
+    private TestServer TestServer
+        => ((MongoTestStore)Fixture.TestStore).TestServer;
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);
