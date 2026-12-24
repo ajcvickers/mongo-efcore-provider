@@ -22,6 +22,19 @@ using MongoDB.EntityFrameworkCore.Query.Expressions;
 
 namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
+/// <summary>What <c>field &amp; parameter</c> is compared with in a parameterized flag test.</summary>
+internal enum BitTestExpectation
+{
+    /// <summary>Zero: a null parameter matches nothing.</summary>
+    Zero,
+
+    /// <summary>The parameter: a null one matches everything, because <c>null == null</c>.</summary>
+    Mask,
+
+    /// <summary>The parameter, as in <see cref="System.Enum.HasFlag"/>: a null one matches nothing.</summary>
+    NonNullMask
+}
+
 /// <summary>
 /// Accumulates parameter sites encountered during rendering, keyed by the index of the sentinel embedded in the
 /// BSON template. <c>MongoPipelineFactory.Build</c> substitutes the actual values per execution.
@@ -34,7 +47,8 @@ internal sealed class PlaceholderTable
     /// operator document (for example <c>MongoQueryLanguageRenderer.CombineAnd</c>'s same-field merge), and a sentinel
     /// stands for a value. What is substituted for it is always in a value position (<c>$eq</c>, <c>$literal</c>, ...),
     /// so a substituted document is never read as an operator. The exceptions build the operator themselves and only place the
-    /// parameter's value inside it: <see cref="CreateRegexPlaceholder"/> and <see cref="CreateStringComparisonPlaceholder"/>.
+    /// parameter's value inside it: <see cref="CreateRegexPlaceholder"/>, <see cref="CreateStringComparisonPlaceholder"/> and
+    /// <see cref="CreateBitTestPlaceholder"/>.
     /// </remarks>
     internal const string SentinelKey = "__mongoef_param__";
 
@@ -48,7 +62,8 @@ internal sealed class PlaceholderTable
         int? ArrayElementIndex,
         string? RegexOptions,
         IReadOnlyList<IProperty>? CompositeKeyProperties = null,
-        MongoBinaryOperator? StringComparison = null);
+        MongoBinaryOperator? StringComparison = null,
+        BitTestExpectation? BitTest = null);
 
     private readonly List<Entry> _entries = [];
 
@@ -135,6 +150,15 @@ internal sealed class PlaceholderTable
     public BsonValue CreateStringComparisonPlaceholder(string parameterName, MongoBinaryOperator relation, int? arrayElementIndex)
     {
         return Add(new Entry(parameterName, null, false, null, null, arrayElementIndex, null, StringComparison: relation));
+    }
+
+    /// <summary>
+    /// Appends a placeholder for the whole operator document of <c>(field &amp; parameter) == expected</c>; at Build time <see cref="MongoQueryLanguageRenderer.ParameterBitTestOperators"/> builds it, because the
+    /// form depends on the value's sign and on whether it is null.
+    /// </summary>
+    public BsonValue CreateBitTestPlaceholder(string parameterName, BitTestExpectation expected, int? arrayElementIndex)
+    {
+        return Add(new Entry(parameterName, null, false, null, null, arrayElementIndex, null, BitTest: expected));
     }
 
     private BsonValue Add(Entry entry)
