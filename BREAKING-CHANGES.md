@@ -229,7 +229,7 @@ None needed. Code that filtered the additional entities out keeps working.
 
 #### Old behavior
 
-`Distinct` after a `Select` that chooses between joined entities with `??` or `?:` compared the joined documents together instead of the chosen entity, so it could return an entity more than once:
+`Distinct` after a `Select` that chooses between joined entities with `??` or `?:` compared the joined documents together instead of the chosen entity, so it could return an entity more than once. The same went for a choice inside an object, such as `new { Node = p ?? n }`:
 
 ```csharp
 var query = (from n in db.Nodes

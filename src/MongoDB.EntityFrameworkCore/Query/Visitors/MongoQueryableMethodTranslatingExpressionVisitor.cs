@@ -1409,20 +1409,44 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     /// </summary>
     protected override ShapedQueryExpression? TranslateDistinct(ShapedQueryExpression source)
     {
-        // The shaper chooses the entity, so the rows on the server still hold all of them: `$group` here, and the driver's, would compare the
-        // joined documents together and keep one entity several times.
-        if (source.ShaperExpression is BinaryExpression or ConditionalExpression && ContainsBoundEntityShaper(source.ShaperExpression))
-        {
-            AddTranslationErrorDetails(
-                "'Distinct' can't be applied to an entity that is chosen from several joined entities with '??' or '?:'. "
-                + "Apply it after 'AsEnumerable()' instead.");
+        if (RefusesChosenEntity(source.ShaperExpression, nameof(Queryable.Distinct)))
             return null;
-        }
 
         var mongoQ = (MongoQueryExpression)source.QueryExpression;
         if (!NativeGroupByBinder.TryBindDistinctFromProjection(mongoQ) && !TryBindWholeEntityDistinct(mongoQ))
             mongoQ.Select.MarkNotNativelyRepresentable();
         return source; // shaper unchanged: either path leaves the existing shaper (projection or entity) valid
+    }
+
+    // The shaper chooses the entity (`x.Parent ?? x.Node`), so the rows on the server still hold all of them. `Distinct` or a set operation there, or
+    // in the driver, would compare the joined documents together and count one entity several times.
+    private bool RefusesChosenEntity(Expression shaper, string method)
+    {
+        if (!SelectsChosenEntity(shaper))
+            return false;
+
+        AddTranslationErrorDetails(
+            $"'{method}' can't be applied to an entity that is chosen from several joined entities with '??' or '?:'. "
+            + "Apply it after 'AsEnumerable()' instead.");
+        return true;
+
+        static bool SelectsChosenEntity(Expression? expression)
+            => expression switch
+            {
+                UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked or ExpressionType.TypeAs } unary
+                    => SelectsChosenEntity(unary.Operand),
+                BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce
+                    => ContainsBoundEntityShaper(coalesce.Left) && ContainsBoundEntityShaper(coalesce.Right),
+                ConditionalExpression conditional
+                    => !conditional.Type.IsValueType
+                       && (ContainsBoundEntityShaper(conditional.IfTrue) || ContainsBoundEntityShaper(conditional.IfFalse)),
+                NewExpression construction => construction.Arguments.Any(SelectsChosenEntity),
+                NewArrayExpression array => array.Expressions.Any(SelectsChosenEntity),
+                MemberInitExpression init
+                    => SelectsChosenEntity(init.NewExpression)
+                       || init.Bindings.OfType<MemberAssignment>().Any(binding => SelectsChosenEntity(binding.Expression)),
+                _ => false
+            };
     }
 
     /// <summary>

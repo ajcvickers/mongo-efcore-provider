@@ -287,13 +287,13 @@ internal sealed class MongoSelectDefinition
     /// stage). Returns <see langword="false"/> without mutating when the tail isn't a sort; Last then uses
     /// <see cref="MongoCardinality.UnorderedLastRow"/>, Reverse declines.
     /// </summary>
-    /// <param name="afterJoins">
-    /// Whether the rows are those the joins give (see <see cref="AppendLimitAfterJoins"/>). A sort ahead of the joins still orders them, but not if
-    /// paging was moved past the joins: that is then the tail.
-    /// </param>
-    internal bool TryFlipTrailingSortDirection(bool afterJoins = false)
+    /// <remarks>
+    /// Not for a sort that is ahead of a join which gives several rows for a document: flipping it turns the documents round, but not the rows of
+    /// each one. See <see cref="NativeTranslation.NativeCardinalityBinder.IsSortAheadOfRowChangingJoins"/>.
+    /// </remarks>
+    internal bool TryFlipTrailingSortDirection()
     {
-        var ops = afterJoins && _postLookupPagingOps.Count > 0 ? _postLookupPagingOps : ActiveOps;
+        var ops = ActiveOps;
         if (ops.Count == 0 || ops[^1] is not MongoSortOp sort)
             return false;
 

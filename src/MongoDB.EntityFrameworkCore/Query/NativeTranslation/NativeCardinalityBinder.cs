@@ -52,11 +52,11 @@ internal static class NativeCardinalityBinder
 
         // No HasLimit guard: consecutive $limits narrow monotonically (Take(3).First() emits [$limit 3, $limit 1]).
 
-        // Last/LastOrDefault: with a prior sort, flip it and reuse the First path. Without one, mark MongoCardinality.UnorderedLastRow, rendered as
+        // Last/LastOrDefault: with a prior sort, flip it and reuse the First path. Without one, or if the sort is ahead of the joins, mark MongoCardinality.UnorderedLastRow, rendered as
         // $group{_id:null,_last:{$last:"$$ROOT"}} + $replaceRoot. That collapses the whole input so must run after any $lookup, and has no slot
         // beside a projected Distinct's PostGroupOps, so that combination declines.
         var isUnorderedLast = kind is MongoReducerKind.Last or MongoReducerKind.LastOrDefault
-            && !select.TryFlipTrailingSortDirection(isAfterJoins);
+            && (isAfterJoins || !select.TryFlipTrailingSortDirection());
 
         if (isUnorderedLast && isPostDistinctReducer)
             return false;
@@ -80,6 +80,10 @@ internal static class NativeCardinalityBinder
             select.Cardinality = cardinality;
         return true;
     }
+
+    /// <summary>Whether the operators recorded so far run before a <c>$lookup</c> and <c>$unwind</c> that can drop or multiply rows.</summary>
+    internal static bool IsSortAheadOfRowChangingJoins(MongoQueryExpression mongoQ)
+        => !mongoQ.Select.RecordsPastLookups && !mongoQ.AreAllJoinsRowCountPreserving();
 
     /// <summary>
     /// The single server-computed value a preceding bare scalar <c>Select</c> projected (<c>Select(o =&gt; o.OrderID * 2)</c>) when

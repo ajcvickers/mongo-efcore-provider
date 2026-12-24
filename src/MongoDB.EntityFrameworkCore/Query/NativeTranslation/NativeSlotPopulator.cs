@@ -346,7 +346,7 @@ internal static class NativeSlotPopulator
         {
             // MQL has no "reverse row order" stage. The only sound native form is inverting an explicit trailing sort (TryFlipTrailingSortDirection); Reverse() over an
             // unordered source has undefined order, so decline rather than invent an unreliable $natural sort.
-            if (!mongoQ.Select.TryFlipTrailingSortDirection())
+            if (NativeCardinalityBinder.IsSortAheadOfRowChangingJoins(mongoQ) || !mongoQ.Select.TryFlipTrailingSortDirection())
                 mongoQ.Select.MarkNotNativelyRepresentable();
         }
         else if (TryGetReducerKind(methodDefinition, out var reducerKind))

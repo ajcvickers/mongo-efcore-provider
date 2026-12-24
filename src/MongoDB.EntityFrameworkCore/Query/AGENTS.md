@@ -135,7 +135,10 @@ Scope, joins, grouping:
   the parts (`PrefixLocalField`); setting `LocalField` alone would leave the others reading the root.
 - **One of several joined entities** (`Select(ti => ti.Inner ?? ti.Outer)`, `ti.Inner != null ? ti.Inner : ti.Outer`): `TryTranslateJoinedEntityChoice` projects
   every entity and the shaper chooses. The rows still hold all of them, so an operator that compares or reads the chosen entity on the server
-  can't follow: `Distinct` is refused in every mode, because the driver would compare the joined documents too.
+  can't follow: `Distinct` and the set operations are refused in every mode (`RefusesChosenEntity`), because the driver would compare the joined
+  documents too. That includes a choice inside a construction (`new { E = ti.Inner ?? ti.Outer }`).
+- **A sort ahead of a join that can drop or multiply rows is never flipped** for `Last` or `Reverse` (`IsSortAheadOfRowChangingJoins`): that turns the
+  documents round, but not the matches of each one. `Last` takes the last joined row instead; `Reverse` declines.
 - **Owned auto-includes are transparent to every Include recognizer, but only with nothing non-embedded nested past them**
   (`HasNonEmbeddedThenInclude`; otherwise that navigation is left unloaded in silence). That goes for the join unwrap too
   (`IsTransparentIdentifierMemberAccessSelector`): `Include(o => o.Address.Region)` arrives as `ti.Outer` under owned includes only (#231).

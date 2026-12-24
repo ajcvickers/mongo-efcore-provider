@@ -19,9 +19,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MongoDB.Driver.Linq;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
@@ -190,19 +192,84 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
         }
     }
 
-    // The rows on the server hold both entities, so a Distinct there would keep the parent of two nodes twice.
+    // The rows on the server hold both entities, so comparing them there would keep the parent of two nodes twice.
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
     [InlineData(MongoQueryProvider.DriverLinq)]
-    public void Distinct_of_one_of_two_joined_entities_is_refused(MongoQueryProvider mode)
+    public void Comparing_one_of_two_joined_entities_is_refused(MongoQueryProvider mode)
     {
         using var db = data.CreateContext(mode);
-        var query = Apply("coalesce", db.Nodes, db.Items).Distinct();
+        foreach (var source in new[] { "coalesce", "conditional" })
+        {
+            var nodes = Apply(source, db.Nodes, db.Items);
+            AssertRefused("Distinct", nodes.Distinct());
+            AssertRefused("Distinct", nodes.Select(n => new { Node = n }).Distinct());
+            AssertRefused("Union", nodes.Union(db.Nodes));
+            AssertRefused("Union", db.Nodes.Union(nodes));
+            AssertRefused("Concat", nodes.Concat(db.Nodes));
+            AssertRefused("Intersect", nodes.Intersect(db.Nodes));
+            AssertRefused("Except", db.Nodes.Except(nodes));
+        }
 
-        Assert.Contains("'Distinct' can't be applied to an entity that is chosen", Assert.Throws<InvalidOperationException>(() => query.ToList()).Message);
-        Assert.Contains(
-            "'Distinct' can't be applied to an entity that is chosen", Assert.Throws<InvalidOperationException>(() => query.Count()).Message);
+        AssertRefused("Distinct", LeftJoinParent(db.Nodes).Select(x => new { Node = x.Parent ?? x.Node }).Distinct());
+        AssertRefused("Distinct", LeftJoinParent(db.Nodes).Select(x => (object)(x.Parent ?? x.Node)).Distinct());
+
+        static void AssertRefused<T>(string method, IQueryable<T> query)
+        {
+            var message = $"'{method}' can't be applied to an entity that is chosen";
+            Assert.Contains(message, Assert.Throws<InvalidOperationException>(() => query.ToList()).Message);
+            Assert.Contains(message, Assert.Throws<InvalidOperationException>(() => query.Count()).Message);
+        }
+    }
+
+    // The sort is ahead of a join that gives several rows for a node: the last row is the last match of the last node.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Last_of_a_join_after_a_sort_and_Reverse_is_refused(MongoQueryProvider mode)
+    {
+        var graph = Data.CreateGraph();
+        using var db = data.CreateContext(mode);
+        foreach (var descending in new[] { false, true })
+        {
+            var expected = Join(graph.Nodes.AsQueryable(), graph.Items.AsQueryable());
+            var actual = Join(db.Nodes, db.Items);
+            Assert.Equal(expected.Last(), actual.Last());
+            Assert.Equal(expected.LastOrDefault(), actual.LastOrDefault());
+            Assert.Equal(expected.Select(x => x.Item).Last(), actual.Select(x => x.Item).Last());
+            Assert.Equal(expected.Skip(1).Last(), actual.Skip(1).Last());
+
+            // Turning the sort round would not turn the items of a node round, and the driver has no Reverse.
+            Assert.Equal(
+                mode == MongoQueryProvider.NativeOnly ? typeof(NativeTranslationNotSupportedException) : typeof(ExpressionNotSupportedException),
+                Assert.ThrowsAny<Exception>(() => actual.Reverse().ToList()).GetType());
+
+            IQueryable<NodeAndItem> Join(IQueryable<Node> nodes, IQueryable<Item> items)
+                => (descending ? nodes.OrderByDescending(n => n.Id) : nodes.OrderBy(n => n.Id))
+                    .Join(items, n => n.Id, i => i.NodeId, (n, i) => new NodeAndItem { Node = n.Id, Item = i.Id });
+        }
+    }
+
+    private record NodeAndItem
+    {
+        public int Node { get; set; }
+        public int Item { get; set; }
+    }
+
+    // As above, for whole entities.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Last_entity_of_a_join_after_a_sort(MongoQueryProvider mode)
+    {
+        var graph = Data.CreateGraph();
+        using var db = data.CreateContext(mode);
+        Assert.Equal(
+            graph.Nodes.OrderByDescending(n => n.Id).Join(graph.Items, n => n.Id, i => i.NodeId, (n, i) => new { n, i }).Select(x => x.i).Last().Id,
+            db.Nodes.OrderByDescending(n => n.Id).Join(db.Items, n => n.Id, i => i.NodeId, (n, i) => new { n, i }).Select(x => x.i).Last().Id);
     }
 
     public static readonly TheoryData<string, string> SourcesAndReducers = CreateSourcesAndReducers();
