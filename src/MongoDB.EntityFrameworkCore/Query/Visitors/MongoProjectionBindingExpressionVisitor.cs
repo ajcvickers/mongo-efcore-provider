@@ -913,10 +913,13 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                         // The Include's navigation can share an alias with a join's lookup (`Include(o => o.Orders).Join(
                         // db.Orders, ...)`). AddLookup keeps the first registration (the join's, $unwind-ed) but the Include
                         // needs the bare array: use a distinct alias. Likewise for a bare Count/LongCount lookup
-                        // (IsBareCountSizeSource) when this Include is paged (HasPipeline): it would corrupt the Count's $size.
+                        // (IsBareCountSizeSource) when this Include is paged (HasPipeline): it would corrupt the Count's $size; and for a
+                        // selected collection, which would lose the elements the Include leaves out.
                         var existingIncompatibleLookup = QueryExpression.GetPendingLookups()
                             .FirstOrDefault(l => l.As == lookup.As
-                                && (l.ShouldUnwind || (l.IsBareCountSizeSource && lookup.HasPipeline)));
+                                && (l.ShouldUnwind
+                                    || (l.IsBareCountSizeSource && lookup.HasPipeline)
+                                    || (l.IsProjectedCollection && lookup.IsPaged)));
                         var readAlias = plainLookupAlias;
                         if (existingIncompatibleLookup != null)
                         {
@@ -1995,8 +1998,40 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     private ProjectionBindingExpression BindWholeLeaf(Expression leaf)
     {
         var projectionMember = GetCurrentProjectionMember();
-        _projectionMapping[projectionMember] = leaf;
+        _projectionMapping[projectionMember] = QueryExpression.Select.Route == NativeRoute.Projection
+            ? leaf
+            : new JoinedEntityResolver(QueryExpression).Visit(leaf);
         return new ProjectionBindingExpression(QueryExpression, projectionMember, leaf.Type);
+    }
+
+    /// <summary>
+    /// Replaces the shaper of a joined entity with the access to its document. What the shaper is bound to is only known until the projection
+    /// is replaced; after that there is just its type, which the root or another joined entity may share.
+    /// </summary>
+    private sealed class JoinedEntityResolver(MongoQueryExpression queryExpression) : ExpressionVisitor
+    {
+        protected override Expression VisitExtension(Expression node)
+        {
+            if (node is not StructuralTypeShaperExpression { ValueBufferExpression: ProjectionBindingExpression binding }
+                || binding.QueryExpression != queryExpression)
+            {
+                return node;
+            }
+
+            var bound = binding switch
+            {
+                { Index: { } index } => queryExpression.Projection[index].Expression,
+                { ProjectionMember: { } member } => queryExpression.GetMappedProjection(member),
+                _ => null
+            };
+
+            return bound is EntityProjectionExpression
+                { ParentAccessExpression: ObjectAccessExpression { AccessExpression: RootReferenceExpression } access }
+                && access.Type == node.Type
+                && access.Navigation?.IsEmbedded() != true
+                    ? access
+                    : node;
+        }
     }
 
     private void EnterProjectionMember(MemberInfo memberInfo)

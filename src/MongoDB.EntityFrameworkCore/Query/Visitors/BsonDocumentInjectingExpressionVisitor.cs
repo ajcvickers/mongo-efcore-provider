@@ -26,9 +26,7 @@ internal sealed class BsonDocumentInjectingExpressionVisitor : ExpressionVisitor
     private int _currentEntityIndex;
 
     /// <summary>
-    /// All BsonDocument/BsonArray variables created during injection.
-    /// These are collected so they can also be declared at the lambda level,
-    /// making them accessible across entity boundaries in join projections.
+    /// All BsonDocument/BsonArray variables created during injection. Each is declared by the block that assigns it, and is only readable there.
     /// </summary>
     public List<ParameterExpression> AllVariables { get; } = [];
 

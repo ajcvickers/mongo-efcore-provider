@@ -222,19 +222,11 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "fore
 """);
     }
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task Include_with_join_reference2(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include_with_join_reference2(async));
+        // Fails: An entity reached through two joins is selected with its own Include EF-X604
+        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Include_with_join_reference2(async), "also includes its navigations");
     }
-#else
-    public override async Task Include_with_join_reference2(bool async)
-    {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Include_with_join_reference2(async), "Expression not supported");
-    }
-#endif
 
 #if EF8 || EF9 || (EF10 || EF11)
     public override async Task Include_with_join_collection1(bool async)

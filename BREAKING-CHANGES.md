@@ -79,6 +79,39 @@ The previous result was missing data that is in the database, and could destroy 
 
 None are needed to read the data. If your application saved entities loaded this way, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
 
+### A collection selected in a query that joins another entity is no longer empty
+
+#### Old behavior
+
+When a query selected a collection of entities stored in another MongoDB collection, and also joined one other entity, the collection was always empty if its entities have an owned type:
+
+```csharp
+db.Orders.Select(o => new { Lines = o.Lines.ToList(), o.Customer }).ToList(); // Lines was empty
+```
+
+If the entity itself was selected before its collection (`new { o, Lines = o.Lines.ToList() }`), the query threw `NullReferenceException`.
+
+There were related problems in queries that join another entity:
+
+- A value of a joined entity that is not there could be `0` instead of `null`, although it was cast to a nullable type: `(int?)o.Customer.Rank` beside a selected collection, or `(int?)o.Customer.Rank + 1` beside the order.
+- A value could be read from the wrong document. `o.Address.City`, where `Address` is an owned type, was `null` (or `0` for a number) beside a selected reference. `e.Manager.Name`, where the manager is another employee, was the employee's own name beside a selected collection.
+- When an `Include` of a reference and its collection was combined with an `Include` of another collection and a reference of its elements (`Include(o => o.Customer).ThenInclude(c => c.Notes).Include(o => o.Lines).ThenInclude(l => l.Product)`), the reference of every element was created from the first reference's document: `Product` had the customer's values.
+- An entity reached through two references (`Select(o => o.Customer.Region)`) was always `null` if it has an owned type, or if the query also included a navigation (`Include(o => o.Customer.Region).Select(o => o.Customer)`).
+
+#### New behavior
+
+The collection is loaded, in either order. Values are read from the entity they belong to, and a value of an entity that is not there is `null` if its type in the query is nullable. If the entities of the collection have no owned type, a query that also joins another entity still throws `InvalidOperationException`, as before, and `NativeOnly` refuses both.
+
+A query over two or more references that selects one of their entities and also includes a navigation now throws `InvalidOperationException`, because it cannot be translated.
+
+#### Why
+
+The previous results were missing entities that are in the database, or had values that are not.
+
+#### Mitigations
+
+For a query that now throws, include the navigations without the `Select`, and take the entity from the result: `Include(o => o.Customer.Region).ToList().Select(o => o.Customer)`.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.

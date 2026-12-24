@@ -309,37 +309,29 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
         await SpecFails.ThrowsAsync(() => base.Multi_level_include_correct_PK_is_chosen_as_the_join_predicate_for_queries_that_join_same_table_multiple_times(async), "could not be translated");
     }
 
-#if (EF10 || EF11)
     public override async Task Multiple_complex_includes(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Multiple_complex_includes(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Multiple_complex_includes(async), "Failure");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Multiple_complex_includes_EF_Property(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Multiple_complex_includes_EF_Property(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Multiple_complex_includes_EF_Property(async), "Failure");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Include_reference_and_collection_order_by(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Include_reference_and_collection_order_by(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Include_reference_and_collection_order_by(async), "Failure");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Include_reference_ThenInclude_collection_order_by(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Include_reference_ThenInclude_collection_order_by(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Include_reference_ThenInclude_collection_order_by(async), "Failure");
     }
-#endif
 
     public override async Task Include_collection_then_reference(bool async)
     {
@@ -353,21 +345,17 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
         await SpecFails.EitherAsync(() => base.Include_collection_with_conditional_order_by(async), "Failure");
     }
 
-#if (EF10 || EF11)
     public override async Task Multiple_complex_include_select(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Multiple_complex_include_select(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Multiple_complex_include_select(async), "Failure");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Include_nested_with_optional_navigation(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Include_nested_with_optional_navigation(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Include_nested_with_optional_navigation(async), "Failure");
     }
-#endif
 
 #if (EF10 || EF11)
     public override async Task Complex_multi_include_with_order_by_and_paging(bool async)
@@ -453,45 +441,35 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
     }
 #endif
 
-#if (EF10 || EF11)
     public override async Task Optional_navigation_with_Include_ThenInclude(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Optional_navigation_with_Include_ThenInclude(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Optional_navigation_with_Include_ThenInclude(async), "Failure");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Multiple_optional_navigation_with_Include(bool async)
     {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Multiple_optional_navigation_with_Include(async));
+        // Fails: Wrong results: a reference of an optional reference that matched nothing matches every document with no foreign key, and repeats the row EF-X530
+        await SpecFails.ThrowsAsync(() => base.Multiple_optional_navigation_with_Include(async), "Values differ");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Multiple_optional_navigation_with_string_based_Include(bool async)
     {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Multiple_optional_navigation_with_string_based_Include(async));
+        // Fails: Wrong results: a reference of an optional reference that matched nothing matches every document with no foreign key, and repeats the row EF-X530
+        await SpecFails.ThrowsAsync(() => base.Multiple_optional_navigation_with_string_based_Include(async), "Values differ");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Optional_navigation_with_order_by_and_Include(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Optional_navigation_with_order_by_and_Include(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Optional_navigation_with_order_by_and_Include(async), "Failure");
     }
-#endif
 
-#if (EF10 || EF11)
     public override async Task Optional_navigation_with_Include_and_order(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Optional_navigation_with_Include_and_order(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Optional_navigation_with_Include_and_order(async), "Failure");
     }
-#endif
 
     public override async Task SelectMany_with_order_by_and_Include(bool async)
     {
@@ -559,13 +537,11 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
     }
 #endif
 
-#if (EF10 || EF11)
     public override async Task Include_reference_collection_order_by_reference_navigation(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Include_reference_collection_order_by_reference_navigation(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Include_reference_collection_order_by_reference_navigation(async), "Failure");
     }
-#endif
 
     public override async Task Include_after_Select(bool async)
     {
@@ -599,13 +575,11 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
         await SpecFails.EitherAsync(() => base.Include_collection_followed_by_include_reference(async), "Failure");
     }
 
-#if (EF10 || EF11)
     public override async Task Include_reference_followed_by_include_collection(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Include_reference_followed_by_include_collection(async), "Document element is missing for required");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Include_reference_followed_by_include_collection(async), "Failure");
     }
-#endif
 
     public override async Task Include_collection_followed_by_projecting_the_included_collection(bool async)
     {
@@ -1239,54 +1213,6 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$co
 #endif
 
 #if EF8 || EF9
-    public override async Task Multiple_complex_includes(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Multiple_complex_includes(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Multiple_complex_includes_EF_Property(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Multiple_complex_includes_EF_Property(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Include_reference_and_collection_order_by(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Include_reference_and_collection_order_by(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Include_reference_ThenInclude_collection_order_by(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Include_reference_ThenInclude_collection_order_by(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Multiple_complex_include_select(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Multiple_complex_include_select(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Include_nested_with_optional_navigation(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Include_nested_with_optional_navigation(async));
-    }
-#endif
-
-#if EF8 || EF9
     public override async Task Complex_multi_include_with_order_by_and_paging(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
@@ -1307,62 +1233,6 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$co
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
         await SpecFails.EitherAsync(() => base.Complex_multi_include_with_order_by_and_paging_joins_on_correct_key2(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Optional_navigation_with_Include_ThenInclude(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Optional_navigation_with_Include_ThenInclude(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Multiple_optional_navigation_with_Include(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Multiple_optional_navigation_with_Include(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Multiple_optional_navigation_with_string_based_Include(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Multiple_optional_navigation_with_string_based_Include(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Optional_navigation_with_order_by_and_Include(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Optional_navigation_with_order_by_and_Include(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Optional_navigation_with_Include_and_order(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Optional_navigation_with_Include_and_order(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Include_reference_collection_order_by_reference_navigation(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Include_reference_collection_order_by_reference_navigation(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Include_reference_followed_by_include_collection(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Include_reference_followed_by_include_collection(async));
     }
 #endif
 

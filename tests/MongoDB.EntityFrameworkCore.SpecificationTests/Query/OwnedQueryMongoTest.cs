@@ -274,13 +274,15 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
     }
 #endif
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(bool async)
     {
-        // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
-        await SpecFails.ThrowsAsync(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(async), "Values differ");
+        await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(async);
+
+        AssertMql(
+            """
+OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Planet" : { "$ifNull" : ["$_lookup_Planet", null] } } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$unwind" : { "path" : "$_lookup_Star", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Star" : { "$ifNull" : ["$_lookup_Star", null] } } }, { "$project" : { "_v" : "$_lookup_Star", "_id" : 0 } }, { "$project" : { "_lookup_Star" : "$_v", "_id" : 0 } }
+""");
     }
-#endif
 
 #if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_and_scalar(bool async)
@@ -294,13 +296,15 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
     }
 #endif
 
-#if (EF10 || EF11)
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(bool async)
     {
-        // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
-        await SpecFails.ThrowsAsync(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(async), "Values differ");
+        await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(async);
+
+        AssertMql(
+            """
+OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Planet" : { "$ifNull" : ["$_lookup_Planet", null] } } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$unwind" : { "path" : "$_lookup_Star", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Star" : { "$ifNull" : ["$_lookup_Star", null] } } }, { "$match" : { "_lookup_Star.Name" : "Sol" } }, { "$project" : { "_v" : "$_lookup_Star", "_id" : 0 } }, { "$project" : { "_lookup_Star" : "$_v", "_id" : 0 } }
+""");
     }
-#endif
 
     public override async Task Query_with_OfType_eagerly_loads_correct_owned_navigations(bool async)
     {
@@ -922,14 +926,6 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 #endif
 
 #if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(bool async)
-    {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference(async));
-    }
-#endif
-
-#if EF8 || EF9
     public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_and_scalar(bool async)
     {
         await base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_and_scalar(async);
@@ -938,14 +934,6 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
             """
 OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$set" : { "_lookup_Star" : { "$arrayElemAt" : ["$_lookup_Star", 0] } } }, { "$project" : { "_v" : "$_lookup_Star.Name", "_id" : 0 } }
 """);
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(bool async)
-    {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Navigation_rewrite_on_owned_reference_followed_by_regular_entity_and_another_reference_in_predicate_and_projection(async));
     }
 #endif
 

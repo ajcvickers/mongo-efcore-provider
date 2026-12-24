@@ -14,6 +14,7 @@
  */
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -235,8 +236,14 @@ internal static class BsonBinding
         = typeof(BsonBinding).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
             .Single(mi => mi.Name == nameof(GetBsonDocument));
 
-    private static BsonDocument? GetBsonDocument(BsonDocument parent, string name, bool required, ITypeBase declaredType)
+    private static BsonDocument? GetBsonDocument(BsonDocument? parent, string name, bool required, ITypeBase declaredType)
     {
+        // As in GetPropertyValue: the owning entity is absent, and so is everything it owns.
+        if (parent == null)
+        {
+            return null;
+        }
+
         var value = parent.GetValue(name, BsonNull.Value);
         if (value == BsonNull.Value && required)
         {
@@ -250,6 +257,13 @@ internal static class BsonBinding
     private static MethodCallExpression
         CreateGetPropertyValue(Expression bsonDocExpression, Expression propertyExpression, Type resultType) =>
         Expression.Call(null, GetPropertyValueMethodInfo.MakeGenericMethod(resultType), bsonDocExpression, propertyExpression);
+
+    /// <summary>
+    /// Create the expression which reads <paramref name="property"/> as a value that is <see langword="null"/> when there is no document, even if
+    /// the property is not nullable.
+    /// </summary>
+    internal static MethodCallExpression CreateGetNullablePropertyValue(Expression bsonDocExpression, IProperty property)
+        => CreateGetPropertyValue(bsonDocExpression, Expression.Constant(new PropertyReadInfo(property)), property.ClrType.MakeNullable());
 
     private static MethodCallExpression CreateGetPropertyValueAtElement(
         Expression bsonDocExpression,
@@ -511,6 +525,74 @@ internal static class BsonBinding
     /// </summary>
     internal static BsonDocument? ReferenceDocumentOrNull(BsonDocument? document, string keyElementName)
         => document != null && document.Contains(keyElementName) ? document : null;
+
+    /// <summary>
+    /// If <paramref name="document"/> is a joined entity's document (<see cref="CreateReferenceDocumentOrNull"/>), or one it owns, get the form of
+    /// it to read a value that can't be <see langword="null"/> from, which does not pass off a join that matched nothing as a default value.
+    /// </summary>
+    internal static bool TryRequireJoinedDocument(Expression document, [NotNullWhen(true)] out Expression? required)
+    {
+        required = null;
+        if (document is not MethodCallExpression call)
+        {
+            return false;
+        }
+
+        if (call.Method == ReferenceDocumentOrNullMethodInfo)
+        {
+            // The property's own read refuses a document that lacks it.
+            required = call.Arguments[0];
+            return true;
+        }
+
+        if (call.Method != GetBsonDocumentMethodInfo)
+        {
+            return false;
+        }
+
+        if (call.Arguments[0] is MethodCallExpression owner && owner.Method == ReferenceDocumentOrNullMethodInfo)
+        {
+            // An absent owned document reads as default values, so the owner has to be checked.
+            required = call.Update(null, [Expression.Call(null, RequireReferenceDocumentMethodInfo, owner.Arguments), .. call.Arguments.Skip(1)]);
+            return true;
+        }
+
+        if (!TryRequireJoinedDocument(call.Arguments[0], out var requiredOwner))
+        {
+            return false;
+        }
+
+        required = call.Update(null, [requiredOwner, .. call.Arguments.Skip(1)]);
+        return true;
+    }
+
+    private static readonly MethodInfo RequireReferenceDocumentMethodInfo
+        = typeof(BsonBinding).GetMethod(nameof(RequireReferenceDocument), BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    internal static BsonDocument RequireReferenceDocument(BsonDocument? document, string keyElementName)
+        => ReferenceDocumentOrNull(document, keyElementName)
+           ?? throw new InvalidOperationException("Nullable object must have a value.");
+
+    /// <summary>
+    /// Create the expression which reads an array of a joined entity's document, or <see langword="null"/> when the join matched no document
+    /// (see <see cref="ReferenceDocumentOrNull"/>).
+    /// </summary>
+    internal static MethodCallExpression CreateGetJoinedBsonArray(Expression bsonDocExpression, IReadOnlyProperty keyProperty, string name)
+    {
+        var key = new PropertyReadInfo(keyProperty);
+        return Expression.Call(
+            null,
+            GetJoinedBsonArrayMethodInfo,
+            bsonDocExpression,
+            Expression.Constant(key.ElementPath?[0] ?? key.ElementName),
+            Expression.Constant(name));
+    }
+
+    private static readonly MethodInfo GetJoinedBsonArrayMethodInfo
+        = typeof(BsonBinding).GetMethod(nameof(GetJoinedBsonArray), BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    internal static BsonArray? GetJoinedBsonArray(BsonDocument? document, string keyElementName, string name)
+        => ReferenceDocumentOrNull(document, keyElementName) is { } joined ? GetBsonArray(joined, name) : null;
 
     internal static T? GetPropertyValueAtElement<T>(BsonDocument document, string elementName, PropertyReadInfo property)
     {
