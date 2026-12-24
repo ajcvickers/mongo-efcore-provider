@@ -120,8 +120,8 @@ internal static class NativeSlotPopulator
         // or declining, landing in PostGroupOps after the flatten $project. Where only: ordering/paging/Distinct over grouped output aren't supported yet.
         //
         // The same holds after a set operation over projected operands: its rows have the operands' aliases, and the operators land in TrailingOps, after the
-        // combine. A projected Distinct as source1 has its own exemption above.
-        var isPostSetOpSlot = mongoQ.Select is { IsProjectedSetOpOutput: true, IsDistinct: false } && IsSevenSlotOperator(methodDefinition);
+        // combine.
+        var isPostSetOpSlot = mongoQ.Select.IsProjectedSetOpOutput && IsSevenSlotOperator(methodDefinition);
         var isPostGroupWhere = methodDefinition == QueryableMethods.Where
             && (mongoQ.Select.IsFinalizedKeyedGroupOutput || isPostSetOpSlot);
 
@@ -178,7 +178,8 @@ internal static class NativeSlotPopulator
             var postGroupAscending = methodDefinition == QueryableMethods.OrderBy || methodDefinition == QueryableMethods.ThenBy;
             if (translator.TryTranslateValue(postGroupKeySelector.Body, out var postGroupKey)
                 && (postGroupRowsAreEntities ? postGroupKey is MongoFieldExpression
-                    : postGroupKey is MongoElementRefExpression || isPostSetOpSlot && postGroupKey is MongoFieldExpression))
+                    : postGroupKey is MongoElementRefExpression || isPostSetOpSlot && postGroupKey is MongoFieldExpression)
+                || isPostSetOpSlot && TryTranslateComputedSortKey(translator, postGroupKeySelector.Body, out postGroupKey))
             {
                 // A sort already orders a missing value as null.
                 if (postGroupKey is MongoElementRefExpression { NullSafe: true } nullSafeKey)

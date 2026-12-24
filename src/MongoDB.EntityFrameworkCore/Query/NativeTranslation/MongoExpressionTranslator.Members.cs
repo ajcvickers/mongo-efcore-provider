@@ -352,25 +352,23 @@ internal sealed partial class MongoExpressionTranslator
         if (!IsRawComparableAliasType(scalarType))
             return false;
 
-        var isSetOperation = scope.OtherOperands.Count > 0;
-        if (isSetOperation)
+        if (scope.IsSetOperation)
         {
             // Any operand's values can be in the row. A DateTime is excluded because a constant would ignore a property's DateTimeKind.
             if (scalarType == typeof(DateTime)
-                || !scope.HasValueInEveryRow(projection.Alias)
-                || !scope.Leaves(projection.Alias).All(
-                    leaf => leaf.Expression.Type.UnwrapNullableType() == scalarType && AllFieldsDefaultSerialized(leaf.Expression)))
+                || !scope.HasValueInEveryRow(projection.Alias, viewType)
+                || !scope.HasDefaultStorage(projection.Alias)
+                || scope.Types(projection.Alias).Any(type => type.UnwrapNullableType() != scalarType))
             {
                 return false;
             }
 
-            readType = scope.Leaves(projection.Alias).Select(leaf => leaf.Expression.Type)
-                .FirstOrDefault(type => Nullable.GetUnderlyingType(type) is not null, readType);
+            readType = scope.Types(projection.Alias).FirstOrDefault(type => Nullable.GetUnderlyingType(type) is not null, readType);
         }
 
         var type = Nullable.GetUnderlyingType(viewType) is not null ? viewType : readType;
         // A property that is not in the document is not in the row either; $group, unlike $project, writes a null for it.
-        fieldRef = new MongoElementRefExpression(projection.Alias, type, nullSafe: isSetOperation && type.IsNullableType());
+        fieldRef = new MongoElementRefExpression(projection.Alias, type, nullSafe: scope.IsSetOperation && type.IsNullableType());
         return true;
     }
 

@@ -471,7 +471,7 @@ Scope, joins, grouping:
   (`OperandSerializationsMatch`).
 - **Operators after a projected set op read its aliases, in `TrailingOps`** (`IsProjectedSetOpOutput`, `MongoProjectedAliasScope.For`): `Where`,
   sorting, paging, `First`/`Single`/`Last`, scalar aggregates, `Contains`, `Distinct` and further set ops. An alias's rows come from every
-  operand, so check all of them (`Leaves`): each must be a property stored alike, which then serializes the other side of a comparison, or a
+  operand, so check all of them (`Operands`): each must be a property stored alike, which then serializes the other side of a comparison, or a
   default-serialized value of a type `BsonValue.Create` maps. A value that some operand can store as null behind a non-nullable type declines,
   because a filter would silently drop or keep the row that reading must throw for (`HasValueInEveryRow`). `GroupBy` declines unless source1
   is itself a `Distinct` or `GroupBy`, and EF rejects a second `Select`.

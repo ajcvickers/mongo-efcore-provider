@@ -693,11 +693,12 @@ internal sealed class MongoSelectDefinition
     /// <summary>
     /// <see langword="true"/> once a projected <c>Distinct()</c>'s <c>$group</c> is finalized with no <c>GroupBy</c> nested
     /// on it: later operators resolve against its key-part aliases
-    /// (<see cref="NativeTranslation.MongoExpressionTranslator.DistinctAliasScope"/>), not the entity.
+    /// (<see cref="NativeTranslation.MongoExpressionTranslator.DistinctAliasScope"/>), not the entity. A set operation on top of it
+    /// combines rows of other operands too: <see cref="IsProjectedSetOpOutput"/>.
     /// </summary>
     [MemberNotNullWhen(true, nameof(Grouping))]
     internal bool IsProjectedDistinctOutput
-        => IsDistinct && !IsGroupBy && Grouping != null;
+        => IsDistinct && !IsGroupBy && Grouping != null && SetOperation == null;
 
     /// <summary>
     /// <see langword="true"/> once a keyed <c>GroupBy(key).Select(...)</c>'s grouping is finalized and not nested on a

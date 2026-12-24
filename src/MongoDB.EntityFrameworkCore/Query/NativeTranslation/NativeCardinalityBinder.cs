@@ -92,8 +92,7 @@ internal static class NativeCardinalityBinder
     internal static MongoProjection? TryGetBareServerValueProjection(MongoQueryExpression mongoQ, Expression sourceShaper)
     {
         var select = mongoQ.Select;
-        if (select.Grouping != null
-            || select.HasTerminalOperator && !select.IsProjectedSetOpOutput
+        if ((select.Grouping != null || select.HasTerminalOperator) && !select.IsProjectedSetOpOutput
             || select.HasStringSequenceProjectionLeaf
             || select.Projection is not [var projection])
         {
@@ -200,7 +199,7 @@ internal static class NativeCardinalityBinder
         }
 
         // Aggregate directly on a projected Distinct(), checked before the guard for the same reason (TranslateDistinct finalizes eagerly).
-        if (select.IsDistinct && select.Cardinality == null
+        if (select.IsProjectedDistinctOutput && select.Cardinality == null
             && NativeGroupByBinder.TryBindDistinctTerminalAggregate(mongoQ, op, selector, resultType))
         {
             return true;
@@ -215,12 +214,12 @@ internal static class NativeCardinalityBinder
             && IsPostGroupAggregateShape(op, selector);
 
         // Same carve-out after GroupBy(key).Select(aggregate). A GroupBy nested on a projected Distinct is excluded (MongoSelectLowerer handles it via PriorGrouping).
-        var isPostGroupBySelectAggregate = select.IsKeyedGroupOutput && select.Cardinality == null
+        var isPostGroupBySelectAggregate = select is { IsKeyedGroupOutput: true, IsProjectedSetOpOutput: false } && select.Cardinality == null
             && IsPostGroupAggregateShape(op, selector);
 
         // A selector-less Min()/Max() over the single scalar a preceding GroupBy(key).Select(aggregate) projected (parameterless overloads require
         // IComparable, so always one member). Sum/Average and the Distinct variant are out of scope.
-        var isPostGroupBySelectlessMinMax = select.IsKeyedGroupOutput
+        var isPostGroupBySelectlessMinMax = select is { IsKeyedGroupOutput: true, IsProjectedSetOpOutput: false }
             && select.Cardinality == null && selector == null
             && op is MongoAggregateOperator.Min or MongoAggregateOperator.Max
             && select.Projection.Count == 1;
@@ -229,7 +228,7 @@ internal static class NativeCardinalityBinder
             isPostDistinctAggregate || isPostGroupBySelectAggregate || isPostGroupBySelectlessMinMax;
 
         // After a set operation over projected operands, the predicate lands in TrailingOps and the terminal stage follows them.
-        var isPostSetOpAggregate = select.IsProjectedSetOpOutput && !isPostGroupTerminalAggregate && select.Grouping == null;
+        var isPostSetOpAggregate = select.IsProjectedSetOpOutput;
 
         if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostGroupTerminalAggregate && !isPostSetOpAggregate)
             return false;
@@ -238,7 +237,7 @@ internal static class NativeCardinalityBinder
         // IsFinalizedKeyedGroupOutput holds; over a nested GroupBy or set op it would run ahead of the $group (GroupBy.Select.GroupBy.Select.All(pred)
         // answered wrongly). Predicate-free and selector-only forms are unaffected: the terminal stage follows every op.
         if (isPostGroupBySelectAggregate && (op is MongoAggregateOperator.All || predicate != null)
-            && !select.IsFinalizedKeyedGroupOutput && !select.IsProjectedSetOpOutput)
+            && !select.IsFinalizedKeyedGroupOutput)
             return false;
 
         // predicate is null for selector aggregates and bare Any()/Count(); SelfParam is then unused.
@@ -271,6 +270,10 @@ internal static class NativeCardinalityBinder
                 if (!MongoExpressionTranslator.AllFieldsDefaultSerialized(bareSource.Expression))
                     return false;
 
+                // The rows of every operand are reduced, so each has to have a value that this aggregate can read.
+                if (isPostSetOpAggregate && !MongoProjectedAliasScope.CanReduce(select, bareSource.Alias, resultType))
+                    return false;
+
                 // Selector-less Sum()/Min()/Max()/Average() over a bare scalar Select: reduce its $project output field. Marked from the same lookup the
                 // read side uses (incl. projected set-op operands), so the null-behind-non-nullable guard below sees the flag through the reference.
                 operand = new MongoElementRefExpression(
@@ -287,7 +290,7 @@ internal static class NativeCardinalityBinder
                 {
                     operand = storedField;
                 }
-                else if (isPostGroupTerminalAggregate
+                else if (isPostGroupTerminalAggregate || isPostSetOpAggregate
                          || !NativeReferencedCollectionBinder.TryTranslateAggregateOperand(
                              mongoQ, selector.Parameters[0], selector.Body, out operand, out referencedLookups, out referencedStamps, out referencedUses))
                 {
@@ -359,8 +362,8 @@ internal static class NativeCardinalityBinder
 
         // Cardinality and Grouping are normally exclusive; post-group aggregates are the exception. postGroupPredicate is null because any predicate
         // built above went into PostGroupOps via AddPredicateConjunct, not the single-slot HAVING field.
-        if (isPostGroupTerminalAggregate)
-            select.SetGroupedTerminalAggregate(select.Grouping!, cardinality, postGroupPredicate: null);
+        if (select.Grouping is { } grouping)
+            select.SetGroupedTerminalAggregate(grouping, cardinality, postGroupPredicate: null);
         else
             select.Cardinality = cardinality;
         return true;
