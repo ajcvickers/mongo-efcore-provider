@@ -246,7 +246,8 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         // it is bound and read as one, not materialized from the document.
         if (projectedEntityType == null
             || (mongoQueryExpression.Select.Route == NativeRoute.Projection
-                && shapedQueryExpression.ShaperExpression is MemberInitExpression or NewExpression))
+                && shapedQueryExpression.ShaperExpression is MemberInitExpression or NewExpression)
+            || MongoQueryableMethodTranslatingExpressionVisitor.IsCastEntityShaper(shapedQueryExpression.ShaperExpression))
         {
             return VisitProjectedQuery(shapedQueryExpression, rootEntityType, mongoQueryExpression);
         }
@@ -363,6 +364,20 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
             && mongoQueryExpression.Select.Route == NativeRoute.WholeEntity
             && IsCtorWrappedEntityShaper(
                 shapedQueryExpression.ShaperExpression, mongoQueryExpression.Select.HasClientWrappedWholeEntityShaper))
+        {
+            return CompileShapedQuery(shapedQueryExpression, mongoQueryExpression, rootEntityType,
+                CreateDomBindingRemover(rootEntityType, mongoQueryExpression),
+                allowStreaming: false,
+                allowProjectionStreaming: true,
+                allowWrappedEntityStreaming: true);
+        }
+
+        // A whole entity cast to another type: the same, but only when the pipeline can be built. Otherwise the mixed path below has to strip the
+        // Select, because the driver would return each document wrapped.
+        if (queryProvider != MongoQueryProvider.DriverLinq
+            && mongoQueryExpression.Select.Route == NativeRoute.WholeEntity
+            && MongoQueryableMethodTranslatingExpressionVisitor.IsCastEntityShaper(shapedQueryExpression.ShaperExpression)
+            && TryBuildNativeFactory(queryProvider, mongoQueryExpression) != null)
         {
             return CompileShapedQuery(shapedQueryExpression, mongoQueryExpression, rootEntityType,
                 CreateDomBindingRemover(rootEntityType, mongoQueryExpression),

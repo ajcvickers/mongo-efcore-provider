@@ -743,6 +743,11 @@ Shapers and projections:
   whole-entity operand) fetch whole documents (`HasClientWrappedWholeEntityShaper`, so set ops decline). Binder and shaper
   gate both call `NativeClientWholeEntityShape`; at least one whole-entity operand is required (`new[] { x.Id }` must not
   match).
+- **A whole entity cast to another reference type** (`x => (object)x`, which EF adds for `FindAsync(Type, ...)`; also `(Derived)x`,
+  `x as Derived`) is translated as the entity, and the cast is applied to each row (`TranslateSelectCore`, `IsCastEntityShaper`), but only when
+  nothing except an operator that does not read the rows (`IsProjectedValueFreeOperator`: paging, `First`, `Count`) follows it. EF adds no Include when another operator (`Distinct`, a set operation) does, so the
+  entities would lack their owned data and saving one would erase it. This is decided before the `Select` is translated
+  (`_selectorsReadByAnOperator`): declining at the later operator leaves the fallback with a shaper that cannot read its rows.
 - **Positional containers of scalars** (`new[] { x.A, x.B }`) are `_ctorArg<N>` leaves read by index
   (`HasPositionalCtorProjectionShaper`); both sides peel the boxing `Convert` with
   `NativeProjectionBinder.UnwrapContainerElementBoxing`. A whole-entity element never takes this path

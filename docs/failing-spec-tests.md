@@ -20,12 +20,12 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 4,961 |
-| Distinct tagged test methods, any EF version | 1,175 | 3,650 |
-| ... active in the EF8 build | 1,064 | 2,721 |
-| ... active in the EF9 build | 1,141 | 3,251 |
-| ... active in the EF10 build | 882 | 3,383 |
-| ... active in the EF11 build | not measured | 3,407 |
+| `// Fails:` tag lines | 1,206 | 4,945 |
+| Distinct tagged test methods, any EF version | 1,175 | 3,634 |
+| ... active in the EF8 build | 1,064 | 2,719 |
+| ... active in the EF9 build | 1,141 | 3,235 |
+| ... active in the EF10 build | 882 | 3,367 |
+| ... active in the EF11 build | not measured | 3,391 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
 Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 18,159 passed / 73 skipped,
@@ -116,7 +116,7 @@ or pass. About 700 version-cases moved from "asserts a failure" to passing, incl
 | [EF-117](https://jira.mongodb.org/browse/EF-117) | _(no remaining `// Fails:` tags)_ | Cross-collection **Include**/`ThenInclude` is now implemented for the tested shapes. The five tests formerly tagged here were re-investigated: `Outer_identifier_correctly_determined_when_doing_include_on_right_side_of_left_join` (tracking + no-tracking) now **passes**; `Collection_include_over_result_of_single_non_scalar` and `Do_not_erase_projection_mapping_when_adding_single_projection` actually fail on cross-`DbSet` subquery translation (re-tagged **EF-X001**); `Included_one_to_many_query_with_client_eval` fails on driver client-evaluation (re-tagged **EF-X003**); and Include on a keyless entity (incl. multi-level) is a genuine PK-less `$lookup` gap (re-tagged **EF-X019**). EF-117 no longer has any active `// Fails:` tags. (Join/GroupJoin/SelectMany/RightJoin/subquery failures formerly tagged here were re-categorized — see EF-X001/EF-216/EF-220/EF-X016/EF-X017/EF-X018.) | 0 |
 | [EF-149](https://jira.mongodb.org/browse/EF-149) | `GroupBy issue EF-149` | `GroupBy` translation is severely limited; most non-trivial group-by shapes fail to translate. | 147 |
 | [EF-153](https://jira.mongodb.org/browse/EF-153) | `TagWith EF-153` | `TagWith(...)` content is silently dropped — does not appear in the emitted MQL. | 8 |
-| [EF-164](https://jira.mongodb.org/browse/EF-164) | `Missing property values issue EF-164` / `Projections issue EF-164` | BSON documents that omit a required scalar (or required navigation) throw on materialization — `Project_root_with_missing_scalars`, `Project_root_entity_with_missing_required_navigation`, etc. | 11 |
+| [EF-164](https://jira.mongodb.org/browse/EF-164) | `Missing property values issue EF-164` / `Projections issue EF-164` | BSON documents that omit a required scalar (or required navigation) throw on materialization — `Project_root_with_missing_scalars`, `Project_root_entity_with_missing_required_navigation`, etc. | 9 |
 | [EF-202](https://jira.mongodb.org/browse/EF-202) | `Entity equality issue EF-202` | Comparing two entities (`entity1 == entity2` / `Contains(entity)`) is not lowered to a key-equality comparison. | 3 |
 | [EF-216](https://jira.mongodb.org/browse/EF-216) | `Cross-document navigation access issue EF-216` / `Navigations issue EF-216` | Navigations that cross collection boundaries cannot be translated; surfaces as `Unsupported cross-DbSet query between ...`. Documented at the helper `AssertNoMultiCollectionQuerySupport`. | 311 |
 | [EF-217](https://jira.mongodb.org/browse/EF-217) | `Call ToString on DateTimeOffset EF-217` | `DateTimeOffset.ToString()` cannot be translated. | 1 |
@@ -214,7 +214,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X302 | `ValueConverterSerializer` / enum-conversion serializers lack `IHasRepresentationSerializer` | 0 |
 | EF-X303 | Query over converted property fails binding `ValueConverterSerializer` | 3 |
 | EF-X304 | No built-in integer key value generation (spec fixtures use a test-only generator) | 0 |
-| EF-X305 | Query comparing a struct-typed (value-converted) key does not translate | 14 |
+| EF-X305 | ~~Query comparing a struct-typed (value-converted) key does not translate~~ — resolved by #222 (the failing query was the one for `FindAsync(Type, ...)`, which now runs natively), no remaining tags | 0 |
 | EF-X306 | ~~Inserting entities with value-converted keys raises a duplicate `_id` error~~ — resolved by #109 (removing and adding an entity with the same key is now one `ReplaceOne`), no remaining tags; 14 of the 35 then reach EF-X305 | 0 |
 | EF-X307 | Model validation requires every key property to be mapped to `_id` | 6 |
 | EF-X308 | Relationship/navigation discovery differs (navigations become owned by convention) | 21 |
@@ -761,7 +761,7 @@ data rows (or depends on the machine time zone) the override uses `SpecFails.*So
   maps every root single-property key to `_id` and registers a test-only sequential generator for `int`/`long`/`short` keys so these models can be seeded. No test is tagged.
 
 - **EF-X305/X306**: `KeysWithConverters`: querying a struct-typed key fails with `The binary operator Equal is not defined`; the insert tests (35) used to raise
-  `MongoBulkWriteException` (duplicate `_id`) for value-converted keys; the tests no longer fail there since #109 (a remove and add of the same key is one `ReplaceOne`): 21 pass, and the 14 with a struct key and required dependents (EF9-EF11; all pass on EF8) now reach the EF-X305 failure.
+  `MongoBulkWriteException` (duplicate `_id`) for value-converted keys; the tests no longer fail there since #109 (a remove and add of the same key is one `ReplaceOne`): 21 pass, and the 14 with a struct key and required dependents (EF9-EF11; all pass on EF8) then reached the EF-X305 failure, which #222 resolved.
 
 - **EF-X307**: `DataAnnotation` models whose key property is not named `Id` fail model validation (`primary key property 'X' must be mapped to element '_id'`).
 
