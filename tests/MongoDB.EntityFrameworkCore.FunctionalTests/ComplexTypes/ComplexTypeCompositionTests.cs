@@ -219,9 +219,8 @@ public class ComplexTypeCompositionTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void Query_filter_on_a_related_entitys_complex_leaf()
     {
-        // o.Client!.Billing.City != "Hidden": o4 has no client (kept: C# null != "Hidden"), o5 belongs to Hid (filtered). A
-        // complex leaf of a reference navigation declines natively (as an owned-hop leaf does; pre-existing).
-        Declines(Clients(db => [.. db.Orders.OrderBy(o => o.Rank).Select(o => o.Rank.ToString())], Filter.OrderClientBillingCity),
+        // o.Client!.Billing.City != "Hidden": o4 has no client (kept: C# null != "Hidden"), o5 belongs to Hid (filtered).
+        Native(Clients(db => [.. db.Orders.OrderBy(o => o.Rank).Select(o => o.Rank.ToString())], Filter.OrderClientBillingCity),
             "1", "2", "3", "5");
         Native(Clients(db => [.. db.Orders.IgnoreQueryFilters().OrderBy(o => o.Rank).Select(o => o.Rank.ToString())], Filter.OrderClientBillingCity),
             "1", "2", "3", "4", "5");
@@ -253,8 +252,8 @@ public class ComplexTypeCompositionTests(TemporaryDatabaseFixture database) : IC
         Native(Clients(db => [.. db.Orders.Include(o => o.Client).Where(o => o.Ship.City == "Paris").OrderBy(o => o.Rank).ToList()
                 .Select(o => Fmt(o) + "#" + F(o.Client))]),
             "2|Lima|Paris/2/-/0#" + Ann, "3|Oslo|Paris/4/-/0#<none>");
-        // A filter on the INCLUDED entity declines natively (pre-existing: the same for a scalar, `o.Client!.Name == "Ann"`).
-        Declines(Clients(db => [.. db.Orders.Include(o => o.Client).Where(o => o.Client!.Shipping.City == "Rome").OrderBy(o => o.Rank).ToList()
+        // A filter on the INCLUDED entity.
+        Native(Clients(db => [.. db.Orders.Include(o => o.Client).Where(o => o.Client!.Shipping.City == "Rome").OrderBy(o => o.Rank).ToList()
                 .Select(o => o.Rank + "#" + F(o.Client))]),
             "1#" + Ann, "2#" + Ann);
     }
@@ -262,15 +261,14 @@ public class ComplexTypeCompositionTests(TemporaryDatabaseFixture database) : IC
     [Fact]
     public void Complex_leaves_of_a_reference_navigation_in_projection_predicate_and_ordering()
     {
-        // A hop under a reference navigation declines natively (as an owned hop does; pre-existing). Before this task the
-        // fallback read `o.Client!.Shipping.City` under its CLR name and answered empty (bridge complex-hop fix).
-        Declines(Clients(db => [.. db.Orders.Where(o => o.Client!.Billing.City == "Paris").OrderBy(o => o.Rank)
+        // Before the bridge complex-hop fix the fallback read `o.Client!.Shipping.City` under its CLR name and answered empty.
+        Native(Clients(db => [.. db.Orders.Where(o => o.Client!.Billing.City == "Paris").OrderBy(o => o.Rank)
                 .Select(o => new { o.Rank, C = o.Client!.Shipping.City, o.Ship.City }).ToList().Select(x => $"{x.Rank}|{x.C}|{x.City}")]),
             "1|Rome|Rome", "2|Rome|Paris");
-        Declines(Clients(db => [.. db.Orders.OrderBy(o => o.Rank).Select(o => new { o.Rank, Z = o.Client!.Billing.Zip }).ToList()
+        Native(Clients(db => [.. db.Orders.OrderBy(o => o.Rank).Select(o => new { o.Rank, Z = o.Client!.Billing.Zip }).ToList()
                 .Select(x => $"{x.Rank}|{x.Z?.ToString() ?? "-"}")]),
             "1|75", "2|75", "3|-", "4|-", "5|-");
-        Declines(Clients(db => [.. db.Orders.Where(o => o.ClientId != null).OrderBy(o => o.Client!.Shipping.Geo.Lon).ThenBy(o => o.Rank).Select(o => o.Rank.ToString())]),
+        Native(Clients(db => [.. db.Orders.Where(o => o.ClientId != null).OrderBy(o => o.Client!.Shipping.Geo.Lon).ThenBy(o => o.Rank).Select(o => o.Rank.ToString())]),
             // o4's client doesn't exist: its Lon is missing and sorts first.
             "3", "1", "2", "5", "4");
     }

@@ -16,6 +16,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
@@ -43,8 +44,9 @@ internal static class NativeCardinalityBinder
 
         // A reducer after a confirmed two-sided join must fall back: its $limit lands in PipelineOps, before the join's $lookup/$unwind, so First()
         // would limit to the first outer row and drop it if it has no match (scalar aggregates are safe). Exempt: every join row-count-preserving
-        // (a left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows, so a $limit before it equals one after.
-        if (select.HasConfirmedJoinLookup && !mongoQ.AreAllJoinsRowCountPreserving())
+        // (a left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows, so a $limit before it equals one after; or an
+        // operator that read the joined side came before, so the $limit lands after the join too (MongoSelectDefinition.PostJoinOps).
+        if (select is { HasConfirmedJoinLookup: true, JoinInnerAccessConfirmed: false } && !mongoQ.AreAllJoinsRowCountPreserving())
             return false;
 
         // No HasLimit guard: consecutive $limits narrow monotonically (Take(3).First() emits [$limit 3, $limit 1]).
@@ -131,6 +133,11 @@ internal static class NativeCardinalityBinder
             return true;
         }
 
+        if (select.BareJoinEntityLeaf is var (lookup, isInner))
+        {
+            return TryBindContainsOverJoinedEntity(mongoQ, lookup, isInner, item);
+        }
+
         // Joins.Count == 0 / !HasConfirmedJoinLookup: a whole-entity source reached THROUGH a navigation or join (`Select(e => e.Manager).Contains(emp)`)
         // keeps Route == WholeEntity and the root CLR type (self-referencing navigation) but its elements are the JOINED entities; translating
         // `e == item` against the root would answer "is item any root row?".
@@ -149,6 +156,33 @@ internal static class NativeCardinalityBinder
         var comparand = item.Type == elementType ? item : Expression.Convert(item, elementType);
         var predicate = Expression.Lambda(Expression.Equal(element, comparand), element);
         return TryBindAggregate(mongoQ, MongoAggregateOperator.Any, selector: null, predicate, typeof(bool));
+    }
+
+    /// <summary>Binds <c>Select(o =&gt; o.Customer).Contains(item)</c>: whether a row's joined document is <paramref name="item"/>, after the <c>$lookup</c>s.</summary>
+    private static bool TryBindContainsOverJoinedEntity(MongoQueryExpression mongoQ, LookupExpression lookup, bool isInner, Expression item)
+    {
+        var select = mongoQ.Select;
+        // Deferred paging is lowered after every PostJoinOps entry, so the match would run ahead of it.
+        if (select.PostLookupPagingOps.Count > 0
+            || select.Grouping != null
+            || select.HasTerminalOperator
+            || NativeJoinScopeTranslator.TryGetJoinedScopes(mongoQ) is not { } scopes)
+        {
+            return false;
+        }
+
+        var element = scopes.Single(s => s.Path == (isInner ? lookup.As : null)).Parameter;
+        if (!element.Type.IsAssignableFrom(item.Type)
+            || !new MongoExpressionTranslator(scopes).TryTranslate(
+                Expression.Equal(element, item.Type == element.Type ? item : Expression.Convert(item, element.Type)), out var isItem)
+            || !TryBindAggregate(mongoQ, MongoAggregateOperator.Any, selector: null, predicate: null, typeof(bool)))
+        {
+            return false;
+        }
+
+        select.MarkJoinInnerAccessConfirmed();
+        select.AddPredicateConjunct(isItem);
+        return true;
     }
 
     private static bool IsArrayTyped(Type type)
@@ -268,6 +302,24 @@ internal static class NativeCardinalityBinder
                 {
                     operand = storedField;
                 }
+                // `Sum(o => o.Customer.Rank)`. The $group is after every $lookup, so the operand needs no deferring.
+                else if (!isPostGroupTerminalAggregate
+                         && !select.HasConfirmedJoinLookup
+                         && NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, selector.Parameters[0], selector.Body, out var joinedOperand))
+                {
+                    if (joinedOperand.TryTranslateValue(out var joinedValue))
+                    {
+                        operand = joinedValue;
+                    }
+                    else if (joinedOperand.Translator.TryTranslateStoredAggregateField(joinedOperand.Body, op, out var joinedField))
+                    {
+                        operand = joinedField;
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
                 else if (isPostGroupTerminalAggregate
                          || !NativeReferencedCollectionBinder.TryTranslateAggregateOperand(
                              mongoQ, selector.Parameters[0], selector.Body, out operand, out referencedLookups, out referencedStamps, out referencedUses))
@@ -303,17 +355,37 @@ internal static class NativeCardinalityBinder
             if (predicate is null)
                 return false;
 
-            if (!translator.TryTranslate(predicate.Body, out var predicateNode))
-                return false;
+            // `All(o => o.Customer.Rank > 0)`: the translator negates it, because the negator below takes only what the query dialect can render.
+            if (!select.HasConfirmedJoinLookup
+                && NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, predicate.Parameters[0], predicate.Body, out var joinedPredicate))
+            {
+                if (select.HasPaging && !mongoQ.AreAllJoinsRowCountPreserving()
+                    || !joinedPredicate.Translator.TryTranslate(Expression.Not(joinedPredicate.Body), out var negatedJoined))
+                {
+                    return false;
+                }
 
-            // The query-dialect negator declines a bare-accumulator-alias comparison, so post-group aggregates fall back to
-            // NativeGroupByBinder.TryNegateGroupComparison; row-level predicates use TryNegate only (All_with_a_field_to_field_predicate_still_falls_back).
-            if (!MongoExpressionNegator.TryNegate(predicateNode, out var negatedNode)
-                && !(isPostGroupTerminalAggregate
-                     && NativeGroupByBinder.TryNegateGroupComparison(predicateNode, out negatedNode)))
-                return false; // no exact complement — decline, so the query falls back to driver-LINQ
+                if (joinedPredicate.ReadsJoined)
+                {
+                    select.MarkJoinInnerAccessConfirmed();
+                }
 
-            select.AddPredicateConjunct(negatedNode);
+                select.AddPredicateConjunct(negatedJoined);
+            }
+            else
+            {
+                if (!translator.TryTranslate(predicate.Body, out var predicateNode))
+                    return false;
+
+                // The query-dialect negator declines a bare-accumulator-alias comparison, so post-group aggregates fall back to
+                // NativeGroupByBinder.TryNegateGroupComparison; row-level predicates use TryNegate only (All_with_a_field_to_field_predicate_still_falls_back).
+                if (!MongoExpressionNegator.TryNegate(predicateNode, out var negatedNode)
+                    && !(isPostGroupTerminalAggregate
+                         && NativeGroupByBinder.TryNegateGroupComparison(predicateNode, out negatedNode)))
+                    return false; // no exact complement — decline, so the query falls back to driver-LINQ
+
+                select.AddPredicateConjunct(negatedNode);
+            }
         }
         else if (predicate != null)
         {

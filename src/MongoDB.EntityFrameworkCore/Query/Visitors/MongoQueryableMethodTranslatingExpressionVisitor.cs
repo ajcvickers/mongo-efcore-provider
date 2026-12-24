@@ -691,7 +691,11 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         // The join-scope bare-leaf arms below each stage one leaf under the synthetic "_v" alias and read it back whole.
         ShapedQueryExpression BindBareJoinScopeLeaf()
             => source.UpdateShaperExpression(
-                BindProjectionByAlias(mongoQueryExpression, NativeProjectionBinder.SyntheticBareProjectionAlias, selector.Body));
+                TryBindJoinedClientMember(
+                    mongoQueryExpression, NativeProjectionBinder.SyntheticBareProjectionAlias, selector.Body, out var clientMember)
+                    ? clientMember
+                    : BindProjectionByAlias(
+                        mongoQueryExpression, NativeProjectionBinder.SyntheticBareProjectionAlias, selector.Body));
 
         if (source.ShaperExpression is GroupByShaperExpression)
         {
@@ -808,12 +812,30 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         // declines when one does (HasNonCommutingPostJoinOp).
         else if (mongoQueryExpression.Select.JoinScope is { Levels.Count: > 1 } chainedLeafScope
                  && NativeJoinScopeTranslator.TryResolveBareScopeLeaf(
-                     chainedLeafScope, selector.Parameters[0], selector.Body, out var chainedLeafScopeIndex)
+                     chainedLeafScope, selector.Parameters[0], NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(selector.Body), out var chainedLeafScopeIndex)
                  && chainedLeafScopeIndex == 0
                  && !mongoQueryExpression.Select.HasPagingDeferredPastAChainJoin
                  && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _))
         {
             NativeJoinScopeProjectionBinder.ConfirmEntireChain(mongoQueryExpression, chainedLeafScope);
+        }
+        // A bare entity of a chain that is not the root (`Select(o => o.Customer.Region)`): projected and read like one that is a member of a
+        // construction. At depth 1 the bare-leaf arm above reads it from the whole row.
+        else if (mongoQueryExpression.Select.JoinScope is { Levels.Count: > 1 }
+                 && (!mongoQueryExpression.Select.HasPagingDeferredPastAChainJoin || mongoQueryExpression.AreAllJoinsRowCountPreserving())
+                 && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out var joinedEntityJoin)
+                 && NativeJoinScopeProjectionBinder.TryBindJoinedEntityProjection(
+                     mongoQueryExpression, selector, joinedEntityJoin, out var joinedEntityLevel))
+        {
+            mongoQueryExpression.Select.MarkJoinLookupConfirmed();
+            // Also when it has the root's type, the entity is not the row's own document: see HasBareJoinInnerEntityLeaf.
+            mongoQueryExpression.Select.MarkBareJoinInnerEntityLeaf();
+            mongoQueryExpression.Select.MarkBareJoinEntityLeaf(
+                mongoQueryExpression.Joins.Single(j => j.Lookup!.As == joinedEntityLevel.InnerPrefix).Lookup!, isInner: true);
+            return source.UpdateShaperExpression(
+                BindResultMember(
+                    mongoQueryExpression, joinedEntityLevel.InnerPrefix, selector.Body, _projectionBindingExpressionVisitor,
+                    ReplacingExpressionVisitor.Replace(selector.Parameters.Single(), source.ShaperExpression, selector.Body)));
         }
         // A wrapped `new {...}`/MemberInit projection over the same eligible single-level join. TryBindProjection is the
         // whole gate and mutates nothing on decline, so false falls through to the projected-Select branch.
@@ -997,6 +1019,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                     includeChainScope, selector.Parameters[0], collectionInclude.EntityExpression.UnwrapIncludes(), out var includeScopeIndex)
                 && includeScopeIndex == 0
                 && !select.HasPagingDeferredPastAChainJoin
+                && !select.HasPlacedJoin
                 && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _))
             {
                 NativeJoinScopeProjectionBinder.ConfirmEntireChain(mongoQueryExpression, includeChainScope);
@@ -1041,22 +1064,17 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         bareValueLeaf = null;
         bareValueRead = NonNullableValueRead.Plain;
         return mongoQueryExpression.Select.JoinScope is { } bareValueScope
-             // Over a chain, paging or ordering recorded before/after/between joins may be placed past a row-dropping or
-             // row-multiplying join (and the stage-position pins of Ef373InterleavedPagingTests expect the fallback layout): decline.
-             && (bareValueScope.Levels.Count == 1
-                 || (!mongoQueryExpression.Select.HasPaging && !mongoQueryExpression.Select.HasOrdering
-                     && !mongoQueryExpression.Select.HasPagingRecordedBeforeAnyJoin
-                     && !mongoQueryExpression.Select.HasPagingRecordedAfterAJoin
-                     && mongoQueryExpression.Select.PostLookupPagingOps.Count == 0))
              && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _)
              && mongoQueryExpression.Select.Projection.Count == 0
              && selector.Body is not ConditionalExpression
              && !selector.Body.TryGetProjectionMembers(out _)
-             && (bareValueScope.Levels.Count == 1
-                 ? NativeJoinScopeTranslator.TryTranslateValue(
-                     bareValueScope, selector.Parameters[0], selector.Body, out bareValueLeaf)
-                 : NativeJoinScopeTranslator.TryTranslateSingleScope(
-                     bareValueScope, selector.Parameters[0], selector.Body, valueMode: true, out bareValueLeaf))
+             && ((bareValueScope.Levels.Count == 1
+                     ? NativeJoinScopeTranslator.TryTranslateValue(
+                         bareValueScope, selector.Parameters[0], selector.Body, out bareValueLeaf)
+                     : NativeJoinScopeTranslator.TryTranslateSingleScope(
+                         bareValueScope, selector.Parameters[0], selector.Body, valueMode: true, out bareValueLeaf))
+                 || NativeJoinScopeProjectionBinder.TryTranslateJoinedValue(
+                     mongoQueryExpression, selector.Parameters[0], selector.Body, out bareValueLeaf))
              // Read back whole by alias; see NativeProjectionBinder.IsMisreadWholeValueLeaf.
              && !NativeProjectionBinder.IsMisreadWholeValueLeaf(bareValueLeaf!)
              // A non-nullable Length/IndexOf over an unmatched (or null) inner string: throw on null, or decline
@@ -1865,6 +1883,11 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         MongoQueryExpression mongoQueryExpression, string alias, Expression valueExpression,
         MongoProjectionBindingExpressionVisitor projectionBindingExpressionVisitor, Expression? foldedExpression)
     {
+        if (TryBindJoinedClientMember(mongoQueryExpression, alias, valueExpression, out var clientMember))
+        {
+            return clientMember;
+        }
+
         var includeWrappers = new List<IncludeExpression>();
         var unwrappedFoldedExpression = foldedExpression;
         // Two kinds of Include wrapper can be rebound:
@@ -1931,6 +1954,27 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         return TryBindDocumentConstruction(mongoQueryExpression, alias, valueExpression, out var boundConstruction)
             ? boundConstruction
             : BindProjectionByAlias(mongoQueryExpression, alias, valueExpression);
+    }
+
+    // A member the shaper constructs over a join scope (NativeJoinScopeProjectionBinder.TryStageClientMember): binds each node that reads the row
+    // under the alias it was staged with, and keeps the rest.
+    private static bool TryBindJoinedClientMember(
+        MongoQueryExpression mongoQueryExpression, string memberName, Expression valueExpression, [NotNullWhen(true)] out Expression? bound)
+    {
+        bound = mongoQueryExpression.Select.TryGetJoinedClientMember(memberName, out var reads)
+            ? new JoinedClientMemberBinder(mongoQueryExpression, reads).Visit(valueExpression)
+            : null;
+        return bound is not null;
+    }
+
+    private sealed class JoinedClientMemberBinder(
+        MongoQueryExpression mongoQueryExpression, IReadOnlyDictionary<Expression, string> reads) : System.Linq.Expressions.ExpressionVisitor
+    {
+        [return: NotNullIfNotNull(nameof(node))]
+        public override Expression? Visit(Expression? node)
+            => node is not null && reads.TryGetValue(node, out var alias)
+                ? BindProjectionByAlias(mongoQueryExpression, alias, node)
+                : MongoProjectionBindingExpressionVisitor.TryBindQueryParameter(node) ?? base.Visit(node);
     }
 
     // Registers the MongoDocumentConstructionExpression already staged under `alias` (if any) in place of the raw

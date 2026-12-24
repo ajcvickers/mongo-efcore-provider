@@ -416,7 +416,7 @@ Mechanism: `$lookup` + `$unwind` (`preserveNullAndEmptyArrays` = left-outer). A 
 
 **The hard problems here:**
 
-- *Paging vs joins.* EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector. Paging before a row-changing join must stay ahead of the `$lookup`. Paging written after applies to joined rows. See `JoinInfo.PagingBeforeItMustStayAhead`, `DeferPipelineOpsPastConfirmedJoin` and `HasPagingRecordedBetweenJoins`. `NativeJoinScopeGate.EvaluateSingleJoinScope` is the pure check; `TryAdmit...` also mutates.
+- *Paging vs joins.* EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector. Paging before a row-changing join must stay ahead of the `$lookup`. Paging written after applies to joined rows. See `JoinInfo.PagingBeforeItMustStayAhead`, `DeferPipelineOpsPastConfirmedJoin` and `HasPagingRecordedBetweenJoins`. Paging between two joins keeps its place: the later join is recorded as a `MongoJoinOp` after it. `NativeJoinScopeGate.EvaluateSingleJoinScope` is the pure check; `TryAdmit...` also mutates.
 - *Alias collisions* between a join and an Include on the same navigation.
 - *Filtered inner* (`InnerPredicate`) lives on the lookup, renders through the placeholder table, and must never reach the bridge.
 - *Navigation-less joins* (key equality with no model navigation) are native only if both keys resolve as simple raw keys.

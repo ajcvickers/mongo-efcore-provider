@@ -162,8 +162,8 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
             };
         }
 
-        AssertPerMode(collection, db => Run(db, 0), ["Dev|B-boss", "Guest|B-boss"], NotNativeAny, Serves, Serves);
-        AssertPerMode(collection, db => Run(db, 1), ["Dev|Boss|B-boss", "Guest|Boss|B-boss"], NotNativeAny, Serves, Serves);
+        AssertPerMode(collection, db => Run(db, 0), ["Dev|B-boss", "Guest|B-boss"], Serves, Serves, Serves);
+        AssertPerMode(collection, db => Run(db, 1), ["Dev|Boss|B-boss", "Guest|Boss|B-boss"], Serves, Serves, Serves);
         NativeModeAssert.NativeAndExpected(m => Outcome(collection, m, db => Run(db, 2)), ["Dev|Boss|B-boss|9", "Guest|Boss|B-boss|9"]);
     }
 
@@ -318,7 +318,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
             ["Dev|Dev|Boss"], NotNativeAny, Serves, Serves);
         CompositionAssert.PerMode(m => StaffOutcome(collection, m, db => db.People.OfType<StaffDev>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.R}")),
-            ["Dev|Boss"], NotNativeAny, Serves, Serves);
+            ["Dev|Boss"], Serves, Serves, Serves);
     }
 
     [Fact]

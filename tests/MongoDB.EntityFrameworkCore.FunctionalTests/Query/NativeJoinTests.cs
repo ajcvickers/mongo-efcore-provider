@@ -2206,8 +2206,7 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
     }
 
     // Must decline (and the fallback must be right). "PagingBetweenJoins": paging recorded BETWEEN two joins of the chain
-    // would be deferred past every $lookup; TryAdmitSingleEligibleNativeJoinScope's HasPagingRecordedBetweenJoins already
-    // declines it (the arm's own paging guard is defence in depth there). "PagingAfterTheChain" is what pins that guard,
+    // gives the second one a place of its own (HasPlacedJoin), which this arm doesn't take. "PagingAfterTheChain" pins its paging guard,
     // the conservative mirror of the chained bare-leaf arm: paging recorded after the last join declines over a chain too.
     [Theory]
     [InlineData("PagingBetweenJoins")]

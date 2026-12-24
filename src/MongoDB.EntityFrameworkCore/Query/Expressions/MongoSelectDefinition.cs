@@ -138,7 +138,9 @@ internal sealed class MongoSelectDefinition
     /// </summary>
     internal void DeferTrailingSortPastConfirmedJoin()
     {
-        if (_pipelineOps.Count > 0 && _pipelineOps[^1] is MongoSortOp trailingSort)
+        // With ops recorded past the join already, a sort before it is not part of the ordering being extended, and one of them may
+        // page the order it gives (`OrderBy(a).Where(inner).Take(2).OrderBy(inner)`).
+        if (_postJoinOps.Count == 0 && _pipelineOps.Count > 0 && _pipelineOps[^1] is MongoSortOp trailingSort)
         {
             _pipelineOps.RemoveAt(_pipelineOps.Count - 1);
             _postJoinOps.Add(trailingSort);
@@ -239,6 +241,28 @@ internal sealed class MongoSelectDefinition
     /// </summary>
     internal bool HasNonCommutingPostJoinOp
         => _postJoinOps.Exists(o => o is MongoSkipOp or MongoLimitOp or MongoDistinctOp);
+
+    /// <summary>
+    /// Emits <paramref name="join"/>'s <c>$lookup</c> after the ops recorded so far, instead of with the others ahead of <see cref="PostJoinOps"/>.
+    /// </summary>
+    internal void AppendJoin(JoinInfo join) => _postJoinOps.Add(new MongoJoinOp(join));
+
+    /// <summary>
+    /// Moves the recorded paging, and whatever follows it, to run after the joins recorded so far, so that a join recorded next can be placed after it
+    /// (<see cref="AppendJoin"/>). As in <see cref="DeferPipelineOpsPastConfirmedJoin"/>, the filters and sorts ahead of the paging stay ahead of the joins.
+    /// </summary>
+    internal void MovePagingPastRecordedJoins()
+    {
+        var kept = _pipelineOps.FindIndex(op => op is not (MongoMatchOp or MongoSortOp));
+        _postJoinOps.InsertRange(0, _pipelineOps.Skip(kept));
+        _pipelineOps.RemoveRange(kept, _pipelineOps.Count - kept);
+        MarkJoinInnerAccessConfirmed();
+    }
+
+    /// <summary>Whether a join was placed by <see cref="AppendJoin"/>; every later one then has to be too.</summary>
+    internal bool HasPlacedJoin => _postJoinOps.Exists(o => o is MongoJoinOp);
+
+    internal bool HasPostJoinDistinct => _postJoinOps.Exists(o => o is MongoDistinctOp);
 
     /// <summary><see langword="true"/> when any <c>$sort</c> op is present (declines the bare-value shape over a chained join in the queryable translator; the select lowerer relies on pre-group ops being safe ahead of a keyed $group).</summary>
     internal bool HasOrdering => _pipelineOps.Exists(o => o is MongoSortOp);
@@ -839,7 +863,31 @@ internal sealed class MongoSelectDefinition
     /// between rows, so <c>Distinct</c> (which would dedup by the projected test and branch reads) declines too.
     /// </summary>
     internal bool HasClientConditionalProjectionLeaf
-        => _clientConditionalMembers is { Count: > 0 } || _clientOperandMembers is { Count: > 0 };
+        => _clientConditionalMembers is { Count: > 0 } || _clientOperandMembers is { Count: > 0 } || _joinedClientMembers is { Count: > 0 };
+
+    private Dictionary<string, IReadOnlyDictionary<Expression, string>>? _joinedClientMembers;
+
+    /// <summary>
+    /// Records that <paramref name="memberName"/>'s leaf over a join scope is constructed by the shaper
+    /// (<c>o.Customer == null ? null : new Dto { Id = o.Customer.Id }</c>) from <paramref name="reads"/>: the nodes of that leaf that read the
+    /// row, by reference, each with the alias it is projected under.
+    /// </summary>
+    internal void AddJoinedClientMember(string memberName, IReadOnlyDictionary<Expression, string> reads)
+    {
+        (_joinedClientMembers ??= new Dictionary<string, IReadOnlyDictionary<Expression, string>>(StringComparer.Ordinal)).Add(memberName, reads);
+        HasClientEvaluatedProjectionLeaf = true;
+    }
+
+    /// <summary>The reads recorded by <see cref="AddJoinedClientMember"/>.</summary>
+    internal bool TryGetJoinedClientMember(string memberName, [NotNullWhen(true)] out IReadOnlyDictionary<Expression, string>? reads)
+    {
+        reads = null;
+        return _joinedClientMembers?.TryGetValue(memberName, out reads) == true;
+    }
+
+    /// <summary>Whether <paramref name="alias"/> holds a read of a member the shaper constructs (<see cref="AddJoinedClientMember"/>).</summary>
+    internal bool IsJoinedClientRead(string alias)
+        => _joinedClientMembers?.Values.Any(reads => reads.Values.Contains(alias)) == true;
 
     private HashSet<string>? _clientOperandMembers;
 
@@ -1148,6 +1196,14 @@ internal sealed class MongoSelectDefinition
     internal bool IsFilterOnlyCollectionScan
         => _pipelineOps.Count > 0
            && _pipelineOps.All(op => op is MongoMatchOp)
+           && HasNothingBeyondPipelineOps;
+
+    /// <summary>
+    /// Whether the only thing recorded is an ordering, which makes no difference to a join that matches at most one of these documents.
+    /// </summary>
+    internal bool IsOrderOnlyCollectionScan
+        => _pipelineOps.Count > 0
+           && _pipelineOps.All(op => op is MongoSortOp)
            && HasNothingBeyondPipelineOps;
 
     private bool HasNothingBeyondPipelineOps

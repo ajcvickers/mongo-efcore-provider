@@ -250,6 +250,12 @@ internal static class NativeSlotPopulator
                     mongoQ.Select.AddPredicateConjunct(chainedConjunct);
                 }
             }
+            // A conjunct that compares two documents of the row (`o.Customer.Name == o.Label`): a document that is not there reads as null.
+            else if (TryTranslateJoinedPredicate(
+                         mongoQ, predicate.Parameters[0], predicate.Body, onlyAcrossDocuments: true, out var acrossConjuncts))
+            {
+                RecordJoinedConjuncts(mongoQ, acrossConjuncts);
+            }
             // A reference-Include null check (`Include(e => e.Manager).First(e => e.Manager == null)` -> `ti.Inner == null`). Doesn't register the lookup: the
             // Select(ti => ti.Outer) EF synthesizes next confirms it, and registering here too would double-count MarkReferenceIncludeConfirmed and trip
             // HasUnconfirmedCandidateJoin. Flips ActiveOps to PostJoinOps so the check (and First()'s $limit) run after the $lookup/$unwind. Left-outer only:
@@ -289,6 +295,13 @@ internal static class NativeSlotPopulator
                 {
                     mongoQ.Select.AddPredicateConjunct(conjunctNode);
                 }
+            }
+            // Anything else over the documents of the row: `||` and `!` around null checks, navigations compared with each other or with an instance,
+            // and the members of what a joined document owns.
+            else if (TryTranslateJoinedPredicate(
+                         mongoQ, predicate.Parameters[0], predicate.Body, onlyAcrossDocuments: false, out var joinedConjuncts))
+            {
+                RecordJoinedConjuncts(mongoQ, joinedConjuncts);
             }
             // An unfiltered reference-collection-nav count compared to a value (`c.Orders.Count > 2`), which translator.TryTranslate always declines (embedded only).
             else if (NativeReferenceCollectionCountPredicateBinder.TryTranslate(
@@ -373,6 +386,73 @@ internal static class NativeSlotPopulator
             // Any other operator isn't lowered into a slot; staying native would silently drop it (e.g. Distinct run as a bare scan). Select/OfType set the flag in their own overrides.
             mongoQ.Select.MarkNotNativelyRepresentable();
         }
+    }
+
+    /// <summary>
+    /// Translates a <c>Where</c> body over any documents of a joined row, one <c>&amp;&amp;</c> operand at a time. Pure: every operand or none.
+    /// <paramref name="onlyAcrossDocuments"/> admits it only if an operand reads more than one document.
+    /// </summary>
+    private static bool TryTranslateJoinedPredicate(
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, bool onlyAcrossDocuments,
+        [NotNullWhen(true)] out List<MongoExpression>? conjuncts)
+    {
+        conjuncts = null;
+        var translated = new List<MongoExpression>();
+        var readsAcross = false;
+        var readsJoined = false;
+        foreach (var node in body.FlattenAndAlso())
+        {
+            if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, node, out var joined)
+                || !joined.Translator.TryTranslate(joined.Body, out var conjunct))
+            {
+                return false;
+            }
+
+            readsAcross |= joined.ReadsAcross;
+            readsJoined |= joined.ReadsJoined;
+            translated.Add(conjunct);
+        }
+
+        if (!readsJoined || onlyAcrossDocuments && !readsAcross)
+        {
+            return false;
+        }
+
+        conjuncts = translated;
+        return true;
+    }
+
+    private static void RecordJoinedConjuncts(MongoQueryExpression mongoQ, List<MongoExpression> conjuncts)
+    {
+        mongoQ.Select.MarkJoinInnerAccessConfirmed();
+        foreach (var conjunct in conjuncts)
+        {
+            mongoQ.Select.AddPredicateConjunct(conjunct);
+        }
+    }
+
+    /// <summary>Translates a sort key over any documents of a joined row.</summary>
+    private static bool TryTranslateJoinedSortKey(
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoExpression? key)
+    {
+        key = null;
+        if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined) || !joined.ReadsJoined)
+        {
+            return false;
+        }
+
+        if (joined.Translator.TryTranslateField(joined.Body, out var field))
+        {
+            key = field;
+        }
+        else if (!joined.TryTranslateValue(out key)
+                 || !MongoAggregationExpressionRenderer.CanRender(key)
+                 || !TryProbeBareValueRenders(key, UnwrapBoxingToObjectType(body)))
+        {
+            return false;
+        }
+
+        return StoredOrdering.SortKeyPreservesClrOrdering(key);
     }
 
     /// <summary>Backs the Where arm for a top-level <c>&amp;&amp;</c> over a single-level join scope: each conjunct is an Inner null check (left-outer only) or a join-scope predicate. Pure: every node or none.</summary>
@@ -558,6 +638,13 @@ internal static class NativeSlotPopulator
                      chainedScope, keySelector.Parameters[0], keySelector.Body, valueMode: true, out var chainedSortKey)
                  && StoredOrdering.SortKeyPreservesClrOrdering(chainedSortKey))
             record(new MongoOrdering(chainedSortKey, ascending));
+        // A key over any documents of the row (`o.Customer.Region.Name`, `o.Customer == null`), deferred like the single-level Inner key above.
+        else if (TryTranslateJoinedSortKey(mongoQ, keySelector.Parameters[0], keySelector.Body, out var joinedKey))
+        {
+            mongoQ.Select.DeferTrailingSortPastConfirmedJoin();
+            mongoQ.Select.MarkJoinInnerAccessConfirmed();
+            record(new MongoOrdering(joinedKey, ascending));
+        }
         // Sort key through a positional-ctor DTO Select: nav-expansion composes `x => new CustomerListItem(x.CustomerID, x.City).City` before the Select; EF folds
         // `new T(...).Prop` only when NewExpression.Members is set. Translate the matching ctor argument directly (parameter name = property name, ignoring case).
         else if (keySelector.Body is MemberExpression { Expression: NewExpression { Members: null } ctorExpr, Member: PropertyInfo prop }

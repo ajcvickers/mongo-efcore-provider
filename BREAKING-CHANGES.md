@@ -140,6 +140,33 @@ The previous results were missing entities that are in the database, or had valu
 
 For a query that now throws, include the navigations without the `Select`, and take the entity from the result: `Include(o => o.Customer.Region).ToList().Select(o => o.Customer)`.
 
+### A comparison with a value of a reference that is not there gives the result it has in C#
+
+#### Old behavior
+
+This applies to a query that reads several entities in one expression, such as an entity and one it references. It ran through the driver's LINQ provider, which gives different results when the reference, or the value, is missing:
+
+```csharp
+// Order 2 has no customer, and no label.
+db.Orders.Where(o => o.Customer.Name == o.Label);         // did not return order 2
+db.Orders.Where(o => o.Customer.Rank < o.Total);          // returned order 2
+db.Orders.Select(o => o.Label + "/" + o.Customer.Name);   // was empty when either value is missing
+db.Orders.Min(o => (int?)o.Customer.Rank);                // null when any order has no customer
+db.Orders.OrderBy(o => o.Customer.Name.Length);           // threw when any order has no customer
+```
+
+#### New behavior
+
+With the default query provider, a value of a missing reference is `null` in the whole expression. `null == null` is true, `<` and `>` with `null` are false, `+` treats `null` as an empty string, and `Min`, `Max`, `Sum` and `Average` ignore it.
+
+#### Why
+
+The previous results differ from the ones that EF Core defines for these queries.
+
+#### Mitigations
+
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` restores the previous results. Remove any condition that was only there to work around them, such as `o.Customer != null &&` before `<`.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.

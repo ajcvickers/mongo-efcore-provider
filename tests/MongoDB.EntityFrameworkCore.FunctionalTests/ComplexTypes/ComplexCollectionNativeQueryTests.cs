@@ -1263,7 +1263,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
 
         // Reference navigation filter + a complex-collection quantifier on the joined side's owner.
         PerMode(Shops(db => db.Sales.Where(s => s.Shop.Tags.Any(t => t.Label == "hot")).Select(s => s.Amount.ToString()).ToList()),
-            ["5"], NotNative, Serves, Serves);
+            ["5"], Serves, Serves, Serves);
         // Collection Include with the complex collection materialized on the root.
         Native(Shops(db => db.Shops.Include(s => s.Sales).OrderBy(s => s.Name).ToList()
                 .Select(s => $"{s.Name}:{string.Join(",", s.Tags.Select(t => t.Label))}:{string.Join(",", s.Sales.Select(x => x.Amount))}")),
@@ -1555,14 +1555,12 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // "known limit: default mode serves driver rows that differ from C#'s" unless its comment says otherwise. The C#
         // answer is in the comment; the pin is the MEASURED rows.
 
-        // Element predicates reached through a NAVIGATION root. The scanner binds lambda roots by FindEntityTypes(param.Type)
-        // and never keys the join's TransparentIdentifier parameter, so `s.Store.Tags` isn't resolved to an element scope; the
-        // bridge coalesces the joined array and the driver evaluates the predicate with missing semantics. s3's only element is
-        // null: C# excludes 9 (`null != null` false; `null < 1` false); the driver includes it in both.
-        KnownLimit(Receipts(db => Amounts(db.Receipts.Where(s => s.Store.Tags.Any(t => t.Label != null)))), ["5"], ["5", "9"]);
-        KnownLimit(Receipts(db => Amounts(db.Receipts.Where(s => s.Store.Tags.Any(t => t.Rank < 1)))), [], ["9"]);
-        // Control: an equality through the same navigation needs no guard and the fallback is correct.
-        Declines(Receipts(db => Amounts(db.Receipts.Where(s => s.Store.Tags.Any(t => t.Label == "hot")))), "5");
+        // Element predicates reached through a NAVIGATION root are served natively (correct). s3's only element is null: C# excludes 9
+        // (`null != null` false; `null < 1` false); the driver evaluates the predicate with missing semantics and includes it in both.
+        NullElement(Receipts(db => Amounts(db.Receipts.Where(s => s.Store.Tags.Any(t => t.Label != null)))), ["5"], ["5", "9"]);
+        NullElement(Receipts(db => Amounts(db.Receipts.Where(s => s.Store.Tags.Any(t => t.Rank < 1)))), [], ["9"]);
+        // Control: an equality through the same navigation needs no guard, so the driver agrees.
+        Native(Receipts(db => Amounts(db.Receipts.Where(s => s.Store.Tags.Any(t => t.Label == "hot")))), "5");
 
         // Element-leaf Select chains. `Select(s => s.Floor).Any(f => f < 1)` is served NATIVELY (correct: C# []; the
         // driver's unguarded $lt over the $map'd missing Floor includes the null-element rows): pinned as correct, not a limit.

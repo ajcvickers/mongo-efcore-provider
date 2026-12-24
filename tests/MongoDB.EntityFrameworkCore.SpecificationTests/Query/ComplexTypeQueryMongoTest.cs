@@ -199,35 +199,21 @@ Customer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id" : "$
 
     public override async Task Filter_on_required_property_inside_required_complex_type_on_optional_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Filter_on_required_property_inside_required_complex_type_on_optional_navigation(async));
-            return;
-        }
-
         await base.Filter_on_required_property_inside_required_complex_type_on_optional_navigation(async);
 
         AssertMql(
 """
-CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$unwind" : { "path" : "$_lookup_OptionalCustomer", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OptionalCustomer" : { "$ifNull" : ["$_lookup_OptionalCustomer", null] } } }, { "$match" : { "_lookup_OptionalCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }, { "$lookup" : { "from" : "Customer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$unwind" : { "path" : "$_lookup_RequiredCustomer", "preserveNullAndEmptyArrays" : false } }
+CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$match" : { "_lookup_RequiredCustomer.0" : { "$exists" : true } } }, { "$set" : { "_lookup_RequiredCustomer" : { "$arrayElemAt" : ["$_lookup_RequiredCustomer", 0] } } }, { "$lookup" : { "from" : "Customer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$match" : { "_lookup_OptionalCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }
 """);
     }
 
     public override async Task Filter_on_required_property_inside_required_complex_type_on_required_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Filter_on_required_property_inside_required_complex_type_on_required_navigation(async));
-            return;
-        }
-
         await base.Filter_on_required_property_inside_required_complex_type_on_required_navigation(async);
 
         AssertMql(
 """
-CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$unwind" : { "path" : "$_lookup_RequiredCustomer", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "_lookup_RequiredCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }, { "$lookup" : { "from" : "Customer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$unwind" : { "path" : "$_lookup_OptionalCustomer", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OptionalCustomer" : { "$ifNull" : ["$_lookup_OptionalCustomer", null] } } }
+CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$lookup" : { "from" : "Customer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$match" : { "_lookup_RequiredCustomer.0" : { "$exists" : true } } }, { "$set" : { "_lookup_RequiredCustomer" : { "$arrayElemAt" : ["$_lookup_RequiredCustomer", 0] } } }, { "$match" : { "_lookup_RequiredCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }
 """);
     }
 
@@ -514,35 +500,21 @@ ValuedCustomer.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }, { "$group" : { "_id
 
     public override async Task Filter_on_required_property_inside_required_struct_complex_type_on_optional_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Filter_on_required_property_inside_required_struct_complex_type_on_optional_navigation(async));
-            return;
-        }
-
         await base.Filter_on_required_property_inside_required_struct_complex_type_on_optional_navigation(async);
 
         AssertMql(
 """
-ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$unwind" : { "path" : "$_lookup_OptionalCustomer", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OptionalCustomer" : { "$ifNull" : ["$_lookup_OptionalCustomer", null] } } }, { "$match" : { "_lookup_OptionalCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$unwind" : { "path" : "$_lookup_RequiredCustomer", "preserveNullAndEmptyArrays" : false } }
+ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$match" : { "_lookup_RequiredCustomer.0" : { "$exists" : true } } }, { "$set" : { "_lookup_RequiredCustomer" : { "$arrayElemAt" : ["$_lookup_RequiredCustomer", 0] } } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$match" : { "_lookup_OptionalCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }
 """);
     }
 
     public override async Task Filter_on_required_property_inside_required_struct_complex_type_on_required_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Filter_on_required_property_inside_required_struct_complex_type_on_required_navigation(async));
-            return;
-        }
-
         await base.Filter_on_required_property_inside_required_struct_complex_type_on_required_navigation(async);
 
         AssertMql(
 """
-ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$unwind" : { "path" : "$_lookup_RequiredCustomer", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "_lookup_RequiredCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$unwind" : { "path" : "$_lookup_OptionalCustomer", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OptionalCustomer" : { "$ifNull" : ["$_lookup_OptionalCustomer", null] } } }
+ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$match" : { "_lookup_RequiredCustomer.0" : { "$exists" : true } } }, { "$set" : { "_lookup_RequiredCustomer" : { "$arrayElemAt" : ["$_lookup_RequiredCustomer", 0] } } }, { "$match" : { "_lookup_RequiredCustomer.ShippingAddress.ZipCode" : { "$ne" : 7728 } } }
 """);
     }
 
@@ -915,8 +887,12 @@ Customer.
 
     public override async Task Projecting_property_of_complex_type_using_left_join_with_pushdown(bool async)
     {
-        // Fails: Query shape (cross-collection subquery, left-join pushdown, SelectMany) not translated #35
-        await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Projecting_property_of_complex_type_using_left_join_with_pushdown(async));
+        await base.Projecting_property_of_complex_type_using_left_join_with_pushdown(async);
+
+        AssertMql(
+            """
+CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "_id", "foreignField" : "_id", "pipeline" : [{ "$match" : { "_id" : { "$gt" : 5 } } }], "as" : "_lookup_Customer" } }, { "$set" : { "_lookup_Customer" : { "$arrayElemAt" : ["$_lookup_Customer", 0] } } }, { "$project" : { "_v" : "$_lookup_Customer.BillingAddress.ZipCode", "_id" : 0 } }
+""");
     }
 
     public override async Task Projecting_complex_from_optional_navigation_using_conditional(bool async)

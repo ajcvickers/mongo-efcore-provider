@@ -43,6 +43,7 @@ public class MongoQueryTranslationPreprocessor : QueryTranslationPreprocessor
         query = FinalPredicateHoistingVisitor.Hoist(query);
         query = new EntityFrameworkDetourExpressionVisitor(QueryCompilationContext).Visit(query);
         query = new LocalCollectionFilterFoldingVisitor(QueryCompilationContext).Visit(query);
+        query = new NullableTypeAsRewriter().Visit(query);
 #if EF11
         query = DefaultIfEmptyBeforeFirstRewriter.Rewrite(query);
         query = LetSingleResultMemberRewriter.Rewrite(query);
@@ -79,6 +80,16 @@ public class MongoQueryTranslationPreprocessor : QueryTranslationPreprocessor
     protected override bool IsEfConstantSupported => true;
 
 #endif
+
+    /// <summary>Rewrites <c>x.Rank as int?</c> to the conversion it is when <c>Rank</c> is an <c>int</c>, which every translator handles.</summary>
+    private sealed class NullableTypeAsRewriter : ExpressionVisitor
+    {
+        protected override Expression VisitUnary(UnaryExpression node)
+            => base.VisitUnary(node) is UnaryExpression { NodeType: ExpressionType.TypeAs } typeAs
+               && Nullable.GetUnderlyingType(typeAs.Type) == typeAs.Operand.Type
+                ? Expression.Convert(typeAs.Operand, typeAs.Type)
+                : base.VisitUnary(node);
+    }
 
     /// <summary>
     /// Rewrites the query root of a TPH-derived entity type, <c>Set&lt;Dog&gt;()</c>, to <c>Set&lt;Animal&gt;().OfType&lt;Dog&gt;()</c>.

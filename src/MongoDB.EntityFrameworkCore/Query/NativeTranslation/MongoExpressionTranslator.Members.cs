@@ -102,6 +102,16 @@ internal sealed partial class MongoExpressionTranslator
         if (IsQueryParameterRoot(param))
             return false;
 
+        if (_joinedScopes is not null)
+        {
+            if (FindJoinedScope(param) is not { } joinedScope || joinedScope.EntityType.FindProperty(memberName) is not { } joinedProperty)
+                return false;
+
+            property = joinedProperty;
+            fieldPath = joinedScope.Prefix(GetPropertyFieldPath(joinedProperty));
+            return true;
+        }
+
         // Two-scope mode: scope by identity (ReferenceEquals), never name, so a member name shared between scopes
         // cannot be mis-routed.
         isOuter = _outerParam is not null && ReferenceEquals(param, _outerParam);
@@ -190,12 +200,16 @@ internal sealed partial class MongoExpressionTranslator
         if (peeled is not ParameterExpression parameter)
             return false;
 
+        var joinedScope = FindJoinedScope(parameter);
+        if (_joinedScopes is not null && joinedScope is null)
+            return false;
+
         isOuter = _outerParam is not null && ReferenceEquals(parameter, _outerParam);
 
         if (!isOuter && DistinctAliasScope is not null)
             return false;
 
-        var scopeType = isOuter ? _outerEntityType! : ResolveScopeEntityType(parameter);
+        var scopeType = joinedScope?.EntityType ?? (isOuter ? _outerEntityType! : ResolveScopeEntityType(parameter));
         var byElement = scopeType.GetProperties()
             .Where(p => !IsCompositeKeyComponent(p) && p.GetElementName() == elementName)
             .ToList();
@@ -212,7 +226,9 @@ internal sealed partial class MongoExpressionTranslator
 
         property = resolved;
         fieldPath = GetPropertyFieldPath(resolved);
-        if (!isOuter && _innerPrefix is not null)
+        if (joinedScope is { } scope)
+            fieldPath = scope.Prefix(fieldPath);
+        else if (!isOuter && _innerPrefix is not null)
             fieldPath = _innerPrefix + "." + fieldPath;
 
         return true;
@@ -400,6 +416,7 @@ internal sealed partial class MongoExpressionTranslator
     /// <param name="names">The element names of each hop.</param>
     /// <param name="scopeType">The structural type of the scope the chain is rooted on: an entity type, or a complex collection's element type inside its element scope.</param>
     /// <param name="isOuter">Whether the chain is rooted on the outer parameter; callers that can't render that must decline.</param>
+    /// <param name="scopePath">The path of the joined document the chain is rooted on, or <see langword="null"/> for this translator's own document.</param>
     /// <remarks>
     /// Scope resolves by parameter identity, never member name; getting it wrong silently resolves the wrong scope.
     /// Callers resolve the names with <see cref="StructuralPath.TryResolve"/>, which joins each hop's own element name
@@ -414,11 +431,13 @@ internal sealed partial class MongoExpressionTranslator
         bool scopeRootFallback,
         [NotNullWhen(true)] out List<string>? names,
         [NotNullWhen(true)] out ITypeBase? scopeType,
-        out bool isOuter)
+        out bool isOuter,
+        out string? scopePath)
     {
         names = null;
         scopeType = null;
         isOuter = false;
+        scopePath = null;
 
         if (ProjectedAliasScope is not null)
             return false;
@@ -442,10 +461,15 @@ internal sealed partial class MongoExpressionTranslator
         if (_outerParam is not null && !isOuter && !scopeRootFallback)
             return false;
 
+        var joinedScope = FindJoinedScope(rootParam);
+        if (_joinedScopes is not null && joinedScope is null)
+            return false;
+
         hopNames.Reverse();
 
         names = hopNames;
-        scopeType = isOuter ? _outerEntityType! : _scopeType;
+        scopeType = joinedScope?.EntityType ?? (isOuter ? _outerEntityType! : _scopeType);
+        scopePath = joinedScope?.Path;
         return true;
     }
 
@@ -466,7 +490,7 @@ internal sealed partial class MongoExpressionTranslator
         property = null;
         fieldPath = null;
 
-        if (!TryBeginOwnedHopWalk(node, minimumHops: 2, scopeRootFallback: false, out var names, out var scopeType, out isOuter))
+        if (!TryBeginOwnedHopWalk(node, minimumHops: 2, scopeRootFallback: false, out var names, out var scopeType, out isOuter, out var scopePath))
             return false;
 
         // A composite-PK leaf keeps the "_id.<name>" local to its declaring type after the hop prefix (e.g.
@@ -478,7 +502,7 @@ internal sealed partial class MongoExpressionTranslator
         }
 
         property = leaf;
-        fieldPath = string.Join(".", path.Segments);
+        fieldPath = JoinPath(scopePath, path.Segments);
         return true;
     }
 
@@ -494,7 +518,7 @@ internal sealed partial class MongoExpressionTranslator
         path = null;
         complexProperty = null;
 
-        if (!TryBeginOwnedHopWalk(node.RemoveConvert(), minimumHops: 1, scopeRootFallback: false, out var names, out var scopeType, out var isOuter)
+        if (!TryBeginOwnedHopWalk(node.RemoveConvert(), minimumHops: 1, scopeRootFallback: false, out var names, out var scopeType, out var isOuter, out var scopePath)
             || isOuter
             || !StructuralPath.TryResolve(scopeType, names, names.Count - 1, out var resolved)
             || resolved.Leaf is not IComplexProperty leaf
@@ -503,7 +527,7 @@ internal sealed partial class MongoExpressionTranslator
             return false;
         }
 
-        path = string.Join(".", resolved.Segments);
+        path = JoinPath(scopePath, resolved.Segments);
         complexProperty = leaf;
         return true;
     }
@@ -554,7 +578,7 @@ internal sealed partial class MongoExpressionTranslator
         if (root is not ParameterExpression rootParameter
             || DistinctAliasScope is not null
             || !_scopeType.ClrType.IsAssignableFrom(rootParameter.Type)
-            || !TryBeginOwnedHopWalk(node, minimumHops: 1, scopeRootFallback: false, out var names, out var scopeType, out var isOuter)
+            || !TryBeginOwnedHopWalk(node, minimumHops: 1, scopeRootFallback: false, out var names, out var scopeType, out var isOuter, out var scopePath)
             || isOuter
             || !StructuralPath.TryResolve(scopeType, names, names.Count - 1, out var resolved)
             || resolved.Leaf is not IComplexProperty { IsCollection: false } leaf
@@ -578,7 +602,7 @@ internal sealed partial class MongoExpressionTranslator
             };
         }
 
-        path = string.Join(".", resolved.Segments);
+        path = JoinPath(scopePath, resolved.Segments);
         complexProperty = leaf;
         return true;
     }
@@ -614,7 +638,7 @@ internal sealed partial class MongoExpressionTranslator
             node = Unwrap(nullableReceiver);
         }
 
-        if (!TryBeginOwnedHopWalk(node, minimumHops: 2, scopeRootFallback: false, out var names, out var scopeType, out _))
+        if (!TryBeginOwnedHopWalk(node, minimumHops: 2, scopeRootFallback: false, out var names, out var scopeType, out _, out var scopePath))
             return false;
 
         for (var count = 1; count < names.Count; count++)
@@ -696,7 +720,7 @@ internal sealed partial class MongoExpressionTranslator
         path = null;
         targetType = null;
 
-        if (!TryBeginOwnedHopWalk(node, minimumHops: 1, scopeRootFallback: false, out var names, out var scopeType, out isOuter))
+        if (!TryBeginOwnedHopWalk(node, minimumHops: 1, scopeRootFallback: false, out var names, out var scopeType, out isOuter, out var scopePath))
             return false;
 
         // The leaf must itself be an embedded single-reference navigation; StructuralPath has already required it to be
@@ -709,7 +733,7 @@ internal sealed partial class MongoExpressionTranslator
         }
 
         targetType = leafNavigation.TargetEntityType;
-        path = string.Join(".", resolved.Segments);
+        path = JoinPath(scopePath, resolved.Segments);
         return true;
     }
 
@@ -770,13 +794,13 @@ internal sealed partial class MongoExpressionTranslator
         // (`b.Posts.Any(p => p.Comments.Any(c => c.Title == b.Title))`). The FINAL name must be an embedded (owned) or
         // complex COLLECTION (StructuralPath.TryResolveCollection): the structural protection against a scalar property
         // sharing a navigation's name.
-        if (!TryBeginOwnedHopWalk(source, minimumHops: 1, scopeRootFallback: true, out var names, out var scopeType, out isOuter)
+        if (!TryBeginOwnedHopWalk(source, minimumHops: 1, scopeRootFallback: true, out var names, out var scopeType, out isOuter, out var scopePath)
             || !StructuralPath.TryResolveCollection(scopeType, names, out var collection))
         {
             return false;
         }
 
-        arrayPath = collection.ArrayPath;
+        arrayPath = scopePath is null ? collection.ArrayPath : $"{scopePath}.{collection.ArrayPath}";
         elementType = collection.ElementType;
         return true;
     }

@@ -468,6 +468,9 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                 {
                     MongoFieldExpression f => (f.Property, f.ElementName),
                     MongoOuterFieldExpression o => (o.Property, o.ElementName),
+                    // A whole document has no such value, and a nullable read of it would silently be null.
+                    _ when _queryExpression.Select.IsJoinedClientRead(alias) => throw new InvalidOperationException(
+                        CoreStrings.TranslationFailed(staged.Expression.GetType().Name)),
                     _ => null
                 };
                 break;

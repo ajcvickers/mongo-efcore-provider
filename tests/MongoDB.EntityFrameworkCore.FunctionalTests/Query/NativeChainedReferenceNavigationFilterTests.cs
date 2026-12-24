@@ -113,20 +113,18 @@ public class NativeChainedReferenceNavigationFilterTests(TemporaryDatabaseFixtur
 
     // a comparison spanning two hops has no single-scope translation; must decline, not misroute.
     [Fact]
-    public void Comparison_spanning_two_hops_declines_cleanly()
+    public void Comparison_spanning_two_hops_is_served_natively()
     {
-        var (orders, customers, regions, employees) = CreateCollectionNames(nameof(Comparison_spanning_two_hops_declines_cleanly));
+        var (orders, customers, regions, employees) = CreateCollectionNames(nameof(Comparison_spanning_two_hops_is_served_natively));
         SeedOrders(orders, customers, regions, employees);
 
-        var result = NativeModeAssert.DeclinesCleanly(mode =>
+        // EF C# null semantics: orders 4 and 5 have no Customer, so both sides are null and null == null holds.
+        NativeModeAssert.NativeAndExpected(mode =>
         {
             using var db = new ChainDbContext(database, orders, customers, regions, employees, mode);
             return db.Set<Order>().Where(o => o.Customer!.Name == o.Customer!.Region!.Name)
                 .AsEnumerable().Select(o => o.OrderNo).OrderBy(n => n).ToList();
-        });
-
-        // EF C# null semantics: orders 4 and 5 have no Customer, so both sides are null and null == null holds.
-        Assert.Equal([1, 4, 5], result);
+        }, [1, 4, 5]);
     }
 
     // paging written BEFORE the second-hop filter must page first. Asserts results only (native or

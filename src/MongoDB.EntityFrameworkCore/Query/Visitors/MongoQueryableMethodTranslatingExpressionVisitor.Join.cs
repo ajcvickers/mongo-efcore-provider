@@ -105,13 +105,32 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         var reboundInnerShaper = RebindInnerShaperToOuterQuery(
             inner.ShaperExpression, innerQueryExpression, outerQueryExpression, outerKeySelector, innerKeySelector, joinInfo);
 
-        // Paging/dedup already in PostJoinOps (a Where/OrderBy reaching an earlier join's Inner side flipped ActiveOps) lowers
+        // Paging already in PostJoinOps (a Where/OrderBy reaching an earlier join's Inner side flipped ActiveOps) lowers
         // after EVERY $lookup/$unwind, including this join's. Unless this join provably neither drops nor multiplies rows, that
-        // would page/dedup its joined rows instead of the rows the op was written over. Checked once Navigation/Lookup are
+        // would page its joined rows instead of the rows the op was written over, so this join gets a place of its own among
+        // those ops, and so does every join after it, which may read this one's document. Checked once Navigation/Lookup are
         // resolved, so it covers every consuming Select arm. Fails closed: no Lookup is not row-count-preserving.
-        if (outerQueryExpression.Select.HasNonCommutingPostJoinOp && !joinInfo.IsRowCountPreserving)
+        // Paging recorded after an earlier join, but still ahead of every $lookup, is moved between the two joins first. Not if there also is
+        // paging from before any join: that has to stay ahead, and the two can't be told apart.
+        if (outerQueryExpression.Select is { HasPagingDeferredPastAChainJoin: true, HasPagingRecordedBeforeAnyJoin: false } pagedSelect
+            && !outerQueryExpression.AreAllJoinsRowCountPreserving())
         {
-            outerQueryExpression.Select.MarkNotNativelyRepresentable();
+            pagedSelect.MovePagingPastRecordedJoins();
+        }
+
+        if (outerQueryExpression.Select.HasPlacedJoin
+            || outerQueryExpression.Select.HasNonCommutingPostJoinOp
+            && !joinInfo.IsRowCountPreserving)
+        {
+            // Not after a Distinct: over a bare join leaf it narrows the row to one document, which this join's key path doesn't know.
+            if (joinInfo.Lookup is null || outerQueryExpression.Select.HasPostJoinDistinct)
+            {
+                outerQueryExpression.Select.MarkNotNativelyRepresentable();
+            }
+            else
+            {
+                outerQueryExpression.Select.AppendJoin(joinInfo);
+            }
         }
 
         // Computed for every join so a later join can tell whether every join so far is eligible. This only
@@ -130,14 +149,16 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         // is a bare collection scan; record that here, the only point the inner's select is in hand. An inner whose filter this
         // join's own lookup carries is not recorded: that lookup is an explicit join (an Include level carrying a predicate is
         // declined separately via LookupExpression.HasInnerPredicate).
-        if (!innerQueryExpression.Select.IsBareCollectionScan && !innerFilterCarried)
+        var innerIsBare = innerQueryExpression.Select.IsBareCollectionScan
+                          || innerQueryExpression.Select.IsOrderOnlyCollectionScan && MatchesAtMostOne(joinInfo, innerKeySelector);
+        if (!innerIsBare && !innerFilterCarried)
         {
             outerQueryExpression.Select.MarkSawNonBareJoinInner();
         }
 
         joinInfo.IsNativelyEligible =
             eligibleApartFromInnerShape
-            && (innerQueryExpression.Select.IsBareCollectionScan || innerFilterCarried);
+            && (innerIsBare || innerFilterCarried);
 
         // JoinScope covers only an unbroken run of eligible joins; one ineligible join stops it.
         if (outerQueryExpression.Joins.All(j => j.IsNativelyEligible))
@@ -156,6 +177,21 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
                 resultSelector.Body));
 
         return outer.UpdateShaperExpression(newResultSelector);
+    }
+
+    // Whether a row joins at most one document: through a reference navigation, or on the inner's key or one-to-one foreign key.
+    private static bool MatchesAtMostOne(JoinInfo joinInfo, LambdaExpression innerKeySelector)
+    {
+        if (joinInfo.Navigation is { } navigation)
+        {
+            return !navigation.IsCollection;
+        }
+
+        return IsDirectKeyRead(innerKeySelector)
+               && innerKeySelector.Body.TryGetSimplePropertyName() is { } name
+               && joinInfo.InnerEntityType.FindProperty(name) is { } property
+               && (property.GetContainingKeys().Any(key => key.Properties.Count == 1)
+                   || property.GetContainingForeignKeys().Any(foreignKey => foreignKey is { IsUnique: true, Properties.Count: 1 }));
     }
 
     /// <summary>

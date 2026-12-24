@@ -17,11 +17,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
+using MongoDB.EntityFrameworkCore.Query.Visitors;
 
 namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
@@ -74,6 +76,7 @@ internal static class NativeJoinScopeProjectionBinder
         var isContainer = selector.Body is NewArrayExpression;
 
         var staged = new List<MongoProjection>();
+        var clientMembers = new List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)>();
 
         // Seeded with aliases already on the query (RebindInnerShaperToOuterQuery registered the inner entity under "_lookup_<Nav>"): AddToProjection would
         // uniquify a colliding user member and the shaper would read a renamed alias the $project never emitted, silently dropping a value. Decline.
@@ -208,8 +211,10 @@ internal static class NativeJoinScopeProjectionBinder
             if (leafBody is ConditionalExpression conditionalLeaf
                 && TryTranslateScopeNullCheckConditional(mongoQ, scope, rootParam, conditionalLeaf, out var conditionalValue))
             {
-                // Read back whole by alias: a branch construction its class map would misread must decline.
-                if (NativeProjectionBinder.IsMisreadWholeValueLeaf(conditionalValue) || !TryStage(alias, conditionalValue))
+                // Read back whole by alias, so one with a construction its class map would misread is left to the shaper.
+                if (NativeProjectionBinder.IsMisreadWholeValueLeaf(conditionalValue)
+                        ? !TryStageClientMember(mongoQ, rootParam, alias, leafBody, staged, seenAliases, clientMembers)
+                        : !TryStage(alias, conditionalValue))
                 {
                     return false;
                 }
@@ -231,15 +236,36 @@ internal static class NativeJoinScopeProjectionBinder
             MongoExpression? computedLeaf;
             if (scope.Levels.Count > 1)
             {
-                // A nested wrapped leaf after a chain is out of scope: the generic NewExpression -> MongoDocumentConstructionExpression path doesn't guarantee field members, which the read side requires.
-                if (leafBody.TryGetProjectionMembers(out _)
-                    || !NativeJoinScopeTranslator.TryTranslateSingleScope(scope, rootParam, leafBody, valueMode: true, out computedLeaf))
+                // The generic NewExpression -> MongoDocumentConstructionExpression path doesn't guarantee field members, which the read side requires.
+                if (leafBody.TryGetProjectionMembers(out _))
                 {
-                    return false; // one untranslatable/cross-scope/nested leaf declines the whole projection — no partial commit
+                    if (!TryStageClientMember(mongoQ, rootParam, alias, leafBody, staged, seenAliases, clientMembers))
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                if (!NativeJoinScopeTranslator.TryTranslateSingleScope(scope, rootParam, leafBody, valueMode: true, out computedLeaf)
+                    && !TryTranslateJoinedValue(mongoQ, rootParam, leafBody, out computedLeaf))
+                {
+                    if (TryStageClientMember(mongoQ, rootParam, alias, leafBody, staged, seenAliases, clientMembers))
+                    {
+                        continue;
+                    }
+
+                    return false; // one untranslatable leaf declines the whole projection — no partial commit
                 }
             }
-            else if (!NativeJoinScopeTranslator.TryTranslateValue(scope, rootParam, leafBody, out computedLeaf))
+            else if (!NativeJoinScopeTranslator.TryTranslateValue(scope, rootParam, leafBody, out computedLeaf)
+                     && !TryTranslateJoinedValue(mongoQ, rootParam, leafBody, out computedLeaf))
             {
+                if (TryStageClientMember(mongoQ, rootParam, alias, leafBody, staged, seenAliases, clientMembers))
+                {
+                    continue;
+                }
+
                 return false; // one untranslatable leaf declines the whole projection — no partial commit
             }
 
@@ -256,7 +282,9 @@ internal static class NativeJoinScopeProjectionBinder
             var throwsOnNull = nonNullableRead == NonNullableValueRead.ThrowOnNull;
 
             // A ternary/coalesce over constructions is read back whole by alias through the type's class map, which may name elements differently (`Id` vs `_id`).
-            if (NativeProjectionBinder.IsMisreadWholeValueLeaf(computedLeaf) || !TryStage(alias, computedLeaf, throwsOnNull))
+            if (NativeProjectionBinder.IsMisreadWholeValueLeaf(computedLeaf)
+                    ? !TryStageClientMember(mongoQ, rootParam, alias, leafBody, staged, seenAliases, clientMembers)
+                    : !TryStage(alias, computedLeaf, throwsOnNull))
             {
                 return false;
             }
@@ -275,6 +303,11 @@ internal static class NativeJoinScopeProjectionBinder
             mongoQ.Select.AddProjection(projection);
         }
 
+        foreach (var (clientMember, reads) in clientMembers)
+        {
+            mongoQ.Select.AddJoinedClientMember(clientMember, reads);
+        }
+
         ConfirmEntireChain(mongoQ, scope);
         return true;
 
@@ -286,6 +319,70 @@ internal static class NativeJoinScopeProjectionBinder
             }
 
             staged.Add(new MongoProjection(alias, value, ThrowsOnNull: throwsOnNull));
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Stages the row reads of a conditional or construction that the shaper evaluates (<c>o.Customer == null ? null : new Dto { Id = o.Customer.Id }</c>),
+    /// each under an alias of its own. A conditional's condition is one read. <see langword="false"/> if another node reads the row, or one can't be translated.
+    /// </summary>
+    private static bool TryStageClientMember(
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, string memberName, Expression member,
+        List<MongoProjection> staged, HashSet<string> seenAliases,
+        List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)> clientMembers)
+    {
+        if (member is not (ConditionalExpression or NewExpression or MemberInitExpression))
+        {
+            return false;
+        }
+
+        var reads = new Dictionary<Expression, string>(ReferenceEqualityComparer.Instance);
+        var projections = new List<MongoProjection>();
+        if (!TryCollect(member))
+        {
+            return false;
+        }
+
+        staged.AddRange(projections);
+        clientMembers.Add((memberName, reads));
+        return true;
+
+        bool TryCollect(Expression node)
+            => node switch
+            {
+                _ when NativeProjectionBinder.IsRowIndependentLeaf(node, rootParam) => true,
+                ConditionalExpression conditional
+                    => TryRead(conditional.Test) && TryCollect(conditional.IfTrue) && TryCollect(conditional.IfFalse),
+                MemberInitExpression memberInit
+                    => TryCollect(memberInit.NewExpression)
+                       && memberInit.Bindings.All(b => b is MemberAssignment assignment && TryCollect(assignment.Expression)),
+                NewExpression construction => construction.Arguments.All(TryCollect),
+                _ => TryRead(node)
+            };
+
+        bool TryRead(Expression node)
+        {
+            if (!TryTranslateJoinedValue(mongoQ, rootParam, node, out var value))
+            {
+                return false;
+            }
+
+            var read = MongoAggregationExpressionRenderer.ClassifyNonNullableValueRead(node.Type, value);
+            if (read == NonNullableValueRead.Decline || NativeProjectionBinder.IsMisreadWholeValueLeaf(value))
+            {
+                return false;
+            }
+
+            var n = 0;
+            while (!seenAliases.Add(NativeProjectionBinder.ClientConditionalReadAliasPrefix + n))
+            {
+                n++;
+            }
+
+            var alias = NativeProjectionBinder.ClientConditionalReadAliasPrefix + n;
+            projections.Add(new MongoProjection(alias, value, ThrowsOnNull: read == NonNullableValueRead.ThrowOnNull));
+            reads.Add(node, alias);
             return true;
         }
     }
@@ -381,13 +478,101 @@ internal static class NativeJoinScopeProjectionBinder
             return false;
         }
 
-        if (!TryTranslateScopeNullCheckConditional(mongoQ, scope, selector.Parameters[0], conditional, out var leaf)
-            || NativeProjectionBinder.IsMisreadWholeValueLeaf(leaf))
+        MongoExpression? leaf;
+        var throwsOnNull = false;
+        if (TryTranslateScopeNullCheckConditional(mongoQ, scope, selector.Parameters[0], conditional, out var nullCheckConditional))
+        {
+            leaf = nullCheckConditional;
+        }
+        else if (TryTranslateJoinedValue(mongoQ, selector.Parameters[0], conditional, out leaf))
+        {
+            var read = MongoAggregationExpressionRenderer.ClassifyNonNullableValueRead(conditional.Type, leaf);
+            if (read == NonNullableValueRead.Decline)
+            {
+                return false;
+            }
+
+            throwsOnNull = read == NonNullableValueRead.ThrowOnNull;
+        }
+        else
         {
             return false;
         }
 
-        mongoQ.Select.AddProjection(new MongoProjection(NativeProjectionBinder.SyntheticBareProjectionAlias, leaf));
+        if (NativeProjectionBinder.IsMisreadWholeValueLeaf(leaf))
+        {
+            var staged = new List<MongoProjection>();
+            var clientMembers = new List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)>();
+            if (!TryStageClientMember(
+                    mongoQ, selector.Parameters[0], NativeProjectionBinder.SyntheticBareProjectionAlias, conditional, staged,
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase), clientMembers))
+            {
+                return false;
+            }
+
+            staged.ForEach(mongoQ.Select.AddProjection);
+            mongoQ.Select.AddJoinedClientMember(clientMembers[0].MemberName, clientMembers[0].Reads);
+            ConfirmEntireChain(mongoQ, scope);
+            return true;
+        }
+
+        mongoQ.Select.AddProjection(new MongoProjection(NativeProjectionBinder.SyntheticBareProjectionAlias, leaf, ThrowsOnNull: throwsOnNull));
+        ConfirmEntireChain(mongoQ, scope);
+        return true;
+    }
+
+    /// <summary>
+    /// Translates a projected value over any documents of a joined row (<c>o.Label + o.Customer.Region.Name</c>). Not a construction: its members
+    /// have to be fields for the shaper to read them.
+    /// </summary>
+    internal static bool TryTranslateJoinedValue(
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoExpression? value)
+    {
+        value = null;
+        return NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined)
+               && joined.TryTranslateValue(out value)
+               && value is not MongoDocumentConstructionExpression
+               && MongoAggregationExpressionRenderer.CanRender(value);
+    }
+
+    /// <summary>
+    /// The entity below the Includes of its owned types, which are part of its document. One that itself includes from another collection stays:
+    /// that needs a join of its own.
+    /// </summary>
+    internal static Expression RemoveEmbeddedIncludes(Expression body)
+    {
+        while (body is IncludeExpression { Navigation: INavigation navigation } include
+               && navigation.IsEmbedded()
+               && !MongoQueryableMethodTranslatingExpressionVisitor.HasNonEmbeddedThenInclude(include.NavigationExpression))
+        {
+            body = include.EntityExpression;
+        }
+
+        return body;
+    }
+
+    /// <summary>
+    /// Stages the whole document of a chain's joined level (<c>Select(o =&gt; o.Customer.Region)</c>), as <see cref="TryBindProjection"/> does for one that is
+    /// a member of a construction.
+    /// </summary>
+    internal static bool TryBindJoinedEntityProjection(
+        MongoQueryExpression mongoQ, LambdaExpression selector, JoinInfo joinInfo, [NotNullWhen(true)] out MongoJoinScopeLevel? level)
+    {
+        level = null;
+        if (!TryGetEligibleScope(mongoQ, selector, joinInfo, out var scope))
+        {
+            return false;
+        }
+
+        if (!NativeJoinScopeTranslator.TryResolveBareScopeLeaf(
+                scope, selector.Parameters[0], RemoveEmbeddedIncludes(selector.Body), out var index) || index == 0)
+        {
+            return false;
+        }
+
+        level = scope.Levels[index - 1];
+        mongoQ.Select.AddProjection(new MongoProjection(
+            level.InnerPrefix, new MongoElementRefExpression(level.InnerPrefix, level.InnerEntityType.ClrType)));
         ConfirmEntireChain(mongoQ, scope);
         return true;
     }

@@ -645,9 +645,9 @@ public class MongoExpressionNodeCoverageTests
         ["MongoLookupNullCheckExpression|Agg.Render"] = "rendered",
         ["MongoLookupNullCheckExpression|AllFieldsDefaultSerialized"] = "true",
         ["MongoLookupNullCheckExpression|AllFieldsDefaultSerialized(converted)"] = "true",
-        ["MongoLookupNullCheckExpression|Negator.TryNegate"] = "false",
+        ["MongoLookupNullCheckExpression|Negator.TryNegate"] = "true",
         ["MongoLookupNullCheckExpression|PrefixRewriter.Rewrite"] = "declined",
-        ["MongoLookupNullCheckExpression|QL.IsQueryDialectRenderable"] = "false",
+        ["MongoLookupNullCheckExpression|QL.IsQueryDialectRenderable"] = "true",
         ["MongoLookupNullCheckExpression|QL.Render"] = "rendered",
 
         // Produced only as the Left conjunct of a translator-built AndAlso beside an $expr sibling. Renders in both

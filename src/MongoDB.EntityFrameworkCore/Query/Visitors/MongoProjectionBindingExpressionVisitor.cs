@@ -2218,6 +2218,15 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         [QueryableMethods.AnyWithoutPredicate] = EnumerableMethods.AnyWithoutPredicate,
     };
 
+    /// <summary>The value of a query parameter as the shaper reads it, or <see langword="null"/> if <paramref name="node"/> isn't one.</summary>
+    internal static Expression? TryBindQueryParameter(Expression? node)
+        => node is not null && NativeQueryParameter.TryGetQueryParameterName(node, out var name)
+            ? Expression.Call(
+                GetParameterValueMethodInfo.MakeGenericMethod(node.Type),
+                QueryCompilationContext.QueryContextParameter,
+                Expression.Constant(name))
+            : null;
+
     private static readonly MethodInfo GetParameterValueMethodInfo
         = typeof(MongoProjectionBindingExpressionVisitor)
             .GetTypeInfo().GetDeclaredMethod(nameof(GetParameterValue))

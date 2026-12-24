@@ -90,8 +90,9 @@ internal static class NativeJoinScopeGate
         // unless every join is 1:1; paging instead defers the recorded PipelineOps past the $lookup/$unwind block.
         if (mongoQueryExpression.Select.Cardinality?.Reducer != null)
         {
-            // Reducer case (First/FirstOrDefault/Single/...).
-            if (!mongoQueryExpression.AreAllJoinsRowCountPreserving())
+            // Reducer case (First/FirstOrDefault/Single/...). Its $limit is after the join when an operator that read the joined side came before it.
+            if (!mongoQueryExpression.AreAllJoinsRowCountPreserving()
+                && mongoQueryExpression.Select is not { JoinInnerAccessConfirmed: true, HasPaging: false })
             {
                 return false;
             }
@@ -133,9 +134,9 @@ internal static class NativeJoinScopeGate
                     }
                 }
                 // Paging BETWEEN two joins of a chain (`Join(a, ...).Skip(1).Take(2).Join(b, ...)`) pages the earlier join's rows, but
-                // the deferred snapshot is emitted after EVERY join's $lookup/$unwind. The lowerer has no per-join boundary to place
-                // it at, so decline; the driver-LINQ fallback emits each $lookup at its own boundary. Checked before deferring, so a
-                // decline mutates nothing. Pinned by Ef373InterleavedPagingTests.
+                // the deferred snapshot is emitted after EVERY join's $lookup/$unwind. TranslateJoinCore placed the later join after the
+                // paging where it could (MongoJoinOp); what is left has paging from before the joins too, so decline. Checked before
+                // deferring, so a decline mutates nothing.
                 else if (mongoQueryExpression.Select.HasPagingRecordedBetweenJoins(mongoQueryExpression.Joins.Count))
                 {
                     return false;
