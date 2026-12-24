@@ -297,10 +297,12 @@ internal sealed class MongoSelectLowerer
                     => new MongoGroupAccumulatorStage("$sum", cardinality.Selector!, BsonValueSerializer.ScalarField),
                 MongoAggregateOperator.Min
                     => new MongoGroupAccumulatorStage("$min", NativeAggregateReadBack.ReductionOperand(select, cardinality),
-                        BsonValueSerializer.ScalarField, NativeAggregateReadBack.ReducesWrappedValue(cardinality)),
+                        BsonValueSerializer.ScalarField, NativeAggregateReadBack.ReducesWrappedValue(cardinality),
+                        NativeAggregateReadBack.SkipsUnmatched(select, cardinality)),
                 MongoAggregateOperator.Max
                     => new MongoGroupAccumulatorStage("$max", NativeAggregateReadBack.ReductionOperand(select, cardinality),
-                        BsonValueSerializer.ScalarField, NativeAggregateReadBack.ReducesWrappedValue(cardinality)),
+                        BsonValueSerializer.ScalarField, NativeAggregateReadBack.ReducesWrappedValue(cardinality),
+                        NativeAggregateReadBack.SkipsUnmatched(select, cardinality)),
                 MongoAggregateOperator.Average
                     => new MongoGroupAccumulatorStage("$avg", cardinality.Selector!, BsonValueSerializer.ScalarField),
                 MongoAggregateOperator.Any or MongoAggregateOperator.All

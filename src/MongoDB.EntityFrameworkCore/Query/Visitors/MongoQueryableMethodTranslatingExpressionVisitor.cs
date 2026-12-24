@@ -855,8 +855,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         else if (TryStageBareJoinScopeValue(mongoQueryExpression, selector, out var bareValueLeaf, out var bareValueRead))
         {
             mongoQueryExpression.Select.AddProjection(
-                new MongoProjection(NativeProjectionBinder.SyntheticBareProjectionAlias, bareValueLeaf!,
-                    ThrowsOnNull: bareValueRead == NonNullableValueRead.ThrowOnNull));
+                NativeJoinScopeProjectionBinder.CreateValueProjection(
+                    mongoQueryExpression.Select.JoinScope!, NativeProjectionBinder.SyntheticBareProjectionAlias, selector.Body,
+                    bareValueLeaf, bareValueRead == NonNullableValueRead.ThrowOnNull));
             NativeJoinScopeProjectionBinder.ConfirmEntireChain(mongoQueryExpression, mongoQueryExpression.Select.JoinScope!);
 
             return BindBareJoinScopeLeaf();

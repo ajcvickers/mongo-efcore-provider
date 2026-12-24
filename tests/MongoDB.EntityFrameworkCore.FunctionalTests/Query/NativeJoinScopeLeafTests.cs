@@ -82,7 +82,7 @@ public class NativeJoinScopeLeafTests(TemporaryDatabaseFixture database) : IClas
     }
 
     [Fact]
-    public void A_scalar_read_through_a_self_referencing_chain_matches_driver_LINQ_on_ragged_data()
+    public void A_scalar_read_through_a_self_referencing_chain_on_ragged_data()
     {
         var names = Names();
         var e1 = ObjectId.GenerateNewId();
@@ -108,9 +108,18 @@ public class NativeJoinScopeLeafTests(TemporaryDatabaseFixture database) : IClas
             mode =>
             {
                 using var db = Create(names, mode);
-                return db.Set<Employee>().Select(e => e.Manager!.Manager!.Rank).AsEnumerable().OrderBy(r => r).ToList();
+                return db.Set<Employee>().Select(e => (int?)e.Manager!.Manager!.Rank).AsEnumerable().OrderBy(r => r).ToList();
             },
-            [0, 0, 0, 7]);
+            [null, null, null, 7]);
+
+        // A non-nullable value of a manager that isn't there throws (#244); driver-LINQ answers 0.
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            using var db = Create(names, mode);
+            var exception = Assert.Throws<InvalidOperationException>(
+                () => db.Set<Employee>().Select(e => e.Manager!.Manager!.Rank).ToList());
+            NullableValueMessage.AssertIs(exception.Message);
+        }
     }
 
     private sealed record CollectionNames(string Clients, string Companies, string Employees);
