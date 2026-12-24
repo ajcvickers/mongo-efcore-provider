@@ -227,6 +227,13 @@ internal static class BsonBinding
         return true;
     }
 
+    /// <summary>
+    /// Finds the value of a projected <paramref name="alias"/>. The alias of a leaf beside an owned document or array is its dotted path, which
+    /// <c>$project</c> renders as nested documents.
+    /// </summary>
+    internal static bool TryGetAliasValue(BsonDocument document, string alias, out BsonValue? value)
+        => document.TryGetValue(alias, out value) || (alias.Contains('.') && TryGetValueAtPath(document, alias, out value));
+
     private static MethodCallExpression CreateGetBsonDocument(
         Expression bsonDocExpression, string name, bool required, ITypeBase declaredType)
         => Expression.Call(null, GetBsonDocumentMethodInfo, bsonDocExpression, Expression.Constant(name),
@@ -628,14 +635,15 @@ internal static class BsonBinding
         // BooleanSerializer, which reads null as false, as driver-LINQ did (this mirrors the driver; a value-converted
         // bool has a ValueConverterSerializer, not a BooleanSerializer, so it takes the throwing branch; see
         // MongoAggregationExpressionRenderer.DriverReadsNullAsDefault).
-        if (!property.Property.IsNullable && document.TryGetValue(elementName, out var raw) && raw.IsBsonNull
+        TryGetAliasValue(document, elementName, out var raw);
+        if (!property.Property.IsNullable && raw is { IsBsonNull: true }
             && property.Serializer is not BooleanSerializer)
         {
             throw new InvalidOperationException(
                 $"Document element '{elementName}' is null for required non-nullable property '{property.Property.Name}'.");
         }
 
-        return TryReadElementValue(document, elementName, null, property.Serializer, property.NominalType, out T? value) ? value : default;
+        return TryReadRawValue(elementName, raw, property.Serializer, property.NominalType, out T? value) ? value : default;
     }
 
     internal static T? GetElementValueAtPath<T>(BsonDocument document, string[] path)
@@ -667,7 +675,8 @@ internal static class BsonBinding
     private static T? ReadElementValue<T>(BsonDocument document, string elementName, IBsonSerializer serializer)
     {
         var type = typeof(T);
-        if (TryReadElementValue(document, elementName, null, serializer, type, out T? value) || type.IsNullableType())
+        TryGetAliasValue(document, elementName, out var rawValue);
+        if (TryReadRawValue(elementName, rawValue, serializer, type, out T? value) || type.IsNullableType())
         {
             return value;
         }
@@ -702,6 +711,12 @@ internal static class BsonBinding
             }
         }
 
+        return TryReadRawValue(elementName, rawValue, serializer, nominalType, out value);
+    }
+
+    private static bool TryReadRawValue<T>(
+        string? elementName, BsonValue? rawValue, IBsonSerializer serializer, Type nominalType, out T? value)
+    {
         if (rawValue == BsonNull.Value)
         {
             value = default;
