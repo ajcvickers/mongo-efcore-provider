@@ -189,6 +189,7 @@ Scope, joins, grouping:
   (`GetStreamingCollectionAliases`); filtered, paged and discriminator-narrowed Includes only change which elements the array holds.
 - **A dotted projection alias is a path of sub-documents.** The projection row reader descends one level per segment (`BuildNameLoop`), so an owned collection
   under owned references (`b.Home.Notes`) and a nested construction's scalars (`GetPropertyValueAtPath`, `GetElementValueAtPath`) are slots like any other.
+  When a sub-document is a slot and so is something inside it (`new { b.Home, b.Home.Notes }`), each reads its own copy (`ReadSlotsFromCopy`).
   One element of the cursor is read once, so an array read both whole and through a fusable element `Select` cannot be fused. A referenced
   element leaf's keyed array is then read whole and the `Select` re-applied to the list; an owned array's `ScalarMembersOnly` `Select`
   (`OwnedElementStoredSelectExpression`) declines streaming instead, and the DOM shaper serves the query (the `Select` must read the stored
@@ -582,6 +583,15 @@ Rendering (null/missing/dialect semantics):
   did; an explicit BSON null throws** (a `bool` reads false). Covers root leaves
   (`BsonBinding.GetScalarProjectionValueAtElement`) and join-scope leaves (`ReadsJoinScopeBareScalarThroughProperty`).
   Whole-entity reads stay strict. The exception TYPE for malformed stored data is not contract; value-vs-throw is.
+- **A non-nullable value of an optional reference that isn't there throws; it is not D-F10's MISSING element (#244).** Both are MISSING after the
+  `$lookup`, so a join-scope leaf is projected as null when the joined document has no KEY (`NativeJoinScopeProjectionBinder.CreateValueProjection`,
+  every position a value is selected from: a bare field, a conditional's branches, the fallback of `??`; and `Math.Sign`/`Min`/`Max`, which would absorb it), and the shaper throws on that null
+  (`MongoProjection.ThrowsWhenUnmatched`) while MISSING still reads `default`. `Expression` stays the bare leaf, by which everything classifies and
+  resolves it; only what renders the value uses `MongoProjection.ServerExpression` (`$project`, a projected `Distinct`'s key). A new consumer that
+  renders a projection must too, or the null never arrives. A terminal `Min`/`Max` over such a leaf skips the null, as SQL does, and throws if nothing
+  else is left (`NativeAggregateReadBack.SkipsUnmatched`). The driver-LINQ push-down still answers `default`, so the shapes that
+  fall back do too: a converter, an owned member, a bare `c ? 0 : o.Customer.Rank`, `Min(o => o.Customer.Rank)`. Binding one natively (#217) must
+  go through `CreateValueProjection`, or skip the null.
 - **A null parameter for a non-nullable property serializes as BSON null** (`BsonValueSerializer.SerializeNullAware`), so
   `x.Rank == p` with `int? p = null` matches null/missing rows, as driver-LINQ did.
 - **`StructuralPath` is the single walker of mixed owned/complex hop chains for the native translator's member-chain and
@@ -790,7 +800,15 @@ Shapers and projections:
 - **Mixed-projection alias agreement.** An array/owned-nav projection leaf's alias must equal the navigation's document
   path, or a fallback silently returns an empty collection. A member NAMED differently, or an element renamed with
   `HasElementName`, takes the path as alias plus a `DocumentPath` alias override. The same rule applies to a dotted scalar
-  beside an array leaf; a path that equals/prefixes/extends another alias declines (`ProjectionPathsCollide`).
+  beside an array or owned-reference leaf; a path that equals/prefixes/extends another alias declines (`ProjectionPathsCollide`).
+  - **An owned reference is a leaf bare, nested, repeated and as a sole constructor argument (#218)** (`TryGetOwnedReferenceNavigationLeaf`). Its alias is always its
+    document path (`Address.Geo`), which is where the shaper reads an owned entity; a repeated one shares the first's projection. A bare owned collection takes its path the same way.
+  - Alias overrides are looked up by a member's last name, so two flattened constructions may use one name only for one alias; otherwise the selector declines (`TryFinish`).
+  - A leaf inside a projected owned reference is `MongoProjection.InsideProjectedDocument`: it stays staged, because the read side resolves its alias,
+    but is not rendered, because the server rejects `Address` together with `Address.Geo`.
+  - Any read by alias must accept a dotted one (`BsonBinding.TryGetAliasValue`): a literal-key lookup silently reads null.
+- **An owned entity result is a projection, never the root document** (#224). `VisitNativeShapedQuery` finds the result's entity type by CLR type, which
+  also finds an owned type that the model uses once, so it excludes owned types.
 - **Owned-entity equality** (`p.Home == x`, `Visits.Contains(x)`) is a per-property conjunction over every CLR-mapped
   non-shadow property (driver-LINQ's rewrite), not a sub-document match; `ElementParam` (not `SelfParam`, which enables
   root-entity arms wrong inside `$elemMatch`) marks the element operand. Parameter comparands over all-nullable
@@ -835,9 +853,15 @@ Shapers and projections:
     (`MongoCompositeKeyInExpression`), never an order-sensitive `_id: {$in: [docs]}`; a parameter list is built per
     execution (`CompositeKeyClauses`). An empty list emits one always-false clause (`$or: []`/`$nor: []` are server errors).
 - **Spec scalar functions.**
-  - Integer `&`/`|`/`^`/`~` over int/long are `$bitAnd`/`$bitOr`/`$bitXor`/`$bitNot` inside `$expr` (server 6.3+).
-    `MapBitwiseOperator` is separate from `MapArithmeticOperator` (shared with `SelectMany`). A bitwise Select/GroupBy LEAF
-    is deliberately not admitted; boolean `^` declines.
+  - Integer and enum `&`/`|`/`^`/`~` are `$bitAnd`/`$bitOr`/`$bitXor`/`$bitNot` (server 6.3+), in filters, sort and group keys and `Select` leaves
+    (`MongoExpressionTranslator.Bitwise.cs`). An enum stored by its default serializer is its number, so the casts C# puts around the operands
+    are dropped (`IsBitwiseShape`, shared with the projection binder); `HasFlag` is `(value & flag) == flag`, with `flag ?? false` for a
+    flag that can be null (a nullable column read through `.Value` too): `null == null` would match, and a separate null check cannot be negated. `uint`/`ulong` and enums of them decline (the server's results are signed), as does `~` of a byte or short enum, whose int result does not fit the enum. A
+    converted enum declines (`AllFieldsDefaultSerialized`), and the bridge then throws an error that names the property.
+  - `(field & mask) ==/!= (mask | 0 | part of mask)` renders as `$bitsAllSet`/`$bitsAllClear` (`TryRenderBitTest`), which every supported server
+    has, so flag tests must keep that form. `!=` is `$not` of it, never `$bitsAnySet`: null and missing must match (C#'s lifted `!=`). A parameter
+    mask is a placeholder for the whole operator document, because a negative mask is written as bit positions and a null one has no form.
+  - `MapBitwiseOperator` is separate from `MapArithmeticOperator` (shared with `SelectMany`). Boolean `^` declines.
 
 ## Testing
 

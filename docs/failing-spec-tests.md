@@ -20,12 +20,12 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 4,941 |
-| Distinct tagged test methods, any EF version | 1,175 | 3,641 |
-| ... active in the EF8 build | 1,064 | 2,709 |
-| ... active in the EF9 build | 1,141 | 3,239 |
-| ... active in the EF10 build | 882 | 3,371 |
-| ... active in the EF11 build | not measured | 3,395 |
+| `// Fails:` tag lines | 1,206 | 4,932 |
+| Distinct tagged test methods, any EF version | 1,175 | 3,632 |
+| ... active in the EF8 build | 1,064 | 2,706 |
+| ... active in the EF9 build | 1,141 | 3,236 |
+| ... active in the EF10 build | 882 | 3,365 |
+| ... active in the EF11 build | not measured | 3,389 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
 Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 18,159 passed / 73 skipped,
@@ -53,7 +53,7 @@ Ten largest tickets (distinct overridden methods, all EF versions):
 | EF-X530 | 249 | Wrong results compared with the reference (client) evaluation |
 | EF-216 | 311 | Navigations that cross collection boundaries cannot be translated; surfaces as Unsupported cross-DbSet... |
 | EF-X102 | 8 | Relationship discovery between root entity types fails at model build (Unable to determine the relatio... |
-| EF-X527 | 185 | Expression not supported by the driver LINQ translator |
+| EF-X527 | 183 | Expression not supported by the driver LINQ translator |
 | EF-X600 | 185 | Query translates natively but returns different data than the expected result  |
 | EF-149 | 147 | GroupBy translation is severely limited; most non-trivial group-by shapes fail to translate. |
 | EF-X001 | 136 | Sub-query selection across DbSets is not translated |
@@ -211,7 +211,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X412 | `CompiledModelTestBase`: properties of types with no Mongo mapping (`IPAddress`, ...) are discovered as owned entity types and fail to build | 3 |
 | EF-X300 | Value converter built from inline conversion expressions on a nullable property is not supported | 1 |
 | EF-X301 | Query comparing a converted property to a parameter/literal fails casting `ValueConverterSerializer` | 0 |
-| EF-X302 | `ValueConverterSerializer` / enum-conversion serializers lack `IHasRepresentationSerializer` | 1 |
+| EF-X302 | `ValueConverterSerializer` / enum-conversion serializers lack `IHasRepresentationSerializer` | 0 |
 | EF-X303 | Query over converted property fails binding `ValueConverterSerializer` | 3 |
 | EF-X304 | No built-in integer key value generation (spec fixtures use a test-only generator) | 0 |
 | EF-X305 | Query comparing a struct-typed (value-converted) key does not translate | 14 |
@@ -229,7 +229,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X318 | Bad JSON value does not throw on materialization | 0 |
 | EF-X319 | Concurrency token on an owned entity is rejected (Serialization). The fixture drops the owned token (`FixExternalModel`) and seeds the F1 data itself, and `SerializationMongoTest` passes as the base | 0 |
 | EF-X320 | NetTopologySuite spatial types are not supported: the provider would own them. `SpatialQueryMongoFixture` stores them as well-known binary through a value converter so the data seeds and loads, but every spatial operation (area, distance, union, ...) is then rejected as not translatable | 88 |
-| EF-X321 | `DateOnly`/`TimeOnly`/`TimeSpan`/`DateTimeOffset` members and methods are not translated by the driver | 54 |
+| EF-X321 | `DateOnly`/`TimeOnly`/`TimeSpan`/`DateTimeOffset` members and methods are not translated by the driver | 53 |
 | EF-X322 | `byte[]` is not supported as an array in LINQ | 4 |
 | EF-X323 | Translated `byte[]` pipeline is rejected by the server | 2 |
 | EF-X324 | `byte[].Length` query returns no rows | 1 |
@@ -291,7 +291,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X523 | Model validation rejects the relationship (owned/nested owned or ambiguous FK) | 2 |
 | EF-X525 | **Resolved** (#212): the filters of the included collections were ignored on EF8/EF9. The query is now refused, as on EF10 and EF11 (re-tagged **EF-X526**) | 0 |
 | EF-X526 | Query shape (navigation/projection/set operation) not translated | 701 |
-| EF-X527 | Expression not supported by the driver LINQ translator | 185 |
+| EF-X527 | Expression not supported by the driver LINQ translator | 183 |
 | EF-X528 | Server error executing the generated pipeline | 6 |
 | EF-X529 | NullReferenceException during query execution/materialization | 3 |
 | EF-X530 | Wrong results compared with the reference (client) evaluation | 249 |
@@ -304,7 +304,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X539 | Fixed for the many-to-many fixtures (#65). A join entity type that has no `DbSet` and is reached through a navigation (`JoinOneToTwoExtra.JoinEntities`, or a skip navigation's `UsingEntity<T>()`) was owned by convention, so `Set<JoinOneToTwo>()` threw. The join entity type of a skip navigation, and a type that holds a collection of an independent entity type, are no longer owned, so `ManyToManyQueryMongoFixture`, `ManyToManyNoTrackingQueryMongoFixture` and `ManyToManyTrackingMongoFixture` need no workaround. One ad hoc test still pins the failure: it calls `Set<T>()` on a type that is embedded by design | 1 |
 | EF-X540 | Result mismatch whose assertion failure surfaces as TypeLoadException (xunit.assert version skew), hiding the wrong-result cause | 3 |
 | EF-X541 | Average/aggregate over a navigation without selector throws 'Operation is not valid due to the current state of the object' | 3 |
-| EF-X542 | Enum flags bitwise/closure typed as a different type: ConvertIntegralTypeToEnumSerializer lacks IHasRepresentationSerializer | 2 |
+| EF-X542 | Enum flags bitwise/closure typed as a different type: ConvertIntegralTypeToEnumSerializer lacks IHasRepresentationSerializer | 1 |
 | EF-X543 | Property converted to nullable/other type in a projection: no coercion operator defined (int to string) | 1 |
 | EF-X544 | Model validation: an owned entity type used in multiple navigations is rejected (fixed for EF9 and later by #65; still pinned on EF8) | 0 |
 | EF-X545 | Model validation: cannot determine the relationship represented by a navigation (fixed for EF9 and later by #65; still pinned on EF8) | 0 |
@@ -349,7 +349,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X850 | Navigations suites: query results have null associate navigations (documents in the other collection are not loaded or fixed up). Not root-caused; may mix several causes | 32 |
 | EF-X851 | Unsupported cross-DbSet query: the associate is a separate collection and the query needs a join | 14 |
 | EF-X852 | Query over associate documents in a separate collection cannot be translated (subquery/SelectMany/aggregate) | 11 |
-| EF-X853 | Different exception type than the relational providers throw (NullReference / ExpressionNotSupported / NotSupported) | 5 |
+| EF-X853 | Different exception type than the relational providers throw (NullReference / ExpressionNotSupported / NotSupported) | 4 |
 | EF-X854 | Unmapped associate property: driver `ExpressionNotSupportedException` instead of EF `InvalidOperationException` | 1 |
 | EF-X855 | Untranslatable client method in projection: driver `ExpressionNotSupportedException` instead of client evaluation | 2 |
 | EF-X856 | SelectMany over a nested collection of an optional/required associate cannot be translated | 3 |
@@ -357,8 +357,6 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X858 | Distinct/Select over an owned collection (`EF.Property<List<T>>.AsQueryable()`) cannot be translated | 3 |
 | EF-X859 | GroupBy over an owned collection: driver `ExpressionNotSupportedException` | 1 |
 | EF-X860 | Nested aggregate over an owned collection inside a Select cannot be translated | 1 |
-| EF-X861 | Projecting through an optional owned associate that is null throws `NullReferenceException` | 2 |
-| EF-X862 | Nested collection of a null optional owned associate throws "required but not present in BsonDocument" | 1 |
 | EF-X863 | Projection over an owned collection materializes different values than expected (strings differ) | 3 |
 | EF-X864 | Set operation over different owned collections fails in the server aggregate (`MongoCommandException`) | 1 |
 | EF-X865 | Equality between owned associates: driver `ExpressionNotSupportedException` | 3 |

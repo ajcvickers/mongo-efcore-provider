@@ -6,7 +6,7 @@ In order to evolve the provider as we introduce new features, we will be using t
 
 ## Breaking changes since 8.5.0 / 9.2.0 / 10.1.0 / 11.0.0
 
-These changes are not in a released version yet. They apply to every query provider.
+These changes are not in a released version yet. They apply to every query provider, unless an entry says otherwise.
 
 ### An `Include` of a collection no longer ignores filters, ordering, paging and owned types
 
@@ -140,11 +140,72 @@ The previous results were missing entities that are in the database, or had valu
 
 For a query that now throws, include the navigations without the `Select`, and take the entity from the result: `Include(o => o.Customer.Region).ToList().Select(o => o.Customer)`.
 
+### Selecting a non-nullable value of a reference that is not there now throws
+
+#### Old behavior
+
+Selecting a non-nullable value of an entity referenced from another MongoDB collection returned the default value of its type when there is no such entity, because the foreign key is `null` or refers to a document that doesn't exist:
+
+```csharp
+db.Orders.Select(o => o.Customer.Rank).ToList(); // 0 for an order without a customer
+db.Orders.Select(o => new { o.Id, CustomerId = o.Customer.Id }).ToList(); // also 0
+```
+
+So did a value from the right-hand side of a left join, and a value selected by a conditional (`new { Rank = o.IsPaid ? 0 : o.Customer.Rank }`). `Select(o => o.Customer.Rank).Min()` could return `0` for the same reason.
+
+#### New behavior
+
+The query throws `InvalidOperationException` with the message of reading the `Value` of a `null` `Nullable<T>` ("Nullable object must have a value." up to .NET 10), as it does with EF Core's relational providers. `Select(o => o.Customer.Rank).Min()` and `.Max()` skip the entities that are not there, and throw if there are no others.
+
+A value that is `null`, or not used, when the entity is not there is not affected: `(int?)o.Customer.Rank`, `o.Customer.Name`, `o.Customer == null ? -1 : o.Customer.Rank`, a comparison such as `o.Customer.Rank > 3`, or a condition in a `Where`. Neither is an entity that is there, but whose document has no element for the property.
+
+A query that runs through the driver's LINQ provider still returns the default value in most cases. That is every query with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and with the default provider a query it cannot translate itself:
+
+- the selected property has a value converter, or belongs to an owned type of the referenced entity
+- a conditional is the whole selected value: `Select(o => o.IsPaid ? 0 : o.Customer.Rank)`
+- the whole selected value belongs to a second reference, and the query also sorts or pages: `OrderBy(o => o.Id).Select(o => o.Customer.Region.Size)`
+- the value is selected inside the aggregate: `Min(o => o.Customer.Rank)` or `Max(o => o.Customer.Rank)`
+
+The exception is a value selected beside the entity and an `Include` of the reference, `Include(o => o.Customer).Select(o => new { o, o.Customer.Rank })`, which now throws with every query provider that runs it.
+
+#### Why
+
+The value could not be told from one that is stored in the database.
+
+#### Mitigations
+
+Cast the value to its nullable type, and supply a default if you want one: `(int?)o.Customer.Rank` or `(int?)o.Customer.Rank ?? 0`.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.
 
 The first entry below is the change of default. Where the native translator answers a query differently from the driver's LINQ provider, the differences are listed in [Differences between the native translator and the driver's LINQ provider](#differences-between-the-native-translator-and-the-drivers-linq-provider) and now apply by default.
+
+### Selecting an owned object by itself now returns the stored object
+
+#### Old behavior
+
+When the model uses an owned type only once, a query that selected the owned object by itself read it from the wrong place in the document. It returned `null` for every row, or threw `InvalidOperationException` if the navigation is required:
+
+```csharp
+// Customer has OwnsOne(c => c.Address)
+var addresses = db.Customers.AsNoTracking().Select(c => c.Address).ToList(); // all null
+```
+
+Selecting an owned collection of an owned object by itself (`c => c.Address.Tags`) threw `InvalidOperationException` ("required but not present") when a document has no `Address`.
+
+#### New behavior
+
+The stored objects are returned, and `null` for a document that has none. The owned collection of an owned object that is not there is empty, as it already was in `new { c.Address.Tags }`. This includes an `Address` that is configured as required.
+
+#### Why
+
+The previous result was wrong.
+
+#### Mitigations
+
+None are needed. Remove any workaround for the `null` values.
 
 ### The default query provider is now `Native`
 
@@ -1214,6 +1275,20 @@ A missing element is treated as `null`: those expressions answer `true` and sort
 #### Choosing
 
 `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
+
+### A `!=` bit test of an integer in a `Where` now matches `null`
+
+#### With the driver's LINQ provider (the default in earlier releases)
+
+`Where(x => (x.NullableInt & 1) != 0)` and `Where(x => (x.NullableInt & 1) != 1)` left out documents where the property was `null` or missing, and the negated form `Where(x => !((x.NullableInt & 1) != 0))` included them. The same `!=` tests on a nullable enum already included them.
+
+#### With the `Native` query provider
+
+The `!=` tests include those documents and the negated form leaves them out, as in C#: `null & 1` is `null`, which is not equal to `0` or `1`. A document with no element for a non-nullable property is treated the same way.
+
+#### Choosing
+
+Add `&& x.NullableInt != null` to leave those documents out, or `|| x.NullableInt == null` to include them. `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
 
 ### `Equals(…, StringComparison.OrdinalIgnoreCase)` in a `Where` is Unicode-aware
 

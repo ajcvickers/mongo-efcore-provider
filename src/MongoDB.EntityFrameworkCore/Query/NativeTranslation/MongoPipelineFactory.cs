@@ -403,11 +403,14 @@ internal sealed class MongoPipelineFactory
         var body = new BsonDocument();
         foreach (var field in fields)
         {
+            if (field.InsideProjectedDocument)
+                continue;
+
             body.Add(
                 field.Alias,
                 field.PrunedElementFields is { } keptFields && field.Expression is MongoElementRefExpression arrayRef
                     ? RenderPrunedArray(arrayRef.Path, keptFields)
-                    : MongoAggregationExpressionRenderer.RenderBranch(field.Expression, placeholders));
+                    : MongoAggregationExpressionRenderer.RenderBranch(field.ServerExpression, placeholders));
         }
 
         return body;
@@ -447,12 +450,21 @@ internal sealed class MongoPipelineFactory
     private static BsonDocument RenderGroup(MongoGroupAccumulatorStage stage, PlaceholderTable placeholders)
     {
         var operand = MongoAggregationExpressionRenderer.RenderOperand(stage.Operand, placeholders);
+        if (stage.WrapsOperand)
+        {
+            var wrapped = new BsonDocument(NativeAggregateReadBack.WrappedValueField, operand);
+            operand = stage.SkipsNullOperand
+                ? new BsonDocument("$cond", new BsonArray
+                {
+                    new BsonDocument("$eq", new BsonArray { operand, BsonNull.Value }), BsonNull.Value, wrapped
+                })
+                : wrapped;
+        }
+
         return new BsonDocument("$group", new BsonDocument
         {
             { "_id", BsonNull.Value },
-            { stage.OutputField, new BsonDocument(
-                stage.Accumulator,
-                stage.WrapsOperand ? new BsonDocument(NativeAggregateReadBack.WrappedValueField, operand) : operand) }
+            { stage.OutputField, new BsonDocument(stage.Accumulator, operand) }
         });
     }
 
@@ -968,7 +980,7 @@ internal sealed class MongoPipelineFactory
         IReadOnlyDictionary<string, object?> parameterValues)
     {
         var (name, serializer, isArray, regexKind, entityMemberProperty, arrayElementIndex, regexOptions, compositeKeys,
-                stringComparison) =
+                stringComparison, bitTest) =
             _placeholders.Entries[index];
 
         // Coerces to the serializer's ValueType (which differs from the property ClrType the compile-time path
@@ -1041,6 +1053,10 @@ internal sealed class MongoPipelineFactory
         // Parameterized string.Compare/CompareTo: the operators depend on whether the value is null.
         if (stringComparison is { } relation)
             return MongoQueryLanguageRenderer.StringComparisonOperators(relation, BsonValue.Create(rawValue));
+
+        // Parameterized flag test: the operators depend on the value's sign and on whether it is null.
+        if (bitTest is { } expected)
+            return MongoQueryLanguageRenderer.ParameterBitTestOperators(rawValue, expected);
 
         // Parameterized StartsWith/EndsWith/Contains/Like: escape and anchor per execution; a Regex.IsMatch pattern
         // passes through verbatim. Matches MongoQueryLanguageRenderer.RenderRegex's constant branch.

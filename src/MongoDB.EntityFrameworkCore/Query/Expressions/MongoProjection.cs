@@ -51,6 +51,20 @@ namespace MongoDB.EntityFrameworkCore.Query.Expressions;
 /// <c>MongoGroupingKeyPart.MarksMissing</c> and the flatten restores MISSING from the marker. A missing value reads
 /// as <c>default(T)</c>, a null throws.
 /// </param>
+/// <param name="RenderedAs">
+/// What the server evaluates instead of <paramref name="Expression"/>, when they differ: the same leaf with each value read from an
+/// optional joined document answering null when that document isn't there (<c>NativeJoinScopeProjectionBinder.CreateValueProjection</c>), so that it can be told from a
+/// document that lacks the element. <paramref name="Expression"/> stays what the leaf is resolved and classified by.
+/// </param>
+/// <param name="ThrowsWhenUnmatched">
+/// Read-side only: a null here means the joined document isn't there, so a non-nullable read throws EF's "Nullable object must have a
+/// value." A missing value still reads as it did without this flag.
+/// </param>
+/// <param name="InsideProjectedDocument">
+/// The value lies inside an owned document this projection also returns (<c>x.Address.City</c> beside <c>x.Address</c>), and
+/// <paramref name="Alias"/> is its dotted path from the root. The leaf is read from that document and left out of the <c>$project</c>, which
+/// rejects a path together with one inside it.
+/// </param>
 internal readonly record struct MongoProjection(
     string Alias,
     MongoExpression Expression,
@@ -58,4 +72,12 @@ internal readonly record struct MongoProjection(
     bool ThrowsOnNull = false,
     bool ThrowsOnMalformedNull = false,
     bool DefaultsOnMalformedMissing = false,
-    System.Collections.Generic.IReadOnlyList<string>? PrunedElementFields = null);
+    System.Collections.Generic.IReadOnlyList<string>? PrunedElementFields = null,
+    MongoExpression? RenderedAs = null,
+    bool ThrowsWhenUnmatched = false,
+    bool InsideProjectedDocument = false)
+{
+    /// <summary>The expression the server evaluates.</summary>
+    public MongoExpression ServerExpression
+        => RenderedAs ?? Expression;
+}

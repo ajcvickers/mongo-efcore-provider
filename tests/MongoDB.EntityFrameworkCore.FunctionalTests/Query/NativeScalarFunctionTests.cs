@@ -54,10 +54,8 @@ public class NativeScalarFunctionTests(TemporaryDatabaseFixture database) : ICla
             return;
         }
 
-        // A bitwise Select LEAF is deliberately not admitted natively (fail closed): NativeOnly refuses, Native falls back, and
-        // both answers equal driver-LINQ. The predicate forms are native (next test).
         var collection = Seed();
-        var results = NativeModeAssert.DeclinesCleanly(
+        var results = NativeModeAssert.NativeAndParity(
             mode =>
             {
                 using var db = Create(collection, mode);
