@@ -100,6 +100,20 @@ Scope, joins, grouping:
 - **The shaper of an included or projected collection's element includes its owned navigations** (`WrapWithElementIncludes`). Without them a tracked element
   overwrites its stored owned data on the next save. Its `RootReferenceExpression` has an identity (`CreateIncludedArrayProjection`),
   because the query root may be of the same type.
+- **A shaper binding lives as long as its variable** (`_projectionBindings`, scoped by `VisitBlock` and the `IncludeExpression` case). `bsonDocN`/`bsonArrayN`
+  is declared by the block that assigns it, so a sibling member (`new { p, Kids = p.Kids.ToList() }`) reads from the row's document, not from the entity's
+  variable. Don't lift the variables to the lambda to share them: a sibling evaluated before the entity would read null.
+- **A projected collection's `$lookup` goes in its owner's document** (`TryBindProjectedCollectionNavigation`): `_outer` or `_inner` when the driver joins
+  (`UsesDriverJoinFields`), else the root or `_lookup_<Nav>`. When the join matched nothing, `$lookup` creates the owner's document and fills the array with the
+  documents that have a null foreign key: the shaper reads a joined document with no key as no entity, and its arrays as empty (`GetJoinedBsonArray`).
+  A scalar of it, or of what it owns, is null if the type in the query can be null (`CreateGetScalarExpression`): reading it by the property's own type
+  first makes it `0`. If the type can't be null, the placeholder throws. Which joined entity a scalar belongs to is resolved where the leaf is registered
+  (`JoinedEntityResolver`), not later by entity type: the root, or two references, can be of the same type. The array is the navigation's whole array (`IsProjectedCollection`), so a paged Include never shares its alias; the native binder stamps the lookup it stages
+  at commit (`PendingProjectionStaging.ProjectedCollections`), because the Include may be bound before the collection. A filtered Include throws instead (`AddLookup`).
+  The whole root of a native projection is bound by its member, not by an index, so `RewriteCollectionIncludeForLookup` accepts both.
+- **A reference of a collection's element is read from the element's document under its own alias**, never `_inner` (`GetCrossCollectionFieldName`), also when the driver joins.
+- **On the bridge a bare `Select(ti => ti.Inner)` over several joins leaves only `_v`.** `RepresentBareInnerJoinLeaf` moves it back to the field the shaper reads. Owned
+  auto-includes are looked through; an Include of another document refuses the query, since the `$project` has dropped that document and the shaper would read every row as null.
 - **Collection Include over a join scope** is native only on the root scope. A join holding the Include's
   `_lookup_<Nav>` alias would be collapsed into it by `AddLookup`; renames use `MongoQueryExpression.GetUnusedLookupAlias`.
   A join level the binding would take as the Include's intermediate

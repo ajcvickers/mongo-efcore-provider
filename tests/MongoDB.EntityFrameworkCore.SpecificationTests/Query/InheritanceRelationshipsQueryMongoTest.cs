@@ -398,9 +398,15 @@ NestedReferences.{ "$lookup" : { "from" : "BaseReferencesOnBase", "localField" :
 """);
     }
 
-    // Fails: document element missing for a required non-nullable property EF-X212
-    public override Task Nested_include_with_inheritance_reference_collection(bool async)
-        => SpecFails.ThrowsAsync(() => base.Nested_include_with_inheritance_reference_collection(async), "Document element is missing");
+    public override async Task Nested_include_with_inheritance_reference_collection(bool async)
+    {
+        await base.Nested_include_with_inheritance_reference_collection(async);
+
+        AssertMql(
+            """
+BaseEntities.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "BaseReferencesOnBase", "localField" : "_outer._id", "foreignField" : "BaseParentId", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$lookup" : { "from" : "NestedCollections", "localField" : "_inner._id", "foreignField" : "ParentReferenceId", "as" : "_inner._lookup_NestedCollection" } }
+""");
+    }
 
     public override async Task Nested_include_with_inheritance_reference_collection_on_base(bool async)
     {

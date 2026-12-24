@@ -397,7 +397,7 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                         return memberAccess.ConvertIfRequired(projectionBindingExpression.Type);
                     }
 
-                    return CreateGetValueExpression(
+                    return CreateGetScalarExpression(
                         ResolveSourceDocument(fieldAccess.DocumentExpression),
                         fieldAccess.Property,
                         projectionBindingExpression.Type);
@@ -569,8 +569,8 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
             return false;
         }
 
-        var innerDoc = CreateGetValueExpression(_docParameter, "_inner", false, typeof(BsonDocument));
-        result = CreateGetValueExpression(innerDoc, property, resultType);
+        var innerDoc = CreateGetJoinedDocument("_inner", (IEntityType)shaper.StructuralType);
+        result = CreateGetScalarExpression(innerDoc, property, resultType);
         return true;
     }
 
@@ -806,6 +806,20 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
             : docExpr;
     }
 
+    // Reads a property as a value of its own. If the document belongs to a joined entity (or to something it owns) and the join matched nothing,
+    // a value that can be null is null, also when the property can't be; any other value can't be read.
+    private Expression CreateGetScalarExpression(Expression document, IProperty property, Type type)
+    {
+        if (property.IsOwnedTypeKey() || !BsonBinding.TryRequireJoinedDocument(document, out var requiredDocument))
+        {
+            return CreateGetValueExpression(document, property, type);
+        }
+
+        return type.IsNullableType()
+            ? BsonBinding.CreateGetNullablePropertyValue(document, property).ConvertIfRequired(type)
+            : CreateGetValueExpression(requiredDocument, property, type);
+    }
+
     // Reads a scalar property access (member or EF.Property, on the root entity or a joined navigation target) from the
     // materialized document.
     private bool TryReadScalarProperty(Expression node, Type type, [NotNullWhen(true)] out Expression? read)
@@ -822,7 +836,7 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
             return false;
         }
 
-        read = CreateGetValueExpression(ResolveSourceDocument(fieldAccess.DocumentExpression), property, type);
+        read = CreateGetScalarExpression(ResolveSourceDocument(fieldAccess.DocumentExpression), property, type);
         return true;
     }
 

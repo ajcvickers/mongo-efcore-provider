@@ -64,9 +64,11 @@ public class OwnedNavigationsProjectionMongoTest(OwnedNavigationsMongoFixture fi
     public override Task Select_optional_nested_on_optional_associate(QueryTrackingBehavior queryTrackingBehavior)
         => SpecFails.AsyncSomeRows<global::System.NullReferenceException>(() => base.Select_optional_nested_on_optional_associate(queryTrackingBehavior), "Object reference not set to an instance of an object.");
 
-    // Fails: Projecting through an optional owned associate that is null throws NullReferenceException EF-X861
     public override Task Select_required_associate_via_optional_navigation(QueryTrackingBehavior queryTrackingBehavior)
-        => SpecFails.ThrowsAsync(() => base.Select_required_associate_via_optional_navigation(queryTrackingBehavior));
+        => queryTrackingBehavior == QueryTrackingBehavior.TrackAll
+            ? SpecFails.ThrowsAsync<global::System.InvalidOperationException>(
+                () => base.Select_required_associate_via_optional_navigation(queryTrackingBehavior), "without a corresponding owner")
+            : base.Select_required_associate_via_optional_navigation(queryTrackingBehavior);
 
     // Fails: Different exception type than the relational providers throw (NullReference / ExpressionNotSupported / NotSupported) EF-X853
     public override Task Select_unmapped_associate_scalar_property(QueryTrackingBehavior queryTrackingBehavior)

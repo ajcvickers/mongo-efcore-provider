@@ -2955,11 +2955,12 @@ internal static class NativeProjectionBinder
 
         // As for the Count leaf: a TPH-derived target declines, a bare Include lookup for the same nav is reused, and a different PipelineKind (filtered Include) declines rather than read the wrong shape.
         if (!NativeCorrelationMatcher.TryStageNativeCollectionLookup(
-                mongoQ, new LookupExpression(matchedNavigation), staged.Lookups, out _))
+                mongoQ, new LookupExpression(matchedNavigation), staged.Lookups, out var stagedLookup))
         {
             return false;
         }
 
+        staged.ProjectedCollections.Add(stagedLookup);
         navigation = matchedNavigation;
         return true;
     }

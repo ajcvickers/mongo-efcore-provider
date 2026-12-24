@@ -37,6 +37,12 @@ internal sealed class PendingProjectionStaging
     public List<LookupExpression> BareCountStamps { get; } = [];
 
     /// <summary>
+    /// Lookups whose whole array a selected collection reads, stamped <see cref="LookupExpression.IsProjectedCollection"/> at commit, so that a
+    /// paged Include bound after it gets a lookup of its own.
+    /// </summary>
+    public List<LookupExpression> ProjectedCollections { get; } = [];
+
+    /// <summary>
     /// What each leaf reads of a lookup's array (a bare Count, a bare Any or the elements), applied at commit with <see cref="ApplyUses"/>: recording it
     /// earlier would change a lookup an earlier query operator already registered, even if this leaf then declines.
     /// </summary>
@@ -79,6 +85,8 @@ internal sealed class PendingProjectionStaging
             mongoQ.AddCorrelatedReducerLeaf(reducerLeaf);
         foreach (var lookupToStamp in BareCountStamps)
             lookupToStamp.IsBareCountSizeSource = true;
+        foreach (var projectedCollection in ProjectedCollections)
+            (projectedCollection.MergedInto ?? projectedCollection).IsProjectedCollection = true;
         ApplyUses(LookupUses);
         foreach (var (elementLookup, elementAlias) in ElementLeaves)
         {

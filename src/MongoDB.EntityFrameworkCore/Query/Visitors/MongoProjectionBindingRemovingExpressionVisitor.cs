@@ -49,7 +49,8 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
     private readonly ParameterExpression DocParameter;
     private readonly bool _trackQueryResults;
     private readonly Dictionary<ParameterExpression, Expression> _materializationContextBindings = new();
-    private readonly Dictionary<Expression, ParameterExpression> _projectionBindings = new();
+    // The variable each document or array being read is in. Only holds what is in scope: see VisitBlock.
+    private Dictionary<Expression, ParameterExpression> _projectionBindings = new();
     private readonly Dictionary<Expression, (IEntityType EntityType, Expression BsonDocExpression)> _ownerMappings = new();
     private readonly Dictionary<Expression, Expression> _ordinalMappings = new();
     private List<IncludeExpression> _pendingIncludes = [];
@@ -491,6 +492,13 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                     var isFirstInclude = _pendingIncludes.Count == 0;
                     _pendingIncludes.Add(includeExpression);
 
+                    // The includes are added to the entity's block below, so its variable stays in scope until then.
+                    var outerBindings = _projectionBindings;
+                    if (isFirstInclude)
+                    {
+                        _projectionBindings = new(outerBindings);
+                    }
+
                     var bsonDocBlock = (Visit(includeExpression.EntityExpression) as BlockExpression)!;
 
                     if (!isFirstInclude)
@@ -503,6 +511,7 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                     {
                         var shaperBlock = (BlockExpression)bsonDocCondition.IfFalse;
                         shaperBlock = AddIncludes(shaperBlock);
+                        _projectionBindings = outerBindings;
 
                         List<Expression> jObjectExpressions = [..bsonDocBlock.Expressions];
                         jObjectExpressions.RemoveAt(jObjectExpressions.Count - 1);
@@ -517,6 +526,7 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                         // No conditional: the entity is always present; append includes directly.
                         var shaperBlock = bsonDocBlock;
                         shaperBlock = AddIncludes(shaperBlock);
+                        _projectionBindings = outerBindings;
                         return shaperBlock;
                     }
                 }
@@ -601,6 +611,26 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
             => node == element
                 ? throw new InvalidOperationException(CoreStrings.TranslationFailed(node.Print()))
                 : node;
+    }
+
+    /// <summary>
+    /// Visits a <see cref="BlockExpression"/>, forgetting the documents and arrays bound in it on the way out: the variables that hold them
+    /// are declared by the block, so an expression outside it (a sibling member of the projection) must read from the row's document instead.
+    /// </summary>
+    protected override Expression VisitBlock(BlockExpression blockExpression)
+    {
+        // With includes pending, the block is an entity's and the IncludeExpression case ends its scope.
+        if (_pendingIncludes.Count > 0
+            || !blockExpression.Variables.Any(v => v.Type == typeof(BsonDocument) || v.Type == typeof(BsonArray)))
+        {
+            return base.VisitBlock(blockExpression);
+        }
+
+        var outerBindings = _projectionBindings;
+        _projectionBindings = new(outerBindings);
+        var visited = base.VisitBlock(blockExpression);
+        _projectionBindings = outerBindings;
+        return visited;
     }
 
     /// <summary>
@@ -716,14 +746,24 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                     var valueExpression =
                         CreateGetValueExpression(innerAccessExpression, fieldName, fieldRequired, parameterExpression.Type);
 
-                    // A collection ThenInclude under an optional reference that matched nothing leaves a key-less placeholder document for the
-                    // reference, which is no reference.
+                    // A collection looked up for a joined entity (a ThenInclude, or one selected beside it) leaves a key-less placeholder document
+                    // when the join matched nothing, which is no entity.
                     if (parameterExpression.Type == typeof(BsonDocument)
-                        && projectionExpression is EntityProjectionExpression { ParentAccessExpression: ObjectAccessExpression { Navigation: { IsCollection: false } referenceNavigation } access }
-                        && IsCrossCollectionAccess(access)
-                        && referenceNavigation.TargetEntityType.FindPrimaryKey() is { } referenceKey)
+                        && projectionExpression is EntityProjectionExpression { ParentAccessExpression: ObjectAccessExpression access }
+                        && TryGetJoinedEntityKey(access, out var joinedKey))
                     {
-                        valueExpression = BsonBinding.CreateReferenceDocumentOrNull(valueExpression, referenceKey.Properties[0]);
+                        valueExpression = BsonBinding.CreateReferenceDocumentOrNull(valueExpression, joinedKey);
+                    }
+
+                    // An array of a joined entity that is not itself being read here. The join may have matched nothing, and then the array is
+                    // empty: what $lookup put in the placeholder are the documents with no foreign key.
+                    if (parameterExpression.Type == typeof(BsonArray)
+                        && innerAccessExpression is ObjectAccessExpression arrayOwner
+                        && !_projectionBindings.ContainsKey(arrayOwner)
+                        && TryGetJoinedEntityKey(arrayOwner, out var ownerKey))
+                    {
+                        valueExpression = BsonBinding.CreateGetJoinedBsonArray(
+                            CreateGetValueExpression(arrayOwner, (string?)null, false, typeof(BsonDocument)), ownerKey, fieldName!);
                     }
 
                     return Expression.MakeBinary(ExpressionType.Assign, binaryExpression.Left, valueExpression);
@@ -939,6 +979,25 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
            && (accessExpression.Navigation is null || !accessExpression.Navigation.IsEmbedded());
 
     /// <summary>
+    /// Read the document of the joined <paramref name="entityType"/> from the row, <see langword="null"/> when the join matched nothing.
+    /// </summary>
+    protected Expression CreateGetJoinedDocument(string fieldName, IEntityType entityType)
+    {
+        var document = CreateGetValueExpression(DocParameter, fieldName, false, typeof(BsonDocument));
+        return entityType.FindPrimaryKey() is { } key
+            ? BsonBinding.CreateReferenceDocumentOrNull(document, key.Properties[0])
+            : document;
+    }
+
+    private static bool TryGetJoinedEntityKey(ObjectAccessExpression accessExpression, [NotNullWhen(true)] out IProperty? keyProperty)
+    {
+        keyProperty = IsCrossCollectionAccess(accessExpression)
+            ? (accessExpression.Navigation?.TargetEntityType ?? accessExpression.EntityType)?.FindPrimaryKey()?.Properties[0]
+            : null;
+        return keyProperty is not null;
+    }
+
+    /// <summary>
     /// Determine the root-level BsonDocument field a cross-collection Include result is read from.
     /// The decision comes from the projection node itself plus the query's computed
     /// <see cref="MongoQueryExpression.UsesDriverJoinFields"/> flag — the single source of truth —
@@ -947,10 +1006,13 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
     /// <item>driver-native LeftJoin mode: the lone joined reference is under "_inner";</item>
     /// <item>flat $lookup + $unwind mode: each join is under its own "_lookup_&lt;Navigation&gt;" alias,
     /// which is exactly the alias baked into the access expression's <see cref="ObjectAccessExpression.Name"/>.</item>
+    /// <item>a reference of a collection's element: under that alias in the element's document, in either mode.</item>
     /// </list>
     /// </summary>
     private string GetCrossCollectionFieldName(ObjectAccessExpression accessExpression)
-        => _queryExpression.UsesDriverJoinFields ? "_inner" : accessExpression.Name;
+        => _queryExpression.UsesDriverJoinFields && GetCrossCollectionRootDocument(accessExpression) == DocParameter
+            ? "_inner"
+            : accessExpression.Name;
 
     /// <summary>
     /// Determine the <see cref="BsonDocument"/> a cross-collection Include result is read from. For a
@@ -1553,6 +1615,14 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
             return (rootReferenceExpression.EntityType, rootReferenceExpression);
         }
 
+        if (expression is ObjectAccessExpression joinedAccess && TryGetJoinedEntityKey(joinedAccess, out var joinedKey))
+        {
+            // Not the key's declaring type, which is the base type of a hierarchy.
+            return (joinedAccess.Navigation?.TargetEntityType ?? joinedAccess.EntityType!,
+                BsonBinding.CreateReferenceDocumentOrNull(
+                    CreateGetValueExpression(joinedAccess, (string?)null, false, typeof(BsonDocument)), joinedKey));
+        }
+
         if (expression is ObjectAccessExpression objectAccessExpression)
         {
             return (objectAccessExpression.Navigation?.TargetEntityType ?? objectAccessExpression.EntityType!, objectAccessExpression);
@@ -1581,16 +1651,14 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
             {
                 if (_queryExpression.UsesDriverJoinFields)
                 {
-                    var innerDocument = CreateGetValueExpression(DocParameter, "_inner", false, typeof(BsonDocument));
-                    return (shaperEntityType, innerDocument);
+                    return (shaperEntityType, CreateGetJoinedDocument("_inner", shaperEntityType));
                 }
 
                 var joinField = _queryExpression.GetPendingLookups()
                     .FirstOrDefault(l => l.TargetEntityType == shaperEntityType)?.As;
                 if (joinField != null)
                 {
-                    var lookupDocument = CreateGetValueExpression(DocParameter, joinField, false, typeof(BsonDocument));
-                    return (shaperEntityType, lookupDocument);
+                    return (shaperEntityType, CreateGetJoinedDocument(joinField, shaperEntityType));
                 }
             }
 

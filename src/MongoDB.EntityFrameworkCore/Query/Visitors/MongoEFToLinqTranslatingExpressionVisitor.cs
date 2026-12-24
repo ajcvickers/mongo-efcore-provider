@@ -111,6 +111,10 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
     // `_lookup_<Nav>`, so Translate re-presents it there.
     private string? _bareInnerJoinLeafAlias;
 
+    // Set with it when that Select also includes other documents in the entity (`Select(ti => Include(ti.Inner, nav, ..))`). The `_v` element holds
+    // only the entity, so the documents it includes are gone.
+    private Expression? _bareInnerJoinLeafWithIncludes;
+
     // Where each group is emitted, keyed by reference on the node it goes immediately above. One-shot: Visit removes the entry before
     // recursing. An operator interleaved between two joins gets one entry per boundary (Skip/Take lands between their $lookups).
     private readonly Dictionary<Expression, List<LookupExpression>> _injectAboveNodeLookups =
@@ -328,9 +332,21 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
     /// (<paramref name="hasEntityShaper"/> <see langword="false"/>), which reads no entity.
     /// </summary>
     private Expression RepresentBareInnerJoinLeaf(Expression query, bool hasEntityShaper)
-        => hasEntityShaper && _bareInnerJoinLeafAlias is { } alias
-            ? AppendBsonStage(query, new BsonDocument("$project", new BsonDocument { { alias, "$_v" }, { "_id", 0 } }))
-            : query;
+    {
+        if (!hasEntityShaper || _bareInnerJoinLeafAlias is not { } alias)
+        {
+            return query;
+        }
+
+        if (_bareInnerJoinLeafWithIncludes is { } leaf)
+        {
+            throw new InvalidOperationException(
+                CoreStrings.TranslationFailedWithDetails(
+                    ExpressionShapePrinter.PrintQuery(leaf), "The query selects an entity reached through more than one navigation, and also includes its navigations."));
+        }
+
+        return AppendBsonStage(query, new BsonDocument("$project", new BsonDocument { { alias, "$_v" }, { "_id", 0 } }));
+    }
 
     private static MethodCallExpression ApplyAsSerializer(
         Expression query,
