@@ -209,8 +209,8 @@ public class ComplexTypeNullPropagationTests(TemporaryDatabaseFixture database) 
         Serves(People(q => q.Where(p => p.Addresses.Count(a => a.Street != p.Opt!.Text) == 1)), ["n2", "n4"], ["n1", "n2", "n4"]);
         // Nested All: n1's X has a Unit whose Code null equals the absent Opt's Text; n2's X has X.
         Serves(People(q => q.Where(p => p.Addresses.All(a => a.Units.All(u => u.Code != p.Opt!.Text)))), ["n3", "n4"], ["n1", "n3", "n4"]);
-        // An element-leaf Select chain's Contains goes to the fallback (a known limit of the refusal scanner), whose rows are C#'s here.
-        Declines(People(q => q.Where(p => p.Addresses.Select(a => a.Street).Contains(p.Opt!.Text))), "n1", "n4");
+        // An element-leaf Select chain's Contains.
+        Serves(People(q => q.Where(p => p.Addresses.Select(a => a.Street).Contains(p.Opt!.Text))), ["n1", "n4"], ["n1", "n4"]);
         // A local list holding the outer value is refused in Native (a membership test of a member value).
         Refused(People(q => q.Where(p => p.Addresses.Any(a => new[] { p.Opt!.Text, "zz" }.Contains(a.Street)))), ["n1"],
             "a membership test of a member value in a local collection");

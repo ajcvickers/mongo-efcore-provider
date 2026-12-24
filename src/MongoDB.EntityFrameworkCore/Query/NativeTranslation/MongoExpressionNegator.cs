@@ -70,6 +70,7 @@ internal static class MongoExpressionNegator
             MongoArrayContainsExpression e => new MongoArrayContainsExpression(e.Field, e.Value, !e.Negated),
             MongoRegexExpression e => new MongoRegexExpression(e.Field, e.Kind, e.Term, !e.Negated, e.CaseInsensitive, e.PatternOptions),
             MongoElemMatchExpression e => new MongoElemMatchExpression(e.ArrayPath, e.ElementPredicate, !e.Negated),
+            MongoArrayAnyExpression e => e.Negate(),
             // Null-or-missing vs present partition every document, in both dialects.
             MongoElementNullCheckExpression e => e.Negate(),
             // Null vs present partition every element (aggregation element scopes only).
@@ -218,7 +219,8 @@ internal static class MongoExpressionNegator
             // The IsQueryNativeComparison guard is redundant given TryNegate's gate, but kept because getting this
             // case wrong is silent wrong data.
             case MongoBinaryExpression comparison
-                when MongoQueryLanguageRenderer.IsQueryNativeComparison(comparison):
+                when MongoQueryLanguageRenderer.IsQueryNativeComparison(comparison)
+                     || MongoQueryLanguageRenderer.IsArrayItemComparison(comparison):
                 return TryNegateComparison(comparison, out negated);
 
             // Array-count comparison: inverted, not wrapped, because it renders as $exists

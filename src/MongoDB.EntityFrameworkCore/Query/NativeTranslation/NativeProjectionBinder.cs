@@ -1469,6 +1469,13 @@ internal static class NativeProjectionBinder
         // Computed leaves are admitted by resulting node kind, not by "TryTranslateValue succeeded": a bare value in $project is read as an inclusion/exclusion flag (0/false aborts with "Cannot do
         // exclusion on field ... in inclusion projection"), while these kinds all render as documents.
         //
+        // A slice or filtered copy of a stored scalar array (`x.Nums.Skip(1).ToList()`), read back by alias as the leaf's own type.
+        if (translator.TryTranslateArrayLeaf(leafExpression, out var arrayLeaf))
+        {
+            result = arrayLeaf;
+            return true;
+        }
+
         // Casts over value-converted/non-default-represented fields never get here (TryTranslateValue's AllFieldsDefaultSerialized guard rejects them); the read side's raw-alias Convert bypass
         // (MongoProjectionBindingRemovingExpressionVisitor) depends on that, so relaxing the guard breaks it silently (NativeCastTests.Cast_over_a_value_converted_property_declines_instead_of_reading_the_raw_stored_value).
         // A widening cast (`(long)x.I`) translates to a bare MongoFieldExpression so it is detected from the original leafExpression; MongoDB operates on the raw numeric value regardless of CLR width.
@@ -1483,7 +1490,7 @@ internal static class NativeProjectionBinder
                     or MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression
                     or MongoElementRefExpression or MongoDateAddExpression or MongoCoalesceExpression
                     or MongoMathExpression or MongoTrimExpression or MongoSubstringExpression or MongoReplaceExpression
-                    or MongoStringFirstOrLastExpression
+                    or MongoStringFirstOrLastExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression
                 // Predicate/string-scalar leaves only render in $project via the aggregation dialect: decline a shape it can't render rather than fail at render time.
                 || ((value is MongoRegexExpression or MongoStringLengthExpression or MongoStringIndexOfExpression
                         || IsProjectablePredicate(value))
@@ -2368,6 +2375,10 @@ internal static class NativeProjectionBinder
                      && IsArrayFreeComputedSubtree(leaf) && MongoAggregationExpressionRenderer.CanRender(leaf):
                 break;
 
+            // Gate 1c5: an item, reduction, quantifier or slice of a stored array, each rendered as an operator document.
+            case MongoArrayExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression:
+                break;
+
             // Gate 1d: coalesce (`??`, rendered as $ifNull); the subtree check covers the whole right-nested chain.
             case MongoCoalesceExpression when IsArrayFreeComputedSubtree(leaf):
                 break;
@@ -2421,6 +2432,8 @@ internal static class NativeProjectionBinder
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not } not => IsProjectablePredicateOperand(not.Operand),
             // A complex value's null check: $ifNull-normalized, so it answers null and missing alike.
             MongoElementNullCheckExpression => true,
+            // Reads a missing or null array as an empty one.
+            MongoArrayAnyExpression => true,
             _ => false
         };
 
@@ -2491,6 +2504,42 @@ internal static class NativeProjectionBinder
             MongoNumericTypeBracketExpression => true,
             // A null/missing test of a stored element (a complex value): a plain path read.
             MongoElementNullCheckExpression => true,
+            // These do read an array, but none of them can abort on a missing one.
+            MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression => true,
+            _ => false
+        };
+
+    /// <summary>
+    /// Whether <paramref name="expression"/> is, or is computed from, a value read from a stored array. The read side binds such a leaf whole
+    /// (<c>MongoProjectionBindingExpressionVisitor</c>): its LINQ form holds sequence operators and element lambdas, which have no client form
+    /// over the projected value.
+    /// </summary>
+    internal static bool ReadsArrayValue(MongoExpression expression)
+        => expression switch
+        {
+            MongoArrayExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression => true,
+            MongoBinaryExpression binary => ReadsArrayValue(binary.Left) || ReadsArrayValue(binary.Right),
+            MongoUnaryExpression unary => ReadsArrayValue(unary.Operand),
+            MongoConvertExpression convert => ReadsArrayValue(convert.Operand),
+            MongoConcatExpression concat => concat.Operands.Any(ReadsArrayValue),
+            MongoCoalesceExpression coalesce => ReadsArrayValue(coalesce.Left) || ReadsArrayValue(coalesce.Right),
+            MongoConditionalExpression conditional
+                => ReadsArrayValue(conditional.Test) || ReadsArrayValue(conditional.IfTrue) || ReadsArrayValue(conditional.IfFalse),
+            MongoDatePartExpression datePart => ReadsArrayValue(datePart.Operand),
+            MongoDateAddExpression dateAdd => ReadsArrayValue(dateAdd.StartDate) || ReadsArrayValue(dateAdd.Amount),
+            MongoMathExpression math => math.Operands.Any(ReadsArrayValue),
+            MongoTrimExpression trim => ReadsArrayValue(trim.Source),
+            MongoSubstringExpression substring => ReadsArrayValue(substring.Source) || ReadsArrayValue(substring.Start)
+                || (substring.Length is not null && ReadsArrayValue(substring.Length)),
+            MongoReplaceExpression replace => ReadsArrayValue(replace.Input) || ReadsArrayValue(replace.Find)
+                || ReadsArrayValue(replace.Replacement),
+            MongoStringCompareExpression compare => ReadsArrayValue(compare.Left) || ReadsArrayValue(compare.Right),
+            MongoStringFirstOrLastExpression firstOrLast => ReadsArrayValue(firstOrLast.Source),
+            MongoRegexExpression regex => ReadsArrayValue(regex.Field) || ReadsArrayValue(regex.Term),
+            MongoStringLengthExpression length => ReadsArrayValue(length.Operand),
+            MongoStringIndexOfExpression indexOf => ReadsArrayValue(indexOf.Haystack) || ReadsArrayValue(indexOf.Needle)
+                || (indexOf.Start is not null && ReadsArrayValue(indexOf.Start)),
+            MongoComputedInExpression computedIn => ReadsArrayValue(computedIn.Needle) || ReadsArrayValue(computedIn.Values),
             _ => false
         };
 

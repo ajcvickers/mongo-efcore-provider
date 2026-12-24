@@ -546,8 +546,8 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
         }
     }
 
-    // Fallback tripwire: a parameterized Contains item still declines (the array-contains arm requires a
-    // ConstantExpression item), and driver-LINQ renders the same $expr-free `{ Tags: <value> }` form the filter accepts.
+    // Fallback tripwire: a parameterized string item still declines here (it may be null, so elsewhere it renders as
+    // $elemMatch, which the vectorSearch `filter` rejects), and driver-LINQ renders the same $expr-free `{ Tags: <value> }` form the filter accepts.
 
     [AtlasFact]
     public void Parameterized_array_contains_pre_filter_still_falls_back_with_correct_rows()

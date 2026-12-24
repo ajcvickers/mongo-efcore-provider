@@ -118,27 +118,44 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
         }
     }
 
-    [Fact]
-    public void Interposed_Distinct_declines_cleanly_in_every_mode()
+    /// <summary>
+    /// Asserts that the server applies the operator to the stored array in every mode.
+    /// </summary>
+    private void AssertServedInEveryMode(
+        TestCollection<Blog> collection,
+        Func<IQueryable<Blog>, IQueryable<List<string?>>> query,
+        string[] expected)
     {
-        var collection = Seed(nameof(Interposed_Distinct_declines_cleanly_in_every_mode));
-
-        AssertDeclinesCleanlyInEveryMode(
-            collection,
-            "Distinct",
-            q => q.Select(b => b.Posts.Select(p => p.Heading).Distinct().ToList()).Cast<object>());
+        foreach (var mode in AllModes)
+        {
+            using var db = CreateContext(collection, mode);
+            Assert.Equal(
+                expected,
+                query(db.Entities.AsNoTracking().OrderBy(b => b.Title)).ToList().Select(l => string.Join(",", l.Order(StringComparer.Ordinal))));
+        }
     }
 
     [Fact]
-    public void Interposed_Take_declines_cleanly_in_every_mode()
+    public void Interposed_Distinct_is_served_in_every_mode()
+    {
+        var collection = Seed(nameof(Interposed_Distinct_is_served_in_every_mode));
+
+        AssertServedInEveryMode(
+            collection,
+            q => q.Select(b => b.Posts.Select(p => p.Heading).Distinct().ToList()),
+            ["", "a,b"]);
+    }
+
+    [Fact]
+    public void Interposed_Take_is_served_in_every_mode()
     {
         // EF pushes the projection inside Take.
-        var collection = Seed(nameof(Interposed_Take_declines_cleanly_in_every_mode));
+        var collection = Seed(nameof(Interposed_Take_is_served_in_every_mode));
 
-        AssertDeclinesCleanlyInEveryMode(
+        AssertServedInEveryMode(
             collection,
-            "Take",
-            q => q.Select(b => b.Posts.Select(p => p.Heading).Take(2).ToList()).Cast<object>());
+            q => q.Select(b => b.Posts.Select(p => p.Heading).Take(2).ToList()),
+            ["", "a,b"]);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// Renders a <see cref="MongoExpression"/> subtree to an aggregation expression (the body inside
 /// <c>{ $expr: … }</c>), for subtrees with no correct query-dialect rendering.
 /// </summary>
-internal static class MongoAggregationExpressionRenderer
+internal static partial class MongoAggregationExpressionRenderer
 {
     /// <summary>
     /// Renders <paramref name="node"/> to an aggregation-expression <see cref="BsonValue"/>.
@@ -75,6 +75,12 @@ internal static class MongoAggregationExpressionRenderer
             MongoCurrentElementNullCheckExpression currentElementNullCheck
                 => new BsonDocument(currentElementNullCheck.IsNotNull ? "$ne" : "$eq",
                     new BsonArray { IfNull("$$" + (elementVariable ?? "CURRENT"), BsonNull.Value), BsonNull.Value }),
+            MongoCurrentElementExpression => "$$" + (elementVariable ?? "CURRENT"),
+            MongoArrayExpression array => RenderArray(array, placeholders, elementVariable),
+            MongoArrayItemExpression arrayItem => RenderArrayItem(arrayItem, placeholders, elementVariable),
+            MongoArrayAggregateExpression aggregate
+                => new BsonDocument(aggregate.OperatorName, RenderArray(aggregate.Array, placeholders, elementVariable)),
+            MongoArrayAnyExpression any => RenderArrayAny(any, placeholders, elementVariable),
             MongoConstantExpression or MongoParameterExpression => MongoValueRenderer.RenderValue(node, placeholders),
             // $and short-circuits, so a following $toX never sees a non-number.
             MongoNumericTypeBracketExpression bracket
@@ -182,7 +188,12 @@ internal static class MongoAggregationExpressionRenderer
             MongoFieldExpression or MongoElementRefExpression or MongoOuterFieldExpression or MongoLookupNullCheckExpression => true,
             MongoElementNullCheckExpression => true,
             // Only built inside an element predicate (rendered with the scope's variable); see the Render arm.
-            MongoCurrentElementNullCheckExpression => true,
+            MongoCurrentElementNullCheckExpression or MongoCurrentElementExpression => true,
+            MongoArrayExpression array => CanRenderArray(array),
+            MongoArrayItemExpression arrayItem
+                => CanRenderArray(arrayItem.Array) && (arrayItem.Index is null || CanRender(arrayItem.Index)),
+            MongoArrayAggregateExpression aggregate => CanRenderArray(aggregate.Array),
+            MongoArrayAnyExpression any => CanRenderArrayAny(any),
             MongoNumericTypeBracketExpression => true,
             MongoConstantExpression or MongoParameterExpression => true,
             // $and/$or test a bare operand by truthiness, so a value-converted bool field would render but answer
@@ -1047,6 +1058,9 @@ internal static class MongoAggregationExpressionRenderer
             MongoStringLengthExpression length => MayBeNull(length.Operand),
             MongoStringIndexOfExpression indexOf => MayBeNull(indexOf.Haystack) || MayBeNull(indexOf.Needle),
             MongoConcatExpression => false,
+            // An item the array doesn't have is null, whatever its CLR type.
+            MongoArrayItemExpression arrayItem => arrayItem.DefaultValue is null,
+            MongoArrayAggregateExpression aggregate => aggregate.IsNullWhenEmpty,
             // Only its comparison-operand form is ever null (see RenderComparisonOperand).
             MongoStringFirstOrLastExpression firstOrLast => MayBeNull(firstOrLast.Source),
             _ => IsNullableClrType(node.Type)
@@ -1099,6 +1113,8 @@ internal static class MongoAggregationExpressionRenderer
             MongoArrayReduceExpression { OperatorName: "$min" or "$max" or "$avg" } => new(true, false),
             MongoMappedArrayReduceExpression { OperatorName: "$min" or "$max" or "$avg" or MongoMappedArrayReduceExpression.MinByOperator or MongoMappedArrayReduceExpression.MaxByOperator } => new(true, false),
             MongoElementRefExpression { ThrowsOnNull: true } => new(true, false),
+            // An item the array doesn't have, or a Max/Min/Average over no elements.
+            MongoArrayItemExpression or MongoArrayAggregateExpression => new(MayBeNull(node), false),
             MongoBinaryExpression { IsArithmetic: true } arithmetic
                 => WalkNullBehindNonNullableType(arithmetic.Left, nonNull, dateParts, missingFields, storedFields)
                    | WalkNullBehindNonNullableType(arithmetic.Right, nonNull, dateParts, missingFields, storedFields),

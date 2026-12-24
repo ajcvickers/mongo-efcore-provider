@@ -30,7 +30,7 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// Pure BSON emission: all parity guards were applied by <see cref="MongoExpressionTranslator"/>. Parameters become
 /// <see cref="PlaceholderTable"/> sentinels substituted per execution by <c>MongoPipelineFactory.Build</c>.
 /// </remarks>
-internal sealed class MongoQueryLanguageRenderer
+internal sealed partial class MongoQueryLanguageRenderer
 {
     /// <summary>
     /// Renders a bool-typed <paramref name="predicate"/> to a <c>$match</c> filter body.
@@ -47,6 +47,8 @@ internal sealed class MongoQueryLanguageRenderer
                 => CombineOr((BsonDocument)RenderNode(o.Left, placeholders), (BsonDocument)RenderNode(o.Right, placeholders)),
             MongoBinaryExpression comparison when IsQueryNativeComparison(comparison)
                 => RenderComparison(comparison, placeholders),
+            MongoBinaryExpression itemComparison when IsArrayItemComparison(itemComparison)
+                => RenderArrayItemComparison(itemComparison, placeholders),
             MongoBinaryExpression sizeComparison
                 when TryRenderSizeComparison(sizeComparison) is { } arrayIndexForm => arrayIndexForm,
             MongoBinaryExpression stringComparison
@@ -65,6 +67,7 @@ internal sealed class MongoQueryLanguageRenderer
                 => new BsonDocument(containsKey.Path, new BsonDocument("$exists", !containsKey.Negated)),
             MongoCompositeKeyInExpression compositeKeyIn => RenderCompositeKeyIn(compositeKeyIn, placeholders),
             MongoArrayContainsExpression arrayContains => RenderArrayContains(arrayContains, placeholders),
+            MongoArrayAnyExpression any when IsQueryDialectArrayAny(any) => RenderArrayAny(any, placeholders),
             // Shares IsQueryDialectRegex with IsQueryDialectRenderable; anything else falls to $expr/$regexMatch.
             MongoRegexExpression regex when IsQueryDialectRegex(regex)
                 => RenderRegex(regex, placeholders),
@@ -204,11 +207,12 @@ internal sealed class MongoQueryLanguageRenderer
 
         // $not is the exact complement including missing/null, which is why the negator $not-wraps relational
         // operators instead of inverting them.
-        if (unary.Operand is MongoBinaryExpression comparison && IsQueryNativeComparison(comparison))
+        if (unary.Operand is MongoBinaryExpression comparison
+            && (IsQueryNativeComparison(comparison) || IsArrayItemComparison(comparison)))
         {
             // Every comparison renders as { field: { $op: value } } (Equal included, see Eq), so the operator
             // document is the $not body as it stands.
-            var element = RenderComparison(comparison, placeholders).GetElement(0);
+            var element = ((BsonDocument)RenderNode(comparison, placeholders)).GetElement(0);
             return new BsonDocument(element.Name, new BsonDocument("$not", element.Value));
         }
 
@@ -524,12 +528,16 @@ internal sealed class MongoQueryLanguageRenderer
                 => IsQueryDialectRenderable(o.Left) && IsQueryDialectRenderable(o.Right),
             MongoBinaryExpression sizeComparison when TryRenderSizeComparison(sizeComparison) is not null
                 => true,
-            MongoBinaryExpression comparison => IsQueryNativeComparison(comparison) || HasPartitioningOperatorForm(comparison),
+            MongoBinaryExpression comparison
+                => IsQueryNativeComparison(comparison) || IsArrayItemComparison(comparison) || HasPartitioningOperatorForm(comparison),
             // RenderUnary also renders other Not operands, but via $expr, so they must not be admitted (pinned by
             // MongoQueryLanguageRendererTests).
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not, Operand: MongoFieldExpression } => true,
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not, Operand: MongoBinaryExpression cmp }
-                => IsQueryNativeComparison(cmp) || HasPartitioningOperatorForm(cmp),
+                => IsQueryNativeComparison(cmp) || IsArrayItemComparison(cmp) || HasPartitioningOperatorForm(cmp),
+            MongoArrayAnyExpression any => IsQueryDialectArrayAny(any),
+            // Computed from an array; only the two forms above have operators.
+            MongoArrayExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoCurrentElementExpression => false,
             MongoFieldExpression => true,
             MongoDictionaryContainsKeyExpression => true,
             MongoFieldPresenceExpression presence => IsQueryDialectPresence(presence),

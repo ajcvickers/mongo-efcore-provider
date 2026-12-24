@@ -248,6 +248,10 @@ internal sealed partial class MongoExpressionTranslator
             // x.When.AddYears(-1).Year: a part of a computed instant (a DateTimeOffset receiver still needs a field).
             receiverExpr = dateAddExpr;
         }
+        else if (receiverType == typeof(DateTime) && TranslateArrayValue(receiver) is { } arrayDate && AllFieldsDefaultSerialized(arrayDate))
+        {
+            receiverExpr = arrayDate;
+        }
         else
         {
             return false;
@@ -629,6 +633,12 @@ internal sealed partial class MongoExpressionTranslator
             MongoTupleExpression tuple => tuple.Elements.All(AllFieldsDefaultSerialized),
             MongoMappedArrayReduceExpression mappedReduce => AllFieldsDefaultSerialized(mappedReduce.ElementExpression)
                 && (mappedReduce.ResultExpression is null || AllFieldsDefaultSerialized(mappedReduce.ResultExpression)),
+            // The predicate of a filter compares its fields with values serialized as they are.
+            MongoArrayExpression array => (array.Element.StructuralType is not null || array.Element.IsDefaultSerialized)
+                && (array.Source is null || array.Operation == MongoArrayOperation.Map || AllFieldsDefaultSerialized(array.Source)),
+            MongoArrayItemExpression item => item.Value.IsDefaultSerialized,
+            MongoArrayAggregateExpression aggregate => !aggregate.ReturnsElement || aggregate.Array.Element.IsDefaultSerialized,
+            MongoCurrentElementExpression current => current.Element.IsDefaultSerialized,
             // No arm needed (catch-all): MongoInExpression serializes candidates through the field's own serializer,
             // so it compares like-for-like; MongoSizeExpression has no property serialization; and
             // MongoArrayContainsExpression's Value is pre-rendered via the element serializer, with whole-collection
@@ -933,10 +943,15 @@ internal sealed partial class MongoExpressionTranslator
                 var arrayFieldExpr = ScopeField(arrayProperty, arrayFieldPath);
                 var itemNode = TranslateArrayContainsItem(Unwrap(containsItem), arrayProperty, allowNull: arrayFieldExpr.NullSafe);
                 if (itemNode is null)
-                    return null; // e.g. a value-converted array, or a CLR/element type mismatch — decline.
+                    return TranslateArrayContains(call); // a null item; or e.g. a value-converted array, or a type mismatch — decline.
 
                 return new MongoArrayContainsExpression(arrayFieldExpr, itemNode, negated: false);
             }
+
+            // Any other membership test on a stored array, or of an array's element; see MongoExpressionTranslator.Arrays.cs.
+            case MethodCallExpression { Method.Name: nameof(Enumerable.Contains) } arrayContainsCall
+                when TranslateArrayContains(arrayContainsCall) is { } arrayContains:
+                return arrayContains;
 
             // Complex-collection membership: c.Lines.Contains(line) / c.Lines.Any(l => l == line).
             // Member-wise element equality (MongoExpressionTranslator.ComplexEquality.cs). Its decline is final: no other
@@ -1128,7 +1143,7 @@ internal sealed partial class MongoExpressionTranslator
                         out var quantifierLookup, quantifierUse))
                 {
                     // A bare Any() over a primitive collection property is the same "count >= 1" node as the owned form.
-                    // Any(pred)/All(pred) over a primitive collection stay declined.
+                    // Any other quantifier over an array: MongoExpressionTranslator.Arrays.cs.
                     if (elementLambda is null
                         && quantifier == MongoQuantifierKind.Any
                         && TryResolvePrimitiveCollectionPath(quantifierSource, out var primitiveAnyPath, out var primitiveAnyOuter)
@@ -1140,7 +1155,7 @@ internal sealed partial class MongoExpressionTranslator
                             new MongoConstantExpression(1, forSerialization: null));
                     }
 
-                    return null;
+                    return TranslateArrayQuantifier(call);
                 }
 
                 if (sourceIsOuter)
@@ -1262,6 +1277,19 @@ internal sealed partial class MongoExpressionTranslator
                     return boolIsOuter && _innerPrefix is null
                         ? new MongoOuterFieldExpression(boolProp, boolPath!)
                         : ScopeField(boolProp, boolPath!);
+                }
+
+                // A bool read from an array (x.Flags[0], x.Flags.Any(f => f)): compared, so an item the array doesn't have is not true.
+                if (node.Type == typeof(bool) && TranslateArrayValue(node) is { } arrayValue)
+                {
+                    return StoredElement(arrayValue) switch
+                    {
+                        null => arrayValue,
+                        { IsDefaultSerialized: true }
+                            => new MongoBinaryExpression(
+                                MongoBinaryOperator.Equal, arrayValue, new MongoConstantExpression(true, forSerialization: null)),
+                        _ => null
+                    };
                 }
 
                 return null;
@@ -1386,6 +1414,10 @@ internal sealed partial class MongoExpressionTranslator
         if (TryResolveMember(predicateSide, out _, out _, out _))
             return false; // the query-native comparison owns this shape
 
+        // An item the array doesn't have is neither true nor false, so this isn't the item or its negation.
+        if (TranslateArrayValue(predicateSide) is { } arrayValue && StoredElement(arrayValue) is not null)
+            return false;
+
         if (!TryTranslate(predicateSide, out var predicate))
             return false;
 
@@ -1457,6 +1489,9 @@ internal sealed partial class MongoExpressionTranslator
 
         if (TryTranslateDictionaryEntryComparison(left, right, nodeType, out var dictionaryComparison))
             return dictionaryComparison;
+
+        if (TryTranslateArrayItemComparison(left, right, nodeType, out var arrayItemComparison))
+            return arrayItemComparison;
 
         // `x.P.ToString() == value` over a property stored as the string ToString() would produce.
         if (nodeType is ExpressionType.Equal or ExpressionType.NotEqual
@@ -1610,6 +1645,9 @@ internal sealed partial class MongoExpressionTranslator
         if (!AllFieldsDefaultSerialized(leftOperand) || !AllFieldsDefaultSerialized(rightOperand))
             return null;
 
+        if (IsMiscomparedArrayValue(leftOperand, nodeType) || IsMiscomparedArrayValue(rightOperand, nodeType))
+            return null;
+
         // Put a size node on the Left (mirroring the operator): the query renderer's array-index form only
         // recognizes that orientation. Other $expr comparisons keep their order.
         if (rightOperand is MongoSizeExpression
@@ -1629,7 +1667,9 @@ internal sealed partial class MongoExpressionTranslator
         // relational comparison its null guard. Single-scope (root) translators only: element scopes have their own rules
         // (null-safe element leaves, OuterField for the correlated row; owned element scopes byte-identical). Owned ancestors are
         // unchanged (pre-existing in every mode). A no-op for any comparison with no optional complex hop on either side.
+        // A value read from an array is null where the array is too short, so it needs the same.
         if (ReadsMissingAsNull
+            || IsArrayValue(leftOperand) || IsArrayValue(rightOperand)
             || _outerParam is null && _innerPrefix is null
             && (CrossesOptionalComplexHop(left) || CrossesOptionalComplexHop(right)))
         {
@@ -2063,6 +2103,10 @@ internal sealed partial class MongoExpressionTranslator
                 new MongoConstantExpression(isAny ? 1 : 0, forSerialization: null));
         }
 
+        // An item, reduction or element of a stored array; see MongoExpressionTranslator.Arrays.cs.
+        if (TranslateArrayValue(node) is { } arrayValue)
+            return arrayValue;
+
         // String + is concatenation, not arithmetic; $add rejects strings, so use $concat.
         if (node is BinaryExpression { NodeType: ExpressionType.Add } stringAdd && stringAdd.Type == typeof(string))
             return TranslateStringConcat(stringAdd, allowNumericWidening);
@@ -2361,6 +2405,9 @@ internal sealed partial class MongoExpressionTranslator
                 => IsDialectInvariantForNegation(logical.Left) && IsDialectInvariantForNegation(logical.Right),
             MongoNumericTypeBracketExpression => true,
             _ when MongoQueryLanguageRenderer.HasPartitioningOperatorForm(node) => true,
+            // Reads a missing or null array as an empty one in both dialects, and an item it doesn't have as null.
+            MongoArrayAnyExpression => MongoAggregationExpressionRenderer.CanRender(node),
+            MongoBinaryExpression itemComparison when MongoQueryLanguageRenderer.IsArrayItemComparison(itemComparison) => true,
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not } not
                 => IsDialectInvariantForNegation(not.Operand) && MongoAggregationExpressionRenderer.CanRender(not),
             _ => !MongoQueryLanguageRenderer.IsQueryDialectRenderable(node)

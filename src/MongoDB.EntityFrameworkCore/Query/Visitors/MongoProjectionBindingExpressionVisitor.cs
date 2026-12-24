@@ -142,6 +142,14 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                      == NativeProjectionBinder.ClientOperandNodeKind.Operator:
                 return BindClientOperands(expression);
 
+            // A leaf computed from a stored array (`x.Nums[1]`, `x.Nums.Max() + 1`, `x.Nums.Skip(1).ToList()`): the server computes it whole.
+            case MethodCallExpression or BinaryExpression or UnaryExpression or MemberExpression or ConditionalExpression
+                when QueryExpression.Select.TryGetProjectionLeaf(GetCurrentProjectionMember().Last?.Name, out var arrayValueLeaf)
+                     && arrayValueLeaf.Value.Source is { } arrayValueSource
+                     && NativeProjectionBinder.ReadsArrayValue(arrayValueLeaf.Value.Expression)
+                     && ExpressionEqualityComparer.Instance.Equals(arrayValueSource, expression):
+                return BindArrayValueLeaf(expression);
+
             // A row-independent Convert/member-of-constant leaf left on the shaper (HasClientEvaluatedProjectionLeaf,
             // IsRowIndependentLeaf). Nothing is projected for it, so the arms below would bind an alias $project never
             // emits: evaluate in place.
@@ -1190,7 +1198,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
 
                     _collectionShaperMapping.Add(lambda.Parameters.Single(), shaper);
 
-                    lambda = Expression.Lambda(Visit(lambda.Body), lambda.Parameters);
+                    lambda = Expression.Lambda(Visit(lambda.Body) ?? throw CreateTranslationFailedException(lambda.Body), lambda.Parameters);
                     return Expression.Call(
                         EnumerableMethods.Select.MakeGenericMethod(method.GetGenericArguments()),
                         shaper,
@@ -1997,6 +2005,21 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         var projectionMember = GetCurrentProjectionMember();
         _projectionMapping[projectionMember] = leaf;
         return new ProjectionBindingExpression(QueryExpression, projectionMember, leaf.Type);
+    }
+
+    // A sequence left as IQueryable<T> (`x.Addresses.Select(a => a.City)` with no ToList) has no serializer of its own type.
+    private Expression BindArrayValueLeaf(Expression leaf)
+    {
+        var binding = BindWholeLeaf(leaf);
+        if (!leaf.Type.IsGenericType || leaf.Type.GetGenericTypeDefinition() != typeof(IQueryable<>))
+        {
+            return binding;
+        }
+
+        var elementType = leaf.Type.GetGenericArguments()[0];
+        return Expression.Call(
+            QueryableMethods.AsQueryable.MakeGenericMethod(elementType),
+            new ProjectionBindingExpression(QueryExpression, binding.ProjectionMember!, typeof(IEnumerable<>).MakeGenericType(elementType)));
     }
 
     private void EnterProjectionMember(MemberInfo memberInfo)

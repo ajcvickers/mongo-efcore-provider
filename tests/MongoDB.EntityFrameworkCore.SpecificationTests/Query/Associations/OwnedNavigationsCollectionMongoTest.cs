@@ -70,8 +70,7 @@ public class OwnedNavigationsCollectionMongoTest(OwnedNavigationsMongoFixture fi
     public override Task GroupBy()
         => SpecFails.ThrowsAsync(() => base.GroupBy());
 
-    // Fails: Nested aggregate over an owned collection inside a Select cannot be translated EF-X860
     public override Task Select_within_Select_within_Select_with_aggregates()
-        => SpecFails.ThrowsAsync(() => base.Select_within_Select_within_Select_with_aggregates());
+        => base.Select_within_Select_within_Select_with_aggregates();
 }
 #endif

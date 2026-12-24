@@ -462,9 +462,8 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // (2) a declined shape whose predicate needs no null guard (equality with a constant over the declined TimeOfDay):
         // the fallback's answer equals C#'s, so it falls back and serves.
         PerMode(Routes(q => RNames(q.Where(r => r.Stops.Any(s => s.When.TimeOfDay == TimeSpan.Zero)))), ["r-full", "r-mixed"], NotNative, Serves, Serves);
-        // (3) a declined shape with no element LAMBDA (an indexer read) has no element scope to key on: falls back and serves
-        // (the null element's City reads missing, never "Oslo", in every mode).
-        PerMode(Routes(q => RNames(q.Where(r => r.Stops[0].City == "Oslo"))), ["r-full", "r-mixed"], NotNative, Serves, Serves);
+        // (3) an indexer read has no element lambda; the null element's City reads missing, never "Oslo", in every mode.
+        PerMode(Routes(q => RNames(q.Where(r => r.Stops[0].City == "Oslo"))), ["r-full", "r-mixed"], Serves, Serves, Serves);
         // (4) the refusal is structural: the same shape over a collection with NO null element is refused too (compile time;
         // the stored data isn't consulted). The cost of the refusal: a loud failure where the rows would have been right.
         var collection = database.NewCollection<Route>(Unique(nameof(Null_element_shapes_the_native_path_declines_are_refused_rather_than_served_wrong)));
@@ -665,7 +664,7 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // "Expression not supported" would); explicit DriverLinq runs the driver.
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.Zip.GetValueOrDefault() < 1)))), [], NotNative,
             NullElementRefusal, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"));
-        PerMode(Q(q => N(q.Where(h => h.Ps.Select(p => p.City).Contains("Oslo")))), ["full", "mixed"], NotNative, Serves, Serves);
+        PerMode(Q(q => N(q.Where(h => h.Ps.Select(p => p.City).Contains("Oslo")))), ["full", "mixed"], Serves, Serves, Serves);
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.At.Offset == TimeSpan.FromHours(2))))), [], NotNative,
             Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("does not represent members as fields"));
         PerMode(Q(q => N(q.Where(h => h.Ps.Any(p => p.At.Ticks < 1)))), [], NotNative,
@@ -888,11 +887,9 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
     }
 
     [Fact]
-    public void Contains_of_an_element_leaf_declines_with_correct_fallback_rows()
-        // `Select(a => a.City).Contains("Rome")` is not native for owned collections either; the fallback (now with the
-        // required collection normalized to empty) answers correctly on null and missing arrays.
+    public void Contains_of_an_element_leaf_reads_a_null_or_missing_array_as_empty()
         => PerMode(Customers(q => Names(q.Where(c => c.Addresses.Select(a => a.City).Contains("Rome")))),
-            ["a-two"], NotNative, Serves, Serves);
+            ["a-two"], Serves, Serves, Serves);
 
     [Fact]
     public void Null_element_test_is_refused_by_EF_in_every_mode()
@@ -961,20 +958,17 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         Assert.Empty(Run(collection, MongoQueryProvider.DriverLinq, Configure, q => N(q.Where(b => b.Reviews.Any(r => r.Note == null)))));
     }
 
-    // ── Indexers and element operators: declined (no native element access), fallback correct ──────────────────
+    // ── Indexers and element operators ──────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Indexer_ElementAt_and_First_with_a_predicate_decline()
+    public void Indexer_ElementAt_and_First_with_a_predicate()
     {
         // e-one's first element is Paris; a-two's first is Paris; f-nullelem's first is Oslo. (A null/missing/empty array
-        // has no first element: the fallback answers false for those rows.)
-        PerMode(Customers(q => Names(q.Where(c => c.Addresses[0].City == "Paris"))), ["a-two", "e-one"], NotNative, Serves, Serves);
-        PerMode(Customers(q => Names(q.Where(c => c.Addresses.ElementAt(0).City == "Paris"))), ["a-two", "e-one"], NotNative, Serves, Serves);
-        // `First(a => a.Zip != null)`: the element predicate holds a comparison with null (a null-element refusal), so Native is
-        // refused at the gate although the driver's rows happen to equal C#'s here (the null element's missing City is
-        // never "Paris"): the rule is structural. DriverLinq serves them.
+        // has no first element: its City reads null.)
+        PerMode(Customers(q => Names(q.Where(c => c.Addresses[0].City == "Paris"))), ["a-two", "e-one"], Serves, Serves, Serves);
+        PerMode(Customers(q => Names(q.Where(c => c.Addresses.ElementAt(0).City == "Paris"))), ["a-two", "e-one"], Serves, Serves, Serves);
         PerMode(Customers(q => Names(q.Where(c => c.Addresses.First(a => a.Zip != null).City == "Paris"))), ["a-two", "e-one"],
-            NotNative, NullElementRefusal, Serves);
+            Serves, Serves, Serves);
     }
 
     // ── Projections ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -1002,22 +996,18 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         => Native(Customers(q => q.OrderBy(c => c.Name).Select(c => c.Addresses).Skip(4).Take(1).ToList().Select(Fmt)), "[Paris|9|3|y,x]");
 
     [Fact]
-    public void Element_leaf_projections_decline_with_correct_fallback_rows()
+    public void Element_leaf_projections_preserve_order_and_read_a_null_or_missing_array_as_empty()
     {
-        // Not native for owned collections either (no element-scope $map projection leaf); the fallback reads a null/missing
-        // REQUIRED collection as empty (it read `null` lists before this task) and preserves element order.
         PerMode(Customers(q => q.OrderBy(c => c.Name).Select(c => c.Addresses.Select(a => a.City).ToList()).ToList().Select(l => string.Join(",", l))),
-            ["Paris,Rome", "", "", "", "Paris", "Oslo,"], NotNative, Serves, Serves);
+            ["Paris,Rome", "", "", "", "Paris", "Oslo,"], Serves, Serves, Serves);
         PerMode(Customers(q => q.OrderBy(c => c.Name).Select(c => new { c.Name, Cities = c.Addresses.Select(a => a.City) }).ToList()
                 .Select(x => $"{x.Name}:{string.Join(",", x.Cities)}")),
-            ["a-two:Paris,Rome", "b-empty:", "c-null:", "d-missing:", "e-one:Paris", "f-nullelem:Oslo,"], NotNative, Serves, Serves);
-        // A count BESIDE an element-leaf list: the list declines the native projection, and the fallback's shaper can't
-        // rebuild a Count over a complex collection (it can over an owned one), so it is refused in every mode (loud, never
-        // rows). Follow-up pending.
+            ["a-two:Paris,Rome", "b-empty:", "c-null:", "d-missing:", "e-one:Paris", "f-nullelem:Oslo,"], Serves, Serves, Serves);
+        // A count beside an element-leaf list.
         PerMode(Customers(q => q.OrderBy(c => c.Name)
                 .Select(c => new { c.Name, Count = c.Addresses.Count, Cities = c.Addresses.Select(a => a.City) }).ToList()
                 .Select(x => $"{x.Name}:{x.Count}:{string.Join(",", x.Cities)}")),
-            [], NotTranslated, NotTranslated, NotTranslated);
+            ["a-two:2:Paris,Rome", "b-empty:0:", "c-null:0:", "d-missing:0:", "e-one:1:Paris", "f-nullelem:2:Oslo,"], Serves, Serves, Serves);
     }
 
     [Fact]
@@ -1567,9 +1557,9 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         // Element-leaf Select chains. `Select(s => s.Floor).Any(f => f < 1)` is served NATIVELY (correct: C# []; the
         // driver's unguarded $lt over the $map'd missing Floor includes the null-element rows): pinned as correct, not a limit.
         NullElement(Routes(q => RNames(q.Where(r => r.Stops.Select(s => s.Floor).Any(f => f < 1)))), [], ["r-mixed", "r-null"]);
-        // `Select(s => s.Verified).Contains(false)`: C# says a null element's Verified reads false ([r-mixed, r-null]); the
-        // projected list holds MISSING for the null element, which the driver's $in never equates with false: [].
-        KnownLimit(Routes(q => RNames(q.Where(r => r.Stops.Select(s => s.Verified).Contains(false)))), ["r-mixed", "r-null"], []);
+        // `Select(s => s.Verified).Contains(false)`: C# says a null element's Verified reads false ([r-mixed, r-null]), and so does the
+        // native translation; the driver's projected list holds MISSING for the null element, which its $in never equates with false: [].
+        NullElement(Routes(q => RNames(q.Where(r => r.Stops.Select(s => s.Verified).Contains(false)))), ["r-mixed", "r-null"], []);
 
         // Null tests NOT spelled `== null` inside a declined predicate (an equality over `When.TimeOfDay` declines natively; the
         // disjunct is never true). The scanner looks for `==`/`!=` against a null CONSTANT only.
