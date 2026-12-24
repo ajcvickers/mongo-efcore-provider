@@ -47,9 +47,23 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
     """);
     }
 
-    // Fails: ValueConverterSerializer lacks IHasRepresentationSerializer for queries over converted properties EF-X302
-    public override Task Bitwise_and_integral_constant()
-        => SpecFails.Async<global::System.NotSupportedException>(() => base.Bitwise_and_integral_constant(), "Serializer class ConvertIntegralTypeToEnumSerializer`3 does not implem");
+    public override async Task Bitwise_and_integral_constant()
+    {
+        await base.Bitwise_and_integral_constant();
+
+        AssertMql(
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
+""",
+            //
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
+""",
+            //
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
+""");
+    }
 
     public override async Task Bitwise_and_nullable_enum_with_constant()
     {
@@ -77,8 +91,8 @@ public class EnumTranslationsMongoTest : EnumTranslationsTestBase<MongoPinnedBas
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }, { "$project" : { "BitwiseTrue" : { "$eq" : [{ "$bitAnd" : ["$FlagsEnum", 8] }, 8] }, "BitwiseFalse" : { "$eq" : [{ "$bitAnd" : ["$FlagsEnum", 8] }, 4] }, "BitwiseValue" : { "$bitAnd" : ["$FlagsEnum", 8] }, "_id" : 0 } }, { "$limit" : 1 }
-    """);
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }, { "$limit" : 1 }, { "$project" : { "BitwiseTrue" : { "$eq" : [{ "$bitAnd" : ["$FlagsEnum", 8] }, 8] }, "BitwiseFalse" : { "$eq" : [{ "$bitAnd" : ["$FlagsEnum", 8] }, 4] }, "BitwiseValue" : { "$bitAnd" : ["$FlagsEnum", 8] }, "_id" : 0 } }
+""");
     }
 
     public override async Task Equality_nullable_enum_to_constant()
@@ -151,9 +165,35 @@ BasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
 """);
     }
 
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task HasFlag()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.HasFlag(), "Expression not supported: Eight.HasFlag(Convert(b.FlagsEnum, Enum)).");
+    public override async Task HasFlag()
+    {
+        await base.HasFlag();
+
+        AssertMql(
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
+""",
+            //
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 12 } } }
+""",
+            //
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
+""",
+            //
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
+""",
+            //
+            """
+BasicTypesEntities.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : [8, "$FlagsEnum"] }, "$FlagsEnum"] } } }
+""",
+            //
+            """
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }, { "$limit" : 1 }, { "$project" : { "hasFlagTrue" : { "$eq" : [{ "$bitAnd" : ["$FlagsEnum", 8] }, 8] }, "hasFlagFalse" : { "$eq" : [{ "$bitAnd" : ["$FlagsEnum", 4] }, 4] }, "_id" : 0 } }
+""");
+    }
 
     public override async Task HasFlag_with_non_nullable_parameter()
     {
@@ -171,8 +211,8 @@ BasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
-    """);
+BasicTypesEntities.{ "$match" : { "$and" : [{ "$expr" : { "$ne" : [{ "$literal" : 8 }, null] } }, { "FlagsEnum" : { "$bitsAllSet" : 8 } }] } }
+""");
     }
 
     public override async Task Where_bitwise_and_nullable_enum_with_non_nullable_parameter()
