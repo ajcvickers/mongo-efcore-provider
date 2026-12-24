@@ -576,8 +576,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Select_nav_prop_reference_optional1_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Select_nav_prop_reference_optional1_via_DefaultIfEmpty(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Select_nav_prop_reference_optional1_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -596,8 +596,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Select_nav_prop_reference_optional2_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Select_nav_prop_reference_optional2_via_DefaultIfEmpty(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Select_nav_prop_reference_optional2_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -628,8 +628,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Where_nav_prop_reference_optional1_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Where_nav_prop_reference_optional1_via_DefaultIfEmpty(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Where_nav_prop_reference_optional1_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -648,8 +648,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Where_nav_prop_reference_optional2_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Where_nav_prop_reference_optional2_via_DefaultIfEmpty(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Where_nav_prop_reference_optional2_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -882,8 +882,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task OrderBy_nav_prop_reference_optional_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.OrderBy_nav_prop_reference_optional_via_DefaultIfEmpty(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.OrderBy_nav_prop_reference_optional_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -962,8 +962,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Result_operator_nav_prop_reference_optional_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Result_operator_nav_prop_reference_optional_via_DefaultIfEmpty(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Result_operator_nav_prop_reference_optional_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -1479,16 +1479,16 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Manually_created_left_join_propagates_nullability_to_navigations(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Manually_created_left_join_propagates_nullability_to_navigations(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Manually_created_left_join_propagates_nullability_to_navigations(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task Optional_navigation_propagates_nullability_to_manually_created_left_join1(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Optional_navigation_propagates_nullability_to_manually_created_left_join1(async), "ArgumentException");
+        // Fails: Expression not supported by the driver LINQ translator EF-X527
+        await SpecFails.TranslationFailedAsync(() => base.Optional_navigation_propagates_nullability_to_manually_created_left_join1(async));
     }
 #endif
 
@@ -1521,32 +1521,32 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened2(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened2(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened2(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened3(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened3(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened3(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async));
     }
 #endif
 
@@ -1561,16 +1561,16 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_inner(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_inner(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_inner(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_with_orderby_on_inner_sequence_projecting_inner(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_with_orderby_on_inner_sequence_projecting_inner(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_with_orderby_on_inner_sequence_projecting_inner(async));
     }
 #endif
 
@@ -1589,8 +1589,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task GroupJoin_on_right_side_being_a_subquery(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_on_right_side_being_a_subquery(async), "ArgumentException");
+        // Fails: Expression not supported by the driver LINQ translator EF-X527
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_right_side_being_a_subquery(async));
     }
 #endif
 
@@ -1629,8 +1629,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task GroupJoin_client_method_in_OrderBy(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_client_method_in_OrderBy(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_client_method_in_OrderBy(async));
     }
 #endif
 
@@ -1669,32 +1669,32 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection2(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection2(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection2(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection3(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection3(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection3(async));
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection4(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection4(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection4(async));
     }
 #endif
 
@@ -1725,8 +1725,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Nested_group_join_with_take(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Nested_group_join_with_take(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Nested_group_join_with_take(async));
     }
 #endif
 
@@ -2591,8 +2591,8 @@ InheritanceLeafTwo.{ "$project" : { "Id" : "$_id", "DifferentTypeReference_Inher
 #if (EF10 || EF11)
     public override async Task GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure(async));
     }
 #endif
 
@@ -2607,8 +2607,8 @@ InheritanceLeafTwo.{ "$project" : { "Id" : "$_id", "DifferentTypeReference_Inher
 #if (EF10 || EF11)
     public override async Task GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested(async));
     }
 #endif
 
@@ -2623,8 +2623,8 @@ InheritanceLeafTwo.{ "$project" : { "Id" : "$_id", "DifferentTypeReference_Inher
 #if (EF10 || EF11)
     public override async Task GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested_same_param(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested_same_param(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested_same_param(async));
     }
 #endif
 
@@ -3015,8 +3015,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Select_nav_prop_reference_optional1_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Select_nav_prop_reference_optional1_via_DefaultIfEmpty(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Select_nav_prop_reference_optional1_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -3035,8 +3035,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Select_nav_prop_reference_optional2_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Select_nav_prop_reference_optional2_via_DefaultIfEmpty(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Select_nav_prop_reference_optional2_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -3067,8 +3067,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Where_nav_prop_reference_optional1_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Where_nav_prop_reference_optional1_via_DefaultIfEmpty(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Where_nav_prop_reference_optional1_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -3087,8 +3087,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Where_nav_prop_reference_optional2_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Where_nav_prop_reference_optional2_via_DefaultIfEmpty(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Where_nav_prop_reference_optional2_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -3287,8 +3287,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task OrderBy_nav_prop_reference_optional_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.OrderBy_nav_prop_reference_optional_via_DefaultIfEmpty(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.OrderBy_nav_prop_reference_optional_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -3367,8 +3367,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Result_operator_nav_prop_reference_optional_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Result_operator_nav_prop_reference_optional_via_DefaultIfEmpty(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Result_operator_nav_prop_reference_optional_via_DefaultIfEmpty(async));
     }
 #endif
 
@@ -3571,16 +3571,16 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Manually_created_left_join_propagates_nullability_to_navigations(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Manually_created_left_join_propagates_nullability_to_navigations(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Manually_created_left_join_propagates_nullability_to_navigations(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task Optional_navigation_propagates_nullability_to_manually_created_left_join1(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Optional_navigation_propagates_nullability_to_manually_created_left_join1(async));
+        // Fails: Expression not supported by the driver LINQ translator EF-X527
+        await SpecFails.TranslationFailedAsync(() => base.Optional_navigation_propagates_nullability_to_manually_created_left_join1(async));
     }
 #endif
 
@@ -3595,56 +3595,56 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened2(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened2(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened2(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened3(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened3(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_with_complex_subquery_with_joins_does_not_get_flattened3(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer_with_client_method(bool async)
     {
-        // Fails: an unsupported query throws ArgumentException where the upstream test expects InvalidOperationException; the exception type of an unsupported query is not contract EF-X705
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer_with_client_method(async), "typeof(System.ArgumentException)");
+        // Fails: Query shape (navigation/projection/set operation) not translated, with a different message than the upstream test expects EF-X526
+        await SpecFails.ThrowsAsync<global::Xunit.Sdk.XunitException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer_with_client_method(async), "Unsupported cross-DbSet query");
     }
 #endif
 
 #if EF8 || EF9
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_inner(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_inner(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_inner(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_with_orderby_on_inner_sequence_projecting_inner(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_with_orderby_on_inner_sequence_projecting_inner(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_with_orderby_on_inner_sequence_projecting_inner(async));
     }
 #endif
 
@@ -3663,8 +3663,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task GroupJoin_on_right_side_being_a_subquery(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_right_side_being_a_subquery(async));
+        // Fails: Expression not supported by the driver LINQ translator EF-X527
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_right_side_being_a_subquery(async));
     }
 #endif
 
@@ -3679,8 +3679,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task GroupJoin_client_method_in_OrderBy(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_client_method_in_OrderBy(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_client_method_in_OrderBy(async));
     }
 #endif
 
@@ -3707,32 +3707,32 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection2(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection2(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection2(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection3(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection3(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection3(async));
     }
 #endif
 
 #if EF8 || EF9
     public override async Task Explicit_GroupJoin_in_subquery_with_unrelated_projection4(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection4(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Explicit_GroupJoin_in_subquery_with_unrelated_projection4(async));
     }
 #endif
 
@@ -3751,8 +3751,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Nested_group_join_with_take(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Nested_group_join_with_take(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.Nested_group_join_with_take(async));
     }
 #endif
 
@@ -4247,8 +4247,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure(async));
     }
 #endif
 
@@ -4263,8 +4263,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested(async));
     }
 #endif
 
@@ -4279,8 +4279,8 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested_same_param(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested_same_param(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_SelectMany_DefaultIfEmpty_with_predicate_using_closure_nested_same_param(async));
     }
 #endif
 

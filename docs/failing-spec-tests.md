@@ -48,12 +48,12 @@ Ten largest tickets (distinct overridden methods, all EF versions):
 
 | Ticket | Methods | Subject |
 | --- | --- | --- |
-| EF-X526 | 667 | Query shape (navigation/projection/set operation) not translated |
+| EF-X526 | 694 | Query shape (navigation/projection/set operation) not translated |
 | EF-X101 | 8 | Entities added without an explicit key get Id 0 (no int/long key generation), so tracking/saving them ... |
 | EF-X530 | 259 | Wrong results compared with the reference (client) evaluation |
 | EF-216 | 311 | Navigations that cross collection boundaries cannot be translated; surfaces as Unsupported cross-DbSet... |
 | EF-X102 | 8 | Relationship discovery between root entity types fails at model build (Unable to determine the relatio... |
-| EF-X527 | 177 | Expression not supported by the driver LINQ translator |
+| EF-X527 | 183 | Expression not supported by the driver LINQ translator |
 | EF-X600 | 183 | Query translates natively but returns different data than the expected result  |
 | EF-149 | 147 | GroupBy translation is severely limited; most non-trivial group-by shapes fail to translate. |
 | EF-X001 | 136 | Sub-query selection across DbSets is not translated |
@@ -102,7 +102,7 @@ failure, tagged `// Fails: REGRESSION vs main: ...`, so any change is noticed. W
 | EF-X702 | **Fixed.** `DateTimeOffsetTranslations.TimeOfDay` lost the sub-millisecond ticks (and rounded a pre-1970 value up). The native leaf now computes the time of day from the stored `Ticks` (`MongoDatePart.TimeOfDayTicks`) and reads it back as ticks; regression test `DateTimeOffsetTimeOfDayTests`. The explicit `DriverLinq` bridge still truncates to milliseconds | 0 |
 | EF-X701 | **Fixed.** `AdHocQueryFilters.Query_filter_with_context_accessor_with_constant` threw `NullReferenceException` while building the pipeline for an unset list member of the context (`Foo == 1 ? Baz.Contains(e.Bar) : ...`), even though the list's branch was not taken. `MongoPipelineFactory` now serializes an unset list parameter as an empty list, as EF Core treats a null collection (`Contains` matches nothing). This also fixes EF-X503 (`PrimitiveCollections.Parameter_collection_null_Contains`) and EF-X524 (`QueryFilterFuncletization.DbContext_list_is_parameterized`), which asserted the same `NullReferenceException`; regression test `QueryFilterContextMemberTests` | 0 |
 | EF-X704 | **Deliberate, not a bug.** `GuidTranslations.NewGuid`: `Guid.NewGuid()` in a query is refused ("cannot be evaluated once per row on the server"), as for the other non-deterministic calls (EF-255). The test asserts the refusal without a `// Fails:` tag. No `$rand`-based translation is planned | 0 |
-| EF-X705 | `GearsOfWar`: `Group_by_with_aggregate_max_on_entity_type`, `Nav_rewrite_Distinct_with_convert`, `_anonymous`; `ComplexNavigationsSharedType`: one GroupJoin test | **Not a regression.** Only the exception type of an unsupported query changed (`FormatException` / `ArgumentException` instead of `InvalidOperationException`). `AGENTS.md` does not count this as a break, so the tests pin the type each one throws (`FormatException` for `Group_by_with_aggregate_max_on_entity_type`, `ArgumentException` for the rest) | 8, 9, 10 |
+| EF-X705 | `GearsOfWar`: `Group_by_with_aggregate_max_on_entity_type`, `Nav_rewrite_Distinct_with_convert`, `_anonymous` | **Not a regression.** Only the exception type of an unsupported query changed (`FormatException` / `ArgumentException` instead of `InvalidOperationException`). `AGENTS.md` does not count this as a break, so the tests pin the type each one throws (`FormatException` for `Group_by_with_aggregate_max_on_entity_type`, `ArgumentException` for the rest) | 8, 9, 10 |
 | EF-X917 | **Fixed** ([#228](https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/228)). `NorthwindQueryFilters.Include_query` was refused with "could not be translated" after #212, because the query filter of the included collection reads a navigation. The filter is now applied, and the test calls `base`; regression tests `CollectionIncludeNavigationFilterTests` | 0 |
 
 Changes that are *not* regressions: baseline-only MQL differences where the results are still correct (`$count` field name; the
@@ -290,14 +290,14 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X522 | Generated int key not assigned (no value generation), so tracking conflicts | 48 |
 | EF-X523 | Model validation rejects the relationship (owned/nested owned or ambiguous FK) | 2 |
 | EF-X525 | **Resolved** (#212): the filters of the included collections were ignored on EF8/EF9. The query is now refused, as on EF10 and EF11 (re-tagged **EF-X526**) | 0 |
-| EF-X526 | Query shape (navigation/projection/set operation) not translated | 667 |
-| EF-X527 | Expression not supported by the driver LINQ translator | 177 |
+| EF-X526 | Query shape (navigation/projection/set operation) not translated | 694 |
+| EF-X527 | Expression not supported by the driver LINQ translator | 183 |
 | EF-X528 | Server error executing the generated pipeline | 6 |
 | EF-X529 | NullReferenceException during query execution/materialization | 3 |
 | EF-X530 | Wrong results compared with the reference (client) evaluation | 259 |
 | EF-X531 | ArgumentNullException (null string/source argument) during translation or materialization | 10 |
 | EF-X532 | GroupBy over all columns builds an invalid materialization expression (QueryingEnumerable not assignable) | 9 |
-| EF-X533 | Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) | 36 |
+| EF-X533 | Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) | 8 |
 | EF-X534 | Join key selector that is a sub-query: serializer cannot be created for MongoQuery | 7 |
 | EF-X535 | Skip/Take/Distinct between two cross-collection joins (Include/ThenInclude) not supported | 4 |
 | EF-X537 | Single/First over query results finds the wrong number of rows (duplicate or missing rows) | 0 |
@@ -316,7 +316,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X600 | Query translates natively but returns different data than the expected result (found when re-baselining the port against `future`; not yet triaged) | 183 |
 | EF-X601 | The server rejects the generated pipeline (`MongoCommandException`) | 5 |
 | EF-X602 | Serialization/format error (`FormatException`) while translating or materializing | 38 |
-| EF-X603 | `ArgumentException` / `ArgumentNullException` while translating or materializing | 64 |
+| EF-X603 | `ArgumentException` / `ArgumentNullException` while translating or materializing | 32 |
 | EF-X604 | `InvalidOperationException` from query execution or materialization | 55 |
 | EF-X605 | Other unexpected exception from query execution | 110 |
 | EF-X607 | **Fixed:** a concurrency conflict now logs `CoreEventId.OptimisticConcurrencyException` (#104) before `DbUpdateConcurrencyException` is thrown | 0 |
@@ -325,7 +325,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X702 | **Fixed:** `DateTimeOffset.TimeOfDay` is computed from the stored `Ticks`, so sub-millisecond ticks are kept | 0 |
 | EF-X703 | **Fixed:** a derived-type query filtered on a top-level discriminator even when the discriminator is part of the composite key (`_id._t`) | 0 |
 | EF-X704 | **Deliberate (EF-255):** `Guid.NewGuid()` in a query is refused (cannot be evaluated once per row); the test asserts the refusal | 0 |
-| EF-X705 | Exception type only, not a regression: an unsupported query throws `FormatException` / `ArgumentException` where the upstream test expects `InvalidOperationException` (not contract, see `AGENTS.md`) | 5 |
+| EF-X705 | Exception type only, not a regression: an unsupported query throws `FormatException` / `ArgumentException` where the upstream test expects `InvalidOperationException` (not contract, see `AGENTS.md`) | 3 |
 | EF-X710 | EF11 only: the generated compiled model throws `InvalidCastException` from a static constructor on a background thread and crashes the test host; `CompiledModelTestBase` is excluded on EF11 | 0 |
 | EF-X711 | EF11 only: xUnit v3 rejects a class that hides an inherited test with a `new` method ("has overloads"), so the hiding methods used on EF8 to EF10 for non-virtual upstream tests are not compiled on EF11 and the inherited tests that fail as base are skipped at run time (`Ef11TestSkips`); the reason names the ticket | 0 |
 | EF-X720 | Time zone dependent: a `DateTime` of kind Unspecified is treated as local time (EF-X006), so these `ComplexNavigations*` (and some Translations) tests return values shifted by an hour wherever the machine zone has daylight saving time on the data dates (Europe/London), and pass in UTC, as on the CI runners. `SpecFails.Either` requires a pass in a UTC environment and accepts the known failure elsewhere. Reproduced on Linux (WSL) with and without `TZ=UTC`: the OS makes no difference | 257 |

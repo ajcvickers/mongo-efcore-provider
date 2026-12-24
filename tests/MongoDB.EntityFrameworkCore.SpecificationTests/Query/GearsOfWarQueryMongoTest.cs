@@ -2861,8 +2861,8 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #if (EF10 || EF11)
     public override async Task GroupJoin_on_entity_qsre_keys_inner_key_is_nested_navigation(bool async)
     {
-        // Fails: Manual left join / transparent identifier shape throws ArgumentException (LeftJoinResult / _inner / _outer) EF-X533
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_on_entity_qsre_keys_inner_key_is_nested_navigation(async), "ArgumentException");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_entity_qsre_keys_inner_key_is_nested_navigation(async));
     }
 #endif
 
@@ -6835,8 +6835,8 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #if EF8 || EF9
     public override async Task GroupJoin_on_entity_qsre_keys_inner_key_is_nested_navigation(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.GroupJoin_on_entity_qsre_keys_inner_key_is_nested_navigation(async));
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_entity_qsre_keys_inner_key_is_nested_navigation(async));
     }
 #endif
 
