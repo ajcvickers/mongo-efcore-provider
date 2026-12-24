@@ -454,37 +454,31 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
 #endif
 
     [Fact]
-    public void Filtered_collection_include_predicate_is_not_silently_dropped()
+    public void Filtered_collection_include_predicate_is_applied()
     {
-        // A user filtered-Include predicate (.Include(c => c.Orders.Where(...))) lowers to a Where inside
-        // the collection subquery. The provider does not yet translate that predicate into the $lookup
-        // sub-pipeline $match. It must fail loudly (translation failure) rather than silently drop the
-        // predicate and return ALL of the customer's orders.
+        // The predicate is a $match in the $lookup's pipeline. Dropping it would return all of the customer's orders.
         var (ordersCollection, customersCollection) = SetupOrdersAndCustomers();
 
         using var db = new OrderCustomerDbContext(database, ordersCollection, customersCollection);
 
-        Assert.Throws<InvalidOperationException>(() =>
-            db.Customers
-                .Include(c => c.Orders.Where(o => o.OrderDescription == "Order 1"))
-                .First(c => c.FullName == "Alice"));
+        var alice = db.Customers
+            .Include(c => c.Orders.Where(o => o.OrderDescription == "Order 1"))
+            .First(c => c.FullName == "Alice");
+
+        Assert.Equal(["Order 1"], alice.Orders.Select(o => o.OrderDescription));
     }
 
     [Fact]
-    public void Query_filter_on_collection_include_target_is_not_silently_dropped()
+    public void Query_filter_on_collection_include_target_is_applied()
     {
-        // A HasQueryFilter on the dependent entity (e.g. soft-delete / multi-tenant) also lowers to a Where
-        // inside the collection-Include subquery. The provider does not yet translate it into the $lookup
-        // sub-pipeline $match, so it must fail loudly rather than silently bypass the filter and return
-        // soft-deleted rows.
+        // A HasQueryFilter on the dependent entity (e.g. soft delete) is a $match in the $lookup's pipeline too.
         var (ordersCollection, customersCollection) = SetupOrdersAndCustomers();
 
         using var db = new SoftDeleteOrderCustomerDbContext(database, ordersCollection, customersCollection);
 
-        Assert.Throws<InvalidOperationException>(() =>
-            db.Customers
-                .Include(c => c.Orders)
-                .First(c => c.FullName == "Alice"));
+        var alice = db.Customers.Include(c => c.Orders).First(c => c.FullName == "Alice");
+
+        Assert.Equal(["Order 2"], alice.Orders.Select(o => o.OrderDescription));
     }
 
 #if !EF8 && !EF9
@@ -733,10 +727,8 @@ public class CrossCollectionIncludeTests(TemporaryDatabaseFixture database)
                 b.ToCollection(_ordersCollection);
                 b.Property(o => o.OrderDescription).HasElementName("desc");
                 b.Property(o => o.CustomerId).HasElementName("cust_id");
-                // Soft-delete-style query filter on the dependent, expressed over a mapped property so
-                // materialization itself is unaffected — the only difference vs the plain model is the
-                // extra Where lowered into the collection-Include subquery.
-                b.HasQueryFilter(o => o.OrderDescription != "tombstone");
+                // Soft-delete-style query filter on the dependent, which hides one of Alice's two orders.
+                b.HasQueryFilter(o => o.OrderDescription != "Order 1");
             });
         }
 

@@ -533,8 +533,9 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
 
                 if (nested.NavigationExpression is MaterializeCollectionNavigationExpression innerMaterialize)
                 {
-                    ExtractThenIncludesFromSubquery(innerMaterialize.Subquery, nestedLookup);
+                    // In this order, as at the root: a filter's $lookup of a reference also serves a ThenInclude of it.
                     ExtractFilteredIncludePipeline(innerMaterialize.Subquery, nestedLookup, nav.TargetEntityType);
+                    ExtractThenIncludesFromSubquery(innerMaterialize.Subquery, nestedLookup);
                 }
 
                 parentLookup.PipelineStages.Add(BuildLookupDocument(nestedLookup));
@@ -570,6 +571,12 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     {
         var refLookup = new LookupExpression(referenceNavigation);
 
+        // A filter reads the reference, or the referenced type has one, so ExtractFilteredIncludePipeline has added both stages.
+        if (parentLookup.PipelineStages.Exists(s => s.LookupAlias == refLookup.As))
+        {
+            return;
+        }
+
         parentLookup.PipelineStages.Add(BuildLookupDocument(refLookup));
         // Always preserving, unlike the flat-lookup path: this $unwind runs inside the parent's sub-pipeline, so a
         // non-preserving one would drop collection elements, and an Include must never change the result set.
@@ -586,8 +593,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// go through this, or a lookup carrying <see cref="LookupExpression.PipelineStages"/> gets silently
     /// flattened and loses them (EF-374).
     /// </summary>
-    private static BsonDocument BuildLookupDocument(LookupExpression lookup)
-        => lookup.ToLookupStageDocument();
+    private static LookupPipelineStage BuildLookupDocument(LookupExpression lookup)
+        => lookup.HasNativeOnlyStages ? new LookupNestedStage(lookup) : lookup.ToLookupStageDocument();
 
     /// <summary>
     /// Extract filtered Include operations (OrderBy, Skip, Take) from a subquery expression
@@ -596,18 +603,24 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// <remarks>
     /// Every operator down to the element's query root is either applied or fails the translation. One that is skipped, or that ends the
     /// walk early, silently loses what is below it, which may be a query filter.
+    /// Also extracts the source of a joined reference, which has no correlation with the including entity
+    /// (<paramref name="isCorrelated"/>).
     /// </remarks>
     private static void ExtractFilteredIncludePipeline(
         Expression navigationExpression,
         LookupExpression lookup,
-        IEntityType targetEntityType)
+        IEntityType targetEntityType,
+        bool isCorrelated = true)
     {
+        var scopes = new NativeTranslation.NativeIncludeScopes(targetEntityType);
+        var includedReferences = new HashSet<string>();
+
         // Walks outermost-first; consecutive OrderBy/ThenBy keys are buffered and flushed as one $sort, since a later
         // $sort would re-sort from scratch and discard earlier keys.
-        var stages = new List<BsonDocument>();
+        var stages = new List<LookupPipelineStage>();
         var sortKeys = new List<(string Field, int Direction)>();
         var current = navigationExpression;
-        var sawFkCorrelation = false;
+        var sawFkCorrelation = !isCorrelated;
 
         while (current is MethodCallExpression methodCall)
         {
@@ -615,12 +628,12 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             switch (methodName)
             {
                 case "OrderBy" or "ThenBy":
-                    sortKeys.Add((GetSortField(methodCall, targetEntityType), 1));
+                    sortKeys.Add((GetSortField(methodCall, scopes), 1));
                     current = methodCall.Arguments[0];
                     break;
 
                 case "OrderByDescending" or "ThenByDescending":
-                    sortKeys.Add((GetSortField(methodCall, targetEntityType), -1));
+                    sortKeys.Add((GetSortField(methodCall, scopes), -1));
                     current = methodCall.Arguments[0];
                     break;
 
@@ -640,27 +653,55 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                     FlushSortKeys(sortKeys, stages);
 
                     // The synthetic FK-correlation Where is dropped ($lookup localField/foreignField handles it). A user
-                    // filtered-Include predicate or HasQueryFilter also lowers to a Where but is NOT translated into the
-                    // sub-pipeline $match; dropping it would return wrong data (bypassing a soft-delete/tenant filter): fail.
-                    // There is one correlation: another predicate that reads the parent is a filter too.
-                    if (!sawFkCorrelation && IsFkCorrelationPredicate(methodCall.Arguments[1].UnwrapLambdaFromQuote()))
+                    // filtered-Include predicate or HasQueryFilter also lowers to a Where: a $match, in its place among the other
+                    // stages. Dropping it would return wrong data (bypassing a soft-delete filter, say), so fail if it can't be
+                    // translated. There is one correlation: another predicate that reads the parent is a filter too, and isn't.
+                    var predicate = methodCall.Arguments[1].UnwrapLambdaFromQuote();
+                    var readsParent = IsFkCorrelationPredicate(predicate);
+                    if (!sawFkCorrelation && readsParent)
                     {
                         sawFkCorrelation = true;
-                        current = methodCall.Arguments[0];
-                        break;
+                    }
+                    else if (!readsParent && NativeTranslation.NativeIncludeFilterTranslator.Translate(scopes, predicate, methodCall.Arguments[0]) is { } match)
+                    {
+                        stages.Add(new LookupFilterStage(match, predicate));
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException(CoreStrings.TranslationFailed(navigationExpression.Print()));
                     }
 
-                    throw new InvalidOperationException(CoreStrings.TranslationFailed(navigationExpression.Print()));
+                    current = methodCall.Arguments[0];
+                    break;
 
                 // The Select nav-expansion adds for the element's owned auto-includes and ThenIncludes projects nothing: the user's
                 // operators and any query filter are below it.
                 case "Select" when IsElementSelector(methodCall.Arguments[1].UnwrapLambdaFromQuote()):
+                    AddIncludedReferences(methodCall.Arguments[1].UnwrapLambdaFromQuote().Body, includedReferences);
                     current = methodCall.Arguments[0];
                     break;
 
-                // The join nav-expansion adds for a reference of the element, included or read by a filter. The element is its outer
-                // side; its inner side must be the whole collection, because the reference's $lookup applies no filter.
-                case "Join" or "LeftJoin" when methodCall.Arguments[1] is EntityQueryRootExpression:
+                // The join nav-expansion adds for a reference of the element. One that a filter reads, or whose inner side has the
+                // referenced type's query filter, runs here. Any other is for a ThenInclude, which adds its own $lookup.
+                case "Join" or "LeftJoin":
+                    var reference = scopes.GetReference(methodCall);
+                    var isFiltered = methodCall.Arguments[1] is not EntityQueryRootExpression;
+                    if (reference is { IsRead: true } || isFiltered)
+                    {
+                        if (reference is null)
+                        {
+                            throw new InvalidOperationException(CoreStrings.TranslationFailed(navigationExpression.Print()));
+                        }
+
+                        reference.MarkRead();
+                        ExtractFilteredIncludePipeline(
+                            methodCall.Arguments[1], reference.Lookup, reference.Lookup.TargetEntityType, isCorrelated: false);
+
+                        FlushSortKeys(sortKeys, stages);
+                        stages.Add(reference.ToUnwindStageDocument());
+                        stages.Add(BuildLookupDocument(reference.Lookup));
+                    }
+
                     current = methodCall.Arguments[0];
                     break;
 
@@ -672,6 +713,18 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         FlushSortKeys(sortKeys, stages);
 
         stages.Reverse();
+        if (!TryRemoveRepeatedReferences(stages, out var aliases))
+        {
+            throw new InvalidOperationException(CoreStrings.TranslationFailed(navigationExpression.Print()));
+        }
+
+        // The shaper reads only what a ThenInclude loads.
+        aliases.ExceptWith(includedReferences);
+        if (aliases.Count > 0)
+        {
+            stages.Add(new BsonDocument("$unset", new BsonArray(aliases)));
+        }
+
         if (stages.Count > 0)
         {
             lookup.PipelineStages.AddRange(stages);
@@ -682,6 +735,44 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             {
                 lookup.PipelineKind = LookupPipelineKind.FilteredInclude;
             }
+        }
+    }
+
+    /// <summary>
+    /// Removes each <c>$lookup</c> of a reference, with its <c>$unwind</c>, that an earlier one has already run: nav-expansion joins a
+    /// reference once for the included type's query filter and again for the user's operators. Returns <see langword="false"/> if two that
+    /// share an alias are different, and otherwise the aliases that are left.
+    /// </summary>
+    private static bool TryRemoveRepeatedReferences(List<LookupPipelineStage> stages, out HashSet<string> aliases)
+    {
+        aliases = [];
+        for (var i = 0; i < stages.Count; i++)
+        {
+            if (stages[i].LookupAlias is not { } alias || aliases.Add(alias))
+            {
+                continue;
+            }
+
+            // The $unwind is compared too: it is what tells a join that drops elements from one that keeps them.
+            var first = stages.FindIndex(s => s.LookupAlias == alias);
+            if (!stages[i].Equals(stages[first]) || !stages[i + 1].Equals(stages[first + 1]))
+            {
+                return false;
+            }
+
+            stages.RemoveRange(i, 2);
+            i--;
+        }
+
+        return true;
+    }
+
+    // The aliases that the references loaded by a ThenInclude are read from.
+    private static void AddIncludedReferences(Expression selectorBody, HashSet<string> aliases)
+    {
+        for (var current = selectorBody; current is IncludeExpression include; current = include.EntityExpression)
+        {
+            aliases.Add(LookupExpression.GetLookupAlias(include.Navigation));
         }
     }
 
@@ -713,7 +804,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// Emits one $sort stage from the buffered sort keys, if any, and clears the buffer.
     /// </summary>
     /// <remarks>Keys are buffered last-first, so they're walked in reverse to restore key order.</remarks>
-    private static void FlushSortKeys(List<(string Field, int Direction)> sortKeys, List<BsonDocument> stages)
+    private static void FlushSortKeys(List<(string Field, int Direction)> sortKeys, List<LookupPipelineStage> stages)
     {
         if (sortKeys.Count == 0)
         {
@@ -762,6 +853,9 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// </summary>
     private sealed class OuterReferenceDetector(IReadOnlyList<ParameterExpression> ownParameters) : ExpressionVisitor
     {
+        // The parameters of lambdas inside the predicate (`k => k.Stickers.Any(s => ..)`), which are its own too.
+        private readonly List<ParameterExpression> _nestedParameters = [];
+
         public bool ReferencesOuter { get; private set; }
 
         [return: NotNullIfNotNull(nameof(node))]
@@ -781,9 +875,15 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             return base.Visit(node);
         }
 
+        protected override Expression VisitLambda<T>(Expression<T> node)
+        {
+            _nestedParameters.AddRange(node.Parameters);
+            return base.VisitLambda(node);
+        }
+
         protected override Expression VisitParameter(ParameterExpression node)
         {
-            if (!ownParameters.Contains(node) && !NativeTranslation.NativeQueryParameter.TryGetQueryParameterName(node, out _))
+            if (!ownParameters.Contains(node) && !_nestedParameters.Contains(node) && !NativeTranslation.NativeQueryParameter.TryGetQueryParameterName(node, out _))
             {
                 ReferencesOuter = true;
             }
@@ -795,15 +895,18 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// <summary>
     /// Extract the sort field name from an OrderBy/OrderByDescending method call.
     /// </summary>
-    private static string GetSortField(MethodCallExpression orderByCall, IEntityType entityType)
+    private static string GetSortField(MethodCallExpression orderByCall, NativeTranslation.NativeIncludeScopes scopes)
     {
         // The key selector is the second argument: e.g., o => o.OrderID, or through owned/complex hops o => o.Ship.City.
         // The whole chain is resolved (StructuralPath): resolving the leaf's simple name would sort by the root's own
         // same-named property (`City` for `o.Ship.City`). Anything else (not a mapped property: `o.Label.Length`, a
         // computed key) has no element to sort on; a raw member name would $sort on an absent field, which MongoDB treats
         // as all-equal (arbitrary order), so fail loudly.
-        if (!NativeTranslation.StructuralPath.TryResolveSelectorLeaf(
-                orderByCall.Arguments[1].UnwrapLambdaFromQuote(), entityType, out _, out var path))
+        // A property of a joined reference (`o.Customer.Name`) is not resolved either.
+        if (scopes.Rewrite(orderByCall.Arguments[1].UnwrapLambdaFromQuote(), orderByCall.Arguments[0], out var references) is not { } key
+            || references.Count > 0
+            || !NativeTranslation.StructuralPath.TryResolveSelectorLeaf(
+                Expression.Lambda(key, scopes.Element), scopes.ElementType, out _, out var path))
         {
             throw new InvalidOperationException(CoreStrings.TranslationFailed(orderByCall.Print()));
         }

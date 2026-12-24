@@ -51,9 +51,8 @@ public class LookupExpressionTests
 
         Assert.Equal(LookupPipelineKind.DiscriminatorNarrowed, lookup.PipelineKind);
         Assert.True(lookup.HasPipeline);
-        Assert.Single(lookup.PipelineStages);
-        Assert.NotNull(lookup.PipelineStages[0]);
-        Assert.True(lookup.PipelineStages[0].Contains("$match"));
+        var stage = Assert.IsType<LookupDocumentStage>(Assert.Single(lookup.PipelineStages));
+        Assert.True(stage.Document.Contains("$match"));
     }
 
     private static Microsoft.EntityFrameworkCore.Metadata.INavigation GetCustomerOrdersNavigation()

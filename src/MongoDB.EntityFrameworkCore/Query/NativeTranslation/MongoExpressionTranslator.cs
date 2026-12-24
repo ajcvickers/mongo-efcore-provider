@@ -82,6 +82,13 @@ internal sealed partial class MongoExpressionTranslator
     // Always null on a two-scope translator, so correlation two or more scopes deep keeps declining.
     internal ParameterExpression? SelfParam { get; set; }
 
+    /// <summary>
+    /// Whether every field that can be missing, because it is read through a reference that matched nothing or an owned type that isn't there,
+    /// is read as null, as EF Core's null propagation does. Only matters to the aggregation dialect, which orders missing below every value: in
+    /// the query dialect a missing field already is null.
+    /// </summary>
+    internal bool ReadsMissingAsNull { get; init; }
+
     // Path of a staged (not unwound) $lookup output array, and its element entity type.
     internal readonly record struct ReferencedCollectionSource(
         string ArrayPath, IEntityType ElementType, LookupExpression? Lookup = null, Action<ReferencedUse>? RecordUse = null);
@@ -1288,7 +1295,7 @@ internal sealed partial class MongoExpressionTranslator
     /// null guard (MayBeNull). Owned element scopes and the document root are unchanged (<paramref name="nullSafe"/> only).
     /// </summary>
     private MongoFieldExpression ScopeField(IProperty property, string path, bool nullSafe = false)
-        => new(property, path, nullSafe || StructuralPath.IsComplexElementScope(_scopeType));
+        => new(property, path, nullSafe || ReadsMissingAsNull || StructuralPath.IsComplexElementScope(_scopeType));
 
     /// <summary>
     /// A field read in VALUE position (an arithmetic/math/date-part operand, or the member side of a relational comparison
@@ -1622,7 +1629,8 @@ internal sealed partial class MongoExpressionTranslator
         // relational comparison its null guard. Single-scope (root) translators only: element scopes have their own rules
         // (null-safe element leaves, OuterField for the correlated row; owned element scopes byte-identical). Owned ancestors are
         // unchanged (pre-existing in every mode). A no-op for any comparison with no optional complex hop on either side.
-        if (_outerParam is null && _innerPrefix is null
+        if (ReadsMissingAsNull
+            || _outerParam is null && _innerPrefix is null
             && (CrossesOptionalComplexHop(left) || CrossesOptionalComplexHop(right)))
         {
             leftOperand = NullSafeFieldOperand(leftOperand);

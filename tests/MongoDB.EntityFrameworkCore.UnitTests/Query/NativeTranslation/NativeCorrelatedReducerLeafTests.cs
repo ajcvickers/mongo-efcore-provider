@@ -214,7 +214,7 @@ public class NativeCorrelatedReducerLeafTests
 
     /// <summary>The <c>$lookup</c> sub-pipeline this leaf staged.</summary>
     private static List<BsonDocument> SubPipelineOf(MongoCorrelatedReducerLeaf leaf)
-        => leaf.Lookup.PipelineStages;
+        => leaf.Lookup.PipelineStages.Select(s => Assert.IsType<LookupDocumentStage>(s).Document).ToList();
 
     [Fact]
     public void Bare_FirstOrDefault_member_is_recognized()

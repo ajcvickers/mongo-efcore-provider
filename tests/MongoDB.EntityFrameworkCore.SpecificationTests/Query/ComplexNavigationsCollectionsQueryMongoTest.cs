@@ -634,14 +634,14 @@ public class ComplexNavigationsCollectionsQueryMongoTest : ComplexNavigationsCol
 
     public override async Task Filtered_include_basic_Where(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_basic_Where(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_basic_Where(async), "Failure");
     }
 
     public override async Task Filtered_include_basic_Where_EF_Property(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_basic_Where_EF_Property(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_basic_Where_EF_Property(async), "Failure");
     }
 
     public override async Task Filtered_include_OrderBy(bool async)
@@ -724,14 +724,14 @@ public class ComplexNavigationsCollectionsQueryMongoTest : ComplexNavigationsCol
 
     public override async Task Filtered_include_after_different_filtered_include_same_level(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_after_different_filtered_include_same_level(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_after_different_filtered_include_same_level(async), "Failure");
     }
 
     public override async Task Filtered_include_after_different_filtered_include_different_level(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_after_different_filtered_include_different_level(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_after_different_filtered_include_different_level(async), "Failure");
     }
 
     public override async Task Filtered_include_different_filter_set_on_same_navigation_twice(bool async)
@@ -750,32 +750,32 @@ public class ComplexNavigationsCollectionsQueryMongoTest : ComplexNavigationsCol
 
     public override async Task Filtered_include_same_filter_set_on_same_navigation_twice(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_same_filter_set_on_same_navigation_twice(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_same_filter_set_on_same_navigation_twice(async), "Failure");
     }
 
     public override async Task Filtered_include_same_filter_set_on_same_navigation_twice_followed_by_ThenIncludes(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_same_filter_set_on_same_navigation_twice_followed_by_ThenIncludes(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_same_filter_set_on_same_navigation_twice_followed_by_ThenIncludes(async), "Failure");
     }
 
     public override async Task Filtered_include_multiple_multi_level_includes_with_first_level_using_filter_include_on_one_of_the_chains_only(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_multiple_multi_level_includes_with_first_level_using_filter_include_on_one_of_the_chains_only(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_multiple_multi_level_includes_with_first_level_using_filter_include_on_one_of_the_chains_only(async), "Failure");
     }
 
     public override async Task Filtered_include_and_non_filtered_include_on_same_navigation1(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_and_non_filtered_include_on_same_navigation1(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_and_non_filtered_include_on_same_navigation1(async), "Failure");
     }
 
     public override async Task Filtered_include_and_non_filtered_include_on_same_navigation2(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_and_non_filtered_include_on_same_navigation2(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_and_non_filtered_include_on_same_navigation2(async), "Failure");
     }
 
     public override async Task Filtered_include_and_non_filtered_include_followed_by_then_include_on_same_navigation(bool async)
@@ -786,26 +786,26 @@ public class ComplexNavigationsCollectionsQueryMongoTest : ComplexNavigationsCol
 
     public override async Task Filtered_include_complex_three_level_with_middle_having_filter1(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter1(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter1(async), "Failure");
     }
 
     public override async Task Filtered_include_complex_three_level_with_middle_having_filter2(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter2(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_complex_three_level_with_middle_having_filter2(async), "Failure");
     }
 
     public override async Task Filtered_include_variable_used_inside_filter(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_variable_used_inside_filter(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_variable_used_inside_filter(async), "Failure");
     }
 
     public override async Task Filtered_include_context_accessed_inside_filter(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_context_accessed_inside_filter(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_context_accessed_inside_filter(async), "Failure");
     }
 
     public override async Task Filtered_include_context_accessed_inside_filter_correlated(bool async)

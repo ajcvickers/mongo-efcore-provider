@@ -137,11 +137,12 @@ Customers.{ "$match" : { "CompanyName" : { "$regularExpression" : { "pattern" : 
 
     public override async Task Include_query(bool async)
     {
-        // Fails: REGRESSION vs future @ 7d9dba87: a query filter that reads a navigation is refused on an included collection. It used to
-        // be ignored, which happened to be right for this query. https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/228 EF-X917
-        await SpecFails.ThrowsAsync(() => base.Include_query(async), "could not be translated");
+        await base.Include_query(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Customers.{ "$match" : { "CompanyName" : { "$regularExpression" : { "pattern" : "^B", "options" : "s" } } } }, { "$lookup" : { "from" : "Orders", "let" : { "localField" : "$_id" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$CustomerID", "$$localField"] } } }, { "$lookup" : { "from" : "Customers", "let" : { "localField" : "$CustomerID" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "CompanyName" : { "$regularExpression" : { "pattern" : "^B", "options" : "s" } } } }], "as" : "_lookup_Customer" } }, { "$unwind" : { "path" : "$_lookup_Customer", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Customer" : { "$ne" : null }, "_lookup_Customer.CompanyName" : { "$ne" : null } } }, { "$unset" : ["_lookup_Customer"] }], "as" : "_lookup_Orders" } }
+""");
     }
 
     public override async Task Include_query_opt_out(bool async)

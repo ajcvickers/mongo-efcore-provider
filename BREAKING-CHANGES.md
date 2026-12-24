@@ -23,7 +23,7 @@ order.Status = "Shipped";
 db.SaveChanges(); // also stored ShippingAddress: null and Lines: []
 ```
 
-**Filters could be ignored.** A filter on an included collection cannot be translated, and normally throws. In the following cases, parts of the query were silently ignored instead:
+**Filters could be ignored.** A filter on an included collection could not be translated, and normally threw. In the following cases, parts of the query were silently ignored instead:
 
 - The included entity type has an owned type, the `Include` is followed by a `ThenInclude`, or the included type has an auto-included reference. A `Where`, `OrderBy`, `Skip` or `Take` in the `Include` was ignored, and so was a `HasQueryFilter` on the included type.
 - On EF Core 8 and 9, a `Where` in the `Include`, or a `HasQueryFilter`, uses a captured variable or a member of the context, for example `HasQueryFilter(o => o.Year == CurrentYear)`. The filter was ignored.
@@ -38,8 +38,9 @@ An `OrderBy` on a property of the included entity's composite key was not applie
 #### New behavior
 
 - Included entities, and the entities referenced from them, are loaded with their owned types, so saving them keeps the stored data. As for any other query, a document without a value for a required owned navigation throws.
-- `OrderBy`, and `Skip` and `Take` with a constant, are applied.
-- A `Where`, a `HasQueryFilter`, and `Skip` or `Take` with a captured variable throw `InvalidOperationException` ("could not be translated"). This includes a filter that excluded nothing, so a query that returned the right entities can throw now.
+- `Where`, `HasQueryFilter`, `OrderBy`, and `Skip` and `Take` with a constant are applied. The filters can read a reference navigation of the included entity (`o => o.Customer.IsActive`), and the referenced type's own `HasQueryFilter` is applied to it.
+- `null` is treated as it is by EF Core's in-memory provider, also when an optional navigation is missing: `o => o.Customer.Region != "North"` includes an order without a customer, and `o => !o.Customer.IsActive` does not. When the navigation is required, an order without a customer is not included.
+- A filter that can't be translated throws `InvalidOperationException` ("could not be translated"), as do `Skip` and `Take` with a captured variable. So does every filter with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and where `MongoQueryProvider.Native` falls back to it. This includes a filter that would exclude nothing, so a query that returned the right entities can throw now.
 - An `OrderBy` on a member of an owned type is applied, and one on a member of a referenced entity throws the same exception. It was ignored, or sorted by the included entity's own property of the same name.
 - The forms of `ThenInclude` that were left `null` or empty throw the same exception. A navigation configured with `AutoInclude()` throws in the same places, so an `Include` with no `ThenInclude` can throw too.
 
@@ -49,7 +50,7 @@ The previous results were wrong, and could destroy data. They contained entities
 
 #### Mitigations
 
-Load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, use `IgnoreQueryFilters()` for a `HasQueryFilter`, or `IgnoreAutoIncludes()` for a navigation configured with `AutoInclude()`.
+If you selected `MongoQueryProvider.DriverLinq`, use the default provider, which applies the filters. If the query still throws, load the filtered or paged entities with a query of their own; in a tracking query, EF Core connects them to their principals. Do the same for a navigation whose `ThenInclude` now throws. If you do want the result without the filter, remove it from the query, use `IgnoreQueryFilters()` for a `HasQueryFilter`, or `IgnoreAutoIncludes()` for a navigation configured with `AutoInclude()`.
 
 If your application saved entities loaded by such an `Include`, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
 

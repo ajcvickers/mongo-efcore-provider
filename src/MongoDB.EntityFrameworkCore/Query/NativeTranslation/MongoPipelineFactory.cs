@@ -587,7 +587,7 @@ internal sealed class MongoPipelineFactory
         if (lookup.ElementLimit is { } limit)
             stages.Add(new BsonDocument("$limit", MongoValueRenderer.RenderValue(limit, placeholders)));
 
-        stages.AddRange(lookup.PipelineStages);
+        stages.AddRange(lookup.PipelineStages.Select(s => RenderLookupPipelineStage(s, renderer, placeholders)));
 
         if (compositeLet is not null)
         {
@@ -681,14 +681,27 @@ internal sealed class MongoPipelineFactory
                 { "from", lookup.From },
                 { "localField", lookup.LocalField },
                 { "foreignField", lookup.ForeignField },
-                { "pipeline", new BsonArray(lookup.PipelineStages) },
+                { "pipeline", new BsonArray(lookup.PipelineStages.Select(s => RenderLookupPipelineStage(s, renderer, placeholders))) },
                 { "as", lookup.As }
             };
             return new BsonDocument("$lookup", lookupDoc);
         }
 
-        return lookup.ToLookupStageDocument();
+        return lookup.ToLookupStageDocument(s => RenderLookupPipelineStage(s, renderer, placeholders));
     }
+
+    // A filter's parameters go through the placeholder table, so they are read per execution.
+    private static BsonDocument RenderLookupPipelineStage(
+        LookupPipelineStage stage,
+        MongoQueryLanguageRenderer renderer,
+        PlaceholderTable placeholders)
+        => stage switch
+        {
+            LookupDocumentStage document => document.Document,
+            LookupFilterStage filter => new BsonDocument("$match", renderer.Render(filter.Predicate, placeholders)),
+            LookupNestedStage nested => RenderLookup(nested.Lookup, renderer, placeholders),
+            _ => throw new NativeTranslationNotSupportedException($"Unsupported $lookup pipeline stage '{stage.GetType().Name}'.")
+        };
 
     /// <summary>
     /// The <c>let</c> variables and the <c>$match</c> of a lookup's <see cref="LookupExpression.OuterConditions"/>: each outer field

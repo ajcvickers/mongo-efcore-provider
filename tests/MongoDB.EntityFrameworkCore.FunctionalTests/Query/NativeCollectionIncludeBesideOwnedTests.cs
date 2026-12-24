@@ -366,12 +366,21 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
     [InlineData(MongoQueryProvider.DriverLinq)]
-    public void Filter_in_an_Include_of_an_entity_with_an_owned_navigation_is_refused_not_ignored(MongoQueryProvider mode)
+    public void Filter_in_an_Include_of_an_entity_with_an_owned_navigation_is_applied_or_refused_not_ignored(MongoQueryProvider mode)
     {
         using var db = new BesideDbContext(database, Seed("FilterRefused"), mode);
+        var query = db.Owners.Include(o => o.Kids.Where(k => k.Age > 6));
 
-        Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(
-            () => db.Owners.Include(o => o.Kids.Where(k => k.Age > 6)).ToList()).Message);
+        if (mode == MongoQueryProvider.DriverLinq)
+        {
+            Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(() => query.ToList()).Message);
+            return;
+        }
+
+        var ages = query.ToList().SelectMany(o => o.Kids).Select(k => k.Age).ToList();
+        Assert.NotEmpty(ages);
+        Assert.True(ages.Count < db.Kids.Count());
+        Assert.All(ages, age => Assert.True(age > 6));
     }
 
     [Theory]
