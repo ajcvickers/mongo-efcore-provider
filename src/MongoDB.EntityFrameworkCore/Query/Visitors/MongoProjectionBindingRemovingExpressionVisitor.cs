@@ -151,7 +151,7 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
     /// <c>$unwind</c> over an unmatched <c>$lookup</c> leaves null, and a dotted read through it is missing in <c>$project</c>.
     /// </summary>
     internal static bool IsElementAbsentOrNull(BsonDocument document, string elementName)
-        => !document.TryGetValue(elementName, out var value) || value.IsBsonNull;
+        => !BsonBinding.TryGetAliasValue(document, elementName, out var value) || value!.IsBsonNull;
 
     private static readonly MethodInfo IsElementAbsentOrNullMethodInfo =
         typeof(MongoProjectionBindingRemovingExpressionVisitor)
@@ -161,7 +161,7 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
     /// Whether <paramref name="elementName"/> is absent from <paramref name="document"/> (an explicit BSON null is present).
     /// </summary>
     internal static bool IsElementAbsent(BsonDocument document, string elementName)
-        => !document.Contains(elementName);
+        => !BsonBinding.TryGetAliasValue(document, elementName, out _);
 
     private static readonly MethodInfo IsElementAbsentMethodInfo =
         typeof(MongoProjectionBindingRemovingExpressionVisitor)
@@ -343,10 +343,11 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                         // property with no missing marker (a bool: its composite `_id` omits a MISSING sub-key). A marked key,
                         // incl. a value-converted one, is read by TryCreateThrowOnMalformedNullAliasRead above
                         // (ClassifyMalformedFieldRead). Whole-entity routes stay strict.
-                        // A dotted alias is a document path (a dotted scalar beside an array leaf takes its path as alias):
-                        // walk it segment by segment through the property's serializer, over whole documents and nested
-                        // $project output alike.
-                        if (projection.Alias.Contains('.'))
+                        // A dotted alias is a document path (a dotted scalar beside an owned array or document leaf takes its path as
+                        // alias): both reads walk it segment by segment through the property's serializer. This one is for whole
+                        // documents; nested $project output is read below as any projected scalar is.
+                        if (projection.Alias.Contains('.')
+                            && (ReadsUnprojectedDocuments || _queryExpression.Select.Route != NativeRoute.Projection))
                         {
                             return BsonBinding.CreateGetPropertyValueAtPath(
                                     DocParameter, projection.Alias.Split('.'), fieldAccess.Property,
