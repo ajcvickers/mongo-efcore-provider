@@ -41,7 +41,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     /// <see cref="MongoProjectionBindingExpressionVisitor"/>, so the Select must not be marked non-representable.
     /// </summary>
     /// <remarks>
-    /// The root's owned auto-includes nest in the same selector and are transparent, as in <see cref="TryWalkIncludeChain"/>. A selector
+    /// The root's owned auto-includes nest in the same selector and are transparent, as in <see cref="TryGetJoinedIncludes"/>. A selector
     /// of owned includes only is <see cref="IsOwnedEmbeddedIncludeSelector"/>'s.
     /// </remarks>
     private static bool IsSingleLevelCollectionIncludeSelector(LambdaExpression selector)
@@ -76,470 +76,206 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     }
 
     /// <summary>
-    /// Recognizes <c>Select(ti =&gt; IncludeExpression(ti.Outer, nav, ...))</c> (or the <c>ti.Inner</c> mirror, or a longer
-    /// <c>Outer</c>/<c>Inner</c> hop chain) : a single-level non-embedded collection <c>Include</c> over one side of a user
-    /// <c>Join</c>/<c>GroupJoin</c>/<c>LeftJoin</c>. Structural only: the caller resolves which scope the hop chain names and
-    /// must gate the join through <see cref="NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope"/> before confirming it.
-    /// Owned auto-includes of the same entity are transparent, so the hop chain is under every include
-    /// (<see cref="ExpressionExtensionMethods.UnwrapIncludes"/>), not directly under the returned one.
+    /// The includes of other collections in a <c>Select(ti =&gt; IncludeExpression(...))</c> over joins, each placed by the join it reads.
     /// </summary>
-    internal static IncludeExpression? TryGetCollectionIncludeOverJoinScope(LambdaExpression selector)
+    /// <param name="EntityScope">Which document the selected entity is: 0 for the root, else the 1-based position of its join.</param>
+    /// <param name="ReferenceScopes">The join of each reference <c>Include</c>, at any depth.</param>
+    /// <param name="Collections">The collection <c>Include</c>s; each registers its own <c>$lookup</c> when the projection is bound.</param>
+    internal sealed record JoinedIncludes(
+        int EntityScope, IReadOnlyList<int> ReferenceScopes, IReadOnlyList<IncludeExpression> Collections);
+
+    /// <summary>
+    /// Recognizes a selector of an entity with includes over <paramref name="joinCount"/> joins. nav-expansion adds one join for every reference
+    /// <c>Include</c>, and the include reads it (<c>ti.Outer.Inner</c>), so the join is found by position. Neither the navigation's name nor its
+    /// types identify it: two references can have one target, and a navigation can be reached through several parents.
+    /// </summary>
+    /// <remarks>
+    /// Structural only: <see cref="TryConfirmJoinedIncludes"/> decides whether the joins can be translated. Siblings nest through
+    /// <see cref="IncludeExpression.EntityExpression"/>, and <c>ThenInclude</c>s through <see cref="IncludeExpression.NavigationExpression"/>. Owned
+    /// auto-includes are in their owner's document and need nothing. <see langword="null"/> if there is no include of another collection.
+    /// </remarks>
+    internal static JoinedIncludes? TryGetJoinedIncludes(LambdaExpression selector, int joinCount)
     {
         if (selector.Parameters.Count != 1
             || !selector.Parameters[0].Type.IsTransparentIdentifierType())
         {
             return null;
-        }
-
-        IncludeExpression? collectionInclude = null;
-        var hop = selector.Body;
-        while (hop is IncludeExpression { Navigation: INavigation navigation } include)
-        {
-            if (navigation.IsEmbedded())
-            {
-                if (HasNonEmbeddedThenInclude(include.NavigationExpression))
-                {
-                    return null;
-                }
-            }
-            else if (navigation.IsCollection && collectionInclude is null)
-            {
-                collectionInclude = include;
-            }
-            else
-            {
-                return null;
-            }
-
-            hop = include.EntityExpression;
-        }
-
-        if (hop is not MemberExpression)
-        {
-            return null;
-        }
-
-        while (hop is MemberExpression member && member.IsTransparentIdentifierOuterOrInnerAccess())
-        {
-            hop = member.Expression;
-        }
-
-        return hop == selector.Parameters[0] ? collectionInclude : null;
-    }
-
-    /// <summary>
-    /// Recognizes a pure chain of one or more reference <c>Include</c>s: siblings nest via
-    /// <see cref="IncludeExpression.EntityExpression"/>, <c>ThenInclude</c>s via <see cref="IncludeExpression.NavigationExpression"/>.
-    /// Any collection level returns <see langword="null"/> (see <see cref="TryGetMixedReferenceAndCollectionIncludeChain"/>);
-    /// both share <see cref="TryWalkIncludeChain"/> so they can't disagree on structure.
-    /// </summary>
-    /// <remarks>
-    /// The base may be any number of <c>.Outer</c> hops. A user join followed by an Include looks the same by hop count and is
-    /// declined by <see cref="TryConfirmReferenceIncludeChain"/>'s <c>Joins.Count != chain.Count</c> check: this method only
-    /// recognizes structure; all semantic declines live in the confirm step.
-    /// </remarks>
-    internal static List<IncludeExpression>? TryGetReferenceIncludeChain(LambdaExpression selector)
-        => TryGetReferenceIncludeChain(selector, out _);
-
-    /// <summary>
-    /// As <see cref="TryGetReferenceIncludeChain(LambdaExpression)"/>, also reporting which levels are transitive
-    /// (<c>ThenInclude</c>-nested). Confirm checks the root declaring type only for non-transitive levels.
-    /// </summary>
-    internal static List<IncludeExpression>? TryGetReferenceIncludeChain(
-        LambdaExpression selector, out HashSet<IncludeExpression> transitiveLevels)
-    {
-        if (!TryWalkIncludeChain(selector, out var referenceLevels, out transitiveLevels, out var collectionLevel)
-            || collectionLevel != null
-            || referenceLevels.Count == 0)
-        {
-            transitiveLevels = [];
-            return null;
-        }
-
-        return referenceLevels;
-    }
-
-    /// <summary>
-    /// Recognizes a reference-Include chain with exactly one non-embedded collection <c>Include</c> mixed in, as a sibling
-    /// or a terminal <c>ThenInclude</c>. Pure reference chains and a bare collection Include belong to the other
-    /// recognizers; the three don't overlap. The collection level is returned unconfirmed (its <c>$lookup</c> registers during
-    /// projection binding); only the reference levels go through <see cref="TryConfirmReferenceIncludeChain"/>.
-    /// </summary>
-    internal static bool TryGetMixedReferenceAndCollectionIncludeChain(
-        LambdaExpression selector,
-        out List<IncludeExpression> referenceLevels,
-        out HashSet<IncludeExpression> transitiveLevels,
-        out IncludeExpression? collectionLevel)
-    {
-        if (!TryWalkIncludeChain(selector, out referenceLevels, out transitiveLevels, out collectionLevel)
-            || collectionLevel == null
-            || referenceLevels.Count == 0)
-        {
-            referenceLevels = [];
-            transitiveLevels = [];
-            collectionLevel = null;
-            return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Shared structural walk for the reference/mixed Include-chain recognizers: follows the sibling spine
-    /// (<see cref="IncludeExpression.EntityExpression"/>) and each sibling's linear <c>ThenInclude</c> chain, sorting
-    /// navigations into <paramref name="referenceLevels"/> or a single <paramref name="collectionLevel"/>;
-    /// <c>ThenInclude</c> levels are also recorded in <paramref name="transitiveLevels"/>.
-    /// </summary>
-    /// <remarks>
-    /// An embedded navigation, as a sibling on the spine or in a <c>ThenInclude</c> chain, is transparent, provided nothing
-    /// non-embedded is nested past it (<see cref="HasNonEmbeddedThenInclude"/>); a selector of embedded siblings only is
-    /// <see cref="IsOwnedEmbeddedIncludeSelector"/>'s, and yields no levels here. The base must be a pure <c>.Outer</c>* chain reaching the
-    /// <c>TransparentIdentifier</c> parameter.
-    /// </remarks>
-    private static bool TryWalkIncludeChain(
-        LambdaExpression selector,
-        out List<IncludeExpression> referenceLevels,
-        out HashSet<IncludeExpression> transitiveLevels,
-        out IncludeExpression? collectionLevel)
-    {
-        referenceLevels = [];
-        transitiveLevels = [];
-        collectionLevel = null;
-
-        if (selector.Parameters.Count != 1
-            || !selector.Parameters[0].Type.IsTransparentIdentifierType())
-        {
-            return false;
         }
 
         var parameter = selector.Parameters[0];
-        var body = selector.Body;
+        var referenceScopes = new List<int>();
+        var collections = new List<IncludeExpression>();
 
-        while (body is IncludeExpression { Navigation: INavigation navigation } include)
+        return TryWalkEntity(selector.Body, out var entityScope)
+               && referenceScopes.Count + collections.Count > 0
+               && referenceScopes.Distinct().Count() == referenceScopes.Count
+            ? new JoinedIncludes(entityScope, referenceScopes, collections)
+            : null;
+
+        bool TryWalkEntity(Expression expression, out int scope)
         {
-            if (navigation.IsEmbedded())
+            while (expression is IncludeExpression include)
             {
-                // An owned auto-include sibling lives in the root document, so it is transparent to the chain, as an embedded
-                // ThenInclude hop is below, provided no non-embedded include is nested past it on its own ThenInclude axis. The
-                // sibling spine continues through EntityExpression, so a non-embedded sibling listed beside it is walked next.
-                if (HasNonEmbeddedThenInclude(include.NavigationExpression))
+                if (!TryWalkInclude(include))
                 {
+                    scope = -1;
                     return false;
                 }
 
-                body = include.EntityExpression;
-                continue;
+                expression = include.EntityExpression;
+            }
+
+            return TryGetScope(expression, out scope);
+        }
+
+        bool TryWalkInclude(IncludeExpression include)
+        {
+            if (include.Navigation is not INavigation navigation)
+            {
+                return false;
+            }
+
+            if (navigation.IsEmbedded())
+            {
+                return TryWalkOwned(include);
             }
 
             if (navigation.IsCollection)
             {
-                if (collectionLevel != null)
-                {
-                    // A second collection Include in the chain — out of scope, decline the whole shape.
-                    return false;
-                }
-
-                collectionLevel = include;
-            }
-            else
-            {
-                referenceLevels.Add(include);
+                collections.Add(include);
+                return true;
             }
 
-            // Follow this level's linear ThenInclude chain (NavigationExpression axis).
-            var thenIncludeExpression = include.NavigationExpression;
-            var thenIncludeTargetType = navigation.TargetEntityType;
-            while (thenIncludeExpression is IncludeExpression { Navigation: INavigation thenNav } thenInclude)
-            {
-                if (thenNav.IsEmbedded())
-                {
-                    // Owned auto-include: lives in the same document (EF-368). With nothing non-embedded nested past it, it is
-                    // transparent, like an owned sibling on the root: the level's own ThenInclude may be listed beside it.
-                    if (!HasNonEmbeddedThenInclude(thenInclude.NavigationExpression))
-                    {
-                        thenIncludeExpression = thenInclude.EntityExpression;
-                        continue;
-                    }
-
-                    // A reference Include declared on the owned type (Include(Buyer).ThenInclude(Address).ThenInclude(Region)): the
-                    // confirm step verifies the Region $lookup's localField reads through the owned hop. Exactly one such reference.
-                    IncludeExpression? behindOwned = null;
-                    if (!TryFindReferenceBehindOwned(thenInclude, thenNav.DeclaringEntityType, ref behindOwned)
-                        || behindOwned is null)
-                    {
-                        return false;
-                    }
-
-                    referenceLevels.Add(behindOwned);
-                    transitiveLevels.Add(behindOwned);
-                    thenIncludeExpression = behindOwned.NavigationExpression;
-                    thenIncludeTargetType = ((INavigation)behindOwned.Navigation!).TargetEntityType;
-                    continue;
-                }
-
-                if (HasNonEmbeddedThenInclude(thenInclude.EntityExpression)
-                    || thenNav.DeclaringEntityType != thenIncludeTargetType)
-                {
-                    // A non-owned sibling off a ThenInclude, or a hop not declared on the previous hop's target.
-                    return false;
-                }
-
-                if (thenNav.IsCollection)
-                {
-                    // A collection ThenInclude off a reference level (Include(o => o.Customer.Orders)) is
-                    // admitted as the chain's single collection level, but only as the terminal hop.
-                    if (collectionLevel != null || thenInclude.NavigationExpression is IncludeExpression)
-                    {
-                        return false;
-                    }
-
-                    collectionLevel = thenInclude;
-                    break;
-                }
-
-                referenceLevels.Add(thenInclude);
-                transitiveLevels.Add(thenInclude);
-                thenIncludeExpression = thenInclude.NavigationExpression;
-                thenIncludeTargetType = thenNav.TargetEntityType;
-            }
-
-            body = include.EntityExpression;
-        }
-
-        var current = body;
-        while (current is MemberExpression { Member.Name: "Outer" } outerAccess)
-        {
-            current = outerAccess.Expression;
-        }
-
-        return current == parameter;
-    }
-
-    /// <summary>
-    /// Validates and confirms every navigation in a recognized reference-Include chain, all-or-nothing. A single Include
-    /// builds and registers the forced-unwind <c>$lookup</c>; for siblings <c>TranslateJoinCore</c> already registered every
-    /// join's, so this only confirms each. Registration makes <see cref="MongoQueryExpression.UsesDriverJoinFields"/> false so
-    /// the lowerer, DOM shaper and driver-LINQ <c>StripJoinForLookup</c> agree on the <c>_lookup_&lt;Nav&gt;</c> field.
-    /// </summary>
-    /// <remarks>
-    /// Registration also changes the fallback's pipeline at translation time, before <c>MongoQueryProvider</c> is read, so a
-    /// wrong admission is wrong in every mode; every conjunct below must hold on its own merits. <c>TryWalkIncludeChain</c>
-    /// alone decides which <c>ThenInclude</c> nesting is admissible; don't re-check <c>HasNonEmbeddedThenInclude</c> per level
-    /// (it would wrongly decline an admitted further level).
-    /// </remarks>
-    private static bool TryConfirmReferenceIncludeChain(
-        MongoQueryExpression mongoQueryExpression,
-        List<IncludeExpression> chain,
-        HashSet<IncludeExpression> transitiveLevels)
-    {
-        // Joins are counted, not InnerCollections (keyed by entity type, which collapses same-target siblings). A join beyond
-        // the chain's levels is admitted only as a FILTER join (TryAdmitFilterJoins).
-        var extraJoins = mongoQueryExpression.Joins.Count - chain.Count;
-        if (mongoQueryExpression.Select.HasTerminalOperator                // composed after a terminal
-            || mongoQueryExpression.Select.SawNonBareJoinInner             // a filtered/non-bare-scan inner, any join
-            || extraJoins < 0
-            || (extraJoins > 0 && !TryAdmitFilterJoins(mongoQueryExpression, chain, extraJoins)))
-        {
-            return false;
-        }
-
-        var pendingByAlias = mongoQueryExpression.GetPendingLookups().ToDictionary(l => l.As);
-        var newLookups = new List<LookupExpression>();
-
-        foreach (var include in chain)
-        {
-            var navigation = (INavigation)include.Navigation!;
-
-            // Query filters are caught by SawNonBareJoinInner above, not by checking the target's GetQueryFilter(): that misses
-            // a filter declared on a TPH root and EF10 named filters, and the flat $lookup can't filter, so either would return
-            // wrong rows in every mode. DeclaringEntityType is checked against the root only for non-transitive levels.
-            if (navigation.ForeignKey.Properties.Count != 1                        // composite FK
-                || navigation.ForeignKey.PrincipalKey.Properties.Count != 1        // composite PK
-                || (!transitiveLevels.Contains(include)
-                    && navigation.DeclaringEntityType != mongoQueryExpression.CollectionExpression.EntityType)
-                || !mongoQueryExpression.InnerCollections.ContainsKey(navigation.TargetEntityType))
+            if (!TryWalkEntity(include.NavigationExpression, out var scope) || scope == 0)
             {
                 return false;
             }
 
-            var alias = LookupExpression.GetLookupAlias(navigation);
-            if (pendingByAlias.TryGetValue(alias, out var existing))
-            {
-                // Registered by TranslateJoinCore's multi-join flattening; confirm rather than re-register. A level whose own lookup
-                // carries a join-inner filter is an explicit join, not an Include: declined (a query-filtered Include target is a
-                // separate feature with its own required/optional-FK rules).
-                if (!existing.ForceUnwind || existing.HasInnerPredicate)
-                {
-                    return false;
-                }
-
-                // A reference declared on an owned type (Include(Buyer).ThenInclude(Address).ThenInclude(Region)): the
-                // lookup must read its key through exactly that owned path under the parent's alias.
-                if (navigation.DeclaringEntityType.IsOwned()
-                    && !OwnedHopLocalFieldMatches(chain, navigation, existing))
-                {
-                    return false;
-                }
-            }
-            else if (navigation.DeclaringEntityType.IsOwned())
-            {
-                return false; // an owned hop always follows a prior join, so its lookup is already registered
-            }
-            else
-            {
-                // Single join: TranslateJoinCore never flattens a lone join, so register it here, using the recorded join's own
-                // lookup: it carries the real left-outer flag from the operator EF chose. EF emits an inner Join only for a
-                // dependent-side required navigation; a principal-side reference Include is always a LeftJoin even when the FK is
-                // required, so guessing from ForeignKey.IsRequired dropped principals with no dependent.
-                var join = mongoQueryExpression.Joins.FirstOrDefault(
-                    j => j.Navigation == navigation && j.Lookup is { ForceUnwind: true });
-                if (join is null || join.Lookup!.HasInnerPredicate)
-                {
-                    return false;
-                }
-
-                // Defensive: not known reachable, since the lookup's constructor never prefixes LocalField and the
-                // sites that do mutate already-registered lookups.
-                if (join.Lookup!.LocalField.StartsWith(LookupExpression.LookupAliasPrefix, StringComparison.Ordinal))
-                {
-                    return false;
-                }
-
-                newLookups.Add(join.Lookup);
-            }
-        }
-
-        foreach (var lookup in newLookups)
-        {
-            mongoQueryExpression.AddLookup(lookup);
-        }
-
-        // Candidates equal Joins.Count, so confirm every join; a filter join no earlier arm confirmed is confirmed here.
-        var toConfirm = mongoQueryExpression.Joins.Count - mongoQueryExpression.Select.ConfirmedReferenceIncludeCount;
-        for (var i = 0; i < toConfirm; i++)
-        {
-            mongoQueryExpression.Select.MarkReferenceIncludeConfirmed();
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Whether the joins beyond a reference-Include chain's own levels are FILTER joins that may precede the Include: a Where
-    /// that read a join's Inner left its predicate, and any paging/Distinct after it, in <c>PostJoinOps</c> (lowered after
-    /// every <c>$lookup</c>). The Include's join is a left-outer reference (row-preserving), so that equals paging before it.
-    /// Every filter join must be a resolved, flattened, eligible reference join, confirmed by an earlier arm or read by a
-    /// native post-join predicate.
-    /// </summary>
-    private static bool TryAdmitFilterJoins(MongoQueryExpression query, List<IncludeExpression> chain, int extraJoins)
-    {
-        var select = query.Select;
-        var alreadyConfirmed = select.ConfirmedReferenceIncludeCount;
-        if (alreadyConfirmed != extraJoins && !(alreadyConfirmed == 0 && select.JoinInnerAccessConfirmed))
-        {
-            return false;
-        }
-
-        // Every join no Include level backs (matched by navigation, once each) must be a reference join.
-        var remaining = chain.Select(include => (INavigation)include.Navigation!).ToList();
-        foreach (var join in query.Joins)
-        {
-            if (join.Navigation is { } navigation && remaining.Remove(navigation))
-            {
-                continue;
-            }
-
-            if (join.Lookup is not { ForceUnwind: true }
-                || join.Navigation is not { IsCollection: false }
-                || !join.IsNativelyEligible)
-            {
-                return false;
-            }
-        }
-
-        // Paging recorded after a join but still in PipelineOps lowers BEFORE every $lookup.
-        return !(select.HasPaging && select.HasPagingRecordedAfterAJoin && !query.AreAllJoinsRowCountPreserving());
-    }
-
-    /// <summary>
-    /// Whether <paramref name="lookup"/> (the registered <c>$lookup</c> of <paramref name="navigation"/>, declared on an owned
-    /// type) reads its foreign key at <c>&lt;parent alias&gt;.&lt;owned path&gt;.&lt;fk element&gt;</c>: the parent is the one chain
-    /// level targeting the owned path's root owner, and every owned hop between is a single reference.
-    /// </summary>
-    private static bool OwnedHopLocalFieldMatches(
-        List<IncludeExpression> chain, INavigation navigation, LookupExpression lookup)
-    {
-        var segments = new List<string>();
-        var type = navigation.DeclaringEntityType;
-        while (type.IsOwned())
-        {
-            var ownership = type.FindOwnership();
-            if (ownership is null
-                || ownership.PrincipalToDependent is not { IsCollection: false }
-                || type.GetContainingElementName() is not { } segment)
-            {
-                return false;
-            }
-
-            segments.Insert(0, segment);
-            type = ownership.PrincipalEntityType;
-        }
-
-        var parents = chain
-            .Select(include => (INavigation)include.Navigation!)
-            .Where(parent => parent.TargetEntityType == type)
-            .ToList();
-        if (parents.Count != 1)
-        {
-            return false; // ambiguous: sibling includes of the same target type
-        }
-
-        var expected = $"{LookupExpression.GetLookupAlias(parents[0])}.{string.Join('.', segments)}."
-                       + LookupExpression.GetFieldPath(navigation.ForeignKey.Properties[0]);
-        return lookup.LocalField == expected;
-    }
-
-    /// <summary>
-    /// Finds the one non-embedded reference <see cref="IncludeExpression"/> behind a chain of embedded single-reference
-    /// (owned) hops, searching both axes (EF nests the owned sibling holding the reference on either). <see langword="false"/>
-    /// declines the whole chain: a second non-embedded include, a collection behind the hop, or a non-embedded include not
-    /// declared on an owned type. <paramref name="owner"/> declares the embedded navigations being examined.
-    /// </summary>
-    private static bool TryFindReferenceBehindOwned(Expression expression, IEntityType owner, ref IncludeExpression? found)
-    {
-        if (expression is not IncludeExpression include)
-        {
+            referenceScopes.Add(scope);
             return true;
         }
 
-        if (include.Navigation is not INavigation navigation)
+        // An owned entity's own includes: a reference is a join like any other, reading its key at the owned path. A $lookup can't read a key in
+        // each element of an array, and the array of an included collection has no place in the owned document.
+        bool TryWalkOwned(IncludeExpression owned)
         {
-            return false;
-        }
-
-        if (navigation.IsEmbedded())
-        {
-            // A $lookup key read through an array has no element-level correlation; only a plain owned auto-include
-            // (nothing non-embedded under it) may be a collection.
-            if (navigation.IsCollection)
+            var expression = owned.NavigationExpression;
+            if (((INavigation)owned.Navigation).IsCollection)
             {
-                return !HasNonEmbeddedThenInclude(include);
+                return !HasNonEmbeddedThenInclude(expression);
             }
 
-            // The same owner's sibling auto-includes, then the owned type's own includes one hop down.
-            return TryFindReferenceBehindOwned(include.EntityExpression, owner, ref found)
-                   && TryFindReferenceBehindOwned(include.NavigationExpression, navigation.TargetEntityType, ref found);
+            for (; expression is IncludeExpression include; expression = include.EntityExpression)
+            {
+                if (include.Navigation is INavigation navigation && navigation.IsCollection && !navigation.IsEmbedded()
+                    || !TryWalkInclude(include))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
-        // A non-embedded include is admitted only as a reference declared on an owned type, and only one of them; the
-        // owner's sibling auto-includes that follow it on the entity axis are walked with the same rule.
-        if (navigation.IsCollection || found is not null || !owner.IsOwned() || navigation.DeclaringEntityType != owner)
+        // Counted from the newest join: `Inner` after n `Outer`s is the join n before it. Only `Outer`s lead to what the first join was over.
+        bool TryGetScope(Expression expression, out int scope)
+        {
+            var steps = new List<string>();
+            while (expression is MemberExpression member && member.IsTransparentIdentifierOuterOrInnerAccess())
+            {
+                steps.Add(member.Member.Name);
+                expression = member.Expression!;
+            }
+
+            steps.Reverse();
+            var outers = steps.TakeWhile(step => step == "Outer").Count();
+            scope = outers == steps.Count ? 0 : joinCount - outers;
+
+            // An `Inner` with a further step reads into a join source that was itself a join.
+            return expression == parameter && steps.Count > 0 && scope >= 0 && (scope == 0 || outers == steps.Count - 1 && scope > 0);
+        }
+    }
+
+    /// <summary>
+    /// Confirms every join under a selector with includes, or changes nothing and returns <see langword="false"/>. The joins the includes
+    /// don't read are the query's own.
+    /// </summary>
+    /// <remarks>
+    /// Confirming registers the <c>$lookup</c>s, which also changes the fallback's pipeline, so a wrong admission is wrong in every mode.
+    /// An eligible join's <c>$lookup</c> is known to implement the written key selectors, and nav-expansion wrote those for the navigation.
+    /// </remarks>
+    private static bool TryConfirmJoinedIncludes(MongoQueryExpression query, JoinedIncludes includes)
+    {
+        var select = query.Select;
+        if (!NativeJoinScopeGate.HasCompleteJoinScope(query, out var scope)
+            || select.HasBareJoinInnerEntityLeaf)
         {
             return false;
         }
 
-        found = include;
-        return TryFindReferenceBehindOwned(include.EntityExpression, owner, ref found);
+        foreach (var referenceScope in includes.ReferenceScopes)
+        {
+            // An included entity with a query filter is a feature of its own, with rules for required and optional references.
+            if (query.Joins[referenceScope - 1].Lookup is not { ForceUnwind: true, HasInnerPredicate: false })
+            {
+                return false;
+            }
+        }
+
+        var ownJoinCount = query.Joins.Count - includes.ReferenceScopes.Count;
+        if (ownJoinCount > 0)
+        {
+            if (select.ConfirmedReferenceIncludeCount > 0)
+            {
+                // An earlier selector confirmed the query's own joins. Paging recorded after one of them but still in PipelineOps is lowered
+                // before every $lookup.
+                if (select.ConfirmedReferenceIncludeCount != ownJoinCount
+                    || includes.EntityScope != 0
+                    || select.HasPagingDeferredPastAChainJoin && !query.AreAllJoinsRowCountPreserving())
+                {
+                    return false;
+                }
+            }
+            else if (query.Joins.Count > 1 && select.HasPagingDeferredPastAChainJoin && !query.AreAllJoinsRowCountPreserving()
+                     || !NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(query, out _))
+            {
+                return false;
+            }
+        }
+        else if (includes.EntityScope != 0)
+        {
+            return false;
+        }
+
+        if (ownJoinCount > 0 && select.ConfirmedReferenceIncludeCount == 0)
+        {
+            NativeJoinScopeProjectionBinder.ConfirmEntireChain(query, scope);
+        }
+        else
+        {
+            foreach (var join in query.Joins)
+            {
+                query.AddLookup(join.Lookup!);
+            }
+
+            for (var i = select.ConfirmedReferenceIncludeCount; i < query.Joins.Count; i++)
+            {
+                select.MarkReferenceIncludeConfirmed();
+            }
+        }
+
+        foreach (var referenceScope in includes.ReferenceScopes)
+        {
+            query.Joins[referenceScope - 1].Lookup!.IsIncluded = true;
+        }
+
+        if (includes.EntityScope != 0)
+        {
+            select.MarkBareJoinInnerEntityLeaf();
+            select.MarkBareJoinEntityLeaf(query.Joins[includes.EntityScope - 1].Lookup!, isInner: true);
+        }
+
+        return true;
     }
 
     /// <summary>

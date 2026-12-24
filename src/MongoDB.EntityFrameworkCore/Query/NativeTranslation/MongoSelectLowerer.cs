@@ -359,6 +359,7 @@ internal sealed class MongoSelectLowerer
     {
         var placed = query.Select.PostJoinOps.OfType<MongoJoinOp>().Select(op => op.Join.Lookup!.As).ToHashSet(StringComparer.Ordinal);
         var deferred = LookupsToRunAfterPaging(query);
+        deferred.UnionWith(query.Lookups.Where(lookup => WouldMakeDocumentThatIsRead(query, lookup)));
         if (placed.Count > 0)
         {
             // An Include of a placed join's entity reads the document that join adds.
@@ -420,6 +421,21 @@ internal sealed class MongoSelectLowerer
         }
 
         return deferred;
+    }
+
+    // The collection of a joined entity goes in that entity's document (`_lookup_Home._lookup_Shops`), and `$lookup` makes the document in a row
+    // that doesn't have it. A filter or sort that reads the document has to come first, or it finds an entity that isn't there.
+    private static bool WouldMakeDocumentThatIsRead(MongoQueryExpression query, LookupExpression lookup)
+    {
+        if (!IsArrayLookup(lookup) || lookup.As.LastIndexOf('.') is not (> 0 and var end))
+        {
+            return false;
+        }
+
+        var document = lookup.As[..end];
+        List<MongoSelectOp> ops = [.. query.Select.PostJoinOps, .. query.Select.PostLookupPagingOps];
+        return !ops.Exists(op => op is MongoDistinctOp || MayRead(op, lookup.As))
+               && ops.Exists(op => op is not MongoJoinOp && MayRead(op, document));
     }
 
     private static bool MayRead(LookupExpression lookup, string alias)
@@ -649,7 +665,8 @@ internal sealed class MongoSelectLowerer
                 continue;
             }
 
-            if (lookup.IsReference && !lookup.HasPipeline)
+            // A reference to a derived type has a sub-pipeline that leaves out its sibling types: it changes which document matches, not the shape.
+            if (lookup.IsReference && (!lookup.HasPipeline || lookup.PipelineKind == LookupPipelineKind.DiscriminatorNarrowed))
             {
                 // $unwind follows the navigation's requiredness via PreserveNullAndEmptyArrays (inner for required, left-outer for
                 // optional); a fixed default would get one wrong. Broader than IsStreamableReference: also admits transitive hops

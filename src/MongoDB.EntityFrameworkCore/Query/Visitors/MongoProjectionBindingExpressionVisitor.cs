@@ -868,8 +868,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                             // collection would come back empty. Nest the $lookup inside the join's sub-pipeline instead, which
                             // also avoids a phantom "_lookup_<Join>" document for an unmatched left-outer row (a key-less
                             // entity instead of null).
-                            if (TryGetDeclaringJoinLookup(includeExpression) is
-                                { Navigation.IsCollection: true, ForceUnwind: true } declaringJoinLookup)
+                            var isDeclaringDocumentKnown = TryGetDeclaringDocument(includeExpression, out var declaringLookup);
+                            if (declaringLookup is { Navigation.IsCollection: true, ForceUnwind: true } declaringJoinLookup)
                             {
                                 ExtractNestedIncludePipeline(
                                     includeExpression.NavigationExpression, lookup, includableNavigation.TargetEntityType);
@@ -889,18 +889,23 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                                 return RewriteCollectionIncludeForLookup(includeExpression, includableNavigation, plainLookupAlias);
                             }
 
-                            var declaringType = includableNavigation.DeclaringEntityType;
-                            var intermediateMatches = QueryExpression.GetPendingLookups().Where(
-                                l => l.IsCollectionIncludeIntermediateFor(declaringType)).ToList();
-
-                            // Matched by target entity type, not alias. Several reference lookups targeting one type are
-                            // ambiguous: guessing would prefix the wrong "_lookup_<Nav>." path and return wrong results, so fail.
-                            if (intermediateMatches.Count > 1)
+                            // The entity says which joined document it is read from. Its type doesn't: several references can have one target,
+                            // and a join can have the root's type.
+                            var intermediateLookup = declaringLookup;
+                            if (!isDeclaringDocumentKnown)
                             {
-                                throw CreateTranslationFailedException(extensionExpression);
+                                var intermediateMatches = QueryExpression.GetPendingLookups().Where(
+                                    l => l.IsCollectionIncludeIntermediateFor(includableNavigation.DeclaringEntityType)).ToList();
+
+                                // Guessing would prefix the wrong "_lookup_<Nav>." path and return wrong results, so fail.
+                                if (intermediateMatches.Count > 1)
+                                {
+                                    throw CreateTranslationFailedException(extensionExpression);
+                                }
+
+                                intermediateLookup = intermediateMatches.SingleOrDefault();
                             }
 
-                            var intermediateLookup = intermediateMatches.Count == 1 ? intermediateMatches[0] : null;
                             if (intermediateLookup != null)
                             {
                                 lookup.ReadLocalFieldThrough(intermediateLookup.As, intermediateLookup.PreserveNullAndEmptyArrays);

@@ -448,6 +448,9 @@ internal sealed class LookupExpression
     internal bool IsCollectionIncludeIntermediateFor(IReadOnlyEntityType declaringType)
         => IsReference && ForceUnwind && TargetEntityType == declaringType;
 
+    /// <summary>Whether this is the lookup of a reference <c>Include</c>, whose document the shaper reads, rather than of one of the query's own joins.</summary>
+    public bool IsIncluded { get; set; }
+
     /// <summary>A single-level reference Include the native pipeline can emit and the streaming reader can read back.</summary>
     public bool IsStreamableReference
         => IsReference && !HasPipeline && !LocalField.StartsWith(LookupAliasPrefix, System.StringComparison.Ordinal);

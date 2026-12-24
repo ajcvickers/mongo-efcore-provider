@@ -741,8 +741,8 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                 // A reference a document must have (a required navigation to a collection the lookup matches by `_id`): the reader drops a row
                 // whose lookup found nothing, so the pipeline need not filter on the server (see MongoUnwindStage.ClientFiltered).
                 // A ThenInclude reads its parent's lookup, which the cursor must then see unwound by the server: it filters nothing itself.
-                var thenIncludeReferences = GetStreamingThenIncludeReferences(mongoQueryExpression);
-                var requiredReferences = thenIncludeReferences.Count > 0
+                var referenceAliases = GetStreamingReferenceAliases(mongoQueryExpression);
+                var requiredReferences = referenceAliases.Keys.Any(key => key.ParentAlias != null)
                     ? []
                     : mongoQueryExpression.GetStreamingReferenceLookups()
                         .Where(lookup => lookup.CanBeFilteredOnClient)
@@ -750,7 +750,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                         .ToList();
                 var rewriter = new MongoStreamingEntityMaterializerRewriter(
                     rootEntityType, trackedQuery, GetStreamingLookupCollections(mongoQueryExpression), requiredReferences,
-                    thenIncludeReferences, GetStreamingCollectionAliases(mongoQueryExpression), GetStreamingNestedAliases(mongoQueryExpression));
+                    GetStreamingCollectionAliases(mongoQueryExpression), referenceAliases);
                 var onePassBody = rewriter.Rewrite(injectedBody, readerParameter, contextParameter);
 
                 var onePassLambda = Expression.Lambda(
@@ -1526,19 +1526,22 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
            || (actual.StartsWith(alias + "_", StringComparison.Ordinal) && actual.Length > alias.Length + 1
                && actual.AsSpan(alias.Length + 1).IndexOfAnyExceptInRange('0', '9') < 0);
 
-    /// <summary>The alias of each ThenInclude reference whose lookup is not at its navigation's own alias, by its parent reference.</summary>
-    internal static IReadOnlyDictionary<(INavigation Parent, INavigation Nested), string> GetStreamingNestedAliases(MongoQueryExpression mongoQueryExpression)
+    /// <summary>
+    /// The alias of the lookup of each included reference, by the alias of the lookup its key is read from (<see langword="null"/> for the root) and
+    /// the navigation.
+    /// </summary>
+    internal static IReadOnlyDictionary<(string? ParentAlias, INavigation Navigation), string> GetStreamingReferenceAliases(
+        MongoQueryExpression mongoQueryExpression)
     {
         var lookups = mongoQueryExpression.GetStreamingReferenceLookups();
-        var aliases = new Dictionary<(INavigation, INavigation), string>();
-        foreach (var lookup in lookups)
+        var aliases = new Dictionary<(string?, INavigation), string>();
+
+        // A join of the query can have the navigation of an Include, and its document can be another one, so the Include's comes last.
+        foreach (var lookup in lookups.OrderBy(lookup => lookup.IsIncluded))
         {
-            if (lookup.Navigation is { IsCollection: false } navigation
-                && !lookup.IsStreamableReference
-                && FindThenIncludeParent(lookup, lookups) is { Navigation: { } parent }
-                && lookup.As != LookupExpression.GetLookupAlias(navigation))
+            if (lookup.Navigation is { IsCollection: false } navigation)
             {
-                aliases[(parent, navigation)] = lookup.As;
+                aliases[(lookup.IsStreamableReference ? null : FindThenIncludeParent(lookup, lookups)?.As, navigation)] = lookup.As;
             }
         }
 
@@ -1564,16 +1567,6 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         }
 
         return false;
-    }
-
-    private static IReadOnlyCollection<INavigation> GetStreamingThenIncludeReferences(MongoQueryExpression mongoQueryExpression)
-    {
-        var lookups = mongoQueryExpression.GetStreamingReferenceLookups();
-        return lookups
-            .Where(lookup => lookup.Navigation is { IsCollection: false } && !lookup.IsStreamableReference
-                             && FindThenIncludeParent(lookup, lookups) != null)
-            .Select(lookup => lookup.Navigation!)
-            .ToList();
     }
 
     /// <summary>

@@ -734,25 +734,14 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             return source.UpdateShaperExpression(selectManyShaper);
         }
 
-        if (TryGetReferenceIncludeChain(selector, out var transitiveLevels) is { } referenceIncludeChain)
+        if (TryGetJoinedIncludes(selector, mongoQueryExpression.Joins.Count) is { } joinedIncludes)
         {
-            if (!TryConfirmReferenceIncludeChain(mongoQueryExpression, referenceIncludeChain, transitiveLevels))
-            {
-                // Recognized the shape but declined; the candidate join(s) stay unconfirmed, so Route computes
-                // Fallback (HasUnconfirmedCandidateJoin).
-                mongoQueryExpression.Select.MarkNotNativelyRepresentable();
-            }
-        }
-        else if (TryGetMixedReferenceAndCollectionIncludeChain(
-                     selector, out var mixedReferenceLevels, out var mixedTransitiveLevels, out _))
-        {
-            if (!TryConfirmReferenceIncludeChain(mongoQueryExpression, mixedReferenceLevels, mixedTransitiveLevels))
+            // Declined joins stay unconfirmed, so Route is Fallback in any case (HasUnconfirmedCandidateJoin). The $lookup of an included
+            // collection is registered later, when the projection is bound (MongoProjectionBindingExpressionVisitor's IncludeExpression case).
+            if (!TryConfirmJoinedIncludes(mongoQueryExpression, joinedIncludes))
             {
                 mongoQueryExpression.Select.MarkNotNativelyRepresentable();
             }
-
-            // On success don't mark non-representable: the collection level's $lookup registers later, during
-            // shaper compilation (MongoProjectionBindingExpressionVisitor's IncludeExpression case).
         }
         else if (IsSingleLevelCollectionIncludeSelector(selector) && mongoQueryExpression.Select.HasTerminalOperator
                  && !mongoQueryExpression.Select.IsSetOpTerminalOnly)
@@ -760,26 +749,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         // Collection Include after a terminal operator: EF hoists a matching Include on both set-op operands to after the
         // combinator (Union(A, B).Select(x => Include(x))). A set-op-only terminal is exempt because MongoSelectLowerer defers
         // the lookup block until after the set-op stage and TrailingOps; this gate and that emission must move together.
-        // Reference Includes are handled by TryConfirmReferenceIncludeChain above.
+        // Includes over a join are handled above.
             mongoQueryExpression.Select.MarkNotNativelyRepresentable();
-        }
-        // A collection Include directly over a join scope (Customers.Include(c => c.Orders).Join(Orders, ...)). Confirms and
-        // registers the join's $lookup(s); the Include's own $lookup registers later during shaper compilation.
-        // Root-rooted only: an Inner-rooted Include is declined because RebindInnerShaperToOuterQuery already baked the
-        // original alias into Inner's shaper.
-        //
-        // Alias collision: a join resolving to the Include's navigation claims its `_lookup_<Nav>` alias, and AddLookup would
-        // collapse them although the join needs $unwind and the Include the bare array.
-        // - Single level: the join is renamed `<alias>_join`, safe only while nothing reads its Inner side, so an Inner
-        //   Where/OrderBy (JoinInnerAccessConfirmed: its field refs carry the original alias) declines.
-        // - Chain: no join is renamed; the Include binding sees the colliding lookup and renames the Include instead
-        //   (MongoProjectionBindingExpressionVisitor's existingIncompatibleLookup), keeping later joins' localFields valid.
-        //   Paging recorded between joins would be deferred past every $lookup, so it declines.
-        else if (TryGetCollectionIncludeOverJoinScope(selector) is { } collectionInclude
-                 && (collectionInclude.EntityExpression.UnwrapIncludes() is MemberExpression { Member.Name: "Outer", Expression: ParameterExpression }
-                     || mongoQueryExpression.Select.JoinScope is { Levels.Count: > 1 }))
-        {
-            BindCollectionIncludeOverJoinScope(mongoQueryExpression, selector, collectionInclude);
         }
         // A bare `x.Outer`/`x.Inner` selector over an eligible single-level join, recorded as an unconfirmed candidate.
         // Confirming here rather than in TranslateJoinCore defers AddLookup until the consuming Select is known; registering
@@ -997,63 +968,6 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         }
 
         return source.UpdateShaperExpression(newShaper);
-    }
-
-    // A collection Include directly over a join scope: confirms and registers the join's $lookup(s), or marks the query non-representable.
-    private static void BindCollectionIncludeOverJoinScope(
-        MongoQueryExpression mongoQueryExpression, LambdaExpression selector, IncludeExpression collectionInclude)
-    {
-        var select = mongoQueryExpression.Select;
-        var includeNavigation = (INavigation)collectionInclude.Navigation!;
-
-        // A join level the Include binding would mistake for the Include's intermediate document (an unwound
-        // reference/navigation-less hop targeting the root's type; matched by type) nests the root Include's $lookup under
-        // that join's alias while the reader reads it at root. Same predicate as the binding, which has this known gap.
-        if (mongoQueryExpression.Joins.Any(
-                j => j.Lookup?.IsCollectionIncludeIntermediateFor(includeNavigation.DeclaringEntityType) == true))
-        {
-            select.MarkNotNativelyRepresentable();
-        }
-        else if (select.JoinScope is { Levels.Count: > 1 } includeChainScope)
-        {
-            if (NativeJoinScopeTranslator.TryResolveBareScopeLeaf(
-                    includeChainScope, selector.Parameters[0], collectionInclude.EntityExpression.UnwrapIncludes(), out var includeScopeIndex)
-                && includeScopeIndex == 0
-                && !select.HasPagingDeferredPastAChainJoin
-                && !select.HasPlacedJoin
-                && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _))
-            {
-                NativeJoinScopeProjectionBinder.ConfirmEntireChain(mongoQueryExpression, includeChainScope);
-            }
-            else
-            {
-                select.MarkNotNativelyRepresentable();
-            }
-        }
-        else
-        {
-            var includeAlias = LookupExpression.GetLookupAlias(includeNavigation);
-            var joinCollides = mongoQueryExpression.Joins is [{ Lookup: { } singleJoinLookup }]
-                               && singleJoinLookup.As == includeAlias;
-            if (!(joinCollides && select.JoinInnerAccessConfirmed)
-                && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out var collectionJoin))
-            {
-                if (collectionJoin.Lookup!.As == includeAlias)
-                {
-                    var renamedAlias = mongoQueryExpression.GetUnusedLookupAlias($"{collectionJoin.Lookup.As}_join");
-                    collectionJoin.Alias = renamedAlias;
-                    collectionJoin.Lookup.As = renamedAlias;
-                }
-
-                mongoQueryExpression.AddLookup(collectionJoin.Lookup);
-                select.MarkReferenceIncludeConfirmed();
-                select.MarkJoinLookupConfirmed();
-            }
-            else
-            {
-                select.MarkNotNativelyRepresentable();
-            }
-        }
     }
 
     // The Select-over-join-scope arm for a bare scalar or computed body (`ti => ti.Inner.City`). TryAdmitSingleEligibleNativeJoinScope

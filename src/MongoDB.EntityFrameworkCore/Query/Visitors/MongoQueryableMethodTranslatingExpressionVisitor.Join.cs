@@ -365,7 +365,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         }
 
         return TryResolveRawKeyJoinProperties(
-            fkOwnerEntityType, innerEntityType, outerKeySelector.Body.TryGetSimplePropertyName(),
+            GetKeyOwner(outerKeySelector, fkOwnerEntityType), innerEntityType, outerKeySelector.Body.TryGetSimplePropertyName(),
             innerKeySelector.Body.TryGetSimplePropertyName(), out outerProperty, out innerProperty);
     }
 
@@ -734,21 +734,30 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             }
 
             // An unresolvable key path resolves no navigation; the raw-key branch declines a hop key too (IsDirectKeyRead).
-            if (!unresolvableKeyPath && fkPropertyName != null)
+            if (!unresolvableKeyPath)
             {
+                // A key of a derived type (`((Special)n).ExtraId`) belongs to that type's navigation.
+                if (embeddedSegments.Count == 0)
+                {
+                    searchEntityType = GetKeyOwner(outerKeySelector, searchEntityType);
+                }
+
                 // IsOnDependent disambiguates a self-referencing relationship declared with both a reference nav (Manager) and its
                 // inverse collection nav (DirectReports): both share the same IForeignKey, and picking the collection nav flips the
                 // $lookup's join direction (LookupExpression branches on IsOnDependent).
-                navigation = searchEntityType.GetNavigations()
-                    .FirstOrDefault(n => n.TargetEntityType == innerEntityType
-                                         && n.IsOnDependent
-                                         && n.ForeignKey.Properties.Any(p => p.Name == fkPropertyName));
-            }
+                var candidates = searchEntityType.GetNavigations()
+                    .Where(n => n.TargetEntityType == innerEntityType)
+                    .OrderByDescending(n => n.IsOnDependent && n.ForeignKey.Properties.Any(p => p.Name == fkPropertyName))
+                    .ToList();
 
-            if (!unresolvableKeyPath)
-            {
-                navigation ??= searchEntityType.GetNavigations()
-                    .FirstOrDefault(n => n.TargetEntityType == innerEntityType);
+                // Several navigations can have this target. The join is the one that compares the written keys.
+                var throughCandidate = throughJoin;
+                var embeddedCandidatePath = embeddedPath;
+                navigation = candidates.FirstOrDefault(
+                                 n => LookupImplementsKeySelectors(
+                                     BuildNavigationJoinLookup(n, alias: "", joinInfo.IsLeftOuter, throughCandidate, embeddedCandidatePath),
+                                     n, innerEntityType, outerKeySelector, innerKeySelector))
+                             ?? candidates.FirstOrDefault();
             }
         }
 
@@ -870,6 +879,25 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         };
 
     /// <summary>
+    /// The entity type an outer key is read from: <paramref name="entityType"/>, or the type derived from it that the key selector reads the key
+    /// of. That is the type of the entity after an <c>OfType</c>, or the one it is cast to for a navigation of a derived type.
+    /// </summary>
+    private static IEntityType GetKeyOwner(LambdaExpression keySelector, IEntityType entityType)
+    {
+        for (var target = GetKeySelectorTargetObject(keySelector.Body); target is not null;)
+        {
+            if (entityType.GetDerivedTypes().FirstOrDefault(derived => derived.ClrType == target.Type) is { } derivedType)
+            {
+                return derivedType;
+            }
+
+            target = target is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.TypeAs } cast ? cast.Operand : null;
+        }
+
+        return entityType;
+    }
+
+    /// <summary>
     /// Strips leading member/<c>EF.Property</c> hops through owned types (e.g. "Address" in <c>x.Inner.Address.RegionId</c>)
     /// that aren't transparent-identifier plumbing. Returns the remaining target and the stripped segment names, root to leaf.
     /// </summary>
@@ -907,6 +935,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         {
             return (false, null);
         }
+
+        // A key of a derived type is read through a cast of the entity.
+        targetObject = targetObject.RemoveConvert();
 
         var steps = new List<string>();
         var cur = targetObject;
