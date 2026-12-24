@@ -515,28 +515,44 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
     }
 
     // The key EF gives an element of an owned collection is its position, which isn't stored, so there is no field to compare.
-    [Fact]
-    public void The_key_of_an_owned_element_is_refused()
+    // The generated key of an owned element is not in the document, so the driver would compare or return a value that is never there.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void The_key_of_an_owned_element_is_refused(MongoQueryProvider mode)
     {
-        var (collection, _) = Seed();
-        using var db = Create(collection);
+        var (collection, rows) = Seed();
+        using var db = Create(collection, mode);
 
-        void Refused(Expression<Func<Row, bool>> predicate)
-            => Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(predicate).ToList());
+        void Refused<T>(Func<IQueryable<Row>, IQueryable<T>> query)
+        {
+            var exception = Assert.ThrowsAny<Exception>(() => query(db.Entities).ToList());
+            Assert.True(exception is NativeTranslationNotSupportedException || exception.Message.Contains("could not be translated"), exception.Message);
+        }
 
-        Refused(x => EF.Property<int>(x.Addresses[1], "Id") == 2);
-        Refused(x => x.Addresses.Any(a => EF.Property<int>(a, "Id") == 2));
-        Refused(x => x.Addresses.All(a => EF.Property<int>(a, "Id") == 2));
-        Refused(x => x.Addresses.Count(a => EF.Property<int>(a, "Id") == 2) == 1);
-        Refused(x => x.Addresses.Where(a => EF.Property<int>(a, "Id") > 1).Any());
-        Refused(x => x.Addresses.Max(a => EF.Property<int>(a, "Id")) == 2);
-        Assert.Contains(
-            "could not be translated",
-            Assert.Throws<InvalidOperationException>(
-                () => db.Entities.Select(x => EF.Property<int>(x.Addresses[0], "Id")).ToList()).Message);
+        Refused(q => q.Where(x => EF.Property<int>(x.Addresses[1], "Id") == 2));
+        Refused(q => q.Where(x => x.Addresses.Any(a => EF.Property<int>(a, "Id") == 2)));
+        Refused(q => q.Where(x => x.Addresses.All(a => EF.Property<int>(a, "Id") == 2)));
+        Refused(q => q.Where(x => x.Addresses.Count(a => EF.Property<int>(a, "Id") == 2) == 1));
+        Refused(q => q.Where(x => x.Addresses.Where(a => EF.Property<int>(a, "Id") > 1).Any()));
+        Refused(q => q.Where(x => x.Addresses.Max(a => EF.Property<int>(a, "Id")) == 2));
+        Refused(q => q.Where(x => x.Addresses.Select(a => EF.Property<int>(a, "Id")).Contains(2)));
+        Refused(q => q.OrderBy(x => EF.Property<int>(x.Addresses[0], "Id")).Select(x => x.Name));
+        Refused(q => q.Select(x => EF.Property<int>(x.Addresses[0], "Id")));
+        Refused(q => q.Select(x => new { x.Name, N = x.Addresses.Count(a => EF.Property<int>(a, "Id") > 1) }));
+        Refused(q => q.SelectMany(x => x.Addresses, (x, a) => new { x.Name, Key = EF.Property<int>(a, "Id") }));
+        Refused(q => q.SelectMany(x => x.Addresses).Select(a => EF.Property<int>(a, "Id")));
+        Refused(q => q.SelectMany(x => x.Addresses).Where(a => EF.Property<int>(a, "Id") == 2).Select(a => a.City));
+        Refused(q => q.SelectMany(x => x.Addresses).OrderBy(a => EF.Property<int>(a, "Id")).Select(a => a.City));
+
+        // A stored property of the element can still be read.
+        Assert.Equal(
+            rows.SelectMany(x => x.Addresses, (x, a) => x.Name + a.City).Order(StringComparer.Ordinal),
+            db.Entities.SelectMany(x => x.Addresses, (x, a) => new { x.Name, a.City }).ToList()
+                .Select(x => x.Name + x.City).Order(StringComparer.Ordinal));
     }
 
-    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection)
+    private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode = MongoQueryProvider.NativeOnly)
         => SingleEntityDbContext.Create(
             collection,
             mb => mb.Entity<Row>(b =>
@@ -547,7 +563,7 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
-                new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
 
     // Arrays that are empty, missing, null, short, repeated and holding nulls. A filter reads a missing or null array as an empty one,

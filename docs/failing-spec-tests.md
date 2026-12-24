@@ -20,12 +20,12 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 4,967 |
-| Distinct tagged test methods, any EF version | 1,175 | 3,656 |
-| ... active in the EF8 build | 1,064 | 2,724 |
-| ... active in the EF9 build | 1,141 | 3,254 |
-| ... active in the EF10 build | 882 | 3,386 |
-| ... active in the EF11 build | not measured | 3,410 |
+| `// Fails:` tag lines | 1,206 | 4,942 |
+| Distinct tagged test methods, any EF version | 1,175 | 3,634 |
+| ... active in the EF8 build | 1,064 | 2,721 |
+| ... active in the EF9 build | 1,141 | 3,246 |
+| ... active in the EF10 build | 882 | 3,377 |
+| ... active in the EF11 build | not measured | 3,388 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
 Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 18,159 passed / 73 skipped,
@@ -266,11 +266,11 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X116 | ~~A conflicting write between two contexts surfaces as a raw `MongoCommandException` (server write conflict)~~ — resolved: it came from the spec fixture (second context not enlisted, `byte[]` row version), what remained was EF-X607 (since fixed), no remaining tags | 0 |
 | EF-X117 | Inserting a duplicate key surfaces as a raw `MongoBulkWriteException` instead of `DbUpdateException` | 1 |
 | EF-X118 | **Skipped, not failing.** The upstream test's model (the `Cruiser` / `CruiserWithSentinel` entity types with a default-value foreign key) is registered only by the relational fixtures, so it does not exist in the Mongo `GraphUpdates` fixture and the test cannot run. `Can_insert_when_FK_has_default_value`, `Can_insert_when_FK_has_sentinel_value`, `Can_insert_when_composite_FK_has_default_value_for_one_part`. Whether the provider handles a foreign key left at its CLR default is therefore untested | 0 |
-| EF-X500 | Primitive-collection projection/SelectMany/Union/Concat/ordering not translated | 10 |
+| EF-X500 | Primitive-collection projection/SelectMany/Union/Concat/ordering not translated | 8 |
 | EF-X501 | Inline List<T> collection (Min/Max/Contains/index) not translated or serialized | 6 |
 | EF-X502 | Single/SingleOrDefault over a primitive collection not translated | 2 |
 | EF-X504 | Contains over collection of structs with value converter not translated or serializer mismatch | 2 |
-| EF-X505 | Wrong result: collection index compared with nullable column | 1 |
+| EF-X505 | **Resolved** (#214). Formerly: Wrong result: collection index compared with nullable column | 0 |
 | EF-X506 | Server error: input to $map must be an array (enum collection cast) | 1 |
 | EF-X507 | EF8 only: inline empty-collection Count query returns no rows | 1 |
 | EF-X508 | Microsecond DateTime values are truncated to milliseconds so distinct elements collapse/duplicate | 1 |
@@ -279,9 +279,9 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X511 | EF8 only: array of arrays does not throw the expected InvalidOperationException | 1 |
 | EF-X512 | Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) | 21 |
 | EF-X513 | Owned-collection operators (SelectMany/GroupBy/equality/...) not translated | 20 |
-| EF-X514 | Owned indexer properties / owned-collection element expressions not supported by driver LINQ | 16 |
-| EF-X515 | Wrong results for owned-collection operators (ElementAt/Union/...) | 3 |
-| EF-X516 | Server aggregate error for owned-collection element access | 2 |
+| EF-X514 | Owned indexer properties / owned-collection element expressions not supported by driver LINQ | 14 |
+| EF-X515 | The generated key of an owned element is not stored, so a query that reads it is refused (#214; it returned wrong results before) | 7 |
+| EF-X516 | Server aggregate error for owned-collection element access | 1 |
 | EF-X517 | Projecting an owned entity (or an owned reference's indexer, or `.ToArray()` over an owned element Select) without its owner in a tracking query; EF Core refuses this too. A scalar-only owned element `Select(..).ToList()` is exempt | 5 |
 | EF-X518 | Provider throws a different exception type than the base test expects | 2 |
 | EF-X519 | **Resolved** (#212): the only `// Fails:` tags left are in `#else` arms that no EF version compiles. Formerly: hierarchy materialization fails: discriminator value does not match the requested type | 0 |
@@ -312,9 +312,9 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X547 | Single-property primary key with a name other than Id must be mapped to '_id' (test model does not) | 3 |
 | EF-X538 | Fixed (#65). A type deriving from a root entity type that was first reached through a navigation (the base type's navigation to its derived type, with no `DbSet` for the derived type) was owned by convention, which cut it off from its base type's hierarchy and broke the explicit one-to-one between the two ("the dependent side could not be determined"). Such a type is no longer auto-owned, so `InheritanceRelationshipsQueryMongoFixture` no longer needs `DoNotOwnTypes` | 0 |
 | EF-X548 | `JsonQueryTestBase<>`: saving a `uint[]`, `List<uint>` or `ulong[]` property holding a value above `Int32.MaxValue` / `Int64.MaxValue` throws `OverflowException` (`UInt32Serializer` goes through `RepresentationConverter.ToInt32`). The fixture clamps those seed values so the rest of the suite runs; the tests that compare them with the expected data (the `TestUnsignedInt32Collection` family) still fail with a value mismatch | 34 |
-| EF-X549 | A JSON-owned collection that is indexed (`ElementAt`/indexer), projected or composed in a subquery is not translated (`The LINQ expression 'EF.Property<List<JsonOwned...>>(...)' could not be translated`) | 81 |
+| EF-X549 | A JSON-owned collection that is indexed (`ElementAt`/indexer), projected or composed in a subquery is not translated (`The LINQ expression 'EF.Property<List<JsonOwned...>>(...)' could not be translated`) | 76 |
 | EF-X600 | Query translates natively but returns different data than the expected result (found when re-baselining the port against `future`; not yet triaged) | 196 |
-| EF-X601 | The server rejects the generated pipeline (`MongoCommandException`) | 5 |
+| EF-X601 | The server rejects the generated pipeline (`MongoCommandException`) | 1 |
 | EF-X602 | Serialization/format error (`FormatException`) while translating or materializing | 38 |
 | EF-X603 | `ArgumentException` / `ArgumentNullException` while translating or materializing | 67 |
 | EF-X604 | `InvalidOperationException` from query execution or materialization | 63 |
@@ -342,9 +342,9 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X809 | Boolean `^` (Xor over boolean) is not supported: MongoDB has no boolean `$xor` operator | 1 |
 | EF-X810 | `<<` (left shift) is not supported by the driver | 1 |
 | EF-X811 | `>>` (right shift) is not supported by the driver | 1 |
-| EF-X812 | **Wrong results.** EF11 `Primitive_collection_in_query` (`array.Count(a => a.Equals(value)) == 2`) silently matches no document for TimeSpan, SByte, UShort, Char, Decimal, DateTimeOffset, UInt, Float, ULong and byte[] element types (int, long, short, string, bool, double, DateTime and the enum pass) | 10 |
-| EF-X813 | DateOnly/TimeOnly array elements in a primitive collection query are serialized through the object serializer and rejected (`BsonSerializationException`) | 2 |
-| EF-X814 | Guid array elements in a primitive collection query cannot be serialized (GuidRepresentation Unspecified) | 1 |
+| EF-X812 | **Resolved** (#214). Formerly: **Wrong results.** EF11 `Primitive_collection_in_query` (`array.Count(a => a.Equals(value)) == 2`) silently matches no document for TimeSpan, SByte, UShort, Char, Decimal, DateTimeOffset, UInt, Float, ULong and byte[] element types (int, long, short, string, bool, double, DateTime and the enum pass) | 0 |
+| EF-X813 | **Resolved** (#214). Formerly: DateOnly/TimeOnly array elements in a primitive collection query are serialized through the object serializer and rejected (`BsonSerializationException`) | 0 |
+| EF-X814 | **Resolved** (#214). Formerly: Guid array elements in a primitive collection query cannot be serialized (GuidRepresentation Unspecified) | 0 |
 | EF-X815 | A `byte` primitive collection (`byte[]` field) cannot be queried as an array: `ByteArraySerializer` is not an `IBsonArraySerializer` | 1 |
 | EF-X850 | Navigations suites: query results have null associate navigations (documents in the other collection are not loaded or fixed up). Not root-caused; may mix several causes | 32 |
 | EF-X851 | Unsupported cross-DbSet query: the associate is a separate collection and the query needs a join | 14 |
@@ -356,7 +356,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X857 | EF11-only tests: null associate navigation in the result is not populated | 4 |
 | EF-X858 | Distinct/Select over an owned collection (`EF.Property<List<T>>.AsQueryable()`) cannot be translated | 3 |
 | EF-X859 | GroupBy over an owned collection: driver `ExpressionNotSupportedException` | 1 |
-| EF-X860 | Nested aggregate over an owned collection inside a Select cannot be translated | 1 |
+| EF-X860 | **Resolved** (#214). Formerly: Nested aggregate over an owned collection inside a Select cannot be translated | 0 |
 | EF-X861 | Projecting through an optional owned associate that is null throws `NullReferenceException` | 2 |
 | EF-X862 | Nested collection of a null optional owned associate throws "required but not present in BsonDocument" | 1 |
 | EF-X863 | Projection over an owned collection materializes different values than expected (strings differ) | 3 |
