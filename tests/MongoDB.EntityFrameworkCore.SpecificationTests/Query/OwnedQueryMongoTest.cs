@@ -243,7 +243,7 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 
         AssertMql(
             """
-OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Planet._id", "_id" : 0 } }
+OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Planet._id", null] }, null] }, "then" : "$_lookup_Planet._id", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -912,7 +912,7 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 
         AssertMql(
             """
-OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Planet._id", "_id" : 0 } }
+OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Planet._id", null] }, null] }, "then" : "$_lookup_Planet._id", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif

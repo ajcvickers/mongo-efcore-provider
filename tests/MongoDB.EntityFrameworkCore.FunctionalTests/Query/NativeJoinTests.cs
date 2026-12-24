@@ -368,21 +368,23 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
     }
 
     [Fact]
-    public void Paging_before_a_where_reaching_a_confirmed_joins_inner_side_declines_under_NativeOnly()
+    public void Paging_before_a_where_reaching_a_confirmed_joins_inner_side_stays_before_it_under_NativeOnly()
     {
-        // PostJoinOps (Where on a required reference nav's Inner side) and PostLookupPagingOps (deferred Skip/Take) can
-        // both be populated. Page-then-filter (Skip/Take before a Where on Order.Owner) must not defer the paging, or
-        // MongoSelectLowerer would emit filter-then-page and return zero rows; TryAdmitSingleEligibleNativeJoinScope declines
-        // it (JoinInnerAccessConfirmed guard). No explicit Select: nav-expansion synthesizes `Select(ti => ti.Outer)`.
+        // Page-then-filter (Skip/Take before a Where on Order.Owner) must not defer the paging past the join, or the lowerer
+        // would emit filter-then-page. No explicit Select: nav-expansion synthesizes `Select(ti => ti.Outer)`.
         var seed = SeedOwnersAndOrders();
         using var db = CreateContext(seed, MongoQueryProvider.NativeOnly,
-            nameof(Paging_before_a_where_reaching_a_confirmed_joins_inner_side_declines_under_NativeOnly));
+            nameof(Paging_before_a_where_reaching_a_confirmed_joins_inner_side_stays_before_it_under_NativeOnly));
 
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
-            db.Orders
-                .Skip(1).Take(2)
-                .Where(r => r.Owner!.Name != seed.Owners[0].Name)
-                .ToList());
+        var result = db.Orders
+            .Skip(1).Take(2)
+            .Where(r => r.Owner!.Name != seed.Owners[0].Name)
+            .ToList();
+
+        var owners = seed.Owners.ToDictionary(o => o.Id);
+        var expected = seed.Orders.Skip(1).Take(2)
+            .Where(r => owners.TryGetValue(r.OwnerId, out var owner) && owner.Name != seed.Owners[0].Name);
+        Assert.Equal(expected.Select(r => r.Id), result.Select(r => r.Id));
     }
 
     [Fact]

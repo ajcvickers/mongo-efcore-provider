@@ -1907,7 +1907,7 @@ InheritanceOne.{ "$lookup" : { "from" : "InheritanceLeafTwo", "localField" : "_i
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "OneToOne_Optional_PK_Inverse2Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2" : { "$ne" : null } } }, { "$project" : { "_v" : { "$max" : ["$_lookup_Level2.Level1_Required_Id", 7] }, "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "OneToOne_Optional_PK_Inverse2Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2" : { "$ne" : null } } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : { "$max" : ["$_lookup_Level2.Level1_Required_Id", 7] }, "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -2362,7 +2362,7 @@ LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2.Name" : 1, "_id" : 1 } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : "$_lookup_Level2._id", "_cr2" : "$_lookup_Level2.Name", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2.Name" : 1, "_id" : 1 } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : "$_lookup_Level2._id", "else" : { "$literal" : null } } }, "_cr2" : "$_lookup_Level2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -2374,7 +2374,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$ifNull" : ["$_lookup_Level3.Name", null] } } }, { "$literal" : "L" }] } } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : "$_lookup_Level2._id", "_cr2" : "$_lookup_Level2.Name", "_cr3" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level3", null] }, null] }, "_cr4" : "$_lookup_Level3._id", "_cr5" : "$_lookup_Level3.Name", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$ifNull" : ["$_lookup_Level3.Name", null] } } }, { "$literal" : "L" }] } } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : "$_lookup_Level2._id", "else" : { "$literal" : null } } }, "_cr2" : "$_lookup_Level2.Name", "_cr3" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level3", null] }, null] }, "_cr4" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level3._id", null] }, null] }, "then" : "$_lookup_Level3._id", "else" : { "$literal" : null } } }, "_cr5" : "$_lookup_Level3.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -3789,7 +3789,7 @@ InheritanceOne.{ "$lookup" : { "from" : "InheritanceLeafTwo", "localField" : "_i
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "OneToOne_Optional_PK_Inverse2Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2" : { "$ne" : null } } }, { "$project" : { "_v" : { "$max" : ["$_lookup_Level2.Level1_Required_Id", 7] }, "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "OneToOne_Optional_PK_Inverse2Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2" : { "$ne" : null } } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : { "$max" : ["$_lookup_Level2.Level1_Required_Id", 7] }, "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif

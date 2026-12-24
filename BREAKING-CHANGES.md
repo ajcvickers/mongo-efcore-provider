@@ -6,7 +6,7 @@ In order to evolve the provider as we introduce new features, we will be using t
 
 ## Breaking changes since 8.5.0 / 9.2.0 / 10.1.0 / 11.0.0
 
-These changes are not in a released version yet. They apply to every query provider.
+These changes are not in a released version yet. They apply to every query provider, unless an entry says otherwise.
 
 ### An `Include` of a collection no longer ignores filters, ordering, paging and owned types
 
@@ -140,24 +140,57 @@ The previous results were missing entities that are in the database, or had valu
 
 For a query that now throws, include the navigations without the `Select`, and take the entity from the result: `Include(o => o.Customer.Region).ToList().Select(o => o.Customer)`.
 
+### Selecting a non-nullable value of a reference that is not there now throws
+
+#### Old behavior
+
+Selecting a non-nullable value of an entity referenced from another MongoDB collection returned the default value of its type when there is no such entity, because the foreign key is `null` or refers to a document that doesn't exist:
+
+```csharp
+db.Orders.Select(o => o.Customer.Rank).ToList(); // 0 for an order without a customer
+db.Orders.Select(o => new { o.Id, CustomerId = o.Customer.Id }).ToList(); // also 0
+```
+
+So did a value from the right-hand side of a left join, and a value selected by a conditional (`new { Rank = o.IsPaid ? 0 : o.Customer.Rank }`). `Select(o => o.Customer.Rank).Min()` could return `0` for the same reason.
+
+#### New behavior
+
+The query throws `InvalidOperationException` with the message of reading the `Value` of a `null` `Nullable<T>` ("Nullable object must have a value." up to .NET 10), as it does with EF Core's relational providers. `Select(o => o.Customer.Rank).Min()` and `.Max()` skip the entities that are not there, and throw if there are no others.
+
+A value that is `null`, or not used, when the entity is not there is not affected: `(int?)o.Customer.Rank`, `o.Customer.Name`, `o.Customer == null ? -1 : o.Customer.Rank`, a comparison such as `o.Customer.Rank > 3`, or a condition in a `Where`. Neither is an entity that is there, but whose document has no element for the property.
+
+A query that runs through the driver's LINQ provider still returns the default value in most cases. That is every query with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and with the default provider a query it cannot translate itself, such as one that selects a property with a value converter.
+
+The exception is a value selected beside the entity and an `Include` of the reference, `Include(o => o.Customer).Select(o => new { o, o.Customer.Rank })`, which now throws with every query provider that runs it.
+
+#### Why
+
+The value could not be told from one that is stored in the database.
+
+#### Mitigations
+
+Cast the value to its nullable type, and supply a default if you want one: `(int?)o.Customer.Rank` or `(int?)o.Customer.Rank ?? 0`.
+
 ### A comparison with a value of a reference that is not there gives the result it has in C#
 
 #### Old behavior
 
-This applies to a query that reads several entities in one expression, such as an entity and one it references. It ran through the driver's LINQ provider, which gives different results when the reference, or the value, is missing:
+This applies to a query that uses a value of a referenced entity inside a larger expression, a sort or an aggregate. It ran through the driver's LINQ provider, which gives different results when the reference, or the value, is missing:
 
 ```csharp
 // Order 2 has no customer, and no label.
 db.Orders.Where(o => o.Customer.Name == o.Label);         // did not return order 2
 db.Orders.Where(o => o.Customer.Rank < o.Total);          // returned order 2
-db.Orders.Select(o => o.Label + "/" + o.Customer.Name);   // was empty when either value is missing
+db.Orders.Select(o => o.Label + "/" + o.Customer.Name);   // was null when either value is missing
 db.Orders.Min(o => (int?)o.Customer.Rank);                // null when any order has no customer
 db.Orders.OrderBy(o => o.Customer.Name.Length);           // threw when any order has no customer
 ```
 
 #### New behavior
 
-With the default query provider, a value of a missing reference is `null` in the whole expression. `null == null` is true, `<` and `>` with `null` are false, `+` treats `null` as an empty string, and `Min`, `Max`, `Sum` and `Average` ignore it.
+When the default query provider translates the query itself, a value of a missing reference is `null` in the whole expression. `null == null` is true, `<` and `>` with `null` are false, `+` treats `null` as an empty string, and `Min`, `Max`, `Sum` and `Average` ignore it.
+
+A query that the default provider leaves to the driver's LINQ provider still gives the previous results, as does every query with `UseQueryProvider(MongoQueryProvider.DriverLinq)`. `UseQueryProvider(MongoQueryProvider.NativeOnly)` refuses such a query, which shows whether yours is one.
 
 #### Why
 
@@ -165,7 +198,7 @@ The previous results differ from the ones that EF Core defines for these queries
 
 #### Mitigations
 
-`UseQueryProvider(MongoQueryProvider.DriverLinq)` restores the previous results. Remove any condition that was only there to work around them, such as `o.Customer != null &&` before `<`.
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` restores the previous results. A condition that is there to work around them, such as `o.Customer != null &&` before `<`, does no harm and can stay.
 
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 

@@ -86,8 +86,6 @@ public class MusicStoreMongoTest(MusicStoreMongoTest.MusicStoreMongoFixture fixt
     public override Task Music_store_project_to_mapped_entity()
         => base.Music_store_project_to_mapped_entity();
 #elif EF8
-    // Fails: Query fails with InvalidOperationException (not triaged) EF-X311
-    [ConditionalFact(Skip = "On EF8 the base test fails inside an async void body, so the exception cannot be caught and asserted. EF-X311")]
     public override void Music_store_project_to_mapped_entity()
         => base.Music_store_project_to_mapped_entity();
 #endif

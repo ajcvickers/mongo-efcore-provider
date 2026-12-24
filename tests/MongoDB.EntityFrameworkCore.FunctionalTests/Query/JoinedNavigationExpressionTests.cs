@@ -67,6 +67,34 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         ["Where_list_Count"] = Where(o => o.Where(x => x.Customer!.Codes.Count == 2), x => x.Customer?.Codes.Count == 2),
         ["OrderBy_list_Count"] = (db => db.Orders.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Codes.Count).ThenBy(x => x.Id).Select(x => (object)x.Id), o => o.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Codes.Count).ThenBy(x => x.Id).Select(x => (object)x.Id)),
 
+        // Paging ahead of the first operator that reads a joined document
+        ["Take_then_where"] = (db => db.Orders.OrderBy(x => x.Id).Take(4).Where(x => x.Customer!.Rank < x.Total).OrderBy(x => x.Id).Select(x => (object)x.Id), o => o.Take(4).Where(x => x.Customer?.Rank < x.Total).Select(x => (object)x.Id)),
+        ["Take_then_where_null"] = (db => db.Orders.OrderBy(x => x.Id).Take(5).Where(x => x.Customer!.Name == null).OrderBy(x => x.Id).Select(x => (object)x.Id), o => o.Take(5).Where(x => x.Customer?.Name == null).Select(x => (object)x.Id)),
+        ["Take_then_where_entity"] = (db => db.Orders.OrderByDescending(x => x.Id).Take(3).Where(x => x.Customer!.Name == "Ann" || x.Total == 9).ToList().Select(x => (object)x.Id), o => o.OrderByDescending(x => x.Id).Take(3).Where(x => x.Customer?.Name == "Ann" || x.Total == 9).Select(x => (object)x.Id)),
+        ["Skip_take_then_where_two_levels"] = (db => db.Orders.OrderBy(x => x.Id).Skip(1).Take(6).Where(x => x.Customer!.Region!.Name == x.Label || x.Customer.Region.Name == null).OrderBy(x => x.Id).Select(x => (object)x.Id), o => o.Skip(1).Take(6).Where(x => x.Customer?.Region?.Name == x.Label || x.Customer?.Region?.Name == null).Select(x => (object)x.Id)),
+        ["Take_then_where_then_take"] = (db => db.Orders.OrderBy(x => x.Id).Take(6).Where(x => x.Customer!.Rank > 1).OrderByDescending(x => x.Customer!.Rank).ThenBy(x => x.Id).Take(3).Select(x => (object)x.Id), o => o.Take(6).Where(x => x.Customer?.Rank > 1).OrderByDescending(x => x.Customer!.Rank).ThenBy(x => x.Id).Take(3).Select(x => (object)x.Id)),
+        ["Take_then_where_projected_reference"] = (db => db.Orders.OrderBy(x => x.Id).Take(6).Where(x => x.Customer!.Rank > 1).OrderBy(x => x.Id).Select(x => new { x.Id, x.Customer, x.Other!.Name }).AsEnumerable().Select(x => (object)$"{x.Id}:{x.Customer!.Id}:{x.Name}"), o => o.Take(6).Where(x => x.Customer?.Rank > 1).Select(x => (object)$"{x.Id}:{x.Customer!.Id}:{x.Other?.Name}")),
+        ["Take_then_where_count"] = One(db => db.Orders.OrderBy(x => x.Id).Take(4).Count(x => x.Customer!.Rank < x.Total), o => o.Take(4).Count(x => x.Customer?.Rank < x.Total)),
+        ["Take_then_where_first"] = One(db => db.Orders.OrderByDescending(x => x.Id).Take(4).First(x => x.Customer!.Rank < 5).Id, o => o.OrderByDescending(x => x.Id).Take(4).First(x => x.Customer?.Rank < 5).Id),
+        ["Take_then_multiplying_join_then_where"] = (db => db.Orders.OrderBy(x => x.Id).Take(3).Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id >= x.a.Id).OrderBy(x => x.a.Id).ThenBy(x => x.b.Id).Select(x => new { A = x.a.Id, B = x.b.Id }).AsEnumerable().Select(x => (object)$"{x.A}:{x.B}"), o => o.Take(3).Join(o, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id >= x.a.Id).OrderBy(x => x.a.Id).ThenBy(x => x.b.Id).Select(x => (object)$"{x.a.Id}:{x.b.Id}")),
+
+        ["Reference_distinct"] = (db => db.Orders.Where(x => x.Customer!.Rank > 1).Select(x => x.Customer).Distinct().ToList().Select(x => (object)x!.Id).Order(), o => o.Where(x => x.Customer?.Rank > 1).Select(x => x.Customer).Distinct().Select(x => (object)x!.Id).Order()),
+        ["Reference_distinct_unfiltered"] = (db => db.Orders.Select(x => x.Customer).Distinct().ToList().Select(x => (object?)x?.Id).OrderBy(x => x), o => o.Select(x => x.Customer).Distinct().Select(x => (object?)x?.Id).OrderBy(x => x)),
+
+        // The joined entity has the root's own type
+        ["Self_join_inner"] = (db => db.Orders.Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > x.a.Id).OrderBy(x => x.a.Id).ThenBy(x => x.b.Id).Select(x => x.b).ToList().Select(x => (object)$"{x.Id}:{x.Label}"), o => o.Join(o, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > x.a.Id).OrderBy(x => x.a.Id).ThenBy(x => x.b.Id).Select(x => (object)$"{x.b.Id}:{x.b.Label}")),
+        ["Self_join_inner_unfiltered"] = (db => db.Orders.Join(db.Orders, a => a.Total, b => b.Id, (a, b) => b).ToList().Select(x => (object)x.Id).Order(), o => o.Join(o, a => a.Total, b => b.Id, (a, b) => (object)b.Id).Order()),
+        ["Self_join_inner_first"] = One(db => db.Orders.Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > 1).OrderBy(x => x.a.Id).ThenBy(x => x.b.Id).Select(x => x.b).First().Id, o => 2),
+        ["Self_join_inner_first_or_default"] = One(db => db.Orders.Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > x.a.Id).OrderBy(x => x.a.Id).Select(x => x.b).FirstOrDefault()?.Id, o => 2),
+        ["Self_join_inner_single"] = One(db => db.Orders.Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id == 5 && x.a.Id == 4).Select(x => x.b).Single().Id, o => 5),
+        ["Self_join_inner_distinct"] = (db => db.Orders.Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > x.a.Id).Select(x => x.b).Distinct().ToList().Select(x => (object)x.Id).Order(), o => o.Join(o, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > x.a.Id).Select(x => x.b).Distinct().Select(x => (object)x.Id).Order()),
+        ["Self_join_outer"] = (db => db.Orders.Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > x.a.Id).Select(x => x.a).ToList().Select(x => (object)x.Id).Order(), o => o.Join(o, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Id > x.a.Id).Select(x => (object)x.a.Id).Order()),
+        ["Self_reference"] = (db => db.Orders.OrderBy(x => x.Id).Select(x => x.Previous).ToList().Select(x => (object?)x?.Id), o => o.Select(x => (object?)x.Previous?.Id)),
+        ["Self_reference_first"] = One(db => db.Orders.Where(x => x.Previous != null && x.Previous.Id < x.Id).OrderBy(x => x.Id).Select(x => x.Previous).First()!.Id, o => 1),
+        ["Self_reference_filtered"] = (db => db.Orders.Where(x => x.Previous!.Total >= x.Total).OrderBy(x => x.Id).Select(x => x.Previous).ToList().Select(x => (object?)x?.Id), o => o.Where(x => x.Previous?.Total >= x.Total).Select(x => (object?)x.Previous!.Id)),
+        ["Self_reference_paged"] = (db => db.Orders.OrderBy(x => x.Id).Skip(2).Take(4).Select(x => x.Previous).ToList().Select(x => (object?)x?.Id), o => o.Skip(2).Take(4).Select(x => (object?)x.Previous?.Id)),
+        ["Self_reference_owned"] = (db => db.Orders.Where(x => x.Previous != null).OrderBy(x => x.Id).Select(x => x.Previous).ToList().Select(x => (object?)$"{x!.Id}:{x.Ship?.City}"), o => o.Where(x => x.Previous != null).Select(x => (object?)$"{x.Previous!.Id}:{x.Previous.Ship?.City}")),
+
         // Bits and flags
         ["Where_bits_zero"] = Where(o => o.Where(x => (x.Customer!.Rank & 1) == 0), x => (x.Customer?.Rank & 1) == 0),
         ["Where_bits_not_zero"] = Where(o => o.Where(x => (x.Customer!.Rank & 1) != 0), x => (x.Customer?.Rank & 1) != 0),
@@ -327,6 +355,54 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
 
         static List<string> Sorted(IQueryable<Outer> rows)
             => rows.AsEnumerable().Select(ShowOuter).Order().ToList();
+    }
+
+    // A non-nullable value of a reference that is not there is no value to return, wherever it is selected (#244).
+    [Theory]
+    [InlineData("conditional")]
+    [InlineData("conditional_member")]
+    [InlineData("conditional_across")]
+    [InlineData("second_reference_paged")]
+    [InlineData("second_reference_sorted")]
+    [InlineData("construction")]
+    [InlineData("min_of_none")]
+    [InlineData("max_of_none")]
+    public void A_value_of_a_missing_reference_throws(string shape)
+    {
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            using var db = Setup(mode);
+            var missing = db.Orders.Where(x => x.Id == 8);
+            var exception = Assert.Throws<InvalidOperationException>(() => shape switch
+            {
+                "conditional" => missing.Select(x => x.Total == 0 ? 0 : x.Customer!.Rank).ToList(),
+                "conditional_member" => missing.Select(x => new { V = x.Total == 0 ? 0 : x.Customer!.Rank }).ToList(),
+                "conditional_across" => missing.Select(x => x.Label == x.Customer!.Name ? 0 : x.Customer.Rank).ToList(),
+                "second_reference_paged" => missing.OrderBy(x => x.Id).Take(2).Select(x => x.Customer!.Region!.Size).ToList(),
+                "second_reference_sorted" => missing.OrderBy(x => x.Customer!.Name).Select(x => x.Customer!.Region!.Size).ToList(),
+                "construction" => missing.Select(x => new Outer { Key = x.Total, Inner = new IdDto { Id = x.Customer!.Id } }).ToList(),
+                "min_of_none" => (object)missing.Min(x => x.Customer!.Rank),
+                "max_of_none" => missing.Max(x => x.Customer!.Rank),
+                _ => throw new ArgumentOutOfRangeException(nameof(shape))
+            });
+            Assert.IsNotType<NativeTranslationNotSupportedException>(exception);
+        }
+    }
+
+    [Fact]
+    public void A_value_that_a_condition_leaves_out_does_not_throw()
+    {
+        using var db = Setup(MongoQueryProvider.NativeOnly);
+        var expected = Objects();
+
+        Assert.Equal(
+            expected.Select(x => x.Customer == null ? -1 : x.Customer.Rank),
+            db.Orders.OrderBy(x => x.Id).Select(x => x.Customer == null ? -1 : x.Customer.Rank).ToList());
+        Assert.Equal(
+            expected.Select(x => x.Customer?.Region == null ? -1 : x.Customer.Region.Size),
+            db.Orders.OrderBy(x => x.Id).Select(x => x.Customer!.Region == null ? -1 : x.Customer.Region.Size).ToList());
+        Assert.Equal(1, db.Orders.Min(x => x.Customer!.Rank));
+        Assert.Equal(9, db.Orders.Max(x => x.Customer!.Rank));
     }
 
     // A customer that the query filter hides is a missing one in every expression, and the filter's value is read for each query.

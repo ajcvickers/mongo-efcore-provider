@@ -794,7 +794,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             NativeJoinScopeProjectionBinder.ConfirmEntireChain(mongoQueryExpression, bareLeafScope);
             // The Inner spelling is read off the join's _lookup_<Nav> field of a whole document, which the driver-LINQ
             // fallback's pushed-down `_v` projection doesn't provide — see HasBareJoinInnerEntityLeaf.
-            var isInnerLeaf = selector.Body is MemberExpression { Member.Name: "Inner" };
+            var isInnerLeaf = IsInnerLeaf(selector);
             if (isInnerLeaf)
             {
                 mongoQueryExpression.Select.MarkBareJoinInnerEntityLeaf();
@@ -877,8 +877,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         else if (TryStageBareJoinScopeValue(mongoQueryExpression, selector, out var bareValueLeaf, out var bareValueRead))
         {
             mongoQueryExpression.Select.AddProjection(
-                new MongoProjection(NativeProjectionBinder.SyntheticBareProjectionAlias, bareValueLeaf!,
-                    ThrowsOnNull: bareValueRead == NonNullableValueRead.ThrowOnNull));
+                NativeJoinScopeProjectionBinder.CreateValueProjection(
+                    mongoQueryExpression.Select.JoinScope!, NativeProjectionBinder.SyntheticBareProjectionAlias, selector.Body,
+                    bareValueLeaf, bareValueRead == NonNullableValueRead.ThrowOnNull));
             NativeJoinScopeProjectionBinder.ConfirmEntireChain(mongoQueryExpression, mongoQueryExpression.Select.JoinScope!);
 
             return BindBareJoinScopeLeaf();
@@ -1278,6 +1279,10 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                && newExpr.Arguments[0] is ParameterExpression
                && newExpr.Arguments[1] is ParameterExpression;
     }
+
+    // `ti.Inner`, also below the Includes of the entity's owned types. Missing those would read an entity of the root's own type from the root document.
+    private static bool IsInnerLeaf(LambdaExpression selector)
+        => NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(selector.Body) is MemberExpression { Member.Name: "Inner" };
 
     /// <summary>
     /// Whether <paramref name="selector"/> is the <c>Select(ti =&gt; ti.Outer)</c>/<c>Select(ti =&gt; ti.Inner)</c> unwrap

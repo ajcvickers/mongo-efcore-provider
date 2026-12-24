@@ -1650,7 +1650,7 @@ internal static class NativeGroupByBinder
                                || IsRequiredReferenceTypedFieldKey(projection.Expression);
 
             // ThrowsOnNull carries over: the deduped value is the same possibly-null value, read back from "_id.<alias>" by the flatten and by operators over the Distinct (DistinctAliasScope).
-            keyParts.Add(new MongoGroupingKeyPart(projection.Alias, projection.Expression, projection.ThrowsOnNull, marksMissing));
+            keyParts.Add(new MongoGroupingKeyPart(projection.Alias, projection.ServerExpression, projection.ThrowsOnNull, marksMissing));
             var keyRef = new MongoElementRefExpression("_id." + projection.Alias, projection.Expression.Type);
             flatten.Add(new MongoProjection(projection.Alias,
                 marksMissing
@@ -1662,7 +1662,8 @@ internal static class NativeGroupByBinder
                     : keyRef,
                 ThrowsOnNull: projection.ThrowsOnNull,
                 ThrowsOnMalformedNull: !marksMissing && malformedRead == NonNullableValueRead.ThrowOnMalformedNull,
-                DefaultsOnMalformedMissing: marksMissing));
+                DefaultsOnMalformedMissing: marksMissing,
+                ThrowsWhenUnmatched: projection.ThrowsWhenUnmatched));
         }
 
         select.ClearProjections();

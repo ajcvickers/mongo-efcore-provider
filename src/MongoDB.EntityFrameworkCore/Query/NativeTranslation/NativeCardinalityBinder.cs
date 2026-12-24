@@ -268,6 +268,7 @@ internal static class NativeCardinalityBinder
             translator.ProjectedAliasScope = new MongoProjectedAliasScope(aliasParameter, select.Projection);
 
         MongoExpression? operand = null;
+        var readsJoinedValue = false;
         List<LookupExpression> referencedLookups = [];
         List<LookupExpression> referencedStamps = [];
         List<(LookupExpression Lookup, MongoExpressionTranslator.ReferencedUse Use)> referencedUses = [];
@@ -307,6 +308,7 @@ internal static class NativeCardinalityBinder
                          && !select.HasConfirmedJoinLookup
                          && NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, selector.Parameters[0], selector.Body, out var joinedOperand))
                 {
+                    readsJoinedValue = joinedOperand.ReadsJoined;
                     if (joinedOperand.TryTranslateValue(out var joinedValue))
                     {
                         operand = joinedValue;
@@ -408,7 +410,17 @@ internal static class NativeCardinalityBinder
         // Staged by the operand's translation and committed only here, past every decline above.
         NativeReferencedCollectionBinder.CommitStaged(mongoQ, referencedLookups, referencedStamps, referencedUses);
 
-        var cardinality = CreateAggregateCardinality(op, operand, resultType);
+        // `Min(o => o.Customer.Rank)` skips an order without a customer, as `Select(o => o.Customer.Rank).Min()` does.
+        var skipsUnmatched = false;
+        if (readsJoinedValue && op is (MongoAggregateOperator.Min or MongoAggregateOperator.Max))
+        {
+            var value = NativeJoinScopeProjectionBinder.CreateValueProjection(
+                select.JoinScope!, NativeProjectionBinder.SyntheticBareProjectionAlias, selector!.Body, operand!);
+            operand = value.ServerExpression;
+            skipsUnmatched = value.ThrowsWhenUnmatched;
+        }
+
+        var cardinality = CreateAggregateCardinality(op, operand, resultType, skipsUnmatched);
 
         // Cardinality and Grouping are normally exclusive; post-group aggregates are the exception. postGroupPredicate is null because any predicate
         // built above went into PostGroupOps via AddPredicateConjunct, not the single-slot HAVING field.
@@ -428,7 +440,7 @@ internal static class NativeCardinalityBinder
 
     /// <summary>The <see cref="MongoCardinality"/> of a scalar aggregate: empty-input behaviour (<see cref="BuildEmptyBehavior"/>) and, for <c>Any</c>/<c>All</c>, presence-only reading.</summary>
     internal static MongoCardinality CreateAggregateCardinality(
-        MongoAggregateOperator op, MongoExpression? operand, Type resultType)
+        MongoAggregateOperator op, MongoExpression? operand, Type resultType, bool skipsUnmatched = false)
     {
         BuildEmptyBehavior(op, resultType, out var emptyValue, out var emptyBehavior);
 
@@ -440,7 +452,7 @@ internal static class NativeCardinalityBinder
             _ => null
         };
 
-        return MongoCardinality.ForAggregate(op, operand, emptyBehavior, emptyValue, resultType, presenceOnly, presentValue);
+        return MongoCardinality.ForAggregate(op, operand, emptyBehavior, emptyValue, resultType, presenceOnly, presentValue, skipsUnmatched);
     }
 
     /// <summary>Maps each aggregate's empty-input semantics to the BCL LINQ contract.</summary>
