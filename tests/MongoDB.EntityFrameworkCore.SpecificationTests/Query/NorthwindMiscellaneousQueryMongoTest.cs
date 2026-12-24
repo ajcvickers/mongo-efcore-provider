@@ -2557,17 +2557,11 @@ Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitNot" : "$_id" }, { "$literal" 
 
     public override async Task Where_bitwise_binary_and(bool async)
     {
-        // Native renders the integer & as $bitAnd inside $expr (server 6.3+); driver-LINQ answered { $bitsAllSet }.
-        if (!TestServer.SupportsBitwiseOperators)
-        {
-            return;
-        }
-
         await base.Where_bitwise_binary_and(async);
 
         AssertMql(
             """
-Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$bitAnd" : ["$_id", 10248] }, 10248] } } }
+Orders.{ "$match" : { "_id" : { "$bitsAllSet" : 10248 } } }
 """);
     }
 

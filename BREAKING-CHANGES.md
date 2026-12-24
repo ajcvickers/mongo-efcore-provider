@@ -1223,6 +1223,20 @@ A missing element is treated as `null`: those expressions answer `true` and sort
 
 `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
 
+### A `!=` bit test of an integer in a `Where` now matches `null`
+
+#### With the driver's LINQ provider (the default in earlier releases)
+
+`Where(x => (x.NullableInt & 1) != 0)` and `Where(x => (x.NullableInt & 1) != 1)` left out documents where the property was `null` or missing, and the negated form `Where(x => !((x.NullableInt & 1) != 0))` included them. The same `!=` tests on a nullable enum already included them.
+
+#### With the `Native` query provider
+
+The `!=` tests include those documents and the negated form leaves them out, as in C#: `null & 1` is `null`, which is not equal to `0` or `1`. A document with no element for a non-nullable property is treated the same way.
+
+#### Choosing
+
+Add `&& x.NullableInt != null` to leave those documents out, or `|| x.NullableInt == null` to include them. `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
+
 ### `Equals(…, StringComparison.OrdinalIgnoreCase)` in a `Where` is Unicode-aware
 
 #### With the driver's LINQ provider (the default in earlier releases)
