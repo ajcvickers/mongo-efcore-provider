@@ -28,8 +28,8 @@ Regenerate every figure below (and the `Count` column in the tables) with
 | ... active in the EF11 build | not measured | 3,388 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
-Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 18,159 passed / 73 skipped,
-EF9 20,060 passed / 80 skipped, EF10 19,700 passed / 84 skipped, no failures; EF11 (xUnit v3) 19,840 passed / 87 skipped, no failures. These
+Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 19,101 passed / 89 skipped,
+EF9 21,594 passed / 109 skipped, EF10 21,825 passed / 226 skipped, no failures; EF11 (xUnit v3) 21,736 passed / 154 skipped, no failures. These
 counts are xunit test cases (theory rows included), unlike the method counts in this file.
 
 The port was first written against `main` and then rebuilt on `future`. `future`'s native query pipeline already fixed a lot: about
