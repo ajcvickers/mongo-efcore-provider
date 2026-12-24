@@ -200,6 +200,7 @@ Scope, joins, grouping:
   (`GetStreamingCollectionAliases`); filtered, paged and discriminator-narrowed Includes only change which elements the array holds.
 - **A dotted projection alias is a path of sub-documents.** The projection row reader descends one level per segment (`BuildNameLoop`), so an owned collection
   under owned references (`b.Home.Notes`) and a nested construction's scalars (`GetPropertyValueAtPath`, `GetElementValueAtPath`) are slots like any other.
+  When a sub-document is a slot and so is something inside it (`new { b.Home, b.Home.Notes }`), each reads its own copy (`ReadSlotsFromCopy`).
   One element of the cursor is read once, so an array read both whole and through a fusable element `Select` cannot be fused. A referenced
   element leaf's keyed array is then read whole and the `Select` re-applied to the list; an owned array's `ScalarMembersOnly` `Select`
   (`OwnedElementStoredSelectExpression`) declines streaming instead, and the DOM shaper serves the query (the `Select` must read the stored
@@ -814,7 +815,15 @@ Shapers and projections:
 - **Mixed-projection alias agreement.** An array/owned-nav projection leaf's alias must equal the navigation's document
   path, or a fallback silently returns an empty collection. A member NAMED differently, or an element renamed with
   `HasElementName`, takes the path as alias plus a `DocumentPath` alias override. The same rule applies to a dotted scalar
-  beside an array leaf; a path that equals/prefixes/extends another alias declines (`ProjectionPathsCollide`).
+  beside an array or owned-reference leaf; a path that equals/prefixes/extends another alias declines (`ProjectionPathsCollide`).
+  - **An owned reference is a leaf bare, nested, repeated and as a sole constructor argument (#218)** (`TryGetOwnedReferenceNavigationLeaf`). Its alias is always its
+    document path (`Address.Geo`), which is where the shaper reads an owned entity; a repeated one shares the first's projection. A bare owned collection takes its path the same way.
+  - Alias overrides are looked up by a member's last name, so two flattened constructions may use one name only for one alias; otherwise the selector declines (`TryFinish`).
+  - A leaf inside a projected owned reference is `MongoProjection.InsideProjectedDocument`: it stays staged, because the read side resolves its alias,
+    but is not rendered, because the server rejects `Address` together with `Address.Geo`.
+  - Any read by alias must accept a dotted one (`BsonBinding.TryGetAliasValue`): a literal-key lookup silently reads null.
+- **An owned entity result is a projection, never the root document** (#224). `VisitNativeShapedQuery` finds the result's entity type by CLR type, which
+  also finds an owned type that the model uses once, so it excludes owned types.
 - **Owned-entity equality** (`p.Home == x`, `Visits.Contains(x)`) is a per-property conjunction over every CLR-mapped
   non-shadow property (driver-LINQ's rewrite), not a sub-document match; `ElementParam` (not `SelfParam`, which enables
   root-entity arms wrong inside `$elemMatch`) marks the element operand. Parameter comparands over all-nullable

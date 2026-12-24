@@ -96,6 +96,9 @@ internal static class NativeProjectionBinder
         private ProjectionAliasTier _bareProjectionTier = ProjectionAliasTier.DocumentPath;
         // (memberName, alias) overrides for wrapped-body leaves whose alias differs from the member name, plus owned-nav-entity leaves.
         private readonly List<(string MemberName, string Alias)> _namedAliasOverrides = [];
+
+        // Members of a wrapped body staged under their own name, which the read side finds without an override.
+        private readonly HashSet<string> _membersReadByName = [];
         // Set only by the wrapped-body arm, whose projection aliases are the member names (a positional arm's are synthetic).
         private bool _isWrappedBody;
         private bool _hasPositionalCtorProjection;
@@ -217,6 +220,8 @@ internal static class NativeProjectionBinder
                 // The nav-entity leaf always registers a DocumentPath override, even though its alias equals the member name: the late-fallback strip it triggers supplies the retained _id.
                 if (alias != memberName || isOwnedNavEntityLeaf)
                     _namedAliasOverrides.Add((memberName, alias));
+                else
+                    _membersReadByName.Add(memberName);
             }
 
             return true;
@@ -234,8 +239,14 @@ internal static class NativeProjectionBinder
             }
 
             // Sub-case 2: any other bare-admissible leaf; reuses the bare-body alias derivation so VisitNew's ambient-member lookup reads it as for a bare body.
-            return TryBindAsBareProjection(ctorArgument, BareLeafProvisionalAlias, allowWholeRootEntityLeafForThis: true);
+            return TryBindAsBareProjection(
+                ctorArgument, OwnedReferencePathOrProvisionalAlias(ctorArgument), allowWholeRootEntityLeafForThis: true);
         }
+
+        private string OwnedReferencePathOrProvisionalAlias(Expression body)
+            => TryGetOwnedReferenceNavigationLeaf(_mongoQ, _selector.Parameters[0], PeelEmbeddedIncludes(body), out _, out var path)
+                ? path
+                : BareLeafProvisionalAlias;
 
         private bool TryBindPositionalConstructor(IReadOnlyList<(string MemberName, Expression Value)> members)
         {
@@ -321,17 +332,20 @@ internal static class NativeProjectionBinder
                 return false;
             }
 
-            // Provisional alias; only IsNativeArrayProjectionLeaf's alias-agreement conjunct reads it (vacuous for a bare array body: a bare owned
-            // collection, or an element Select over one, `r => r.Kids.Select(k => k.W).ToList()`, staged as the whole array and read back through
-            // the bare alias override).
+            // Provisional alias: the document path of a bare owned collection (`b => b.Posts`, `b => b.Home.Notes`) or of an element Select over one
+            // (`r => r.Kids.Select(k => k.W).ToList()`, staged as the whole array and read back through the bare alias override), which
+            // IsNativeArrayProjectionLeaf's alias-agreement conjunct requires.
             var bareArrayNavigation = _selector.Body is MaterializeCollectionNavigationExpression materializeBare
                 ? materializeBare.Navigation as INavigation
                 : TryMatchOwnedArraySelectLeaf(_selector.Body, _mongoQ.CollectionExpression.EntityType, out var selectedBare, out _, out _)
                     ? selectedBare
                     : null;
-            var provisionalAlias = bareArrayNavigation?.TargetEntityType.GetContainingElementName() ?? BareLeafProvisionalAlias;
+            // A bare owned reference (`b => b.Address`, `b => b.Address.Geo`) is staged under its document path, which its leaf arm requires.
+            var provisionalAlias = bareArrayNavigation is not null
+                                   && TryGetRootRelativeArrayPath(bareArrayNavigation, _mongoQ.CollectionExpression.EntityType, out var arrayPath)
+                ? arrayPath
+                : OwnedReferencePathOrProvisionalAlias(_selector.Body);
 
-            // false keeps a true bare `b => b.Address` declining; the ctor-wrap arm passes true.
             if (!TryBindAsBareProjection(_selector.Body, provisionalAlias, allowWholeRootEntityLeafForThis: false))
             {
                 // A row-independent body the $literal path can't render (`x => new { }`, or a captured value EF folded the whole body into): the shaper evaluates it, only the sentinel is projected.
@@ -374,14 +388,20 @@ internal static class NativeProjectionBinder
             _hasCaseMappingLeaf |= !ReferenceEquals(peeled, bareLikeExpr);
             bareLikeExpr = peeled;
             if (!TryTranslateLeaf(_mongoQ, _translator, _selector.Parameters[0], bareLikeExpr, provisionalAlias,
-                    _staged, out var bareLeaf, out var bareIsArrayLeaf, out _,
+                    _staged, out var bareLeaf, out var bareIsArrayLeaf, out var bareIsOwnedNavEntityLeaf,
                     out var bareThrowsOnNull, allowWholeRootEntityLeafForThis))
             {
                 return false;
             }
 
             string derivedAlias;
-            if (TryDeriveDocumentPathAlias(bareLeaf, out var documentPathAlias))
+            if (bareIsOwnedNavEntityLeaf || (bareIsArrayLeaf && bareLeaf is MongoElementRefExpression { Path: var path } && path == provisionalAlias))
+            {
+                // Matched under its document path, which may be dotted.
+                derivedAlias = provisionalAlias;
+                _bareProjectionTier = ProjectionAliasTier.DocumentPath;
+            }
+            else if (TryDeriveDocumentPathAlias(bareLeaf, out var documentPathAlias))
             {
                 derivedAlias = documentPathAlias;
                 _bareProjectionTier = ProjectionAliasTier.DocumentPath;
@@ -403,8 +423,8 @@ internal static class NativeProjectionBinder
                     _staged.ElementLeaves[i] = (_staged.ElementLeaves[i].Lookup, derivedAlias);
             }
 
-            // Nothing is _staged before the single bare leaf, so the alias is always fresh. isOwnedNavEntityLeaf is discarded: TryTranslateLeaf only produces it on the wrapped arm's path.
-            if (!TryStageLeaf(derivedAlias, bareLeaf, bareLikeExpr, bareThrowsOnNull, bareIsArrayLeaf))
+            // Nothing is _staged before the single bare leaf, so the alias is always fresh.
+            if (!TryStageLeaf(derivedAlias, bareLeaf, bareLikeExpr, bareThrowsOnNull, bareIsArrayLeaf, bareIsOwnedNavEntityLeaf))
             {
                 return false;
             }
@@ -474,7 +494,11 @@ internal static class NativeProjectionBinder
                     NoteOwnedArrayUse(leaf, value);
                 }
 
-                return sharesArray;
+                // The same owned reference selected twice (`new { A = b.Address, B = b.Address }`) reads one stored document the same way.
+                return sharesArray
+                       || (isOwnedNavEntityLeaf
+                           && _projections.FindIndex(p => p.Alias == alias) is >= 0 and var sharedIndex
+                           && _leafIsOwnedNavEntity[sharedIndex]);
             }
 
             _projections.Add(new MongoProjection(alias, leaf, value, throwsOnNull));
@@ -545,18 +569,53 @@ internal static class NativeProjectionBinder
                         && _projections[i].Expression is MongoFieldExpression { ElementName: var documentPath } dottedField
                         && documentPath.Contains('.')
                         && !string.Equals(_projections[i].Alias, documentPath, StringComparison.OrdinalIgnoreCase)
-                        && !ProjectionPathsCollide(_projections, i, documentPath))
+                        && !ProjectionPathsCollide(
+                            _projections, i, documentPath, ignore: other => _leafIsOwnedNavEntity[other] && IsPathInside(documentPath, _projections[other].Alias)))
                     {
                         var memberAlias = _projections[i].Alias;
                         _seenAliases.Remove(memberAlias);
                         _seenAliases.Add(documentPath);
                         _projections[i] = _projections[i] with { Alias = documentPath };
                         _namedAliasOverrides.Add((memberAlias, documentPath));
+                        _membersReadByName.Remove(memberAlias);
                         continue;
                     }
 
                     return false;
                 }
+
+                // A leaf inside a projected owned reference (`new { b.Address, b.Address.Geo, b.Address.City }`) is read from that document, by its own path. Any other two paths where one
+                // contains the other (`new { Address = b.Title, b.Address.Geo }`) can't be projected together.
+                for (var i = 0; i < _projections.Count; i++)
+                {
+                    if (IsInsideOwnedNavEntityLeaf(_projections[i].Alias))
+                        _projections[i] = _projections[i] with { InsideProjectedDocument = true };
+                }
+
+                for (var i = 0; i < _projections.Count; i++)
+                {
+                    if (!_projections[i].InsideProjectedDocument
+                        && ProjectionPathsCollide(_projections, i, _projections[i].Alias, ignore: other => _projections[other].InsideProjectedDocument))
+                        return false;
+                }
+            }
+
+            // The read side finds a member's alias by the member's last name alone, so members of two flattened constructions that share a name (`new { P = new { A = b.Home }, Q = new { A = b.Work } }`)
+            // must share the alias too (`new { b.Home, P = new { b.Home, b.Title } }`).
+            for (var i = _namedAliasOverrides.Count - 1; i >= 0; i--)
+            {
+                var (memberName, alias) = _namedAliasOverrides[i];
+                if (alias != memberName && _membersReadByName.Contains(memberName))
+                    return false;
+
+                var first = _namedAliasOverrides.FindIndex(o => o.MemberName == memberName);
+                if (first == i)
+                    continue;
+
+                if (_namedAliasOverrides[first].Alias != alias)
+                    return false;
+
+                _namedAliasOverrides.RemoveAt(i);
             }
 
             // An owned element with a shadow key reads its owner's key from the shaped document (via _ownerMappings), so a $project without _id fails per row ("Document element
@@ -591,6 +650,20 @@ internal static class NativeProjectionBinder
             }
 
             return true;
+        }
+
+        private static bool IsPathInside(string path, string container)
+            => path.StartsWith(container + ".", StringComparison.Ordinal);
+
+        private bool IsInsideOwnedNavEntityLeaf(string path)
+        {
+            for (var i = 0; i < _projections.Count; i++)
+            {
+                if (_leafIsOwnedNavEntity[i] && IsPathInside(path, _projections[i].Alias))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>Applies everything staged to the query. Call only after <see cref="TryFinish"/> returned true.</summary>
@@ -966,11 +1039,11 @@ internal static class NativeProjectionBinder
     }
 
     /// <summary>Whether <paramref name="path"/> equals, prefixes or extends any other projection's alias: MongoDB rejects a <c>$project</c> naming a path and a sub-path ("path collision").</summary>
-    private static bool ProjectionPathsCollide(List<MongoProjection> projections, int self, string path)
+    private static bool ProjectionPathsCollide(List<MongoProjection> projections, int self, string path, Func<int, bool>? ignore = null)
     {
         for (var i = 0; i < projections.Count; i++)
         {
-            if (i == self)
+            if (i == self || ignore?.Invoke(i) == true)
                 continue;
 
             var other = projections[i].Alias;
@@ -1129,30 +1202,49 @@ internal static class NativeProjectionBinder
                || definition == EnumerableMethods.ToArray);
 
     /// <summary>
-    /// Matches an owned single-reference navigation entity leaf (<c>b.Address</c>), as a bare member access or <c>EF.Property(receiver, "Address")</c> (after nav-expansion it always
-    /// arrives as <c>EF.Property</c>; the bare spelling is seen only by unit tests that skip preprocessing). Declines collection navigations (<see cref="IsNativeArrayProjectionLeaf"/>),
-    /// non-owned targets (those need <c>$lookup</c>) and leaves whose CLR type differs from the target entity type.
+    /// Matches an owned single-reference navigation entity leaf, directly on the selector parameter (<c>b.Address</c>) or through other owned references (<c>b.Address.Geo</c>), as member
+    /// accesses or <c>EF.Property(receiver, "Address")</c> (after nav-expansion it always arrives as <c>EF.Property</c>; the bare spelling is seen only by unit tests that skip preprocessing),
+    /// and returns its document path (<c>Address.Geo</c>). Declines collection navigations (<see cref="IsNativeArrayProjectionLeaf"/>), non-owned targets (those need <c>$lookup</c>) and
+    /// leaves whose CLR type differs from the target entity type.
     /// </summary>
     private static bool TryGetOwnedReferenceNavigationLeaf(
         MongoQueryExpression mongoQ, ParameterExpression outerParameter, Expression leafExpression,
-        [NotNullWhen(true)] out INavigation? navigation)
+        [NotNullWhen(true)] out INavigation? navigation, [NotNullWhen(true)] out string? documentPath)
     {
         navigation = null;
-        if (!leafExpression.TryGetMemberOrEFProperty(out var receiver, out var name)
-            || !IsSelectorParameter(receiver, outerParameter))
+        documentPath = null;
+        if (!leafExpression.TryGetMemberOrEFProperty(out var receiver, out var name))
         {
             return false;
         }
 
-        if (mongoQ.CollectionExpression.EntityType.FindNavigation(name) is not { } nav
+        IEntityType declaringType;
+        string? receiverPath = null;
+        if (IsSelectorParameter(receiver, outerParameter))
+        {
+            declaringType = mongoQ.CollectionExpression.EntityType;
+        }
+        else if (TryGetOwnedReferenceNavigationLeaf(
+                     mongoQ, outerParameter, PeelEmbeddedIncludes(receiver), out var receiverNavigation, out receiverPath))
+        {
+            declaringType = receiverNavigation.TargetEntityType;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (declaringType.FindNavigation(name) is not { } nav
             || nav.IsCollection
             || !nav.IsEmbedded()
-            || leafExpression.Type != nav.TargetEntityType.ClrType)
+            || leafExpression.Type != nav.TargetEntityType.ClrType
+            || nav.TargetEntityType.GetContainingElementName() is not { } elementName)
         {
             return false;
         }
 
         navigation = nav;
+        documentPath = receiverPath is null ? elementName : receiverPath + "." + elementName;
         return true;
     }
 
@@ -1316,14 +1408,13 @@ internal static class NativeProjectionBinder
             return true;
         }
 
-        // Owned single-reference navigation entity leaf (`new { b.Address, b.Title }`) projected by its document path; wrapped bodies only. The alias must equal the document path: a late fallback
-        // (explicit DriverLinq or a TryBuildNativeFactory decline) strips the projection and hands the shaper whole documents, which only have an element named `alias` if the member wasn't renamed.
-        if (allowWholeRootEntityLeaf
-            && TryGetOwnedReferenceNavigationLeaf(mongoQ, outerParameter, PeelEmbeddedIncludes(leafExpression), out var ownedNav)
-            && ownedNav.TargetEntityType.GetContainingElementName() is { } ownedNavElementName
-            && alias == ownedNavElementName)
+        // Owned single-reference navigation entity leaf (`new { b.Address, b.Title }`, `b => b.Address`, `new { b.Address.Geo }`) projected by its document path. The alias must equal that path:
+        // the shaper reads an owned entity by its path from the root document, and a late fallback (explicit DriverLinq or a TryBuildNativeFactory decline) strips the projection and hands it
+        // whole documents.
+        if (TryGetOwnedReferenceNavigationLeaf(mongoQ, outerParameter, PeelEmbeddedIncludes(leafExpression), out var ownedNav, out var ownedNavPath)
+            && alias == ownedNavPath)
         {
-            result = new MongoElementRefExpression(ownedNavElementName, ownedNav.TargetEntityType.ClrType);
+            result = new MongoElementRefExpression(ownedNavPath, ownedNav.TargetEntityType.ClrType);
             isOwnedNavEntityLeaf = true;
             return true;
         }
@@ -2072,11 +2163,10 @@ internal static class NativeProjectionBinder
             return path;
         }
 
-        // A whole owned-reference entity leaf (`Car = p.parkingCar`) is read from its own element whatever the member is named: the alias is the element name and a DocumentPath override maps the member to it.
-        if (TryGetOwnedReferenceNavigationLeaf(mongoQ, outerParameter, leafExpression, out var ownedReference)
-            && ownedReference.TargetEntityType.GetContainingElementName() is { } ownedReferenceElement)
+        // A whole owned-reference entity leaf (`Car = p.parkingCar`) is read from its own element whatever the member is named: the alias is the document path and a DocumentPath override maps the member to it.
+        if (TryGetOwnedReferenceNavigationLeaf(mongoQ, outerParameter, PeelEmbeddedIncludes(leafExpression), out _, out var ownedReferencePath))
         {
-            return ownedReferenceElement;
+            return ownedReferencePath;
         }
 
         if (TryMatchOwnedArraySelectLeaf(leafExpression, mongoQ.CollectionExpression.EntityType, out var selectedNavigation, out _, out _)

@@ -60,6 +60,11 @@ namespace MongoDB.EntityFrameworkCore.Query.Expressions;
 /// Read-side only: a null here means the joined document isn't there, so a non-nullable read throws EF's "Nullable object must have a
 /// value." A missing value still reads as it did without this flag.
 /// </param>
+/// <param name="InsideProjectedDocument">
+/// The value lies inside an owned document this projection also returns (<c>x.Address.City</c> beside <c>x.Address</c>), and
+/// <paramref name="Alias"/> is its dotted path from the root. The leaf is read from that document and left out of the <c>$project</c>, which
+/// rejects a path together with one inside it.
+/// </param>
 internal readonly record struct MongoProjection(
     string Alias,
     MongoExpression Expression,
@@ -69,7 +74,8 @@ internal readonly record struct MongoProjection(
     bool DefaultsOnMalformedMissing = false,
     System.Collections.Generic.IReadOnlyList<string>? PrunedElementFields = null,
     MongoExpression? RenderedAs = null,
-    bool ThrowsWhenUnmatched = false)
+    bool ThrowsWhenUnmatched = false,
+    bool InsideProjectedDocument = false)
 {
     /// <summary>The expression the server evaluates.</summary>
     public MongoExpression ServerExpression
