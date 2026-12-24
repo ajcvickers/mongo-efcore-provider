@@ -154,10 +154,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
         // explicit DriverLinq and from a Native-mode fallback after a late native decline.
         if (_pendingLookups.FirstOrDefault(l => l.IsJoinWithNativeOnlyInnerFilter) is { } filteredJoinLookup)
         {
-            throw new NativeTranslation.NativeTranslationNotSupportedException(
-                $"The join onto '{filteredJoinLookup.TargetEntityType.DisplayName()}' filters its inner side, which the "
-                + "driver-LINQ translation would silently drop, returning unfiltered rows. Only the native translator "
-                + "honors it; use MongoQueryProvider.Native or NativeOnly, or filter after the join.");
+            throw DiscardsInnerFilter(filteredJoinLookup.TargetEntityType.DisplayName());
         }
 
         // The filter of an included collection is rendered on each execution by the native renderer, and by nothing else.

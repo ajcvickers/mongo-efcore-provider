@@ -108,6 +108,15 @@ internal static class MemberOwnerType
     }
 
     /// <summary>
+    /// Whether <paramref name="memberName"/> is read off a downcast of a <paramref name="scope"/> row (<c>((Fox)a).Mood</c>), from an element a
+    /// sibling type also writes (<see cref="SharesElementWithSibling"/>). After an <c>OfType</c> there is no cast, and no row of another type.
+    /// </summary>
+    public static bool ReadsSiblingElementThroughCast(IEntityType scope, Expression receiver, string memberName)
+        => IsDowncast(receiver, out _, out _)
+           && Narrow(scope, receiver) is IEntityType castType
+           && SharesElementWithSibling(castType, memberName);
+
+    /// <summary>
     /// Whether the element holding <paramref name="memberName"/> of <paramref name="entityType"/> is also written by a type of the
     /// hierarchy that doesn't have the member (<c>Cat.Mood</c> and <c>Fox.Mood</c>). Read through a cast on a row of that other type, it
     /// answers with the other type's value instead of nothing.

@@ -305,9 +305,9 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
         NativeWhereDriverIsWrong(Fleet(q => Names(q.Where(x => (x as Derived)!.Stops.Any(s => s.Floor < 1)))), [], ["d-nullelem"]);
         // Through a complex hop of the derived type.
         NativeWhereDriverIsWrong(Fleet(q => Names(q.Where(x => ((Derived)x).Box.Items.Any(s => s.Floor < 1)))), [], ["d-nullelem"]);
-        // In an ordering key.
-        Native(Fleet(q => q.OrderBy(x => ((Derived)x).Stops.Count(s => s.Floor < 1)).ThenBy(x => x.Name).Select(x => x.Name)),
-            "b", "d-full", "d-nullarr", "d-nullelem");
+        // In an ordering key: counting the null element would put d-nullelem first, as the driver does.
+        NativeWhereDriverIsWrong(Fleet(q => q.OrderByDescending(x => ((Derived)x).Stops.Count(s => s.Floor < 1)).ThenBy(x => x.Name).Select(x => x.Name)),
+            ["b", "d-full", "d-nullarr", "d-nullelem"], ["d-nullelem", "b", "d-full", "d-nullarr"]);
     }
 
     [Fact]

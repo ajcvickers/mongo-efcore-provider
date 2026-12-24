@@ -20,12 +20,12 @@ Regenerate every figure below (and the `Count` column in the tables) with
 
 | | Before the spec port (`main` @ `cc5151f9`) | Now (rebuilt on `future`) |
 | --- | --- | --- |
-| `// Fails:` tag lines | 1,206 | 4,931 |
-| Distinct tagged test methods, any EF version | 1,175 | 3,626 |
+| `// Fails:` tag lines | 1,206 | 4,930 |
+| Distinct tagged test methods, any EF version | 1,175 | 3,625 |
 | ... active in the EF8 build | 1,064 | 2,715 |
-| ... active in the EF9 build | 1,141 | 3,230 |
-| ... active in the EF10 build | 882 | 3,359 |
-| ... active in the EF11 build | not measured | 3,383 |
+| ... active in the EF9 build | 1,141 | 3,229 |
+| ... active in the EF10 build | 882 | 3,358 |
+| ... active in the EF11 build | not measured | 3,382 |
 | Test bases still ignored by `MongoComplianceTest` (distinct entries) | 142 | 58 |
 
 Full `SpecificationTests` run (Docker, `MONGODB_URI`/`ATLAS_URI` unset, one EF version at a time): EF8 18,159 passed / 73 skipped,
@@ -316,7 +316,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X600 | Query translates natively but returns different data than the expected result (found when re-baselining the port against `future`; not yet triaged) | 194 |
 | EF-X601 | The server rejects the generated pipeline (`MongoCommandException`) | 5 |
 | EF-X602 | Serialization/format error (`FormatException`) while translating or materializing | 38 |
-| EF-X603 | `ArgumentException` / `ArgumentNullException` while translating or materializing | 67 |
+| EF-X603 | `ArgumentException` / `ArgumentNullException` while translating or materializing | 64 |
 | EF-X604 | `InvalidOperationException` from query execution or materialization | 63 |
 | EF-X605 | Other unexpected exception from query execution | 112 |
 | EF-X607 | **Fixed:** a concurrency conflict now logs `CoreEventId.OptimisticConcurrencyException` (#104) before `DbUpdateConcurrencyException` is thrown | 0 |

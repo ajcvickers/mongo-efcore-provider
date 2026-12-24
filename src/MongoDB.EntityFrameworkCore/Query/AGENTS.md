@@ -835,7 +835,11 @@ Shapers and projections:
     null-safe form, or `$lt` matches the missing value.
   - Sibling types can store different properties under one element name (`MemberOwnerType.SharesElementWithSibling`). A cast member then
     reads `{ $cond: [<is type>, "$Element", null] }`; navigations and owned data keyed on such an element decline. An `Include` is
-    safe, because its fix-up skips rows of other types.
+    safe, because its fix-up skips rows of other types. Code that resolves a selector to a bare path must check
+    `MemberOwnerType.ReadsSiblingElementThroughCast`.
+- **The bridge refuses to strip a join whose inner side is filtered** (`GuardAgainstDiscardedInnerFilter`): the `$lookup` that replaces the join
+  has no place for the filter. A filter carried natively is refused earlier, by `LookupExpression.IsJoinWithNativeOnlyInnerFilter`; this guard
+  covers a filter that could not be carried, such as one on a narrowed reference.
 - **TPH `$lookup` to a derived type must narrow by discriminator** (in `LookupExpression`'s constructor). The kind
   `LookupPipelineKind.DiscriminatorNarrowed` is write-once; native for a top-level collection Include and for a reference
   (`LookupExpression.IsNarrowedReference`, when the type test is the join inner's only filter). Renamed-to-avoid-collision lookups and

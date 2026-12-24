@@ -38,6 +38,7 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
     {
         public int Id { get; set; }
         public string Name { get; set; } = null!;
+        public List<Animal> Natives { get; set; } = [];
     }
 
     public class Charm
@@ -74,9 +75,10 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
         public int Weeks { get; set; }
     }
 
-    // Cat and Fox store Mood and HomeId under the same element names.
+    // Cat and Fox store Mood, Lives and HomeId under the same element names.
     public class Cat : Animal
     {
+        public int Lives { get; set; }
         public string? Mood { get; set; }
         public int? HomeId { get; set; }
         public Place? Home { get; set; }
@@ -84,6 +86,7 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
 
     public class Fox : Animal
     {
+        public int Lives { get; set; }
         public string? Mood { get; set; }
         public int? HomeId { get; set; }
         public Place? Home { get; set; }
@@ -159,7 +162,7 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
         ["Include: as"] = (z => z.Animals.Include(a => (a as Dog)!.Kennel).AsNoTracking().AsEnumerable().Select(a => Show(a) + Show((a as Dog)?.Kennel)), "Dog1Place1,Cat2null,Puppy3null,Animal4null,Fox5null"),
         ["Include: string"] = (z => z.Animals.Include("Kennel").AsEnumerable().Select(a => Show(a) + Show((a as Dog)?.Kennel)), "Dog1Place1,Cat2null,Puppy3null,Animal4null,Fox5null"),
         ["Include: count"] = (z => new[] { z.Animals.Include(a => ((Dog)a).Kennel).Count() }, "5"),
-        ["Include: beside a base reference"] = (z => z.Animals.Include(a => a.Birthplace).Include(a => ((Dog)a).Kennel).AsNoTracking().AsEnumerable().Select(a => Show(a) + Show(a.Birthplace) + Show((a as Dog)?.Kennel)), "Dog1Place2Place1,Cat2Place1null,Puppy3nullnull,Animal4nullnull,Fox5nullnull"),
+        ["Include: beside a base reference"] = (z => z.Animals.Include(a => a.Birthplace).Include(a => ((Dog)a).Kennel).AsNoTracking().AsEnumerable().Select(a => Show(a) + Show(a.Birthplace) + Show((a as Dog)?.Kennel)), "Dog1Place2Place1,Cat2Place1null,Puppy3nullnull,Animal4nullnull,Fox5Place1null"),
         ["Include: OfType"] = (z => z.Animals.OfType<Dog>().Include(d => d.Kennel).Include(d => d.Birthplace).AsNoTracking().AsEnumerable().Select(d => Show(d) + Show(d.Kennel) + Show(d.Birthplace)), "Dog1Place1Place2,Puppy3nullnull"),
         ["Include: sibling with the same navigation name"] = (z => z.Animals.Include(a => ((Cat)a).Home).AsNoTracking().AsEnumerable().Select(a => Show(a) + Show((a as Cat)?.Home) + Show((a as Fox)?.Home)), "Dog1nullnull,Cat2Place2null,Puppy3nullnull,Animal4nullnull,Fox5nullnull"),
         ["Include: derived target"] = (z => z.Visits.Include(v => v.Guide).Include(v => v.Animal).AsNoTracking().AsEnumerable().Select(v => v.Id + Show(v.Guide) + Show(v.Animal)), "1Dog1Dog1,2nullCat2,3Puppy3null"),
@@ -173,6 +176,12 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
     {
         ["filter: less than a field"] = (z => z.Animals.Where(a => ((Dog)a).Bark < a.Id), "Puppy3"),
         ["filter: owned collection"] = (z => z.Animals.Where(a => ((Dog)a).Tags.Any(t => t.Text == "t1")), "Dog1"),
+        ["filter: as is null"] = (z => z.Animals.Where(a => (a as Dog) == null), "Cat2,Animal4,Fox5"),
+        ["filter: as is not null"] = (z => z.Animals.Where(a => (a as Dog) != null), "Dog1,Puppy3"),
+        ["filter: joined row as is null"] = (z => z.Visits.Where(v => (v.Animal as Dog) == null).Select(v => v.Id), "2,3"),
+        ["project: as is null"] = (z => z.Animals.Select(a => (a as Dog) == null), "False,True,False,True,True"),
+        ["group: maximum"] = (z => z.Animals.Where(a => a is Dog).GroupBy(a => a.Name).Select(g => new { g.Key, M = g.Max(a => ((Dog)a).Bark) }).AsEnumerable().OrderBy(g => g.Key), "{ Key = a, M = 5 },{ Key = c, M = 0 }"),
+        ["group: nullable maximum"] = (z => z.Animals.GroupBy(a => a.Name).Select(g => new { g.Key, M = g.Max(a => (int?)((Dog)a).Bark) }).AsEnumerable().OrderBy(g => g.Key).Take(2), "{ Key = a, M = 5 },{ Key = b, M =  }"),
         ["project: comparison"] = (z => z.Animals.Select(a => ((Dog)a).Bark < 3), "False,False,True,False,False"),
         ["project: conditional on a comparison"] = (z => z.Animals.Select(a => ((Dog)a).Bark < 3 ? "low" : "other"), "other,other,low,other,other"),
         ["project: absent joined row is the base type"] = (z => z.Visits.Select(v => v.Animal is Animal), "True,True,False"),
@@ -180,6 +189,8 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
         ["project: distinct cast"] = (z => z.Animals.Select(a => ((Dog)a).Trick).Distinct().AsEnumerable().OrderBy(t => t), "null,sit"),
         ["shared element: project"] = (z => z.Animals.Select(a => (a as Cat)!.Mood), "null,calm,null,null,null"),
         ["shared element: foreign key"] = (z => z.Animals.Select(a => new { a.Id, ((Fox)a).HomeId }), "{ Id = 1, HomeId =  },{ Id = 2, HomeId =  },{ Id = 3, HomeId =  },{ Id = 4, HomeId =  },{ Id = 5, HomeId = 1 }"),
+        ["shared element: conditional"] = (z => z.Animals.Select(a => a is Fox ? ((Fox)a).Lives : -1), "-1,-1,-1,-1,1"),
+        ["shared element: nullable"] = (z => z.Animals.Select(a => (int?)((Fox)a).Lives), "null,null,null,null,1"),
         ["shared element: filter"] = (z => z.Animals.Where(a => ((Fox)a).Mood == null), "Dog1,Cat2,Puppy3,Animal4"),
         ["shared element: string method"] = (z => z.Animals.Where(a => ((Fox)a).Mood!.StartsWith("c")), ""),
         ["shared element: sort"] = (z => z.Set<Animal>().OrderByDescending(a => ((Fox)a).Mood).ThenBy(a => a.Id), "Fox5,Dog1,Cat2,Puppy3,Animal4"),
@@ -212,6 +223,41 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
         => Assert.Throws<InvalidOperationException>(() => Run(
             z => z.Animals.GroupBy(a => ((Dog)a).Bark).Select(g => new { g.Key, N = g.Count() }), MongoQueryProvider.NativeOnly));
 
+    [Fact]
+    public void A_non_nullable_group_maximum_of_a_group_without_the_member_throws()
+        => Assert.Throws<InvalidOperationException>(() => Run(
+            z => z.Animals.GroupBy(a => a.Name).Select(g => new { g.Key, M = g.Max(a => ((Dog)a).Bark) }), MongoQueryProvider.NativeOnly));
+
+    [Fact]
+    public void A_non_nullable_member_that_shares_an_element_throws_for_a_row_of_the_other_type()
+        => Assert.Throws<InvalidOperationException>(() => Run(z => z.Animals.Select(a => ((Fox)a).Lives), MongoQueryProvider.NativeOnly));
+
+    // Either would read the element of a cat.
+    [Fact]
+    public void A_join_or_a_sorted_Include_keyed_on_an_element_a_sibling_type_stores_is_refused()
+    {
+        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
+            z => z.Animals.Join(z.Set<Visit>(), a => ((Fox)a).HomeId, v => (int?)v.Id, (a, v) => new { A = a.Id, V = v.Id }), MongoQueryProvider.NativeOnly));
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        {
+            Assert.ThrowsAny<InvalidOperationException>(() => Run(
+                z => z.Set<Place>().Include(p => p.Natives.OrderByDescending(a => (a as Fox)!.Lives).Take(1)), mode));
+        }
+    }
+
+    // The fallback looks the joined entities up without the filter, which returned the entities it hides.
+    [Fact]
+    public void The_fallback_refuses_a_reference_chain_with_a_query_filter()
+    {
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        {
+            using var zoo = fixture.CreateFilteredContext(mode);
+            Assert.Throws<NativeTranslationNotSupportedException>(() => zoo.Visits.Include(v => v.Guide!.Kennel).ToList());
+            Assert.Throws<NativeTranslationNotSupportedException>(() => zoo.Visits.Include(v => v.Guide).Include(v => v.Animal).ToList());
+            Assert.Throws<NativeTranslationNotSupportedException>(() => zoo.Visits.Select(v => v.Guide!.Kennel!.Name).ToList());
+        }
+    }
+
     // An owned type's key is not stored with it, so it has no path to read.
     [Fact]
     public void The_key_of_an_owned_type_is_refused()
@@ -240,6 +286,15 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
             _ => value.ToString()!
         };
 
+    public class FilteredZoo(DbContextOptions options) : Zoo(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<Animal>().HasQueryFilter(a => a.Name != "a");
+        }
+    }
+
     public class Zoo(DbContextOptions options) : DbContext(options)
     {
         public IQueryable<Animal> Animals => Set<Animal>().OrderBy(a => a.Id);
@@ -251,7 +306,7 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
             modelBuilder.Entity<Animal>(b =>
             {
                 b.ToCollection("animals");
-                b.HasOne(a => a.Birthplace).WithMany().HasForeignKey(a => a.BirthplaceId);
+                b.HasOne(a => a.Birthplace).WithMany(p => p.Natives).HasForeignKey(a => a.BirthplaceId);
             });
             modelBuilder.Entity<Dog>(b =>
             {
@@ -283,10 +338,10 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
                 "{ _id: 2, Name: 'y' }");
             Insert("animals",
                 "{ _id: 1, _t: 'Dog', Name: 'a', Bark: 5, Trick: 'sit', KennelId: 1, BirthplaceId: 2, Collar: { Color: 'red', Charms: [{ Text: 'c1' }] }, Tags: [{ Text: 't1' }, { Text: 't2' }] }",
-                "{ _id: 2, _t: 'Cat', Name: 'b', Mood: 'calm', HomeId: 2, BirthplaceId: 1 }",
+                "{ _id: 2, _t: 'Cat', Name: 'b', Mood: 'calm', Lives: 9, HomeId: 2, BirthplaceId: 1 }",
                 "{ _id: 3, _t: 'Puppy', Name: 'c', Bark: 0, Trick: null, KennelId: null, BirthplaceId: null, Weeks: 4, Tags: [] }",
                 "{ _id: 4, _t: 'Animal', Name: 'd' }",
-                "{ _id: 5, _t: 'Fox', Name: 'e', Mood: 'sly', HomeId: 1 }");
+                "{ _id: 5, _t: 'Fox', Name: 'e', Mood: 'sly', Lives: 1, HomeId: 1, BirthplaceId: 1 }");
             // Visit 2's guide is a cat, and visit 3's helper is a dog but not a puppy, so neither reference has a match.
             Insert("visits",
                 "{ _id: 1, _t: 'Visit', AnimalId: 1, GuideId: 1 }",
@@ -298,8 +353,14 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
             => MongoDatabase.GetCollection<BsonDocument>(collection).InsertMany(documents.Select(BsonDocument.Parse));
 
         public Zoo CreateContext(MongoQueryProvider mode)
-            => new(new DbContextOptionsBuilder<Zoo>()
+            => new(CreateOptions(mode));
+
+        public FilteredZoo CreateFilteredContext(MongoQueryProvider mode)
+            => new(CreateOptions(mode));
+
+        private DbContextOptions CreateOptions(MongoQueryProvider mode)
+            => new DbContextOptionsBuilder()
                 .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
-                .UseMongoDB(Client, MongoDatabase.DatabaseNamespace.DatabaseName, o => o.UseQueryProvider(mode)).Options);
+                .UseMongoDB(Client, MongoDatabase.DatabaseNamespace.DatabaseName, o => o.UseQueryProvider(mode)).Options;
     }
 }

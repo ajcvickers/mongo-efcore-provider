@@ -169,6 +169,7 @@ internal static class StructuralPath
         if (names.Count == 0
             || selector.Parameters.Count != 1
             || !ReferenceEquals(MemberOwnerType.StripCasts(current), selector.Parameters[0])
+            || MemberOwnerType.ReadsSiblingElementThroughCast(entityType, root, names[0])
             || !TryResolve(MemberOwnerType.Narrow(entityType, root), names, names.Count - 1, out var resolved)
             || resolved.Leaf is not IProperty leaf)
         {
@@ -304,7 +305,7 @@ internal static class StructuralPath
         if (scope.FindProperty(name) is { } property)
         {
             // An owned type's key is not stored with it (it is the owner's key, or an array position), so it has no path.
-            if (property.GetElementName().Length == 0)
+            if (property.IsOwnedTypeKey() && property.GetElementName().Length == 0)
                 return false;
 
             leaf = property;

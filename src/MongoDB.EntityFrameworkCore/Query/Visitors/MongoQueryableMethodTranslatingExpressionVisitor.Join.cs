@@ -214,11 +214,25 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     /// The <c>$lookup</c> would then match a cat's home too. An Include may still use it: its fix-up skips rows of other types.
     /// </summary>
     private static bool ReadsKeyOfASiblingType(JoinInfo joinInfo, LambdaExpression outerKeySelector)
-        => joinInfo.Navigation is { DeclaringEntityType: var declaringType }
-           && GetKeySelectorTargetObject(outerKeySelector.Body) is { } target
-           && MemberOwnerType.IsDowncast(target, out _, out _)
-           && outerKeySelector.Body.TryGetSimplePropertyName() is { } keyName
-           && MemberOwnerType.SharesElementWithSibling(declaringType, keyName);
+    {
+        return KeyParts(outerKeySelector.Body).Any(ReadsSiblingElement);
+
+        bool ReadsSiblingElement(Expression key)
+            => GetKeySelectorTargetObject(key) is { } target
+               && MemberOwnerType.IsDowncast(target, out _, out var castType)
+               && key.TryGetSimplePropertyName() is { } keyName
+               && joinInfo.InnerEntityType.Model.GetEntityTypes().Any(
+                   t => t.ClrType == castType && MemberOwnerType.SharesElementWithSibling(t, keyName));
+
+        // The parts of a composite key: `new { a.X, a.Y }`, or EF's own `new AnonymousObject(new object[] { .. })`.
+        static IEnumerable<Expression> KeyParts(Expression key)
+            => key switch
+            {
+                NewExpression created => created.Arguments.SelectMany(KeyParts),
+                NewArrayExpression array => array.Expressions.SelectMany(KeyParts),
+                _ => [key]
+            };
+    }
 
     /// <summary>
     /// Whether the <c>$lookup</c> built for <paramref name="joinInfo"/> implements the join condition the user wrote: its

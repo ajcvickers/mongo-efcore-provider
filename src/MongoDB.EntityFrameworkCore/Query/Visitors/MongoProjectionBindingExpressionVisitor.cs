@@ -343,7 +343,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                     VisitThroughConversions(dateTimeToString.Object!), dateTimeToString.Method,
                     dateTimeToString.Arguments.Select(a => Visit(a)!));
 
-            // A type test (`a is Dog`, `!(a is Dog)`, `a.GetType() == typeof(Dog)`) that native $project computes: only its value is
+            // A type test (`a is Dog`, `!(a is Dog)`, `(a as Dog) == null`) that native $project computes: only its value is
             // read, so the entity it tests is never materialized.
             case TypeBinaryExpression or BinaryExpression or UnaryExpression { NodeType: ExpressionType.Not }
                 when IsNativeComputedLeaf(expression) && ExpressionSearch.Contains(expression, IsTypeTest):
@@ -594,7 +594,11 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
 
     private static bool IsTypeTest(Expression expression)
         => expression is TypeBinaryExpression
-           || expression is MethodCallExpression { Method: { Name: nameof(GetType), DeclaringType: var declaringType } } && declaringType == typeof(object);
+           || expression is BinaryExpression { NodeType: ExpressionType.Equal or ExpressionType.NotEqual } comparison
+           && (IsNullCheckOf(comparison.Left, comparison.Right) || IsNullCheckOf(comparison.Right, comparison.Left));
+
+    private static bool IsNullCheckOf(Expression operand, Expression other)
+        => MemberOwnerType.IsDowncast(operand, out _, out _) && other.RemoveConvert() is ConstantExpression { Value: null };
 
     /// <summary>
     /// True for a computed scalar leaf the mixed reader can re-evaluate client-side over document reads

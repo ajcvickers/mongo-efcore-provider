@@ -758,6 +758,11 @@ internal sealed partial class MongoExpressionTranslator
                 when TryTranslateTypeIs(typeIs, out var typeIsResult):
                 return typeIsResult;
 
+            // `(row as T) == null`, the same test.
+            case BinaryExpression { NodeType: ExpressionType.Equal or ExpressionType.NotEqual } nullCheck
+                when TryTranslateDowncastNullCheck(nullCheck, out var downcastNullCheck):
+                return downcastNullCheck;
+
             // The `.Equals(...)` spelling, the only one composite-key entity types support (no synthesized `==`).
             case MethodCallExpression callEq when TryTranslateEntityEqualityCall(callEq, out var entityEqualityCall):
                 return entityEqualityCall;

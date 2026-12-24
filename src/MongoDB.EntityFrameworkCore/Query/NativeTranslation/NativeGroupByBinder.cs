@@ -930,6 +930,14 @@ internal static class NativeGroupByBinder
             return true;
         }
 
+        // `g.Max(a => ((Dog)a).Bark)`: a group without a Dog has no value, which must not be read as 0. Only a bare member is known to pass the null on.
+        if (op is "$min" or "$max" or "$avg" && IsNonNullableValueType(resultType) && DowncastMemberFinder.Contains(operandBody))
+        {
+            readsStrictly = MemberOwnerType.StripCasts(operandBody).TryGetMemberOrEFProperty(out _, out _)
+                            && operand is MongoFieldExpression or MongoConditionalExpression;
+            return !readsStrictly;
+        }
+
         // Not only over a join: a non-nullable $min/$max/$avg of a Length/IndexOf over a possibly-null string reduces an all-null group to null, read back as 0
         // (MayBeNullBehindNonNullableType). $sum skips a null as EF does.
         if (op is not ("$min" or "$max" or "$avg") || !MongoAggregationExpressionRenderer.ReadsNullAsDefault(resultType, operand))

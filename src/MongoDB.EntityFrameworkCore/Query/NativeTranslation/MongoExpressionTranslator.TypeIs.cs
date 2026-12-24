@@ -53,6 +53,23 @@ internal sealed partial class MongoExpressionTranslator
     }
 
     /// <summary>
+    /// <c>(a as Dog) == null</c> / <c>!= null</c>, a type test: the cast answers null for a row of another type, where the row itself is never null.
+    /// </summary>
+    private bool TryTranslateDowncastNullCheck(BinaryExpression comparison, [NotNullWhen(true)] out MongoExpression? result)
+    {
+        result = null;
+        var row = Unwrap(comparison.Right) is ConstantExpression { Value: null } ? comparison.Left
+            : Unwrap(comparison.Left) is ConstantExpression { Value: null } ? comparison.Right
+            : null;
+
+        return row is not null
+               && TryGetDowncastRow(row, out var derivedType, out _)
+               && TryGetHierarchyRow(MemberOwnerType.StripCasts(row), out _, out var pathPrefix)
+               && MongoDiscriminatorPredicate.TryBuild(
+                   derivedType, includeDerived: true, negated: comparison.NodeType == ExpressionType.Equal, out result, pathPrefix);
+    }
+
+    /// <summary>
     /// <c>root is T</c> (<paramref name="exact"/> false: <c>T</c> and subtypes) or <c>root.GetType() ==/!= typeof(T)</c>
     /// (<paramref name="exact"/> true) over a TPH hierarchy, via <see cref="MongoDiscriminatorPredicate"/>.
     /// </summary>
