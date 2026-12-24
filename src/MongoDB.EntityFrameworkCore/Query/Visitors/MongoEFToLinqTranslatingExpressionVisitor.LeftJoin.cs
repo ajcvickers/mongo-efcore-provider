@@ -613,7 +613,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                 // An Include-shaping Select (Select(ti => Include(ti.Outer, ti.Inner))) is plumbing too, but its
                 // entity DOES read the join field, so it must survive a Distinct.
                 var elementIsRootDocument = !chain.Any(IsIncludeShapingSelect);
-                string? bareInnerJoinLeafAlias = null;
+                (string? Alias, Expression? WithIncludes) bareInnerJoinLeaf = default;
 
                 var result = baseSource;
                 foreach (var call in composed)
@@ -637,16 +637,16 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                         return null;
                     }
 
+                    bareInnerJoinLeaf = TrackBareInnerJoinLeaf(bareInnerJoinLeaf, call, rebuilt);
                     if (!IsElementPreservingOperator(call))
                     {
                         elementIsRootDocument = false;
-                        bareInnerJoinLeafAlias = TryGetBareLookupFieldSelectAlias(rebuilt);
                     }
 
                     result = rebuilt;
                 }
 
-                _bareInnerJoinLeafAlias = bareInnerJoinLeafAlias;
+                (_bareInnerJoinLeafAlias, _bareInnerJoinLeafWithIncludes) = bareInnerJoinLeaf;
 
                 // The reattached stages read $lookup output, so the lookups go below them but no lower than the base source: an inner $unwind drops
                 // rows, so hoisting it above a base-source Skip/Take/Distinct would change which rows those see (the interleaved case is
@@ -724,6 +724,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
         // break type/key ties in self-referencing chains.
         LookupExpression? previousLookup = null;
 
+        (string? Alias, Expression? WithIncludes) bareInnerJoinLeaf = default;
         var result = baseSource;
         for (var i = innermostJoin; i >= 0; i--)
         {
@@ -739,6 +740,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
 
                 previousLookup = lookup;
                 currentGroup.Add(lookup);
+                bareInnerJoinLeaf = default;
                 continue;
             }
 
@@ -760,6 +762,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                 return null;
             }
 
+            bareInnerJoinLeaf = TrackBareInnerJoinLeaf(bareInnerJoinLeaf, call, rebuilt);
             result = rebuilt;
         }
 
@@ -782,6 +785,7 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
             }
         }
 
+        (_bareInnerJoinLeafAlias, _bareInnerJoinLeafWithIncludes) = bareInnerJoinLeaf;
         return result;
     }
 
@@ -1053,13 +1057,53 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                Method.Name: nameof(Queryable.Select),
                Arguments: [_, UnaryExpression { NodeType: ExpressionType.Quote, Operand: LambdaExpression selector }]
            }
-           && selector.Body is MethodCallExpression { Method.IsGenericMethod: true } field
+           // An owned type of the entity is in its document, so its auto-include changes nothing here.
+           && selector.Body.UnwrapIncludes() is MethodCallExpression { Method.IsGenericMethod: true } field
            && field.Method.GetGenericMethodDefinition() == MqlFieldMethodInfo
            && field.Arguments[0] == selector.Parameters[0]
            && field.Arguments[1] is ConstantExpression { Value: string alias }
            && _pendingLookups.Any(l => l.ForceUnwind && l.As == alias)
             ? alias
             : null;
+
+    /// <summary>
+    /// The bare Inner leaf (see <see cref="_bareInnerJoinLeafAlias"/>) that the query's element is after <paramref name="call"/>, which was
+    /// reattached as <paramref name="rebuilt"/>. The caller sets the fields only once the whole chain has been rebuilt.
+    /// </summary>
+    private (string? Alias, Expression? WithIncludes) TrackBareInnerJoinLeaf(
+        (string? Alias, Expression? WithIncludes) current, MethodCallExpression call, Expression rebuilt)
+    {
+        if (IsElementPreservingOperator(call))
+        {
+            return current;
+        }
+
+        // `Select(ti => ti.Inner).Distinct().Select(e => Include(e, ..))` is still the same entity.
+        var alias = current.Alias != null && IsIncludeInOwnElement(call) ? current.Alias : TryGetBareLookupFieldSelectAlias(rebuilt);
+        return alias == null ? default : (alias, IncludesOtherDocuments(call) ? call : alias == current.Alias ? current.WithIncludes : null);
+    }
+
+    private static bool IsIncludeInOwnElement(MethodCallExpression call)
+        => call.Method.Name == nameof(Queryable.Select)
+           && call.Arguments.Count == 2
+           && call.Arguments[1].UnwrapQuote() is LambdaExpression { Body: IncludeExpression include, Parameters: [var element] }
+           && include.UnwrapIncludes() == element;
+
+    // Whether the Select includes a navigation to another document, at any depth, in the entity it selects.
+    private static bool IncludesOtherDocuments(MethodCallExpression select)
+    {
+        for (var body = ((LambdaExpression)select.Arguments[1].UnwrapQuote()).Body; body is IncludeExpression include; body = include.EntityExpression)
+        {
+            if (include.Navigation is not INavigation navigation
+                || !navigation.IsEmbedded()
+                || MongoQueryableMethodTranslatingExpressionVisitor.HasNonEmbeddedThenInclude(include.NavigationExpression))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Appends a raw pipeline stage that keeps the element type (and serializer) of <paramref name="query"/>.</summary>
     private static Expression AppendBsonStage(Expression query, BsonDocument stage)

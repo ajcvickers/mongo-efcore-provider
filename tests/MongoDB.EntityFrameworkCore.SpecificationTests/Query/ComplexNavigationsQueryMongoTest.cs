@@ -1005,8 +1005,8 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
     public override async Task Order_by_key_of_navigation_similar_to_projected_gets_optimized_into_FK_access(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Order_by_key_of_navigation_similar_to_projected_gets_optimized_into_FK_access(async), "Failure");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Order_by_key_of_navigation_similar_to_projected_gets_optimized_into_FK_access(async), "Failure");
     }
 
 #if EF8 || EF9 || (EF10 || EF11)
@@ -1934,13 +1934,11 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
     }
 #endif
 
-#if (EF10 || EF11)
     public override async Task Include6(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include6(async), "Failure");
+        // Fails: An entity reached through two joins is selected with its own Include EF-X604
+        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Include6(async), "also includes its navigations");
     }
-#endif
 
 #if (EF10 || EF11)
     public override async Task Include7(bool async)
@@ -1982,13 +1980,11 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
     }
 #endif
 
-#if (EF10 || EF11)
     public override async Task Include12(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include12(async), "Failure");
+        // Fails: An entity reached through two joins is selected with its own Include EF-X604
+        await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Include12(async), "also includes its navigations");
     }
-#endif
 
 #if (EF10 || EF11)
     public override async Task Include13(bool async)
@@ -3779,14 +3775,6 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #endif
 
 #if EF8 || EF9
-    public override async Task Include6(bool async)
-    {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include6(async));
-    }
-#endif
-
-#if EF8 || EF9
     public override async Task Include7(bool async)
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
@@ -3823,14 +3811,6 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
     {
         // Fails: Query translates natively but returns different data than the expected result EF-X600
         await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include11(async));
-    }
-#endif
-
-#if EF8 || EF9
-    public override async Task Include12(bool async)
-    {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include12(async));
     }
 #endif
 

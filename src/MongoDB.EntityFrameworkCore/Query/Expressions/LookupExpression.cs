@@ -442,7 +442,7 @@ internal sealed class LookupExpression
 
     /// <summary>
     /// Set when this collection Include's alias was renamed from <see cref="GetLookupAlias(IReadOnlyNavigationBase)"/>
-    /// to avoid colliding with an incompatible ($unwind-ed or <see cref="IsBareCountSizeSource"/>) lookup; it is
+    /// to avoid colliding with an incompatible ($unwind-ed, <see cref="IsBareCountSizeSource"/> or <see cref="IsProjectedCollection"/>) lookup; it is
     /// still a plain collection Include for <see cref="NativeTranslation.MongoSelectLowerer.AppendLookupStages"/>.
     /// </summary>
     public bool RenamedToAvoidJoinCollision { get; set; }
@@ -457,6 +457,16 @@ internal sealed class LookupExpression
     /// <see cref="Infrastructure.MongoQueryProvider"/>. The Include is renamed instead (see <see cref="RenamedToAvoidJoinCollision"/>).
     /// </remarks>
     public bool IsBareCountSizeSource { get; set; }
+
+    /// <summary>
+    /// Set when a selected collection (<c>Select(c => new { c, Orders = c.Orders.ToList() })</c>) reads this array, so it must remain the
+    /// navigation's whole array. As for <see cref="IsBareCountSizeSource"/>, a paged Include of the navigation gets a lookup of its own.
+    /// </summary>
+    public bool IsProjectedCollection { get; set; }
+
+    /// <summary>Whether <c>Skip</c> or <c>Take</c> in an Include leaves elements out of this lookup's array.</summary>
+    public bool IsPaged => PipelineStages.Exists(
+        s => s is LookupDocumentStage { Document: var stage } && (stage.Contains("$skip") || stage.Contains("$limit")));
 
     /// <summary>The field a count-shaped lookup (<see cref="RendersAsCount"/>) puts its one count in: <c>[{ n: 3 }]</c>.</summary>
     public const string CountField = "n";

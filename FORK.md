@@ -34,5 +34,6 @@ workflow. Upstream's `evergreen/*.sh` scripts are still here (they come from `ma
 | EF11 GroupBy whole-entity projections (#16) | `GroupBy(k).Select(g => g.First()/FirstOrDefault()/OrderBy(..).First()/MinBy/MaxBy)` translate natively. In PR #30 into `future`; #16 stays open for the result-selector overload and the navigation/`Join` cases. Not offered upstream. |
 | EF-524 (#230): an `Include` of a collection loads owned types and does not ignore filters | Merged into `future`. Upstream PR open: mongodb/mongo-efcore-provider #442. |
 | EF-525 (#232): a selected collection of entities is loaded with its owned types | Merged into `future`. Branch `EF-525`, stacked on EF-524, for an upstream PR. |
+| EF-526 (#238): a collection selected after its entity is loaded, and so is one beside a joined entity if its element type has an owned type (without one that query is still refused) | On `future`. Branch `EF-526`, stacked on EF-525, for an upstream PR. The fixes for an entity reached through two joins are only on `future`. |
 | No `.github/workflows/publish-nuget.yml` (#157) | Removed on `future`; publishing lives on the `prolepsis` branch. Fork-only: `main` never had it. |
 | No `.github/CODEOWNERS` (#150) | Deleted on `future` so PRs into the fork do not request anyone's review. Fork-only: keep it deleted when merging `main`. Not for `main`. |

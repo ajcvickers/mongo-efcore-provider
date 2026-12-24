@@ -115,7 +115,6 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         var lookup = new LookupExpression(navigation);
         ExtractFilteredIncludePipeline(selectCall.Arguments[0], lookup, targetEntityType);
         ExtractThenIncludesFromSubquery(selectCall, lookup);
-        QueryExpression.AddLookup(lookup);
 
         // On the native route, Visit(outerShaper) would hit VisitExtension's whole-root-entity leaf arm and, inside
         // VisitNew's per-argument loop, replace this member's array-leaf mapping with the whole entity: resolve the
@@ -159,6 +158,32 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         }
 
         var lookupAlias = LookupExpression.GetLookupAlias(navigation);
+
+        // As for an Include, the array goes in the document of the entity it belongs to, which is where the shaper reads it from.
+        var ownerPath = outerEntityProjection.ParentAccessExpression switch
+        {
+            RootReferenceExpression => QueryExpression.UsesDriverJoinFields ? "_outer." : "",
+            ObjectAccessExpression { AccessExpression: RootReferenceExpression } joined
+                => QueryExpression.UsesDriverJoinFields ? "_inner." : $"{joined.Name}.",
+            _ => throw new InvalidOperationException(CoreStrings.TranslationFailed(methodCallExpression.Print()))
+        };
+        lookup.LocalField = ownerPath + lookup.LocalField;
+        lookup.As = ownerPath + lookup.As;
+        lookup.IsProjectedCollection = true;
+
+        // The array has every element, so it can't be the one a paged Include reads. The Include of a joined entity's collection may be in the
+        // join's own sub-pipeline, where it isn't known whether there is one.
+        if (QueryExpression.GetPendingLookups().Any(
+                l => (l.As == lookup.As && l.IsPaged)
+                     || (l is { ForceUnwind: true, Navigation.IsCollection: true } && ownerPath == $"{l.As}.")))
+        {
+            var plainAs = lookup.As;
+            lookup.As = QueryExpression.GetUnusedLookupAlias($"{plainAs}_all", l => l.IsProjectedCollection && l.Navigation == navigation);
+            lookupAlias += lookup.As[plainAs.Length..];
+        }
+
+        QueryExpression.AddLookup(lookup);
+
         var objectArrayProjection = CreateIncludedArrayProjection(
             navigation, outerEntityProjection.ParentAccessExpression, lookupAlias);
 
@@ -408,11 +433,19 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         var shaperCandidate = visitedEntity.UnwrapIncludes();
 
         EntityProjectionExpression outerEntityProjection;
-        if (shaperCandidate is StructuralTypeShaperExpression shaper
-            && shaper.ValueBufferExpression is ProjectionBindingExpression binding
-            && binding.Index is int idx)
+        if (shaperCandidate is StructuralTypeShaperExpression { ValueBufferExpression: ProjectionBindingExpression { Index: int idx } })
         {
             outerEntityProjection = (EntityProjectionExpression)QueryExpression.Projection[idx].Expression;
+        }
+        else if (shaperCandidate is StructuralTypeShaperExpression
+                 {
+                     ValueBufferExpression: ProjectionBindingExpression { ProjectionMember: { } member }
+                 }
+                 && _projectionMapping.TryGetValue(member, out var rootLeaf)
+                 && rootLeaf is EntityProjectionExpression rootEntityProjection)
+        {
+            // The whole root beside other members of a native projection is bound by its member (VisitExtension's first arm).
+            outerEntityProjection = rootEntityProjection;
         }
         else
         {
