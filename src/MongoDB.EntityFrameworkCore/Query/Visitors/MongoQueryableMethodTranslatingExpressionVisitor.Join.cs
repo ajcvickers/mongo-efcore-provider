@@ -988,4 +988,98 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
         return alias;
     }
+
+    /// <summary>
+    /// Translates a selector that is one of the entities of a join scope, chosen with <c>??</c> or <c>?:</c> on whether an entity is there. Every
+    /// entity in it is read, as if they were the elements of an array, and the shaper chooses. <see langword="null"/> if it is anything else.
+    /// </summary>
+    private ShapedQueryExpression? TryTranslateJoinedEntityChoice(
+        ShapedQueryExpression source, MongoQueryExpression query, LambdaExpression selector)
+    {
+        if (query.Select.JoinScope is not { } scope || selector.Body is not (BinaryExpression or ConditionalExpression))
+        {
+            return null;
+        }
+
+        var parameter = selector.Parameters.Single();
+        var entities = new List<Expression>();
+        if (!TryReplaceChosenEntities(selector.Body, parameter, scope.Levels.Count, entity => { entities.Add(entity); return entity; }, out _))
+        {
+            return null;
+        }
+
+        var allEntities = Expression.NewArrayInit(typeof(object), entities.Select(entity => Expression.Convert(entity, typeof(object))));
+        if (!NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(query, out var join)
+            || !NativeJoinScopeProjectionBinder.TryBindProjection(query, Expression.Lambda(allEntities, parameter), join))
+        {
+            return null;
+        }
+
+        query.Select.MarkJoinLookupConfirmed();
+        var shapers = (NewArrayExpression)BuildSelectManyResultShaper(
+            query, allEntities, _projectionBindingExpressionVisitor,
+            ReplacingExpressionVisitor.Replace(parameter, source.ShaperExpression, allEntities), allowContainerElements: true);
+
+        var index = 0;
+        TryReplaceChosenEntities(
+            selector.Body, parameter, scope.Levels.Count, _ => ((UnaryExpression)shapers.Expressions[index++]).Operand, out var shaper);
+        return source.UpdateShaperExpression(shaper!);
+    }
+
+    // Replaces each entity of a choice between entities, in a fixed order, those a condition tests included.
+    private static bool TryReplaceChosenEntities(
+        Expression expression, ParameterExpression parameter, int joinCount, Func<Expression, Expression> replace,
+        [NotNullWhen(true)] out Expression? replaced)
+    {
+        replaced = null;
+        switch (expression)
+        {
+            case UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.TypeAs, Method: null } convert when !convert.Type.IsValueType:
+                if (TryReplaceChosenEntities(convert.Operand, parameter, joinCount, replace, out var operand))
+                {
+                    replaced = convert.Update(operand);
+                }
+
+                break;
+
+            case BinaryExpression { NodeType: ExpressionType.Coalesce, Conversion: null } coalesce:
+                if (TryReplaceChosenEntities(coalesce.Left, parameter, joinCount, replace, out var left)
+                    && TryReplaceChosenEntities(coalesce.Right, parameter, joinCount, replace, out var right))
+                {
+                    replaced = coalesce.Update(left, null, right);
+                }
+
+                break;
+
+            case ConditionalExpression { Test: BinaryExpression { NodeType: ExpressionType.Equal or ExpressionType.NotEqual } test } conditional:
+                var isNullFirst = test.Left.RemoveConvert() is ConstantExpression { Value: null };
+                if ((isNullFirst || test.Right.RemoveConvert() is ConstantExpression { Value: null })
+                    && TryReplaceChosenEntities(isNullFirst ? test.Right : test.Left, parameter, joinCount, replace, out var tested)
+                    && TryReplaceChosenEntities(conditional.IfTrue, parameter, joinCount, replace, out var ifTrue)
+                    && TryReplaceChosenEntities(conditional.IfFalse, parameter, joinCount, replace, out var ifFalse))
+                {
+                    replaced = conditional.Update(
+                        Expression.MakeBinary(test.NodeType, tested, Expression.Constant(null, tested.Type)), ifTrue, ifFalse);
+                }
+
+                break;
+
+            default:
+                var entity = expression;
+                while (entity is IncludeExpression include)
+                {
+                    entity = include.EntityExpression;
+                }
+
+                if (MongoTransparentScopeResolver.TryResolveScopeDepth(
+                        entity, parameter, MongoTransparentScopeResolver.TransparentIdentifierHops, joinCount, out _))
+                {
+                    replaced = replace(expression);
+                }
+
+                break;
+        }
+
+        return replaced != null;
+    }
 }

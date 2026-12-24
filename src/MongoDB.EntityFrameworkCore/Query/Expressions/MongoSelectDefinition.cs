@@ -119,13 +119,20 @@ internal sealed class MongoSelectDefinition
     /// like <see cref="JoinInnerAccessConfirmed"/> but separate so <see cref="Route"/> can decline this shape alone.
     /// </summary>
     /// <remarks>
-    /// The <c>$lookup</c> is registered before it is known whether a set op, projected <c>Distinct</c>/keyed
-    /// <c>GroupBy</c> or <c>Join</c> will attach, and those lowerer branches don't flush <see cref="PostJoinOps"/>
-    /// where this <c>$match</c> needs it, so <see cref="Route"/> declines the whole combination.
+    /// The <c>$lookup</c> is registered before it is known whether a set op or projected <c>Distinct</c>/keyed
+    /// <c>GroupBy</c> will attach, and those lowerer branches don't flush <see cref="PostJoinOps"/>
+    /// where this <c>$match</c> needs it, so <see cref="Route"/> declines the whole combination. A join is no obstacle: its <c>$lookup</c> is
+    /// ahead of <see cref="PostJoinOps"/> too, or has a place among them (<see cref="AppendJoin"/>).
     /// </remarks>
     internal bool ReferenceCollectionCountPredicateConfirmed => _referenceCollectionCountPredicateConfirmed;
 
     internal void MarkReferenceCollectionCountPredicateConfirmed() => _referenceCollectionCountPredicateConfirmed = true;
+
+    /// <summary>
+    /// Whether an operator has read what a <c>$lookup</c> adds, a joined document or the array behind a <c>Count</c> or <c>Any</c>, so it and
+    /// what follows are in <see cref="PostJoinOps"/>.
+    /// </summary>
+    internal bool RecordsPastLookups => _joinInnerAccessConfirmed || _referenceCollectionCountPredicateConfirmed;
 
     /// <summary>
     /// Moves a trailing <see cref="MongoSortOp"/> (earlier Outer-only keys of the same ordering chain) from
@@ -165,7 +172,7 @@ internal sealed class MongoSelectDefinition
         => SetOperation != null ? _trailingOps
             : IsProjectedDistinctOutput ? _postGroupOps
             : IsKeyedGroupOutput ? _postGroupOps
-            : _joinInnerAccessConfirmed || _referenceCollectionCountPredicateConfirmed ? _postJoinOps
+            : RecordsPastLookups ? _postJoinOps
             : _pipelineOps;
 
     /// <summary>
@@ -1244,7 +1251,7 @@ internal sealed class MongoSelectDefinition
     internal NativeRoute Route
         => _hasUnsupportedOperator || HasUnconfirmedCandidateJoin
             || (_referenceCollectionCountPredicateConfirmed
-                && (SetOperation != null || Grouping != null || JoinScope != null || _unwindSources.Count > 0))
+                && (SetOperation != null || Grouping != null || _unwindSources.Count > 0))
             ? NativeRoute.Fallback
             // A GroupBy key was bound but no aggregate Select finalized it: fall back rather than emit an ungrouped scan.
             : PendingGroupKey != null && Grouping == null ? NativeRoute.Fallback

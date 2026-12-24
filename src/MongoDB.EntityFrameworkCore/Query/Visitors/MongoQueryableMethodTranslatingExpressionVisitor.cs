@@ -808,6 +808,11 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                     mongoQueryExpression, joinedEntityLevel.InnerPrefix, selector.Body, _projectionBindingExpressionVisitor,
                     ReplacingExpressionVisitor.Replace(selector.Parameters.Single(), source.ShaperExpression, selector.Body)));
         }
+        // One of the joined entities, chosen by whether another is there (`Select(ti => ti.Inner ?? ti.Outer)`).
+        else if (TryTranslateJoinedEntityChoice(source, mongoQueryExpression, selector) is { } joinedEntityChoice)
+        {
+            return joinedEntityChoice;
+        }
         // A wrapped `new {...}`/MemberInit projection over the same eligible single-level join. TryBindProjection is the
         // whole gate and mutates nothing on decline, so false falls through to the projected-Select branch.
         else if (NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out var wrappedLeafJoin)
@@ -1403,6 +1408,16 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     /// </summary>
     protected override ShapedQueryExpression? TranslateDistinct(ShapedQueryExpression source)
     {
+        // The shaper chooses the entity, so the rows on the server still hold all of them: `$group` here, and the driver's, would compare the
+        // joined documents together and keep one entity several times.
+        if (source.ShaperExpression is BinaryExpression or ConditionalExpression && ContainsBoundEntityShaper(source.ShaperExpression))
+        {
+            AddTranslationErrorDetails(
+                "'Distinct' can't be applied to an entity that is chosen from several joined entities with '??' or '?:'. "
+                + "Apply it after 'AsEnumerable()' instead.");
+            return null;
+        }
+
         var mongoQ = (MongoQueryExpression)source.QueryExpression;
         if (!NativeGroupByBinder.TryBindDistinctFromProjection(mongoQ) && !TryBindWholeEntityDistinct(mongoQ))
             mongoQ.Select.MarkNotNativelyRepresentable();

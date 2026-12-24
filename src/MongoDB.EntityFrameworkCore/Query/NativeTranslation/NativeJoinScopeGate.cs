@@ -92,7 +92,7 @@ internal static class NativeJoinScopeGate
         {
             // Reducer case (First/FirstOrDefault/Single/...). Its $limit is after the join when an operator that read the joined side came before it.
             if (!mongoQueryExpression.AreAllJoinsRowCountPreserving()
-                && mongoQueryExpression.Select is not { JoinInnerAccessConfirmed: true, HasPaging: false })
+                && mongoQueryExpression.Select is not { RecordsPastLookups: true, HasPaging: false })
             {
                 return false;
             }
@@ -101,10 +101,10 @@ internal static class NativeJoinScopeGate
         {
             var everyJoinPreLookupSafe = mongoQueryExpression.AreAllJoinsRowCountPreserving();
 
-            // An operator has read the joined side, so it and what follows are in PostJoinOps, after the $lookups; the paging came first and stays ahead
+            // An operator has read the joined side or a looked up collection, so it and what follows are in PostJoinOps, after the $lookups; the paging came first and stays ahead
             // of them (`Take(3).Where(o => o.Customer.Rank < o.Total)`). Right if it pages the outer rows, or if the joins keep the row count. Paging of
             // joined rows would have to be deferred past the $lookups, which would put it after that operator: decline.
-            if (mongoQueryExpression.Select.JoinInnerAccessConfirmed)
+            if (mongoQueryExpression.Select.RecordsPastLookups)
             {
                 if (!everyJoinPreLookupSafe
                     && mongoQueryExpression.Select is not { HasPagingRecordedBeforeAnyJoin: true, HasPagingRecordedAfterAJoin: false })
@@ -217,7 +217,7 @@ internal static class NativeJoinScopeGate
 
         if (select.HasPaging
             && (scope.Levels.Count > 1
-                || select.JoinInnerAccessConfirmed
+                || select.RecordsPastLookups
                 || !mongoQueryExpression.AreAllJoinsRowCountPreserving()))
         {
             return null;

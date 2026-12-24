@@ -46,7 +46,7 @@ internal static class NativeCardinalityBinder
         // First() would limit to the first outer row and drop it if it has no match. It makes no difference if every join keeps the row count (a
         // left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows. An operator that read the joined side has
         // already moved what follows it past the join (MongoSelectDefinition.PostJoinOps).
-        var isAfterJoins = select is { HasConfirmedJoinLookup: true, JoinInnerAccessConfirmed: false }
+        var isAfterJoins = select is { HasConfirmedJoinLookup: true, RecordsPastLookups: false }
                            && select.SetOperation is null && !isPostDistinctReducer
                            && !mongoQ.AreAllJoinsRowCountPreserving();
 

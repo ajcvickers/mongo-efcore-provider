@@ -243,13 +243,13 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         }
 
         // An entity the query constructs itself (`Select(o => new Order { Code = o.Code + "!" })`) has the entity's CLR type but is a projection:
-        // it is bound and read as one, not materialized from the document.
+        // it is bound and read as one, not materialized from the document. So is one of several joined entities (`Select(ti => ti.Inner ?? ti.Outer)`).
         // A whole joined entity whose type is only mapped as a shared-type entity isn't found by its CLR type, but is an entity result all the same.
         if ((projectedEntityType == null
                 && !(mongoQueryExpression.Select.HasBareJoinInnerEntityLeaf
                     && shapedQueryExpression.ShaperExpression.UnwrapIncludes() is StructuralTypeShaperExpression))
             || (mongoQueryExpression.Select.Route == NativeRoute.Projection
-                && shapedQueryExpression.ShaperExpression is MemberInitExpression or NewExpression))
+                && shapedQueryExpression.ShaperExpression is MemberInitExpression or NewExpression or BinaryExpression or ConditionalExpression))
         {
             return VisitProjectedQuery(shapedQueryExpression, rootEntityType, mongoQueryExpression);
         }

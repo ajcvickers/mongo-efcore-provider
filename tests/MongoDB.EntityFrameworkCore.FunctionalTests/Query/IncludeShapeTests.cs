@@ -65,7 +65,8 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
         foreach (var source in new[]
                  {
                      "where", "order", "page", "order by reference", "where on reference", "page then where on reference", "join", "left join",
-                     "join twice", "join then page", "join inner"
+                     "join twice", "join then page", "join inner", "where any", "where count then page", "page then where any", "where any then join",
+                     "page then where any then join"
                  })
         {
             foreach (var paths in new[] { "Home", "Home.Shops", "Home Work", "Home.Area", "Parent.Parent", "Items", "Items Tags", "Items Tags Marks", "Home Items", "Home.Shops Items", "Detail" })
@@ -160,6 +161,50 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
     public void Includes_after_other_operators_load_the_same_graph(string source, string paths)
         => Check(source, paths);
 
+    // EF doesn't apply an Include after such a Select, so it is on the sources of the join.
+    [Theory]
+    [InlineData("coalesce", "")]
+    [InlineData("coalesce", "Items")]
+    [InlineData("coalesce", "Items Tags")]
+    [InlineData("conditional", "")]
+    [InlineData("conditional", "Items")]
+    [InlineData("conditional on null", "Items Tags")]
+    [InlineData("coalesce then page", "Items")]
+    [InlineData("choice of three", "Items")]
+    public void One_of_two_joined_entities(string source, string paths)
+    {
+        var pathList = paths.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var graph = Data.CreateGraph();
+        var expected = Dump(Apply(source, graph.Nodes.AsQueryable(), graph.Items.AsQueryable()).ToList(), pathList);
+
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        {
+            foreach (var tracking in new[] { false, true })
+            {
+                using var db = data.CreateContext(mode);
+                db.ChangeTracker.QueryTrackingBehavior = tracking ? QueryTrackingBehavior.TrackAll : QueryTrackingBehavior.NoTracking;
+
+                var actual = Dump(Apply(source, Include(db.Nodes, pathList), db.Items).ToList(), pathList);
+                Assert.True(expected == actual, $"{mode}, tracking {tracking}\nExpected:\n{expected}\nActual:\n{actual}");
+            }
+        }
+    }
+
+    // The rows on the server hold both entities, so a Distinct there would keep the parent of two nodes twice.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Distinct_of_one_of_two_joined_entities_is_refused(MongoQueryProvider mode)
+    {
+        using var db = data.CreateContext(mode);
+        var query = Apply("coalesce", db.Nodes, db.Items).Distinct();
+
+        Assert.Contains("'Distinct' can't be applied to an entity that is chosen", Assert.Throws<InvalidOperationException>(() => query.ToList()).Message);
+        Assert.Contains(
+            "'Distinct' can't be applied to an entity that is chosen", Assert.Throws<InvalidOperationException>(() => query.Count()).Message);
+    }
+
     public static readonly TheoryData<string, string> SourcesAndReducers = CreateSourcesAndReducers();
 
     private static TheoryData<string, string> CreateSourcesAndReducers()
@@ -167,7 +212,8 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
         var result = new TheoryData<string, string>();
         foreach (var source in new[]
                  {
-                     "join", "left join", "join twice", "join then page", "join inner", "page then join", "one of a join", "one of a join inner", "none of a join"
+                     "join", "left join", "join twice", "join then page", "join inner", "page then join", "where any then join", "one of a join",
+                     "one of a join inner", "none of a join"
                  })
         {
             foreach (var reducer in new[] { "First", "FirstOrDefault", "Single", "SingleOrDefault", "Last", "LastOrDefault" })
@@ -271,11 +317,34 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
             "join inner" => items.Join(nodes, i => i.NodeId, n => n.Id, (i, n) => new { n, i }).OrderBy(x => x.i.Id).Select(x => x.n),
             "page then join" => nodes.OrderByDescending(n => n.Id).Take(4).Join(items, n => n.Id, i => i.NodeId, (n, i) => new { n, i })
                 .OrderBy(x => x.i.Id).Select(x => x.n),
+            "where any" => nodes.Where(n => n.Items.Any()).OrderBy(n => n.Id),
+            "where count then page" => nodes.Where(n => n.Items.Count() < 2).OrderBy(n => n.Id).Skip(1).Take(3),
+            "page then where any" => nodes.OrderBy(n => n.Id).Take(3).Where(n => n.Items.Any()),
+            "where any then join" => nodes.Where(n => n.Tags.Any()).Join(items, n => n.Id, i => i.NodeId, (n, i) => new { n, i })
+                .OrderBy(x => x.i.Id).Select(x => x.n),
+            "page then where any then join" => nodes.OrderBy(n => n.Id).Take(3).Where(n => n.Tags.Any())
+                .Join(items, n => n.Id, i => i.NodeId, (n, i) => new { n, i }).OrderBy(x => x.i.Id).Select(x => x.n),
             "one of a join" => nodes.Join(items.Where(i => i.Id == 3), n => n.Id, i => i.NodeId, (n, i) => n),
             "one of a join inner" => items.Where(i => i.Id == 3).Join(nodes, i => i.NodeId, n => n.Id, (i, n) => n),
             "none of a join" => nodes.Where(n => n.Id == -1).Join(items, n => n.Id, i => i.NodeId, (n, i) => n),
+            "coalesce" => LeftJoinParent(nodes).OrderBy(x => x.Node.Id).Select(x => x.Parent ?? x.Node),
+            "conditional" => LeftJoinParent(nodes).OrderBy(x => x.Node.Id).Select(x => x.Parent != null ? x.Parent : x.Node),
+            "conditional on null" => LeftJoinParent(nodes).OrderBy(x => x.Node.Id).Select(x => null == x.Parent ? x.Node : x.Parent),
+            "choice of three" => LeftJoinParent(nodes).OrderBy(x => x.Node.Id)
+                .Select(x => x.Parent != null ? x.Parent.Parent ?? x.Parent : x.Node),
+            "coalesce then page" => LeftJoinParent(nodes).OrderBy(x => x.Node.Id).Select(x => x.Parent ?? x.Node).Skip(1).Take(3),
             _ => throw new ArgumentOutOfRangeException(nameof(source))
         };
+
+    private class NodeAndParent
+    {
+        public Node Node { get; set; } = null!;
+        public Node? Parent { get; set; }
+    }
+
+    private static IQueryable<NodeAndParent> LeftJoinParent(IQueryable<Node> nodes)
+        => nodes.GroupJoin(nodes, n => n.ParentId, p => p.Id, (n, g) => new { n, g })
+            .SelectMany(x => x.g.DefaultIfEmpty(), (x, p) => new NodeAndParent { Node = x.n, Parent = p });
 
     // The entities, and what the paths load, in a stable text form. A path that is not loaded, or is loaded wrongly, differs.
     private static string Dump(IEnumerable<object> nodes, string[] paths)
