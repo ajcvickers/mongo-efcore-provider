@@ -575,6 +575,16 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
         }
     }
 
+    // `Tags.0` is not an indexed filter path, so a pre-filter over an item of the array is declined rather than sent to the server.
+    [AtlasFact]
+    public void Array_item_pre_filter_is_declined()
+    {
+        using var db = CreateContext(MongoQueryProvider.NativeOnly);
+
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Docs.VectorSearch(e => e.Embedding, e => e.Tags[0] == "keep", QueryVector, limit: 4).ToList());
+    }
+
     // An unsupported computed pre-filter (string transform) needs $expr, which the vectorSearch `filter` rejects
     // server-side, so this throws in every mode: native declines at translate time; the fallback builds the rejected $expr.
 

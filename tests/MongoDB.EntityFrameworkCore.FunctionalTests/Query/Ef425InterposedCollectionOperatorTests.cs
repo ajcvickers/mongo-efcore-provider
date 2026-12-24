@@ -119,19 +119,21 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     }
 
     /// <summary>
-    /// Asserts that the server applies the operator to the stored array in every mode.
+    /// Asserts that the server applies the operator to the stored array in every mode. <c>Distinct</c> has no defined order.
     /// </summary>
     private void AssertServedInEveryMode(
         TestCollection<Blog> collection,
         Func<IQueryable<Blog>, IQueryable<List<string?>>> query,
-        string[] expected)
+        string[] expected,
+        bool ordered = true)
     {
         foreach (var mode in AllModes)
         {
             using var db = CreateContext(collection, mode);
             Assert.Equal(
                 expected,
-                query(db.Entities.AsNoTracking().OrderBy(b => b.Title)).ToList().Select(l => string.Join(",", l.Order(StringComparer.Ordinal))));
+                query(db.Entities.AsNoTracking().OrderBy(b => b.Title)).ToList()
+                    .Select(l => string.Join(",", ordered ? l : l.Order(StringComparer.Ordinal))));
         }
     }
 
@@ -143,7 +145,8 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
         AssertServedInEveryMode(
             collection,
             q => q.Select(b => b.Posts.Select(p => p.Heading).Distinct().ToList()),
-            ["", "a,b"]);
+            ["", "a,b"],
+            ordered: false);
     }
 
     [Fact]

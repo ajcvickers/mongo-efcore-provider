@@ -279,8 +279,6 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
             h => h.Top.Contains(5) || h.Many.Any(m => V(m).Nums.Contains(7)));
     }
 
-    // The native path declines these, so the fallback would run them over a null element: refused under Native, undecided
-    // (NotSupported) under NativeOnly, and fine under explicit DriverLinq over data that holds no null element.
     // Served natively over a null element too, where driver-LINQ fails (see A_null_element_still_fails_...).
     private static IEnumerable<Case> ArrayOperatorCases()
     {

@@ -35,7 +35,8 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// <remarks>
 /// <para>
 /// An item the array doesn't have (<c>x.Nums[99]</c>, or <c>First()</c> of an empty array) reads as null, like a missing field, where C#
-/// throws: it equals null, differs from every value, and no relational comparison with it is true.
+/// throws: it equals null, differs from every value, and no relational operator is true for it. <c>string.Compare</c> and <c>CompareTo</c>
+/// order it before every string, as they do a null field.
 /// </para>
 /// <para>
 /// A plain count, <c>Any()</c> or <c>Contains</c> of a stored array, and a quantifier over an owned or complex collection, have their own arms

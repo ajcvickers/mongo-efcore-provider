@@ -112,17 +112,19 @@ The previous results were missing entities that are in the database, or had valu
 
 For a query that now throws, include the navigations without the `Select`, and take the entity from the result: `Include(o => o.Customer.Region).ToList().Select(o => o.Customer)`.
 
-### A query that reads the generated key of an owned collection's element throws
+### A query that reads the generated key of an owned entity throws, and so does reloading an owned entity
 
 This applies to `MongoQueryProvider.Native`, the default. `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the old behavior.
 
 #### Old behavior
 
-The key of an element of an owned collection can be a value that EF Core generates and that is not stored in the document. This is the default when the element type has no `Id` property, and it is also the case for an `int` key configured as `HasKey("OrderId", "Id")` with the foreign key of the owner. A query that read such a key ran as if the value were missing: a filter such as `Where(o => o.Lines.Any(l => l.Id == 2))` matched nothing, and `SelectMany(o => o.Lines, (o, l) => new { o.Number, l.Id })` returned `0` for every element.
+The key of an owned entity can be a value that EF Core generates and that is not stored in the document. This is the default for an owned reference, and for an element of an owned collection when its type has no `Id` property. It is also the case for an `int` key configured as `HasKey("OrderId", "Id")` with the foreign key of the owner. A query that read such a key ran as if the value were missing: a filter such as `Where(o => o.Lines.Any(l => l.Id == 2))` matched nothing, and `SelectMany(o => o.Lines, (o, l) => new { o.Number, l.Id })` returned `0` for every element.
+
+EF Core uses the same key to look up an owned entity, so it took the entity for deleted: `Entry(order.Address).Reload()` detached the address and removed it from its order, and `GetDatabaseValues()` returned `null`.
 
 #### New behavior
 
-The query throws `InvalidOperationException`, because the server can't read the value.
+The query throws `InvalidOperationException`, because the server can't read the value. `Reload` and `GetDatabaseValues` of an owned entity with such a key throw it too, and the entity is not changed.
 
 #### Why
 
@@ -130,7 +132,7 @@ The previous results were wrong.
 
 #### Mitigations
 
-Filter by a property that is stored in the document, or load the entities and read the key on the client.
+Filter by a property that is stored in the document, or load the entities and read the key on the client. For the current values of an owned entity, query for its owner with `AsNoTracking()`.
 
 ### An array element that does not exist is `null` in a query
 
@@ -146,13 +148,13 @@ These queries were run by the driver's LINQ provider. When the array was missing
 - `x.NullableNums.Contains(null)` and `x.NullableNums.Any(n => n == null)` were true for a document without the array.
 - `x.Nums[x.Rank]` counted from the end of the array if `Rank` was negative.
 - `x.Nums.FirstOrDefault() == 0`, `x.Nums.Skip(1).Contains(2)`, `x.Nums.Where(n => n > 1).Count() == 0` and others failed with a `MongoCommandException` if any document did not have the array.
-- Projecting an element that does not exist as a non-nullable type, for example `Select(x => x.Nums[1])`, threw `FormatException`.
+- Projecting an element that does not exist as a non-nullable type, for example `Select(x => x.Nums[1])` or `Select(x => x.Nums.First())`, returned the default value of the type (`0`) if the array was empty or too short, and threw `FormatException` if the document did not have the array. `Max`, `Min` and `Average` threw `FormatException` in both cases.
 
 #### New behavior
 
 A missing or `null` array is an empty array. An element that does not exist, and the `Max`, `Min` or `Average` of an empty array, is `null`, as in EF Core's relational providers:
 
-- `== value` and the relational operators are false, `!= value` is true, `== null` is true, and `!= null` is false.
+- `== value` and the relational operators are false, `!= value` is true, `== null` is true, and `!= null` is false. `string.Compare` and `CompareTo` order it before every string, as .NET does with `null`.
 - `FirstOrDefault`, `LastOrDefault` and `ElementAtOrDefault` return the default value of the element type.
 - A negative index is not an element of the array.
 - `Contains(null)` is true only if the array contains a `null`.
