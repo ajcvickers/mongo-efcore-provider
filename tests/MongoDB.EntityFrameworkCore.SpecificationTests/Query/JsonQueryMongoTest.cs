@@ -102,7 +102,7 @@ JsonEntitiesBasic.{ "$project" : { "First" : "$$ROOT", "Second" : "$$ROOT", "_id
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot" : "$OwnedReferenceRoot", "_id" : "$_id" } }
 """);
     }
 
@@ -112,7 +112,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }
+JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "OwnedReferenceRoot" : "$OwnedReferenceRoot", "_id" : "$_id" } }
 """);
     }
 
@@ -122,7 +122,7 @@ JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }
+JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "OwnedReferenceRoot" : "$OwnedReferenceRoot", "_id" : "$_id" } }
 """);
     }
 
@@ -142,7 +142,7 @@ JsonEntitiesBasic.{ "$project" : { "OwnedCollectionRoot" : "$OwnedCollectionRoot
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot.OwnedReferenceBranch" : "$OwnedReferenceRoot.OwnedReferenceBranch", "_id" : "$_id" } }
 """);
     }
 
@@ -152,7 +152,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot.OwnedCollectionBranch" : "$OwnedReferenceRoot.OwnedCollectionBranch", "_id" : "$_id" } }
 """);
     }
 
@@ -162,7 +162,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "Id" : "$_id", "OwnedReferenceRoot.OwnedReferenceBranch" : "$OwnedReferenceRoot.OwnedReferenceBranch", "OwnedReferenceRoot.OwnedCollectionBranch" : "$OwnedReferenceRoot.OwnedCollectionBranch", "_id" : "$_id" } }
 """);
     }
 
@@ -172,7 +172,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot" : "$OwnedReferenceRoot", "x" : "$$ROOT", "_id" : "$_id" } }
 """);
     }
 
@@ -325,7 +325,7 @@ Junk.{ "$match" : { "_id" : { "$eq" : 1 } } }, { "$limit" : 1 }, { "$project" : 
 
         AssertMql(
             """
-Junk.{ "$match" : { "_id" : 2 } }, { "$limit" : 1 }
+Junk.{ "$match" : { "_id" : { "$eq" : 2 } } }, { "$limit" : 1 }, { "$project" : { "Reference" : "$Reference", "_id" : "$_id" } }
 """);
     }
 
@@ -460,7 +460,7 @@ JsonEntitiesBasic.{ "$project" : { "First" : "$$ROOT", "Second" : "$$ROOT", "_id
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot" : "$OwnedReferenceRoot", "_id" : "$_id" } }
 """);
     }
 
@@ -470,7 +470,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }
+JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "OwnedReferenceRoot" : "$OwnedReferenceRoot", "_id" : "$_id" } }
 """);
     }
 
@@ -480,7 +480,7 @@ JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }
+JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "OwnedReferenceRoot" : "$OwnedReferenceRoot", "_id" : "$_id" } }
 """);
     }
 
@@ -500,7 +500,7 @@ JsonEntitiesBasic.{ "$project" : { "OwnedCollectionRoot" : "$OwnedCollectionRoot
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot.OwnedReferenceBranch" : "$OwnedReferenceRoot.OwnedReferenceBranch", "_id" : "$_id" } }
 """);
     }
 
@@ -510,7 +510,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot.OwnedCollectionBranch" : "$OwnedReferenceRoot.OwnedCollectionBranch", "_id" : "$_id" } }
 """);
     }
 
@@ -520,7 +520,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot.OwnedReferenceBranch.OwnedReferenceLeaf" : "$OwnedReferenceRoot.OwnedReferenceBranch.OwnedReferenceLeaf", "_id" : "$_id" } }
 """);
     }
 
@@ -530,7 +530,7 @@ JsonEntitiesBasic.
 
         AssertMql(
             """
-JsonEntitiesBasic.
+JsonEntitiesBasic.{ "$project" : { "OwnedReferenceRoot.OwnedReferenceBranch.OwnedCollectionLeaf" : "$OwnedReferenceRoot.OwnedReferenceBranch.OwnedCollectionLeaf", "_id" : "$_id" } }
 """);
     }
 
@@ -646,7 +646,7 @@ JsonEntitiesCustomNaming.
 
         AssertMql(
             """
-JsonEntitiesCustomNaming.
+JsonEntitiesCustomNaming.{ "$project" : { "OwnedReferenceRoot.OwnedReferenceBranch" : "$OwnedReferenceRoot.OwnedReferenceBranch", "_id" : "$_id" } }
 """);
     }
 
@@ -676,7 +676,7 @@ JsonEntitiesCustomNaming.{ "$project" : { "_v" : "$OwnedReferenceRoot.OwnedRefer
 
         AssertMql(
             """
-JsonEntitiesCustomNaming.
+JsonEntitiesCustomNaming.{ "$project" : { "root" : "$$ROOT", "OwnedReferenceRoot" : "$OwnedReferenceRoot", "OwnedCollectionRoot" : "$OwnedCollectionRoot", "_id" : "$_id" } }
 """);
     }
 

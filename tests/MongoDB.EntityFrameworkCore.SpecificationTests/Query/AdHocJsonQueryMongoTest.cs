@@ -29,13 +29,6 @@ namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query;
 
 public class AdHocJsonQueryMongoTest : AdHocJsonQueryTestBase
 {
-#if EF10
-    // On EF10 the class is pinned to the default query provider (see the test store factory below), so the NativeOnly expectations never apply.
-    private static bool QueryProviderIsNativeOnly => false;
-#else
-    private static bool QueryProviderIsNativeOnly => MongoSpecTestHelpers.IsNativeOnly;
-#endif
-
 #if EF10 || EF11
     public AdHocJsonQueryMongoTest(NonSharedFixture fixture)
         : base(fixture)
@@ -246,24 +239,17 @@ Entities.{ "$match" : { "_id" : { "$eq" : 5 } } }
     public override async Task Project_missing_required_navigation(bool async)
     {
         // Fails: Entity id=5 has no RequiredReference field EF-X005
-        // A bare owned-reference leaf is not a native projection (main threw here too): NativeOnly refuses it.
-        if (QueryProviderIsNativeOnly)
-        {
-            await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(() => base.Project_missing_required_navigation(async));
-            AssertMql();
-            return;
-        }
-
+        // The projection renders the missing parent as an empty document, so the error names the field inside it.
         Assert.Contains(
-            "Field 'RequiredReference' required but not present",
+            "Field 'NestedRequiredReference' required but not present",
             (await SpecFails.CaptureAsync<InvalidOperationException>(() =>
                 base.Project_missing_required_navigation(async)))
             .Message);
 
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : 5 } }
-            """);
+Entities.{ "$match" : { "_id" : { "$eq" : 5 } } }, { "$project" : { "RequiredReference.NestedRequiredReference" : "$RequiredReference.NestedRequiredReference", "_id" : "$_id" } }
+""");
     }
 
 #if EF10
@@ -288,20 +274,12 @@ Entities.{ "$match" : { "_id" : { "$eq" : 6 } } }
     public override async Task Project_null_required_navigation(bool async)
     {
         // Fails: NestedRequiredReference is null in BsonDocument for entity id=6 EF-X005
-        // A bare owned-reference leaf is not a native projection (main threw here too): NativeOnly refuses it.
-        if (QueryProviderIsNativeOnly)
-        {
-            await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(() => base.Project_null_required_navigation(async));
-            AssertMql();
-            return;
-        }
-
         await SpecFails.ThrowsAsync<InvalidOperationException>(() => base.Project_null_required_navigation(async), "Field 'NestedRequiredReference' required but not present");
 
         AssertMql(
             """
-            Entities.{ "$match" : { "_id" : 6 } }
-            """);
+Entities.{ "$match" : { "_id" : { "$eq" : 6 } } }, { "$project" : { "RequiredReference" : "$RequiredReference", "_id" : "$_id" } }
+""");
     }
 
     public override async Task Project_missing_required_scalar(bool async)
