@@ -1738,7 +1738,8 @@ internal sealed partial class MongoExpressionTranslator
 
     // `(string)x.Code`, where the cast is a user-defined operator and the property's converter stores a string: the serializer for the stored value.
     // As in EF's relational providers, such a cast reads the stored value: the operator can't be called in the database, and is taken to agree with
-    // the converter.
+    // the converter. A framework conversion is not taken to: `x.Quantity == 5m` widens an int with decimal's own operator, whatever the converter
+    // stores.
     private static IBsonSerializer? CastToStoredTypeSerializer(Expression operand, IProperty property)
     {
         while (operand is UnaryExpression { NodeType: ExpressionType.Convert, Method: null } convert
@@ -1747,7 +1748,8 @@ internal sealed partial class MongoExpressionTranslator
             operand = convert.Operand;
         }
 
-        return operand is UnaryExpression { NodeType: ExpressionType.Convert, Method: not null } cast
+        return operand is UnaryExpression { NodeType: ExpressionType.Convert, Method.DeclaringType: { } declaringType } cast
+               && declaringType.Namespace is not "System" && declaringType.Namespace?.StartsWith("System.", StringComparison.Ordinal) != true
                && cast.Operand.Type.UnwrapNullableType() == property.ClrType.UnwrapNullableType()
                && property.FindTypeMapping()?.Converter is { } converter
                && converter.ProviderClrType.UnwrapNullableType() == cast.Type.UnwrapNullableType()

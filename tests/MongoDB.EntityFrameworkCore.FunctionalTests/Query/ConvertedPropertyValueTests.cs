@@ -74,6 +74,12 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
         public Key Key { get; set; }
     }
 
+    public class Box
+    {
+        public Key Key { get; set; }
+        public int Size { get; set; }
+    }
+
     public class Item
     {
         public Key Id { get; set; }
@@ -82,6 +88,11 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
         public Token Token { get; set; }
         public Key Text { get; set; }
         public CurrentKey Number { get; set; }
+        public Box Box { get; set; } = new();
+        public int Quantity { get; set; }
+        public int? OptionalQuantity { get; set; }
+        public decimal Price { get; set; }
+        public DateTime When { get; set; }
         public List<Tag> Tags { get; set; } = [];
     }
 
@@ -96,6 +107,7 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
         int? none = null;
         var a = "a";
         var token = TokenValue;
+        var price = 5m;
 
         return new()
         {
@@ -109,6 +121,10 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
             ["class object initializer"] = (q => q.Where(x => x.Code.Equals(new Code { Text = "a" })), "1"),
             ["initializer with a captured value"] = (q => q.Where(x => x.Id.Equals(new Key { Value = one })), "1"),
             ["initializer inside Any"] = (q => q.Where(x => x.Tags.Any(t => t.Key == new Key { Value = 7 })), "2"),
+
+            ["initializer inside a complex value"] = (q => q.Where(x => x.Box == new Box { Key = new Key { Value = 2 }, Size = 0 }), "2"),
+            ["complex member == an object initializer"] = (q => q.Where(x => x.Box.Key == new Key { Value = 2 }), "2"),
+            ["complex member cast"] = (q => q.Where(x => (int)x.Box.Key == 2), "2"),
 
             ["cast == constant"] = (q => q.Where(x => (int)x.Id == 1), "1"),
             ["cast == captured"] = (q => q.Where(x => (int)x.Id == one), "1"),
@@ -127,6 +143,13 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
             ["cast to a Guid"] = (q => q.Where(x => (Guid)x.Token == token), "2"),
             ["cast with a BSON representation"] = (q => q.Where(x => (int)x.Text == 20), "2"),
             ["captured cast with a BSON representation"] = (q => q.Where(x => (int)x.Text == one * 20), "2"),
+            // Quantity is stored times 100, as a decimal.
+            ["framework conversion == constant"] = (q => q.Where(x => x.Quantity == 5m), "1"),
+            ["framework conversion == captured"] = (q => q.Where(x => x.Quantity == price), "1"),
+            ["constant == framework conversion"] = (q => q.Where(x => 5m == x.Quantity), "1"),
+            ["framework conversion != constant"] = (q => q.Where(x => x.Quantity != 5m), "2,3"),
+            ["framework conversion == another row's stored value"] = (q => q.Where(x => x.Quantity == 500m), "2"),
+            ["nullable framework conversion == constant"] = (q => q.Where(x => x.OptionalQuantity == 5m), "1"),
             ["cast inside Any"] = (q => q.Where(x => x.Tags.Any(t => (int)t.Key == 7)), "2"),
         };
     }
@@ -164,6 +187,44 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
         Assert.Contains(log, l => l.Contains("""{ "$match" : { "Text" : { "$eq" : "20" } } }"""));
     }
 
+    // Price is stored as a long, times 100, and When as a DateTimeOffset.
+    [Fact]
+    public void A_framework_conversion_to_the_stored_type_is_refused()
+    {
+        using var context = CreateContext("Framework", MongoQueryProvider.NativeOnly);
+        var when = new DateTimeOffset(2020, 1, 1, 1, 0, 0, TimeSpan.FromHours(1));
+
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => (long)x.Price == 5L).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => x.When == when).ToList());
+    }
+
+    [Fact]
+    public void Compiled_queries_compare_with_the_stored_value()
+    {
+        var byValue = EF.CompileQuery((ItemContext context, int value) => context.Items.Where(x => (int)x.Text == value).Select(x => x.Quantity));
+        var byArray = EF.CompileQuery((ItemContext context, Key[] keys) => context.Items.Where(x => x.Id == keys[0]).Select(x => x.Quantity));
+        using var context = CreateContext("Compiled", MongoQueryProvider.NativeOnly);
+        Seed(context);
+
+        Assert.Equal([5], byValue(context, 10).ToList());
+        Assert.Equal([500], byValue(context, 20).ToList());
+        Assert.Equal([5], byArray(context, [new(1)]).ToList());
+        Assert.Equal([500], byArray(context, [new(2)]).ToList());
+    }
+
+#if !EF8
+    [Fact]
+    public void ExecuteDelete_deletes_only_the_matching_rows()
+    {
+        using var context = CreateContext("Delete", MongoQueryProvider.NativeOnly);
+        Seed(context);
+
+        Assert.Equal(1, context.Items.Where(x => x.Quantity == 500m).ExecuteDelete());
+        Assert.Equal(1, context.Items.Where(x => (int)x.Text == 10).ExecuteDelete());
+        Assert.Equal(3, context.Items.AsNoTracking().Single().Id.Value);
+    }
+#endif
+
     [Fact]
     public void A_value_built_in_the_query_is_evaluated_for_each_execution()
     {
@@ -191,9 +252,9 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
     private static void Seed(ItemContext context)
     {
         context.AddRange(
-            new Item { Id = new(1), Number = new() { Value = 1 }, Code = new() { Text = "a" }, Optional = new(5), Text = new(10) },
-            new Item { Id = new(2), Number = new() { Value = 2 }, Code = new() { Text = "b" }, Token = new() { Value = TokenValue }, Text = new(20), Tags = [new() { Key = new(7) }] },
-            new Item { Id = new(3), Number = new() { Value = 3 }, Code = new() { Text = "$a" }, Optional = new(6), Text = new(30), Tags = [new() { Key = new(8) }] });
+            new Item { Id = new(1), Number = new() { Value = 1 }, Box = new() { Key = new(1) }, Quantity = 5, OptionalQuantity = 5, Code = new() { Text = "a" }, Optional = new(5), Text = new(10) },
+            new Item { Id = new(2), Number = new() { Value = 2 }, Box = new() { Key = new(2) }, Quantity = 500, OptionalQuantity = 500, Code = new() { Text = "b" }, Token = new() { Value = TokenValue }, Text = new(20), Tags = [new() { Key = new(7) }] },
+            new Item { Id = new(3), Number = new() { Value = 3 }, Box = new() { Key = new(3) }, Quantity = 7, OptionalQuantity = null, Code = new() { Text = "$a" }, Optional = new(6), Text = new(30), Tags = [new() { Key = new(8) }] });
         context.SaveChanges();
     }
 
@@ -220,10 +281,15 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
                 b.ToCollection(collection);
                 b.Property(x => x.Id).HasConversion(keyConverter);
                 b.Property(x => x.Number).HasConversion(new ValueConverter<CurrentKey, int>(k => k.Value + k.Offset, v => new CurrentKey { Value = v }));
+                b.Property(x => x.Quantity).HasConversion(new ValueConverter<int, decimal>(v => v * 100m, v => (int)(v / 100m)));
+                b.Property(x => x.OptionalQuantity).HasConversion(new ValueConverter<int, decimal>(v => v * 100m, v => (int)(v / 100m)));
+                b.Property(x => x.Price).HasConversion(new ValueConverter<decimal, long>(v => (long)(v * 100m), v => v / 100m));
+                b.Property(x => x.When).HasConversion(new ValueConverter<DateTime, DateTimeOffset>(v => new DateTimeOffset(v, TimeSpan.Zero), v => v.UtcDateTime));
                 b.Property(x => x.Optional).HasConversion(keyConverter);
                 b.Property(x => x.Text).HasConversion(keyConverter).HasBsonRepresentation(BsonType.String);
                 b.Property(x => x.Code).HasConversion(new ValueConverter<Code, string>(c => c.Text, v => new Code { Text = v }));
                 b.Property(x => x.Token).HasConversion(new ValueConverter<Token, Guid>(t => t.Value, v => new Token { Value = v }));
+                b.ComplexProperty(x => x.Box).Property(x => x.Key).HasConversion(keyConverter);
                 b.OwnsMany(x => x.Tags).Property(t => t.Key).HasConversion(keyConverter);
             });
         }
