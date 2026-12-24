@@ -122,7 +122,8 @@ internal sealed class MongoSelectDefinition
     /// The <c>$lookup</c> is registered before it is known whether a set op or projected <c>Distinct</c>/keyed
     /// <c>GroupBy</c> will attach, and those lowerer branches don't flush <see cref="PostJoinOps"/>
     /// where this <c>$match</c> needs it, so <see cref="Route"/> declines the whole combination. A join is no obstacle: its <c>$lookup</c> is
-    /// ahead of <see cref="PostJoinOps"/> too, or has a place among them (<see cref="AppendJoin"/>).
+    /// ahead of <see cref="PostJoinOps"/> too, or has a place among them (<see cref="AppendJoin"/>). A join onto the counted collection itself
+    /// is declined when it is recorded, since both would have one alias.
     /// </remarks>
     internal bool ReferenceCollectionCountPredicateConfirmed => _referenceCollectionCountPredicateConfirmed;
 
@@ -1191,8 +1192,6 @@ internal sealed class MongoSelectDefinition
     /// </para>
     /// </summary>
     internal void MarkSawNonBareJoinInner() => _sawNonBareJoinInner = true;
-
-    internal bool SawNonBareJoinInner => _sawNonBareJoinInner;
 
     /// <summary>
     /// Whether nothing at all is recorded on this select (including a declined operator, which records no op yet

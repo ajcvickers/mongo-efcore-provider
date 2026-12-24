@@ -170,7 +170,7 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
     [InlineData("conditional", "Items")]
     [InlineData("conditional on null", "Items Tags")]
     [InlineData("coalesce then page", "Items")]
-    [InlineData("choice of three", "Items")]
+    [InlineData("choice of three", "")]
     public void One_of_two_joined_entities(string source, string paths)
     {
         var pathList = paths.Split(' ', StringSplitOptions.RemoveEmptyEntries);

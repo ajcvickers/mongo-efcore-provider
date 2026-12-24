@@ -774,7 +774,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             mongoQueryExpression.Select.MarkBareJoinEntityLeaf(bareLeafJoin.Lookup!, isInnerLeaf);
         }
         // A bare ROOT-entity leaf over a chained join scope (`ti => ti.Outer.Outer`), what nav-expansion leaves after a
-        // multi-hop reference-navigation filter. Root only: a non-root whole-entity leaf needs HasBareJoinInnerEntityLeaf's
+        // multi-hop reference-navigation filter, or that entity cast to a derived type, which the shaper does. Root only: a non-root whole-entity leaf needs HasBareJoinInnerEntityLeaf's
         // read-side handling, which exists only at depth 1.
         //
         // Paging in PipelineOps recorded after a join may sit BETWEEN two joins, and confirming would defer it past both
@@ -783,7 +783,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         // declines when one does (HasNonCommutingPostJoinOp).
         else if (mongoQueryExpression.Select.JoinScope is { Levels.Count: > 1 } chainedLeafScope
                  && NativeJoinScopeTranslator.TryResolveBareScopeLeaf(
-                     chainedLeafScope, selector.Parameters[0], NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(selector.Body), out var chainedLeafScopeIndex)
+                     chainedLeafScope, selector.Parameters[0], NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(selector.Body.RemoveConvert()),
+                     out var chainedLeafScopeIndex)
                  && chainedLeafScopeIndex == 0
                  && !mongoQueryExpression.Select.HasPagingDeferredPastAChainJoin
                  && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _))

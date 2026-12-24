@@ -105,6 +105,14 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         var reboundInnerShaper = RebindInnerShaperToOuterQuery(
             inner.ShaperExpression, innerQueryExpression, outerQueryExpression, outerKeySelector, innerKeySelector, joinInfo);
 
+        // A Count or Any before the join looked up the same collection, whole. The join's $lookup would be collapsed into that one (AddLookup),
+        // and the count would then read the one document the $unwind leaves.
+        if (outerQueryExpression.Select.ReferenceCollectionCountPredicateConfirmed
+            && outerQueryExpression.GetPendingLookups().Any(lookup => lookup.As == joinInfo.Alias && lookup != joinInfo.Lookup))
+        {
+            outerQueryExpression.Select.MarkNotNativelyRepresentable();
+        }
+
         // Paging already in PostJoinOps (a Where/OrderBy reaching an earlier join's Inner side flipped ActiveOps) lowers
         // after EVERY $lookup/$unwind, including this join's. Unless this join provably neither drops nor multiplies rows, that
         // would page its joined rows instead of the rows the op was written over, so this join gets a place of its own among

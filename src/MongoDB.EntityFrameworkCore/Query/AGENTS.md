@@ -121,10 +121,21 @@ Scope, joins, grouping:
 - **A reference of a collection's element is read from the element's document under its own alias**, never `_inner` (`GetCrossCollectionFieldName`), also when the driver joins.
 - **On the bridge a bare `Select(ti => ti.Inner)` over several joins leaves only `_v`.** `RepresentBareInnerJoinLeaf` moves it back to the field the shaper reads. Owned
   auto-includes are looked through; an Include of another document refuses the query, since the `$project` has dropped that document and the shaper would read every row as null.
-- **Collection Include over a join scope** is native only on the root scope. A join holding the Include's
-  `_lookup_<Nav>` alias would be collapsed into it by `AddLookup`; renames use `MongoQueryExpression.GetUnusedLookupAlias`.
-  A join level the binding would take as the Include's intermediate
-  (`LookupExpression.IsCollectionIncludeIntermediateFor`) declines: the binding nests by type, not alias.
+- **Includes over joins are recognized in one place, by position** (`TryGetJoinedIncludes`, `TryConfirmJoinedIncludes`). nav-expansion adds one join for
+  every reference `Include`, and the include reads that join (`ti.Outer.Inner`), so the join is `Joins[k-1]` of the scope it names. Never look for it by
+  navigation or by type: two references can have one target, and one navigation can be reached through several parents. The joins no include reads are the
+  query's own (an explicit join, a filter on a navigation). Siblings, `ThenInclude`s, references of owned types and collections can be mixed at any depth, on
+  the root or on one joined entity. What declines: a reference Include whose target has a query filter or whose foreign key is composite, a collection behind
+  an owned type, and an Include after paging that sits between two joins that can change the row count.
+  `ReferenceIncludeRecognizerTests` covers the recognizer; `IncludeShapeTests` compares every source shape with LINQ in memory.
+- **A collection Include is placed by the document that declares it** (`TryGetDeclaringDocument`): the join its entity is read from says which `$lookup` it goes
+  inside. The type is only a fallback for an entity that names no join (`IsCollectionIncludeIntermediateFor`), and two candidates refuse.
+  A join holding the Include's `_lookup_<Nav>` alias would be collapsed into it by `AddLookup`; renames use `MongoQueryExpression.GetUnusedLookupAlias`.
+- **A `$lookup` made from a navigation compares every part of its foreign key** (`LookupExpression.CompositeKey`). A prefix for a local field moves all
+  the parts (`PrefixLocalField`); setting `LocalField` alone would leave the others reading the root.
+- **One of several joined entities** (`Select(ti => ti.Inner ?? ti.Outer)`, `ti.Inner != null ? ti.Inner : ti.Outer`): `TryTranslateJoinedEntityChoice` projects
+  every entity and the shaper chooses. The rows still hold all of them, so an operator that compares or reads the chosen entity on the server
+  can't follow: `Distinct` is refused in every mode, because the driver would compare the joined documents too.
 - **Owned auto-includes are transparent to every Include recognizer, but only with nothing non-embedded nested past them**
   (`HasNonEmbeddedThenInclude`; otherwise that navigation is left unloaded in silence). That goes for the join unwrap too
   (`IsTransparentIdentifierMemberAccessSelector`): `Include(o => o.Address.Region)` arrives as `ti.Outer` under owned includes only (#231).
@@ -177,8 +188,8 @@ Scope, joins, grouping:
   `$lookup` of its own at the document's ROOT (`_lookup_Customer`, `localField` `_lookup_Order.CustomerID`), so the root fill loop reads it and
   the parent target's materializer uses it. A collection is an array INSIDE its parent's document (`_lookup_Customer._lookup_Notes`) and is
   streamed only under a REQUIRED parent: under an optional one that matched nothing, `$lookup` still creates the parent document to hold the
-  array, a joined entity with no key (the DOM shaper reads it as no reference: `BsonBinding.ReferenceDocumentOrNull`). Nested plans hang only off the reference the shaper includes (two
-  navigations to one type must not claim each other's lookup), and the cursor filters no row when a ThenInclude is present.
+  array, a joined entity with no key (the DOM shaper reads it as no reference: `BsonBinding.ReferenceDocumentOrNull`). A reference is read from the lookup at its place,
+  parent alias and navigation (`GetStreamingReferenceAliases`), because one navigation or one type can be there several times, and the cursor filters no row when a ThenInclude is present.
 - **Collection lookups the streaming shaper does not read.** A Join onto a collection navigation is a flattened `$lookup` (`IsFlattenedCollectionJoin`):
   the whole-entity shaper ignores it, and the joined entity it returns is read as a projection leaf (`TryStreamEntityLeaf`'s collection-navigation
   branch). A ThenInclude collection under an optional parent that matched nothing leaves a key-less placeholder document, which the reader reads as
@@ -214,15 +225,11 @@ Scope, joins, grouping:
   row reader copies the sub-document and reads each slot from the copy (`ReadSlotsFromCopy`); a tracked query reads it once.
 - **ThenInclude through an owned navigation** (`Include(o => o.Buyer).ThenInclude(b => b.Address).ThenInclude(a => a.Region)`) is the same root-level lookup
   as any ThenInclude reference (`IsOwnedWithin`); two ThenIncludes of one navigation under different parents, or through itself (`Parent.Parent`), have lookups
-  `_lookup_Leaf`, `_lookup_Leaf_1`, which the reader finds by parent (`GetStreamingNestedAliases`).
+  `_lookup_Leaf`, `_lookup_Leaf_1`, which the reader finds by parent (`GetStreamingReferenceAliases`).
 - **An entity with no `$project` is the row's whole document** (`WholeRowAlias`): a client method over it, or a conditional beside its own lookups. The row reader
   copies the document, reads that slot from one copy and every other slot (the lookups inside it) from a second. Anything else the shaper needs of the
   document is read from the lookups it holds; the polymorphic storage conflicts that cannot be read by one plan (sibling derived types storing one element
   differently, or owning different navigations under one element name) stay on the DOM.
-- **Filter joins before a reference Include** (`TryAdmitFilterJoins`): extra joins are admitted only when each is a
-  resolved, flattened, eligible reference join and the Where that created them left its predicate (and later
-  paging/Distinct) in `PostJoinOps`. A REQUIRED navigation's inner join can drop rows the page counted and stays
-  declined. Confirmations must equal `Joins.Count`.
 - **A filtered join inner is carried on the join's own `$lookup`** (`LookupExpression.InnerPredicate`), set by
   `TryCarryInnerFilterOnLookup` only for `IsFilterOnlyCollectionScan` on an otherwise-eligible, single-pair, un-stamped
   lookup. It renders in `MongoPipelineFactory.RenderLookup` through the placeholder table so parameters and clocks are
@@ -467,12 +474,12 @@ Scope, joins, grouping:
   (`StructuralPath.TryResolveSelectorLeaf`). On the bridge, join-result complex hops read through the complex
   serializer, and the mixed reader's `_outer` redirect applies to every hop's source (`ResolveWholeDocumentSource`).
 - **Paging vs. joins.** EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector; recorded ops are
-  deferred until after the join unless the join is a left-outer reference navigation (reducers there decline, unless an operator
-  read the joined side first, which puts their `$limit` after the join). Paging both before and after a join declines. Paging ahead
+  deferred until after the join unless the join is a left-outer reference navigation. A reducer over a confirmed join that can change the row count
+  has its `$limit` after the joins (`NativeCardinalityBinder`, `AppendLimitAfterJoins`). Paging both before and after a join declines. Paging ahead
   of the first operator that reads a joined document stays ahead of the `$lookup`s if it pages outer rows or no join changes the row count. Paging *between* joins:
   a later join that can drop or repeat rows is recorded among `PostJoinOps` (`MongoJoinOp`, `AppendJoin`), as is every join after it, and the
   lowerer emits its `$lookup` there; `MovePagingPastRecordedJoins` first moves paging that was recorded ahead of the earlier joins. Not after a
-  Distinct, and a collection Include over such a chain declines. Deferring
+  Distinct, and an Include over such a chain declines. Deferring
   paging past a non-1:1 join in a GroupBy silently changes group counts, so that declines.
 - **GroupBy over a join scope** needs a `TransparentIdentifier` key parameter and is confirmed only at the binder's
   commit point. Key parts/accumulators/conditions that may read an unmatched left-outer side decline unless every
@@ -838,8 +845,8 @@ Shapers and projections:
   declared only on `TDerived` resolves by the lambda parameter's own type after `OfType<TDerived>`;
   `((Derived)e).Member` is not narrowed and declines.
 - **TPH `$lookup` to a derived type must narrow by discriminator** (in `LookupExpression`'s constructor). The kind
-  `LookupPipelineKind.DiscriminatorNarrowed` is write-once; native for a top-level collection Include only. Reference
-  navigations, renamed-to-avoid-collision lookups and correlated reducers still decline.
+  `LookupPipelineKind.DiscriminatorNarrowed` is write-once; native for a top-level collection Include and for a
+  reference. Renamed-to-avoid-collision lookups and correlated reducers still decline.
 - **Primitive collections, dictionaries and composite-key `Contains` are query-dialect only**, except `arrayField.Contains(item)`
   (`MongoArrayContainsExpression`), which also has an aggregation form `{$in: [item, {$ifNull: [<array>, []]}]}` (negation wraps `$not`).
   The `$ifNull` matters: `$in` over a missing array is a server error, and a NULL complex element reads every member as missing (#40).
