@@ -544,6 +544,11 @@ Rendering (null/missing/dialect semantics):
   closed subtree holding one becomes a `MongoParameterExpression` with a `RuntimeEvaluator`, evaluated per `Build`; one
   predicate (`RuntimeClock.IsRuntimeEvaluable`) gates `IsSimpleValue` and the factory. `TryEvaluateClosedSubtree` declines
   any clock.
+- **A value constructed in the query (`x.Id == new Key { V = 1 }`) uses the same `RuntimeEvaluator`** unless its type is in the core library:
+  its constructor is user code. EF evaluates everything else that is closed, but leaves a `new` with only constants in the tree.
+- **A user-defined cast of a converted property to the type it is stored as reads the stored value** (`(string)x.Code == "a"`,
+  `CastToStoredTypeSerializer`), as in EF's relational providers; the value goes through the converter's provider-type serializer. It is taken on
+  trust that the operator agrees with the converter. Only `==`, `!=` and `Equals` with a value are translated (#260).
 - **Local-collection folding never evaluates the filter at compile time** (`LocalCollectionFilterFoldingVisitor`). Every
   source, constant included, becomes a runtime parameter filtered per execution, and a non-deterministic call is not folded
   at all. The fold runs in the preprocessor for every mode, so a compile-time fold would bake a clock reading, or the answer

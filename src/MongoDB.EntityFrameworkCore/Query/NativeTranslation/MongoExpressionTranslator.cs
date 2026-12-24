@@ -27,6 +27,8 @@ using Microsoft.EntityFrameworkCore.Query;           // QueryableMethods
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MongoDB.EntityFrameworkCore.Extensions;        // GetDocumentPath(), IsEmbedded()
 using MongoDB.EntityFrameworkCore.Query.Expressions;
+using MongoDB.EntityFrameworkCore.Serializers;
+using IBsonSerializer = MongoDB.Bson.Serialization.IBsonSerializer;
 
 namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
@@ -1494,7 +1496,8 @@ internal sealed partial class MongoExpressionTranslator
             // A widening or identity-like cast on the member side is absorbed; any other cast falls through to the
             // $expr path as an explicit $toX (see HasNumericConvert), gated by CanFallThroughToExpr, with a type
             // bracket for a relational comparison.
-            if (HasNumericConvert(left, leftProperty!.ClrType, out var leftWideningTarget, out var leftIdentityLike))
+            var leftStoredSerializer = CastToStoredTypeSerializer(left, leftProperty!);
+            if (HasNumericConvert(left, leftProperty!.ClrType, out var leftWideningTarget, out var leftIdentityLike) && leftStoredSerializer is null)
             {
                 if (!CanFallThroughToExpr(leftProperty))
                     return null;
@@ -1508,8 +1511,9 @@ internal sealed partial class MongoExpressionTranslator
                 if (mongoOp is null)
                     return null;
 
-                var valueExpr = TranslateValue(
-                    rightUnwrapped, ConstantSerializationContext(leftProperty, leftWideningTarget, leftIdentityLike));
+                var valueExpr = leftStoredSerializer is null
+                    ? TranslateValue(rightUnwrapped, ConstantSerializationContext(leftProperty, leftWideningTarget, leftIdentityLike))
+                    : TranslateStoredValue(rightUnwrapped, leftProperty, leftStoredSerializer);
                 if (valueExpr is null)
                     return null;
 
@@ -1537,7 +1541,8 @@ internal sealed partial class MongoExpressionTranslator
             if (!ComparisonPreservesClrOrdering(nodeType, rightProperty!))
                 return null;
 
-            if (HasNumericConvert(right, rightProperty!.ClrType, out var rightWideningTarget, out var rightIdentityLike))
+            var rightStoredSerializer = CastToStoredTypeSerializer(right, rightProperty!);
+            if (HasNumericConvert(right, rightProperty!.ClrType, out var rightWideningTarget, out var rightIdentityLike) && rightStoredSerializer is null)
             {
                 if (!CanFallThroughToExpr(rightProperty))
                     return null;
@@ -1553,8 +1558,9 @@ internal sealed partial class MongoExpressionTranslator
                 if (mongoOp is null)
                     return null;
 
-                var valueExpr = TranslateValue(
-                    leftUnwrapped, ConstantSerializationContext(rightProperty, rightWideningTarget, rightIdentityLike));
+                var valueExpr = rightStoredSerializer is null
+                    ? TranslateValue(leftUnwrapped, ConstantSerializationContext(rightProperty, rightWideningTarget, rightIdentityLike))
+                    : TranslateStoredValue(leftUnwrapped, rightProperty, rightStoredSerializer);
                 if (valueExpr is null)
                     return null;
 
@@ -1730,6 +1736,38 @@ internal sealed partial class MongoExpressionTranslator
             : new MongoBinaryExpression(MapComparisonOperator(nodeType)!.Value, new MongoFieldExpression(property, path), operand);
     }
 
+    // `(string)x.Code`, where the cast is a user-defined operator and the property's converter stores a string: the serializer for the stored value.
+    // As in EF's relational providers, such a cast reads the stored value: the operator can't be called in the database, and is taken to agree with
+    // the converter.
+    private static IBsonSerializer? CastToStoredTypeSerializer(Expression operand, IProperty property)
+    {
+        while (operand is UnaryExpression { NodeType: ExpressionType.Convert, Method: null } convert
+               && convert.Type.UnwrapNullableType() == convert.Operand.Type.UnwrapNullableType())
+        {
+            operand = convert.Operand;
+        }
+
+        return operand is UnaryExpression { NodeType: ExpressionType.Convert, Method: not null } cast
+               && cast.Operand.Type.UnwrapNullableType() == property.ClrType.UnwrapNullableType()
+               && property.FindTypeMapping()?.Converter is { } converter
+               && converter.ProviderClrType.UnwrapNullableType() == cast.Type.UnwrapNullableType()
+            ? BsonSerializerFactory.CreateProviderTypeSerializer(converter, property)
+            : null;
+    }
+
+    // A value of the type `property` is stored as, which must not go through the property's converter.
+    private static MongoExpression? TranslateStoredValue(Expression value, IProperty property, IBsonSerializer storedSerializer)
+        => TranslateValue(value, property) switch
+        {
+            MongoConstantExpression { Value: null } constant => constant,
+            MongoConstantExpression { Value: { } stored } when stored.GetType() == storedSerializer.ValueType.UnwrapNullableType()
+                => new MongoConstantExpression(BsonValueSerializer.SerializeNullAware(storedSerializer, stored), forSerialization: null),
+            MongoParameterExpression { ArrayElementIndex: null, RuntimeEvaluator: null } parameter
+                => new MongoParameterExpression(
+                    parameter.Name, forSerialization: null, valueType: value.Type, explicitSerializer: storedSerializer),
+            _ => null
+        };
+
     // A bare constant or query parameter (including a constant-index `args[0]` into a parameter array), or a closed
     // clock subtree evaluated per execution (RuntimeClock.IsRuntimeEvaluable, the predicate TranslateValue's
     // TryCreateRuntimeClockParameter admits by), not a member or arithmetic. Identifies the query-native
@@ -1741,9 +1779,9 @@ internal sealed partial class MongoExpressionTranslator
            || RuntimeClock.IsRuntimeEvaluable(node)
            || IsClosedLiteralConstruction(node);
 
-    // `new DateTime(2000, 1, 26, 0, 0, 0, DateTimeKind.Utc)`: a value built from constants alone, which TranslateValue evaluates.
+    // `new DateTime(2000, 1, 26, 0, 0, 0, DateTimeKind.Utc)`, `new Key { Id = 1 }`: a value built from constants alone, which TranslateValue evaluates.
     private static bool IsClosedLiteralConstruction(Expression node)
-        => node is NewExpression
+        => node is NewExpression or MemberInitExpression
            && !ContainsParameterOrExtensionNode(node)
            && !NonDeterministicCalls.ContainsNonDeterministicCall(node)
            && !RuntimeClock.ContainsClock(node);
@@ -2233,9 +2271,14 @@ internal sealed partial class MongoExpressionTranslator
         // A literal built in the query (`new DateTime(2000, 1, 26, 0, 0, 0, DateTimeKind.Utc)`) compared to a property can reach the translator
         // un-evaluated: it is a value like a constant, and serializes as one through the property. A projected literal (no property to serialize
         // through) is left to the shaper, which evaluates it on the client.
-        return forSerialization is not null && node is NewExpression && TryEvaluateClosedValue(node, out var literal)
-            ? new MongoConstantExpression(literal, forSerialization)
-            : null;
+        if (forSerialization is null || !IsClosedLiteralConstruction(node))
+            return null;
+
+        // A constructor outside the framework can read state that changes, so it runs for each execution instead of once for the cached plan.
+        if (node is MemberInitExpression || node.Type.Assembly != typeof(object).Assembly)
+            return CreateRuntimeParameter(node, forSerialization);
+
+        return TryEvaluateClosedValue(node, out var literal) ? new MongoConstantExpression(literal, forSerialization) : null;
     }
 
     private static int _runtimeParameterSeed;
@@ -2245,10 +2288,10 @@ internal sealed partial class MongoExpressionTranslator
     // o.Created < DateTime.UtcNow.AddDays(-1) stays query-dialect), else BsonValue.Create. Both convert a Local DateTime
     // to its UTC instant, as driver-LINQ does.
     internal static MongoParameterExpression? TryCreateRuntimeClockParameter(Expression node, IProperty? forSerialization)
-    {
-        if (!RuntimeClock.IsRuntimeEvaluable(node))
-            return null;
+        => RuntimeClock.IsRuntimeEvaluable(node) ? CreateRuntimeParameter(node, forSerialization) : null;
 
+    private static MongoParameterExpression CreateRuntimeParameter(Expression node, IProperty? forSerialization)
+    {
         var name = NativeQueryParameter.CreateSyntheticName("runtime", Interlocked.Increment(ref _runtimeParameterSeed));
         return new MongoParameterExpression(
             name, forSerialization, valueType: node.Type, runtimeEvaluator: RuntimeClock.CompileEvaluator(node));

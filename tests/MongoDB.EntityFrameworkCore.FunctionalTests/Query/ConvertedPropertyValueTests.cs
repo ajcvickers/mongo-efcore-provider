@@ -1,0 +1,231 @@
+/* Copyright 2023-present MongoDB Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using MongoDB.Bson;
+using MongoDB.EntityFrameworkCore.Extensions;
+using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
+using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
+
+namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
+
+/// <summary>
+/// Comparisons of a property that has a value converter with a value built inside the query, and with a value of the type it is stored as.
+/// </summary>
+[XUnitCollection("QueryTests")]
+public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
+{
+    public struct Key(int value)
+    {
+        public int Value { get; set; } = value;
+
+        public static explicit operator int(Key key) => key.Value;
+        public static bool operator ==(Key left, Key right) => left.Value == right.Value;
+        public static bool operator !=(Key left, Key right) => left.Value != right.Value;
+        public override bool Equals(object? obj) => obj is Key key && key.Value == Value;
+        public override int GetHashCode() => Value;
+    }
+
+    // Its value depends on when it is constructed.
+    public struct CurrentKey()
+    {
+        public static int Current;
+
+        public int Value { get; set; } = Current;
+        public int Offset { get; set; }
+
+        public override bool Equals(object? obj) => obj is CurrentKey key && key.Value + key.Offset == Value + Offset;
+        public override int GetHashCode() => Value + Offset;
+    }
+
+    public class Code
+    {
+        public string Text { get; set; } = "";
+
+        public static implicit operator string(Code code) => code.Text;
+        public override bool Equals(object? obj) => obj is Code code && code.Text == Text;
+        public override int GetHashCode() => Text.GetHashCode();
+    }
+
+    public struct Token
+    {
+        public Guid Value { get; set; }
+
+        public static explicit operator Guid(Token token) => token.Value;
+    }
+
+    public class Tag
+    {
+        public Key Key { get; set; }
+    }
+
+    public class Item
+    {
+        public Key Id { get; set; }
+        public Code Code { get; set; } = null!;
+        public Key? Optional { get; set; }
+        public Token Token { get; set; }
+        public Key Text { get; set; }
+        public CurrentKey Number { get; set; }
+        public List<Tag> Tags { get; set; } = [];
+    }
+
+    private static readonly Guid TokenValue = new("11111111-2222-3333-4444-555555555555");
+
+    public static readonly Dictionary<string, (Func<IQueryable<Item>, IQueryable<Item>> Query, string Ids)> Cases = CreateCases();
+
+    private static Dictionary<string, (Func<IQueryable<Item>, IQueryable<Item>> Query, string Ids)> CreateCases()
+    {
+        var one = 1;
+        int? five = 5;
+        int? none = null;
+        var a = "a";
+        var token = TokenValue;
+
+        return new()
+        {
+            ["Equals an object initializer"] = (q => q.Where(x => x.Id.Equals(new Key { Value = 1 })), "1"),
+            ["== an object initializer"] = (q => q.Where(x => x.Id == new Key { Value = 1 }), "1"),
+            ["object initializer on the left"] = (q => q.Where(x => new Key { Value = 1 } == x.Id), "1"),
+            ["!= an object initializer"] = (q => q.Where(x => x.Id != new Key { Value = 1 }), "2,3"),
+            ["not Equals"] = (q => q.Where(x => !x.Id.Equals(new Key { Value = 1 })), "2,3"),
+            ["object.Equals"] = (q => q.Where(x => Equals(x.Id, new Key { Value = 1 })), "1"),
+            ["nullable Equals"] = (q => q.Where(x => x.Optional.Equals(new Key { Value = 5 })), "1"),
+            ["class object initializer"] = (q => q.Where(x => x.Code.Equals(new Code { Text = "a" })), "1"),
+            ["initializer with a captured value"] = (q => q.Where(x => x.Id.Equals(new Key { Value = one })), "1"),
+            ["initializer inside Any"] = (q => q.Where(x => x.Tags.Any(t => t.Key == new Key { Value = 7 })), "2"),
+
+            ["cast == constant"] = (q => q.Where(x => (int)x.Id == 1), "1"),
+            ["cast == captured"] = (q => q.Where(x => (int)x.Id == one), "1"),
+            ["constant == cast"] = (q => q.Where(x => 1 == (int)x.Id), "1"),
+            ["cast != constant"] = (q => q.Where(x => (int)x.Id != 1), "2,3"),
+            ["not cast =="] = (q => q.Where(x => !((int)x.Id == 1)), "2,3"),
+            ["cast Equals"] = (q => q.Where(x => ((int)x.Id).Equals(1)), "1"),
+            ["implicit cast == constant"] = (q => q.Where(x => x.Code == "a"), "1"),
+            ["implicit cast == captured"] = (q => q.Where(x => x.Code == a), "1"),
+            ["implicit cast == a dollar string"] = (q => q.Where(x => x.Code == "$a"), "3"),
+            ["nullable cast == constant"] = (q => q.Where(x => (int?)x.Optional == 5), "1"),
+            ["nullable cast == captured"] = (q => q.Where(x => (int?)x.Optional == five), "1"),
+            ["nullable cast == null"] = (q => q.Where(x => (int?)x.Optional == null), "2"),
+            ["nullable cast == captured null"] = (q => q.Where(x => (int?)x.Optional == none), "2"),
+            ["nullable cast != constant"] = (q => q.Where(x => (int?)x.Optional != 5), "2,3"),
+            ["cast to a Guid"] = (q => q.Where(x => (Guid)x.Token == token), "2"),
+            ["cast with a BSON representation"] = (q => q.Where(x => (int)x.Text == 20), "2"),
+            ["captured cast with a BSON representation"] = (q => q.Where(x => (int)x.Text == one * 20), "2"),
+            ["cast inside Any"] = (q => q.Where(x => x.Tags.Any(t => (int)t.Key == 7)), "2"),
+        };
+    }
+
+    public static TheoryData<string> CaseNames => new(Cases.Keys);
+
+    [Theory]
+    [MemberData(nameof(CaseNames))]
+    public void Compares_with_the_stored_value(string name)
+    {
+        var (query, expected) = Cases[name];
+        var collection = "Items" + Cases.Keys.ToList().IndexOf(name);
+
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            using var context = CreateContext(collection, mode);
+            if (mode == MongoQueryProvider.NativeOnly)
+            {
+                Seed(context);
+            }
+
+            Assert.Equal(expected, string.Join(",", query(context.Items.AsNoTracking()).AsEnumerable().Select(x => x.Id.Value).Order()));
+        }
+    }
+
+    [Fact]
+    public void A_cast_to_the_stored_type_compares_the_field()
+    {
+        var log = new List<string>();
+        using var context = CreateContext("CastMql", MongoQueryProvider.NativeOnly, log.Add);
+        Seed(context);
+
+        Assert.Single(context.Items.Where(x => (int)x.Text == 20).ToList());
+
+        Assert.Contains(log, l => l.Contains("""{ "$match" : { "Text" : { "$eq" : "20" } } }"""));
+    }
+
+    [Fact]
+    public void A_value_built_in_the_query_is_evaluated_for_each_execution()
+    {
+        using var context = CreateContext("PerExecution", MongoQueryProvider.NativeOnly);
+        Seed(context);
+
+        foreach (var number in new[] { 1, 2 })
+        {
+            CurrentKey.Current = number;
+            Assert.Equal(number, context.Items.AsNoTracking().Single(x => x.Number.Equals(new CurrentKey())).Id.Value);
+            Assert.Equal(number + 1, context.Items.AsNoTracking().Single(x => x.Number.Equals(new CurrentKey { Offset = 1 })).Id.Value);
+        }
+    }
+
+    // The driver's LINQ provider can't build a serializer for these.
+    [Fact]
+    public void An_object_initializer_that_reads_the_row_is_refused()
+    {
+        using var context = CreateContext("FromRow", MongoQueryProvider.NativeOnly);
+
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => context.Items.Where(x => x.Text.Equals(new Key { Value = x.Id.Value })).ToList());
+    }
+
+    private static void Seed(ItemContext context)
+    {
+        context.AddRange(
+            new Item { Id = new(1), Number = new() { Value = 1 }, Code = new() { Text = "a" }, Optional = new(5), Text = new(10) },
+            new Item { Id = new(2), Number = new() { Value = 2 }, Code = new() { Text = "b" }, Token = new() { Value = TokenValue }, Text = new(20), Tags = [new() { Key = new(7) }] },
+            new Item { Id = new(3), Number = new() { Value = 3 }, Code = new() { Text = "$a" }, Optional = new(6), Text = new(30), Tags = [new() { Key = new(8) }] });
+        context.SaveChanges();
+    }
+
+    private ItemContext CreateContext(string collection, MongoQueryProvider mode, Action<string>? log = null)
+        => new(
+            new DbContextOptionsBuilder<ItemContext>()
+                .UseMongoDB(database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName, o => o.UseQueryProvider(mode))
+                .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
+                .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
+                .EnableSensitiveDataLogging()
+                .LogTo(log ?? (_ => { }))
+                .Options,
+            collection);
+
+    private class ItemContext(DbContextOptions options, string collection) : DbContext(options)
+    {
+        public DbSet<Item> Items => Set<Item>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            var keyConverter = new ValueConverter<Key, int>(k => k.Value, v => new Key { Value = v });
+            modelBuilder.Entity<Item>(b =>
+            {
+                b.ToCollection(collection);
+                b.Property(x => x.Id).HasConversion(keyConverter);
+                b.Property(x => x.Number).HasConversion(new ValueConverter<CurrentKey, int>(k => k.Value + k.Offset, v => new CurrentKey { Value = v }));
+                b.Property(x => x.Optional).HasConversion(keyConverter);
+                b.Property(x => x.Text).HasConversion(keyConverter).HasBsonRepresentation(BsonType.String);
+                b.Property(x => x.Code).HasConversion(new ValueConverter<Code, string>(c => c.Text, v => new Code { Text = v }));
+                b.Property(x => x.Token).HasConversion(new ValueConverter<Token, Guid>(t => t.Value, v => new Token { Value = v }));
+                b.OwnsMany(x => x.Tags).Property(t => t.Key).HasConversion(keyConverter);
+            });
+        }
+    }
+}
