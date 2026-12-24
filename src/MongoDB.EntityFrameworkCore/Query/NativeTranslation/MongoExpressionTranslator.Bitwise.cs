@@ -174,7 +174,7 @@ internal sealed partial class MongoExpressionTranslator
     }
 
     /// <summary>
-    /// Translates <c>value.HasFlag(flag)</c> as <c>(value &amp; flag) == flag</c>. Declines enums of different types, which C# refuses
+    /// Translates <c>value.HasFlag(flag)</c> as <c>(value &amp; flag) == flag</c>, false for a null flag. Declines enums of different types, which C# refuses
     /// at execution, and an enum that is not stored as its number.
     /// </summary>
     private bool TryTranslateHasFlag(MethodCallExpression call, [NotNullWhen(true)] out MongoExpression? result)
@@ -187,6 +187,12 @@ internal sealed partial class MongoExpressionTranslator
         var flag = StripBoxing(call.Arguments[0]);
         var enumType = value.Type.UnwrapNullableType();
 
+        if (flag is ConstantExpression { Value: null })
+        {
+            result = new MongoConstantExpression(false, forSerialization: null);
+            return true;
+        }
+
         // A flag boxed by the time it reaches here is a constant, whose value still has its type.
         var flagType = flag is ConstantExpression { Value: { } boxed } ? boxed.GetType() : flag.Type.UnwrapNullableType();
         if (!enumType.IsEnum || !IsStoredWithClrBits(enumType) || flagType != enumType
@@ -196,20 +202,20 @@ internal sealed partial class MongoExpressionTranslator
             return false;
         }
 
+        // No value has a null flag, but $bitAnd answers null for one, and null == null. So a flag that can be null is compared as `false`,
+        // which $bitAnd never answers. One comparison, unlike a null check beside it, is exact when negated.
+        var canBeNull = translatedFlag switch
+        {
+            MongoConstantExpression => false,
+            MongoParameterExpression => Nullable.GetUnderlyingType(flag.Type) is not null,
+            MongoFieldExpression { NullSafe: false } field => field.Property.IsNullable,
+            _ => true
+        };
+
         result = new MongoBinaryExpression(
             MongoBinaryOperator.Equal,
             new MongoBinaryExpression(MongoBinaryOperator.BitAnd, translatedValue, translatedFlag),
-            translatedFlag);
-
-        // Nothing has a null flag, but the comparison above is null == null for it.
-        if (Nullable.GetUnderlyingType(flag.Type) is not null && translatedFlag is not MongoConstantExpression)
-        {
-            result = new MongoBinaryExpression(
-                MongoBinaryOperator.AndAlso,
-                new MongoBinaryExpression(
-                    MongoBinaryOperator.NotEqual, translatedFlag, new MongoConstantExpression(null, forSerialization: null)),
-                result);
-        }
+            canBeNull ? new MongoCoalesceExpression(translatedFlag, new MongoConstantExpression(false, forSerialization: null)) : translatedFlag);
 
         return true;
 

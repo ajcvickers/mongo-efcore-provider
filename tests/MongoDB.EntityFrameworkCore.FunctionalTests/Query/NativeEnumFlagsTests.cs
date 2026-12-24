@@ -79,8 +79,8 @@ public class NativeEnumFlagsTests(TemporaryDatabaseFixture database) : IClassFix
     // These have a query-operator form, which servers older than 6.3 (no $bitAnd) also answer.
     private static Dictionary<string, Expression<Func<Row, bool>>> Predicates()
     {
-        F b = F.B, c = F.C, bc = F.B | F.C, high = F.High, none = F.None;
         F? maybeB = F.B;
+        F b = F.B, c = F.C, bc = F.B | F.C, high = F.High, none = F.None;
         var far = LongF.Far;
         var top = ByteF.Top;
         var two = 2;
@@ -95,6 +95,9 @@ public class NativeEnumFlagsTests(TemporaryDatabaseFixture database) : IClassFix
             ["HasFlag sign bit"] = r => r.Flags.HasFlag(F.High),
             ["HasFlag parameter"] = r => r.Flags.HasFlag(b),
             ["HasFlag several parameter"] = r => r.Flags.HasFlag(bc),
+            ["HasFlag nullable parameter"] = r => r.Flags.HasFlag(maybeB),
+            ["not HasFlag nullable parameter"] = r => !r.Flags.HasFlag(maybeB),
+            ["owned All not nullable parameter"] = r => r.Parts.All(p => !p.Flags.HasFlag(maybeB)),
             ["HasFlag of two parameters"] = r => r.Flags.HasFlag(b | c),
             ["HasFlag none parameter"] = r => r.Flags.HasFlag(none),
             ["HasFlag sign bit parameter"] = r => r.Flags.HasFlag(high),
@@ -163,7 +166,7 @@ public class NativeEnumFlagsTests(TemporaryDatabaseFixture database) : IClassFix
     private static Dictionary<string, Expression<Func<Row, bool>>> ExprPredicates()
     {
         var b = F.B;
-        F? maybeB = F.B, nothing = null;
+        F? nothing = null;
         var ab = F.A | F.B;
         var three = 3;
 
@@ -172,7 +175,6 @@ public class NativeEnumFlagsTests(TemporaryDatabaseFixture database) : IClassFix
             ["flag.HasFlag(field)"] = r => (F.B | F.C).HasFlag(r.Flags),
             ["parameter.HasFlag(field)"] = r => b.HasFlag(r.Flags),
             ["field.HasFlag(field)"] = r => r.Flags.HasFlag(r.Flags),
-            ["HasFlag nullable parameter"] = r => r.Flags.HasFlag(maybeB),
             ["HasFlag == HasFlag"] = r => r.Flags.HasFlag(F.A) == r.Flags.HasFlag(F.B),
             ["& > 0"] = r => (r.Flags & F.B) > 0,
             ["nullable & > 0"] = r => (r.Maybe & F.B) > 0,
@@ -339,6 +341,40 @@ public class NativeEnumFlagsTests(TemporaryDatabaseFixture database) : IClassFix
                 query(entities).AsEnumerable().Select(v => v?.ToString()).Order());
     }
 
+    // Enum.HasFlag throws for a null flag. In a query no value has it, as for the relational providers.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void No_value_has_a_null_flag(MongoQueryProvider mode)
+    {
+        if (!database.TestServer.SupportsBitwiseOperators)
+        {
+            return;
+        }
+
+        using var db = Create(Seed(), mode);
+        var entities = db.Entities.AsNoTracking();
+        F? nothing = null;
+
+        Assert.Contains(Rows, r => r.Maybe is null);
+        AssertHasFlag(r => r.Maybe is { } flag && r.Flags.HasFlag(flag), r => r.Flags.HasFlag(r.Maybe!.Value));
+        AssertHasFlag(r => r.Maybe is { } flag && r.Flags.HasFlag(flag), r => r.Flags.HasFlag(r.Maybe!));
+        AssertHasFlag(r => r.Maybe is { } flag && F.B.HasFlag(flag), r => F.B.HasFlag(r.Maybe!.Value));
+        AssertHasFlag(r => r.Maybe is { } flag && flag.HasFlag(flag), r => r.Maybe!.Value.HasFlag(r.Maybe!.Value));
+        AssertHasFlag(_ => false, r => r.Flags.HasFlag((F?)null!));
+        AssertHasFlag(_ => false, r => r.Flags.HasFlag(default(F?)!));
+        AssertHasFlag(_ => false, r => r.Flags.HasFlag(nothing!));
+        AssertHasFlag(_ => false, r => r.Maybe!.Value.HasFlag(nothing!));
+
+        void AssertHasFlag(Func<Row, bool> expected, Expression<Func<Row, bool>> hasFlag)
+        {
+            var not = Expression.Lambda<Func<Row, bool>>(Expression.Not(hasFlag.Body), hasFlag.Parameters);
+            Assert.Equal(Rows.Where(expected).Select(r => r.Id), entities.Where(hasFlag).AsEnumerable().Select(r => r.Id).Order());
+            Assert.Equal(Rows.Where(r => !expected(r)).Select(r => r.Id), entities.Where(not).AsEnumerable().Select(r => r.Id).Order());
+            Assert.Equal(Rows.OrderBy(r => r.Id).Select(expected), entities.OrderBy(r => r.Id).Select(hasFlag).ToList());
+        }
+    }
+
     [Fact]
     public void A_flag_parameter_is_read_on_every_execution()
     {
@@ -359,10 +395,12 @@ public class NativeEnumFlagsTests(TemporaryDatabaseFixture database) : IClassFix
             AssertIds(r => (r.Flags & flag) == 0, db);
             AssertIds(r => (r.Flags & flag) != 0, db);
 
-            // Enum.HasFlag throws for a null flag. In a query nothing has it, as for the relational providers.
             Assert.Equal(
                 Rows.Where(r => flag is { } f && r.Flags.HasFlag(f)).Select(r => r.Id),
                 db.Entities.AsNoTracking().Where(r => r.Flags.HasFlag(flag!)).AsEnumerable().Select(r => r.Id).Order());
+            Assert.Equal(
+                Rows.Where(r => !(flag is { } f && r.Flags.HasFlag(f))).Select(r => r.Id),
+                db.Entities.AsNoTracking().Where(r => !r.Flags.HasFlag(flag!)).AsEnumerable().Select(r => r.Id).Order());
         }
 
         static void AssertIds(Expression<Func<Row, bool>> predicate, SingleEntityDbContext<Row> db)

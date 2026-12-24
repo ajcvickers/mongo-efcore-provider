@@ -529,10 +529,15 @@ internal sealed class MongoQueryLanguageRenderer
                 => BitTestOperators(maskBits, expectedBits),
             (MongoParameterExpression m, MongoConstantExpression { ForSerialization: null } e)
                 when IsPlainParameter(m) && ToBits(e.Value) is 0
-                => placeholders?.CreateBitTestPlaceholder(m.Name, expectsMask: false, m.ArrayElementIndex) ?? BsonNull.Value,
-            (MongoParameterExpression m, MongoParameterExpression e)
-                when IsPlainParameter(m) && IsPlainParameter(e) && m.Name == e.Name && m.ArrayElementIndex == e.ArrayElementIndex
-                => placeholders?.CreateBitTestPlaceholder(m.Name, expectsMask: true, m.ArrayElementIndex) ?? BsonNull.Value,
+                => placeholders?.CreateBitTestPlaceholder(m.Name, BitTestExpectation.Zero, m.ArrayElementIndex) ?? BsonNull.Value,
+            (MongoParameterExpression m, MongoParameterExpression e) when IsSamePlainParameter(m, e)
+                => placeholders?.CreateBitTestPlaceholder(m.Name, BitTestExpectation.Mask, m.ArrayElementIndex) ?? BsonNull.Value,
+            // HasFlag of a nullable parameter; see MongoExpressionTranslator.TryTranslateHasFlag.
+            (MongoParameterExpression m, MongoCoalesceExpression
+                {
+                    Left: MongoParameterExpression e, Right: MongoConstantExpression { Value: false }
+                }) when IsSamePlainParameter(m, e)
+                => placeholders?.CreateBitTestPlaceholder(m.Name, BitTestExpectation.NonNullMask, m.ArrayElementIndex) ?? BsonNull.Value,
             _ => null
         };
 
@@ -540,6 +545,10 @@ internal sealed class MongoQueryLanguageRenderer
             ? null
             : new BsonDocument(
                 field.ElementName, binary.Operator == MongoBinaryOperator.Equal ? body : new BsonDocument("$not", body));
+
+        static bool IsSamePlainParameter(MongoParameterExpression mask, MongoParameterExpression expected)
+            => IsPlainParameter(mask) && IsPlainParameter(expected)
+               && mask.Name == expected.Name && mask.ArrayElementIndex == expected.ArrayElementIndex;
 
         static bool IsPlainParameter(MongoParameterExpression parameter)
             => parameter is
@@ -550,17 +559,17 @@ internal sealed class MongoQueryLanguageRenderer
     }
 
     /// <summary>
-    /// The operator document for a parameterized <c>(field &amp; value) == value</c>, or <c>== 0</c>. For a null <paramref name="value"/> the
-    /// left side is null, which equals the same null (every row) and not zero (no row).
+    /// The operator document for a parameterized <c>(field &amp; value) == expected</c>. A null <paramref name="value"/> matches every row
+    /// or none; see <see cref="BitTestExpectation"/>.
     /// </summary>
-    internal static BsonDocument ParameterBitTestOperators(object? value, bool expectsMask)
+    internal static BsonDocument ParameterBitTestOperators(object? value, BitTestExpectation expected)
     {
         if (value is null)
-            return new BsonDocument(expectsMask ? "$nin" : "$in", new BsonArray());
+            return new BsonDocument(expected == BitTestExpectation.Mask ? "$nin" : "$in", new BsonArray());
 
         var mask = ToBits(value)
                    ?? throw new NativeTranslationNotSupportedException($"Cannot test the bits of a value of type '{value.GetType().Name}'.");
-        return BitTestOperators(mask, expectsMask ? mask : 0);
+        return BitTestOperators(mask, expected == BitTestExpectation.Zero ? 0 : mask);
     }
 
     private static BsonDocument BitTestOperators(long mask, long expected)

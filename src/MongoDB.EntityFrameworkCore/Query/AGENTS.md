@@ -830,8 +830,8 @@ Shapers and projections:
 - **Spec scalar functions.**
   - Integer and enum `&`/`|`/`^`/`~` are `$bitAnd`/`$bitOr`/`$bitXor`/`$bitNot` (server 6.3+), in filters, sort and group keys and `Select` leaves
     (`MongoExpressionTranslator.Bitwise.cs`). An enum stored by its default serializer is its number, so the casts C# puts around the operands
-    are dropped (`IsBitwiseShape`, shared with the projection binder); `HasFlag` is `(value & flag) == flag`, false for a null flag. `uint`/`ulong`
-    and enums of them decline (the server's results are signed), as does `~` of a byte or short enum, whose int result does not fit the enum. A
+    are dropped (`IsBitwiseShape`, shared with the projection binder); `HasFlag` is `(value & flag) == flag`, with `flag ?? false` for a
+    flag that can be null (a nullable column read through `.Value` too): `null == null` would match, and a separate null check cannot be negated. `uint`/`ulong` and enums of them decline (the server's results are signed), as does `~` of a byte or short enum, whose int result does not fit the enum. A
     converted enum declines (`AllFieldsDefaultSerialized`), and the bridge then throws an error that names the property.
   - `(field & mask) ==/!= (mask | 0 | part of mask)` renders as `$bitsAllSet`/`$bitsAllClear` (`TryRenderBitTest`), which every supported server
     has, so flag tests must keep that form. `!=` is `$not` of it, never `$bitsAnySet`: null and missing must match (C#'s lifted `!=`). A parameter

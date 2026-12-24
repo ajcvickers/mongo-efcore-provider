@@ -5732,6 +5732,11 @@ Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }, { "$limit" : 1 }, { "$p
 #if EF8 || EF9
     public override async Task Where_enum_has_flag(bool async)
     {
+        if (!TestServer.SupportsBitwiseOperators)
+        {
+            return;
+        }
+
         await base.Where_enum_has_flag(async);
 
         AssertMql(
@@ -5800,7 +5805,7 @@ Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }
 
         AssertMql(
             """
-Gears.{ "$match" : { "$and" : [{ "$expr" : { "$ne" : [{ "$literal" : 2 }, null] } }, { "Rank" : { "$bitsAllSet" : 2 } }] } }
+Gears.{ "$match" : { "Rank" : { "$bitsAllSet" : 2 } } }
 """);
     }
 #endif
@@ -5808,6 +5813,11 @@ Gears.{ "$match" : { "$and" : [{ "$expr" : { "$ne" : [{ "$literal" : 2 }, null] 
 #if EF8 || EF9
     public override async Task Select_enum_has_flag(bool async)
     {
+        if (!TestServer.SupportsBitwiseOperators)
+        {
+            return;
+        }
+
         await base.Select_enum_has_flag(async);
 
         AssertMql(
@@ -7729,6 +7739,9 @@ Weapons.{ "$project" : { "_v" : { "$and" : [{ "$eq" : ["$AmmunitionType", 1] }, 
         await SpecFails.ThrowsAsync(() => base.Navigation_based_on_complex_expression6(async), "TypeLoadException");
     }
 #endif
+
+    private TestServer TestServer
+        => ((MongoTestStore)Fixture.TestStore).TestServer;
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

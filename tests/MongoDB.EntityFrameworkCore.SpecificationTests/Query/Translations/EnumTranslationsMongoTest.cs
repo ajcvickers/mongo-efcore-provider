@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Query.Translations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
+using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 
 namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query.Translations;
 
@@ -167,6 +168,11 @@ BasicTypesEntities.{ "$match" : { "Enum" : { "$eq" : 0 } } }
 
     public override async Task HasFlag()
     {
+        if (!TestServer.SupportsBitwiseOperators)
+        {
+            return;
+        }
+
         await base.HasFlag();
 
         AssertMql(
@@ -211,7 +217,7 @@ BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }, { "$l
 
         AssertMql(
     """
-BasicTypesEntities.{ "$match" : { "$and" : [{ "$expr" : { "$ne" : [{ "$literal" : 8 }, null] } }, { "FlagsEnum" : { "$bitsAllSet" : 8 } }] } }
+BasicTypesEntities.{ "$match" : { "FlagsEnum" : { "$bitsAllSet" : 8 } } }
 """);
     }
 
@@ -249,6 +255,9 @@ BasicTypesEntities.{ "$match" : { "$and" : [{ "$expr" : { "$ne" : [{ "$literal" 
     """);
     }
     // </generated>
+
+    private TestServer TestServer
+        => ((MongoTestStore)Fixture.TestStore).TestServer;
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);
