@@ -156,6 +156,15 @@ internal static class NativeGroupByBinder
         if (!NativeSlotPopulator.TryProbeBareValueRenders(translated, NativeSlotPopulator.UnwrapBoxingToObjectType(body)))
             return false;
 
+        // `GroupBy(a => ((Dog)a).Bark)`: a row that is not a Dog has no value, which must not be read as a second group of 0.
+        if (IsNonNullableValueType(keyType) && DowncastMemberFinder.Contains(body))
+        {
+            if (translated is not MongoFieldExpression)
+                return false;
+
+            throwsOnNull = true;
+        }
+
         // An unmatched outer row of a left join has no value for the inner side, so its _id part is missing/null, read back as default(T) for a non-nullable key
         // (an order-less owner silently becomes a 0 group, or merges with a real one). Decline; a nullable spelling ((decimal?)o.Total) groups it under null and stays
         // native. A key containing a condition over that side declines too: the value is missing but its CLR type non-nullable, so the renderer's null guard
@@ -973,6 +982,27 @@ internal static class NativeGroupByBinder
             }
 
             return base.VisitMember(node);
+        }
+    }
+
+    // Finds a row cast to a derived type (`((Dog)a).Bark`) anywhere in a key.
+    private sealed class DowncastMemberFinder : ExpressionVisitor
+    {
+        private bool _found;
+
+        internal static bool Contains(Expression body)
+        {
+            var finder = new DowncastMemberFinder();
+            finder.Visit(body);
+            return finder._found;
+        }
+
+        protected override Expression VisitUnary(UnaryExpression node)
+        {
+            _found |= !node.Type.IsValueType
+                      && MemberOwnerType.IsDowncast(node, out var operand, out _)
+                      && operand is ParameterExpression or MemberExpression;
+            return base.VisitUnary(node);
         }
     }
 

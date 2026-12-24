@@ -753,7 +753,7 @@ internal sealed partial class MongoExpressionTranslator
                 when TryTranslateGetTypeComparison(getTypeEq, out var getTypeComparison):
                 return getTypeComparison;
 
-            // `root is T` against a non-hierarchy root folds to a constant. See MongoExpressionTranslator.TypeIs.cs.
+            // `row is T`: a discriminator test, or a constant for a type that is not in a hierarchy. See MongoExpressionTranslator.TypeIs.cs.
             case TypeBinaryExpression { NodeType: ExpressionType.TypeIs } typeIs
                 when TryTranslateTypeIs(typeIs, out var typeIsResult):
                 return typeIsResult;
@@ -1973,6 +1973,9 @@ internal sealed partial class MongoExpressionTranslator
                 : ScopeValue(ValueScopeField(property, fieldPath!, node));
         }
 
+        if (TryTranslateSharedElementMember(node, out var guardedMember))
+            return guardedMember;
+
         // A flattened alias with no backing IProperty (a post-Distinct computed key part, or any output alias of a
         // keyed GroupBy.Select) resolves to its top-level output path, so every operator bottoming out here accepts
         // it. See TryResolveFlattenedAlias.
@@ -2121,6 +2124,10 @@ internal sealed partial class MongoExpressionTranslator
             return TranslateNode(node);
 
         if (node is BinaryExpression bitwiseLogical && IsNonNullableBoolLogical(bitwiseLogical))
+            return TranslateNode(node);
+
+        // A type test used as a value (`Select(a => a is Dog)`, a sort or group key).
+        if (node is TypeBinaryExpression)
             return TranslateNode(node);
 
         // A comparison used as a value (`p.Discontinued == ((p.ProductID > 50) != prm)`).

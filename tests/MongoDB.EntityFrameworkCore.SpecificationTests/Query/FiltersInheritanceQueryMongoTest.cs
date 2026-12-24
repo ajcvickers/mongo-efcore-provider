@@ -71,7 +71,7 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "CountryId" : { "$eq" : 1 } } 
         // Review finding: the projection runs on the driver-LINQ fallback (the whole document is fetched, no $project); NativeOnly refuses it ("Query projects a non-entity result").
         AssertMql(
             """
-Animals.
+Animals.{ "$project" : { "_v" : { "$eq" : ["$_t", { "$literal" : "Kiwi" }] }, "_id" : 0 } }
 """);
     }
 

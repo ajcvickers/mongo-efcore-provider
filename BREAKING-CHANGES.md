@@ -148,6 +148,31 @@ The value could not be told from one that is stored in the database.
 
 Cast the value to its nullable type, and supply a default if you want one: `(int?)o.Customer.Rank` or `(int?)o.Customer.Rank ?? 0`.
 
+### An `Include` of a derived type's reference no longer drops rows
+
+#### Old behavior
+
+An `Include` of an optional reference that is declared on a derived type, starting from the base type, returned only the entities that have the referenced entity. The others were missing from the result, without an error. So was selecting the reference, `Select(a => ((Dog)a).Kennel)`.
+
+```csharp
+// Dog derives from Animal and has an optional Kennel
+var animals = db.Animals.Include(a => ((Dog)a).Kennel).ToList(); // only the dogs that have a kennel
+```
+
+This applied to a cast, to `as`, and to the string form, `Include("Kennel")`. `OfType<Dog>().Include(d => d.Kennel)` was not affected.
+
+#### New behavior
+
+All the entities are returned, as on other EF Core providers. The reference is loaded where there is one.
+
+#### Why
+
+An `Include` only loads related data. It must not filter the entities the query returns.
+
+#### Mitigations
+
+If your application relied on the missing rows, add the filter to the query: `Where(a => ((Dog)a).Kennel != null)`.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.
@@ -1273,6 +1298,22 @@ Add `&& x.NullableInt != null` to leave those documents out, or `|| x.NullableIn
 #### With the `Native` query provider
 
 A case-insensitive comparison against a constant is an anchored case-insensitive regex that folds non-ASCII characters too, so `"ÉCOLE"` now matches `"école"`. The regex is anchored with `\z`, so neither form matches a trailing newline any more: `"seattle\n"` no longer matches `ToLower() == "seattle"`.
+
+#### Choosing
+
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
+
+### A property read through a cast is empty on entities of another type
+
+#### With the driver's LINQ provider (the default in earlier releases)
+
+Two types derived from the same base can each have a property stored under the same element name, for example `Cat.Mood` and `Fox.Mood`. `Select(a => ((Fox)a).Mood)` and `Where(a => ((Fox)a).Mood == "calm")` also read the value a `Cat` stored.
+
+A comparison of two fields, or a projected comparison, treated a property that the entity does not have as less than any number: `Select(a => ((Dog)a).Bark < 3)` answered `true` for a `Cat`.
+
+#### With the `Native` query provider
+
+A property read through a cast is `null` for an entity that is not of that type, and `<`, `<=`, `>` and `>=` answer `false` for it.
 
 #### Choosing
 

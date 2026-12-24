@@ -352,12 +352,15 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
             // Query filters are caught by SawNonBareJoinInner above, not by checking the target's GetQueryFilter(): that misses
             // a filter declared on a TPH root and EF10 named filters, and the flat $lookup can't filter, so either would return
-            // wrong rows in every mode. DeclaringEntityType is checked against the root only for non-transitive levels.
+            // wrong rows in every mode. DeclaringEntityType is checked against the root only for non-transitive levels; it may be a
+            // type derived from the root, and the fix-up then skips the rows of other types.
             if (navigation.ForeignKey.Properties.Count != 1                        // composite FK
                 || navigation.ForeignKey.PrincipalKey.Properties.Count != 1        // composite PK
                 || (!transitiveLevels.Contains(include)
-                    && navigation.DeclaringEntityType != mongoQueryExpression.CollectionExpression.EntityType)
-                || !mongoQueryExpression.InnerCollections.ContainsKey(navigation.TargetEntityType))
+                    && !mongoQueryExpression.CollectionExpression.EntityType.IsAssignableFrom(navigation.DeclaringEntityType))
+                // The inner of a reference to a derived type is its root type's collection, narrowed.
+                || !(mongoQueryExpression.InnerCollections.ContainsKey(navigation.TargetEntityType)
+                     || mongoQueryExpression.InnerCollections.ContainsKey(navigation.TargetEntityType.GetRootType())))
             {
                 return false;
             }
@@ -368,7 +371,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
                 // Registered by TranslateJoinCore's multi-join flattening; confirm rather than re-register. A level whose own lookup
                 // carries a join-inner filter is an explicit join, not an Include: declined (a query-filtered Include target is a
                 // separate feature with its own required/optional-FK rules).
-                if (!existing.ForceUnwind || existing.HasInnerPredicate)
+                // Sibling types can declare navigations of the same name, which share an alias.
+                if (!existing.ForceUnwind || existing.HasInnerPredicate || existing.Navigation != navigation)
                 {
                     return false;
                 }

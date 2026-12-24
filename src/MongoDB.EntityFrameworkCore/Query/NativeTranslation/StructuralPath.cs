@@ -158,16 +158,18 @@ internal static class StructuralPath
 
         var names = new List<string>();
         var current = selector.Body.RemoveConvert();
+        var root = current;
         while (current.TryGetMemberOrEFProperty(out var receiver, out var name))
         {
             names.Insert(0, name);
             current = receiver.RemoveConvert();
+            root = receiver;
         }
 
         if (names.Count == 0
             || selector.Parameters.Count != 1
-            || !ReferenceEquals(current, selector.Parameters[0])
-            || !TryResolve(entityType, names, names.Count - 1, out var resolved)
+            || !ReferenceEquals(MemberOwnerType.StripCasts(current), selector.Parameters[0])
+            || !TryResolve(MemberOwnerType.Narrow(entityType, root), names, names.Count - 1, out var resolved)
             || resolved.Leaf is not IProperty leaf)
         {
             return false;
@@ -301,6 +303,10 @@ internal static class StructuralPath
 
         if (scope.FindProperty(name) is { } property)
         {
+            // An owned type's key is not stored with it (it is the owner's key, or an array position), so it has no path.
+            if (property.GetElementName().Length == 0)
+                return false;
+
             leaf = property;
             segment = MongoExpressionTranslator.GetPropertyFieldPath(property);
             return true;
