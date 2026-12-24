@@ -118,11 +118,16 @@ internal static class NativeSlotPopulator
 
         // Also exempt: a Where directly after a finalized keyed GroupBy(key).Select(...), resolving against the Select's output aliases (ProjectedAliasScope)
         // or declining, landing in PostGroupOps after the flatten $project. Where only: ordering/paging/Distinct over grouped output aren't supported yet.
-        var isPostGroupWhere = methodDefinition == QueryableMethods.Where && mongoQ.Select.IsFinalizedKeyedGroupOutput;
+        //
+        // The same holds after a set operation over projected operands: its rows have the operands' aliases, and the operators land in TrailingOps, after the
+        // combine. A projected Distinct as source1 has its own exemption above.
+        var isPostSetOpSlot = mongoQ.Select is { IsProjectedSetOpOutput: true, IsDistinct: false } && IsSevenSlotOperator(methodDefinition);
+        var isPostGroupWhere = methodDefinition == QueryableMethods.Where
+            && (mongoQ.Select.IsFinalizedKeyedGroupOutput || isPostSetOpSlot);
 
         // Likewise OrderBy/ThenBy/Skip/Take after a finalized keyed GroupBy(key).Select(...), recorded into PostGroupOps with the sort key resolving against
         // the output aliases. Not over a join (paging there would need the join-deferral bookkeeping).
-        var isPostGroupOrdering = mongoQ.Select.IsFinalizedKeyedGroupOutput && mongoQ.Joins.Count == 0
+        var isPostGroupOrdering = (isPostSetOpSlot || mongoQ.Select.IsFinalizedKeyedGroupOutput && mongoQ.Joins.Count == 0)
             && (methodDefinition == QueryableMethods.OrderBy || methodDefinition == QueryableMethods.OrderByDescending
                 || methodDefinition == QueryableMethods.ThenBy || methodDefinition == QueryableMethods.ThenByDescending
                 || methodDefinition == QueryableMethods.Skip || methodDefinition == QueryableMethods.Take);
@@ -143,7 +148,7 @@ internal static class NativeSlotPopulator
         // only, so it commutes). Reducers are gated in TryBindReducer; scalar aggregates follow the lookup block.
         //
         // A post-group Where is exempt: a finalized grouping takes precedence in ActiveOps, recording into PostGroupOps after the $lookup/$unwind and $group.
-        if (mongoQ.Select.HasConfirmedJoinLookup && IsSevenSlotOperator(methodDefinition) && !isPostGroupWhere)
+        if (mongoQ.Select.HasConfirmedJoinLookup && IsSevenSlotOperator(methodDefinition) && !isPostGroupWhere && !isPostSetOpSlot)
         {
             mongoQ.Select.MarkNotNativelyRepresentable();
             return;
@@ -167,14 +172,18 @@ internal static class NativeSlotPopulator
             var postGroupRowsAreEntities = mongoQ.Select.GroupsToWholeDocument;
             if (!postGroupRowsAreEntities)
             {
-                translator.ProjectedAliasScope = new MongoProjectedAliasScope(
-                    postGroupKeySelector.Parameters[0], mongoQ.Select.Projection);
+                translator.ProjectedAliasScope = MongoProjectedAliasScope.For(postGroupKeySelector.Parameters[0], mongoQ.Select);
             }
 
             var postGroupAscending = methodDefinition == QueryableMethods.OrderBy || methodDefinition == QueryableMethods.ThenBy;
             if (translator.TryTranslateValue(postGroupKeySelector.Body, out var postGroupKey)
-                && (postGroupRowsAreEntities ? postGroupKey is MongoFieldExpression : postGroupKey is MongoElementRefExpression))
+                && (postGroupRowsAreEntities ? postGroupKey is MongoFieldExpression
+                    : postGroupKey is MongoElementRefExpression || isPostSetOpSlot && postGroupKey is MongoFieldExpression))
             {
+                // A sort already orders a missing value as null.
+                if (postGroupKey is MongoElementRefExpression { NullSafe: true } nullSafeKey)
+                    postGroupKey = new MongoElementRefExpression(nullSafeKey.Path, nullSafeKey.Type);
+
                 var postGroupOrdering = new MongoOrdering(postGroupKey, postGroupAscending);
                 if (methodDefinition == QueryableMethods.OrderBy || methodDefinition == QueryableMethods.OrderByDescending)
                     mongoQ.Select.StartOrReplaceSort(postGroupOrdering);
@@ -197,8 +206,7 @@ internal static class NativeSlotPopulator
             translator.SelfParam = postGroupPredicate.Parameters[0];
             if (!mongoQ.Select.GroupsToWholeDocument)
             {
-                translator.ProjectedAliasScope = new MongoProjectedAliasScope(
-                    postGroupPredicate.Parameters[0], mongoQ.Select.Projection);
+                translator.ProjectedAliasScope = MongoProjectedAliasScope.For(postGroupPredicate.Parameters[0], mongoQ.Select);
             }
 
             if (translator.TryTranslate(postGroupPredicate.Body, out var postGroupNode))

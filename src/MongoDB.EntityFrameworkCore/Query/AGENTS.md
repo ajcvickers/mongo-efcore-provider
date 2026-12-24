@@ -463,11 +463,18 @@ Scope, joins, grouping:
   nullable/reference elements; entity elements decline.
 - **Set ops form a tree; each `Union`'s dedup belongs to its own link**, never hoisted or flattened
   (`A.Concat(B.Union(C))` differs from a left chain). Ops recorded between links go to `TrailingOps`, then move to the new
-  link's `PrecedingOps` (`AppendSetOperation`). `Intersect`/`Except` never nest.
+  link's `PrecedingOps` (`AppendSetOperation`). Whole-entity `Intersect`/`Except` never nest; projected operands nest and chain with all
+  four operators (`IsProjectedSetOpChainSelect`).
 - **Projected set-op operands are read through source1's shaper.** Bare scalars with different aliases re-alias source2
   (`CanAlignBareScalarAliases`). A constant/parameter on source1 declines unless `CanRebindConstantLeafToDocument`.
   source1 may be a single-level confirmed join scope; source2 has no lookups. Operands must store each alias the same way
   (`OperandSerializationsMatch`).
+- **Operators after a projected set op read its aliases, in `TrailingOps`** (`IsProjectedSetOpOutput`, `MongoProjectedAliasScope.For`): `Where`,
+  sorting, paging, `First`/`Single`/`Last`, scalar aggregates, `Contains`, `Distinct` and further set ops. An alias's rows come from every
+  operand, so check all of them (`Leaves`): each must be a property stored alike, which then serializes the other side of a comparison, or a
+  default-serialized value of a type `BsonValue.Create` maps. A value that some operand can store as null behind a non-nullable type declines,
+  because a filter would silently drop or keep the row that reading must throw for (`HasValueInEveryRow`). `GroupBy` declines unless source1
+  is itself a `Distinct` or `GroupBy`, and EF rejects a second `Select`.
 - **A composite `$group` `_id` omits a missing sub-key**; `RenderCompositeKeyPart` `$ifNull`-normalizes every possibly-null
   part once. Key-only accumulator conditions use `NullSafeKeyRead`.
 

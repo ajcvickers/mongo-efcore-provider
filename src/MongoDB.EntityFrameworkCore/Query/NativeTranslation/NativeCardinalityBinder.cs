@@ -38,13 +38,16 @@ internal static class NativeCardinalityBinder
         // terminal ($limit goes into TrailingOps) and a projected Distinct ($limit routes into PostGroupOps via ActiveOps, as in TryBindAggregate).
         var isPostDistinctReducer = select.IsProjectedDistinctOutput;
 
-        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer)
+        var isPostSetOpReducer = select.IsProjectedSetOpOutput;
+
+        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer && !isPostSetOpReducer)
             return false;
 
         // A reducer after a confirmed two-sided join must fall back: its $limit lands in PipelineOps, before the join's $lookup/$unwind, so First()
         // would limit to the first outer row and drop it if it has no match (scalar aggregates are safe). Exempt: every join row-count-preserving
         // (a left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows, so a $limit before it equals one after.
-        if (select.HasConfirmedJoinLookup && !mongoQ.AreAllJoinsRowCountPreserving())
+        // After a set operation the $limit goes into TrailingOps, after the join.
+        if (select.HasConfirmedJoinLookup && !isPostSetOpReducer && !mongoQ.AreAllJoinsRowCountPreserving())
             return false;
 
         // No HasLimit guard: consecutive $limits narrow monotonically (Take(3).First() emits [$limit 3, $limit 1]).
@@ -55,7 +58,7 @@ internal static class NativeCardinalityBinder
         var isUnorderedLast = kind is MongoReducerKind.Last or MongoReducerKind.LastOrDefault
             && !select.TryFlipTrailingSortDirection();
 
-        if (isUnorderedLast && isPostDistinctReducer)
+        if (isUnorderedLast && select.Grouping != null)
             return false;
 
         var cardinality = MongoCardinality.ForReducer(kind, resultType, isUnorderedLast);
@@ -66,9 +69,10 @@ internal static class NativeCardinalityBinder
             select.AppendLimit(new MongoConstantExpression(limit, forSerialization: null));
         }
 
-        // Cardinality and Grouping are normally exclusive; a post-Distinct reducer is the sanctioned exception (see TryBindAggregate).
-        if (isPostDistinctReducer)
-            select.SetGroupedTerminalAggregate(select.Grouping!, cardinality, postGroupPredicate: null);
+        // Cardinality and Grouping are normally exclusive; the exceptions are a post-Distinct reducer (see TryBindAggregate) and a grouped source1 of a
+        // set operation, whose $group precedes the combine.
+        if (select.Grouping is { } grouping)
+            select.SetGroupedTerminalAggregate(grouping, cardinality, postGroupPredicate: null);
         else
             select.Cardinality = cardinality;
         return true;
@@ -89,7 +93,7 @@ internal static class NativeCardinalityBinder
     {
         var select = mongoQ.Select;
         if (select.Grouping != null
-            || select.HasTerminalOperator
+            || select.HasTerminalOperator && !select.IsProjectedSetOpOutput
             || select.HasStringSequenceProjectionLeaf
             || select.Projection is not [var projection])
         {
@@ -113,6 +117,18 @@ internal static class NativeCardinalityBinder
 
         if (TryGetBareServerValueProjection(mongoQ, sourceShaper) is { } bareSource)
         {
+            // The combined rows are matched by alias, after the combine, as Any(x => x == item) would be.
+            if (select.IsProjectedSetOpOutput)
+            {
+                if (IsArrayTyped(sourceShaper.Type) || !sourceShaper.Type.IsAssignableFrom(item.Type))
+                    return false;
+
+                var row = Expression.Parameter(sourceShaper.Type, "e");
+                var value = item.Type == row.Type ? item : Expression.Convert(item, row.Type);
+                return TryBindAggregate(
+                    mongoQ, MongoAggregateOperator.Any, selector: null, Expression.Lambda(Expression.Equal(row, value), row), typeof(bool));
+            }
+
             // Joins.Count == 0: a joined field would be matched in PipelineOps, BEFORE its $lookup. An ARRAY-typed field is excluded too: a {field: value}
             // match also matches element-wise (`Select(r => r.Tags).Contains(null)` would match a Tags array CONTAINING a null), whereas LINQ compares whole arrays.
             if (mongoQ.Joins.Count != 0
@@ -212,14 +228,17 @@ internal static class NativeCardinalityBinder
         var isPostGroupTerminalAggregate =
             isPostDistinctAggregate || isPostGroupBySelectAggregate || isPostGroupBySelectlessMinMax;
 
-        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostGroupTerminalAggregate)
+        // After a set operation over projected operands, the predicate lands in TrailingOps and the terminal stage follows them.
+        var isPostSetOpAggregate = select.IsProjectedSetOpOutput && !isPostGroupTerminalAggregate && select.Grouping == null;
+
+        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostGroupTerminalAggregate && !isPostSetOpAggregate)
             return false;
 
         // A predicate after a keyed GroupBy.Select records into ActiveOps, which lower after this grouping's flatten only when
         // IsFinalizedKeyedGroupOutput holds; over a nested GroupBy or set op it would run ahead of the $group (GroupBy.Select.GroupBy.Select.All(pred)
         // answered wrongly). Predicate-free and selector-only forms are unaffected: the terminal stage follows every op.
         if (isPostGroupBySelectAggregate && (op is MongoAggregateOperator.All || predicate != null)
-            && !select.IsFinalizedKeyedGroupOutput)
+            && !select.IsFinalizedKeyedGroupOutput && !select.IsProjectedSetOpOutput)
             return false;
 
         // predicate is null for selector aggregates and bare Any()/Count(); SelfParam is then unused.
@@ -230,8 +249,8 @@ internal static class NativeCardinalityBinder
         // a different value, so only the projection is consulted (ProjectedAliasScope). With neither predicate nor selector the translator is unused.
         if (isPostDistinctAggregate)
             translator.DistinctAliasScope = select.Grouping;
-        else if (isPostGroupBySelectAggregate && (predicate ?? selector)?.Parameters[0] is { } aliasParameter)
-            translator.ProjectedAliasScope = new MongoProjectedAliasScope(aliasParameter, select.Projection);
+        else if ((isPostGroupBySelectAggregate || isPostSetOpAggregate) && (predicate ?? selector)?.Parameters[0] is { } aliasParameter)
+            translator.ProjectedAliasScope = MongoProjectedAliasScope.For(aliasParameter, select);
 
         MongoExpression? operand = null;
         List<LookupExpression> referencedLookups = [];
@@ -309,7 +328,7 @@ internal static class NativeCardinalityBinder
             // The query-dialect negator declines a bare-accumulator-alias comparison, so post-group aggregates fall back to
             // NativeGroupByBinder.TryNegateGroupComparison; row-level predicates use TryNegate only (All_with_a_field_to_field_predicate_still_falls_back).
             if (!MongoExpressionNegator.TryNegate(predicateNode, out var negatedNode)
-                && !(isPostGroupTerminalAggregate
+                && !((isPostGroupTerminalAggregate || isPostSetOpAggregate)
                      && NativeGroupByBinder.TryNegateGroupComparison(predicateNode, out negatedNode)))
                 return false; // no exact complement — decline, so the query falls back to driver-LINQ
 
