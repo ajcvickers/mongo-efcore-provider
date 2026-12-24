@@ -44,11 +44,6 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         var mongo1 = (MongoQueryExpression)source1.QueryExpression;
         var mongo2 = (MongoQueryExpression)source2.QueryExpression;
 
-        if (IsCastEntityShaper(source1.ShaperExpression) || IsCastEntityShaper(source2.ShaperExpression))
-        {
-            return Decline();
-        }
-
         if (IsPlainWholeEntitySelect(mongo1) && IsPlainWholeEntitySelect(mongo2)
             && mongo1.CollectionExpression.EntityType == mongo2.CollectionExpression.EntityType)
         {
@@ -121,20 +116,15 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             return source1;
         }
 
-        return Decline();
-
         // Out of scope. Union/Concat fall back gracefully. Intersect/Except have no driver-LINQ fallback, so
         // return null to hard-fail cleanly in every mode.
-        ShapedQueryExpression? Decline()
+        if (kind is MongoSetOperationKind.Intersect or MongoSetOperationKind.Except)
         {
-            if (kind is MongoSetOperationKind.Intersect or MongoSetOperationKind.Except)
-            {
-                return null;
-            }
-
-            mongo1.Select.MarkNotNativelyRepresentable();
-            return source1;
+            return null;
         }
+
+        mongo1.Select.MarkNotNativelyRepresentable();
+        return source1;
     }
 
     // Appends mongo2 as the next set-op link of mongo1's select and marks mongo1 a set op.
