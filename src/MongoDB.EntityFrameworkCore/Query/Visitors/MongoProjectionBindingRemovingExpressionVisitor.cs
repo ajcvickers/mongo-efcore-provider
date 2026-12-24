@@ -167,7 +167,7 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
         typeof(MongoProjectionBindingRemovingExpressionVisitor)
             .GetMethod(nameof(IsElementAbsent), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    private static readonly ConstructorInfo SequenceContainsNoElementsConstructorInfo =
+    private static readonly ConstructorInfo InvalidOperationExceptionConstructorInfo =
         typeof(InvalidOperationException).GetConstructor([typeof(string)])!;
 
     // EF lifts a complex struct to Nullable<struct> by wrapping it in a Convert, and drops the null test of `x.Nav != null ? x.Nav.Value : null`
@@ -180,6 +180,31 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
             : base.VisitUnary(node);
 
     protected override Expression VisitExtension(Expression extensionExpression)
+    {
+        var read = VisitExtensionCore(extensionExpression);
+        return extensionExpression is ProjectionBindingExpression binding
+               && read.Type.IsValueType
+               && Nullable.GetUnderlyingType(read.Type) is null
+               && !ReadsUnprojectedDocuments
+               && GetProjection(binding).Alias is { } alias
+               && _queryExpression.Select.Projection.Any(p => p.Alias == alias && p.ThrowsWhenUnmatched)
+            ? ThrowWhenUnmatched(alias, read)
+            : read;
+    }
+
+    // The native $project answers null under `alias` when the optional reference the value belongs to isn't there, and leaves it missing when the
+    // document is there but lacks the element, which `read` handles.
+    private Expression ThrowWhenUnmatched(string alias, Expression read)
+        => Expression.Condition(
+            Expression.AndAlso(
+                Expression.Call(IsElementAbsentOrNullMethodInfo, DocParameter, Expression.Constant(alias)),
+                Expression.Not(Expression.Call(IsElementAbsentMethodInfo, DocParameter, Expression.Constant(alias)))),
+            Expression.Throw(
+                Expression.New(InvalidOperationExceptionConstructorInfo, Expression.Constant(RuntimeNullableValueMessage.Text)),
+                read.Type),
+            read);
+
+    private Expression VisitExtensionCore(Expression extensionExpression)
     {
         switch (extensionExpression)
         {
@@ -358,7 +383,7 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                                 IsElementAbsentOrNullMethodInfo, DocParameter, Expression.Constant(projection.Alias)),
                             Expression.Throw(
                                 Expression.New(
-                                    SequenceContainsNoElementsConstructorInfo,
+                                    InvalidOperationExceptionConstructorInfo,
                                     Expression.Constant("Sequence contains no elements")),
                                 projectionBindingExpression.Type),
                             CreateAliasRead(projection.Alias, projectionBindingExpression.Type));
@@ -1290,7 +1315,8 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
     /// <summary>
     /// On the native Projection route over a join scope, reads a bare stored scalar leaf of a non-nullable property
     /// (<c>o.Customer!.Rank</c>; <see cref="MongoAggregationExpressionRenderer.ReadsJoinScopeBareScalarThroughProperty"/>)
-    /// through that property like a root bare leaf: MISSING (an unmatched optional reference after <c>$lookup</c>) reads
+    /// through that property like a root bare leaf: MISSING (the joined document omits the field; <see cref="ThrowWhenUnmatched"/>
+    /// handles one that isn't there) reads
     /// <c>default(T)</c> as driver-LINQ's push-down did, an explicit null throws (a <c>bool</c> reads false). The generic
     /// alias read would throw for MISSING and read an explicit null as <c>0</c>.
     /// </summary>

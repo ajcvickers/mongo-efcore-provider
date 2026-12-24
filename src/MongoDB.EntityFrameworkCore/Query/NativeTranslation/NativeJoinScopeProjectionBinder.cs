@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
@@ -209,7 +210,8 @@ internal static class NativeJoinScopeProjectionBinder
                 && TryTranslateScopeNullCheckConditional(mongoQ, scope, rootParam, conditionalLeaf, out var conditionalValue))
             {
                 // Read back whole by alias: a branch construction its class map would misread must decline.
-                if (NativeProjectionBinder.IsMisreadWholeValueLeaf(conditionalValue) || !TryStage(alias, conditionalValue))
+                if (NativeProjectionBinder.IsMisreadWholeValueLeaf(conditionalValue)
+                    || !TryStageValue(CreateValueProjection(scope, alias, leafBody, conditionalValue)))
                 {
                     return false;
                 }
@@ -256,7 +258,7 @@ internal static class NativeJoinScopeProjectionBinder
             var throwsOnNull = nonNullableRead == NonNullableValueRead.ThrowOnNull;
 
             // A ternary/coalesce over constructions is read back whole by alias through the type's class map, which may name elements differently (`Id` vs `_id`).
-            if (NativeProjectionBinder.IsMisreadWholeValueLeaf(computedLeaf) || !TryStage(alias, computedLeaf, throwsOnNull))
+            if (NativeProjectionBinder.IsMisreadWholeValueLeaf(computedLeaf) || !TryStageValue(CreateValueProjection(scope, alias, leafBody, computedLeaf, throwsOnNull)))
             {
                 return false;
             }
@@ -278,17 +280,117 @@ internal static class NativeJoinScopeProjectionBinder
         ConfirmEntireChain(mongoQ, scope);
         return true;
 
-        bool TryStage(string alias, MongoExpression value, bool throwsOnNull = false)
+        bool TryStage(string alias, MongoExpression value)
+            => TryStageValue(new MongoProjection(alias, value));
+
+        bool TryStageValue(MongoProjection projection)
         {
-            if (!seenAliases.Add(alias))
+            if (!seenAliases.Add(projection.Alias))
             {
                 return false;
             }
 
-            staged.Add(new MongoProjection(alias, value, ThrowsOnNull: throwsOnNull));
+            staged.Add(projection);
             return true;
         }
     }
+
+    /// <summary>
+    /// The projection of a value leaf over a join scope. A non-nullable value read from the document of an optional reference is projected as null when
+    /// that document isn't there, and flagged to throw on it (<see cref="MongoProjection.ThrowsWhenUnmatched"/>): there is no value to return, and
+    /// <c>default(T)</c> would look like one. A document that is there but lacks the element is a different case, still read as before (D-F10).
+    /// </summary>
+    /// <remarks>
+    /// A leaf flagged <paramref name="throwsOnNull"/> already throws, and a leaf that can be null (<c>(int?)o.Customer!.Rank</c>, or boxed) reads null.
+    /// </remarks>
+    internal static MongoProjection CreateValueProjection(
+        MongoJoinScope scope, string alias, Expression leafBody, MongoExpression value, bool throwsOnNull = false)
+    {
+        var rendered = throwsOnNull || !leafBody.Type.IsValueType || Nullable.GetUnderlyingType(leafBody.Type) is not null
+            ? value
+            : NullWhenUnmatched(scope, value, presentPrefix: null);
+
+        return ReferenceEquals(rendered, value)
+            ? new MongoProjection(alias, value, ThrowsOnNull: throwsOnNull)
+            : new MongoProjection(alias, value, RenderedAs: rendered, ThrowsWhenUnmatched: true);
+    }
+
+    // Rewrites the positions a value is selected from (a bare field, a conditional's branches, the fallback of `??`). Most operators over a field
+    // already answer null for a missing operand, so under one (underOperator) only Math.Sign/Min/Max are rewritten, which answer a value.
+    // presentPrefix: the level an enclosing null check has proven present.
+    private static MongoExpression NullWhenUnmatched(
+        MongoJoinScope scope, MongoExpression value, string? presentPrefix, bool underOperator = false)
+    {
+        switch (value)
+        {
+            case MongoMathExpression math when !MongoGroupElementTranslator.IsNullPropagatingMathFunction(math.Function):
+                return LevelsRead(scope, math).Where(l => l.InnerPrefix != presentPrefix).Aggregate(value, NullWithoutKey);
+
+            case MongoMathExpression math:
+                var operands = math.Operands.Select(o => NullWhenUnmatched(scope, o, presentPrefix, underOperator: true)).ToList();
+                return operands.SequenceEqual(math.Operands, ReferenceEqualityComparer.Instance)
+                    ? value
+                    : new MongoMathExpression(math.Function, operands, math.Type);
+
+            case MongoBinaryExpression { IsArithmetic: true } arithmetic:
+                var leftOperand = NullWhenUnmatched(scope, arithmetic.Left, presentPrefix, underOperator: true);
+                var rightOperand = NullWhenUnmatched(scope, arithmetic.Right, presentPrefix, underOperator: true);
+                return ReferenceEquals(leftOperand, arithmetic.Left) && ReferenceEquals(rightOperand, arithmetic.Right)
+                    ? value
+                    : new MongoBinaryExpression(arithmetic.Operator, leftOperand, rightOperand);
+
+            case MongoConvertExpression convert:
+                var converted = NullWhenUnmatched(scope, convert.Operand, presentPrefix, underOperator: true);
+                return ReferenceEquals(converted, convert.Operand) ? value : new MongoConvertExpression(converted, convert.Type);
+
+            case MongoConditionalExpression conditional:
+                var check = conditional.Test as MongoLookupNullCheckExpression;
+                var ifTrue = NullWhenUnmatched(
+                    scope, conditional.IfTrue, check is { IsNotNull: true } ? check.LookupAlias : presentPrefix, underOperator);
+                var ifFalse = NullWhenUnmatched(
+                    scope, conditional.IfFalse, check is { IsNotNull: false } ? check.LookupAlias : presentPrefix, underOperator);
+                return ReferenceEquals(ifTrue, conditional.IfTrue) && ReferenceEquals(ifFalse, conditional.IfFalse)
+                    ? value
+                    : new MongoConditionalExpression(conditional.Test, ifTrue, ifFalse);
+
+            case MongoCoalesceExpression coalesce:
+                var right = NullWhenUnmatched(scope, coalesce.Right, presentPrefix, underOperator);
+                return ReferenceEquals(right, coalesce.Right) ? value : new MongoCoalesceExpression(coalesce.Left, right);
+
+            case MongoFieldExpression field
+                when !underOperator && LevelsRead(scope, field).SingleOrDefault() is { } level && level.InnerPrefix != presentPrefix:
+                // A stored null reads false for a bool (MongoAggregationExpressionRenderer.DriverReadsNullAsDefault), so it must not look unmatched.
+                return NullWithoutKey(
+                    MongoAggregationExpressionRenderer.DriverReadsNullAsDefault(field.Type)
+                        ? new MongoCoalesceExpression(field, new MongoConstantExpression(false, forSerialization: null))
+                        : field,
+                    level);
+
+            default:
+                return value;
+        }
+
+        // The key, not the document: a $lookup nested in a document that isn't there creates it, without a key.
+        static MongoExpression NullWithoutKey(MongoExpression value, MongoJoinScopeLevel level)
+            => new MongoConditionalExpression(
+                new MongoElementNullCheckExpression(level.InnerPrefix + "._id", isNotNull: true),
+                value,
+                new MongoConstantExpression(null, forSerialization: null));
+    }
+
+    // The optional levels a computed value always reads. Not those under a conditional or `??`, which may not read theirs.
+    private static IEnumerable<MongoJoinScopeLevel> LevelsRead(MongoJoinScope scope, MongoExpression value)
+        => value switch
+        {
+            MongoFieldExpression field => scope.Levels
+                .Where(l => l.IsLeftOuter && field.ElementName.StartsWith(l.InnerPrefix + ".", StringComparison.Ordinal)).Take(1),
+            MongoMathExpression math => math.Operands.SelectMany(o => LevelsRead(scope, o)).Distinct(),
+            MongoBinaryExpression { IsArithmetic: true } arithmetic
+                => LevelsRead(scope, arithmetic.Left).Union(LevelsRead(scope, arithmetic.Right)),
+            MongoConvertExpression convert => LevelsRead(scope, convert.Operand),
+            MongoDatePartExpression datePart => LevelsRead(scope, datePart.Operand),
+            _ => []
+        };
 
     /// <summary>The shared gate of the <c>Select</c>-over-join-scope binders: a join scope backed by a native <c>$lookup</c>, nothing projected yet, and a selector over the single transparent-identifier parameter.</summary>
     private static bool TryGetEligibleScope(
@@ -387,7 +489,8 @@ internal static class NativeJoinScopeProjectionBinder
             return false;
         }
 
-        mongoQ.Select.AddProjection(new MongoProjection(NativeProjectionBinder.SyntheticBareProjectionAlias, leaf));
+        mongoQ.Select.AddProjection(
+            CreateValueProjection(scope, NativeProjectionBinder.SyntheticBareProjectionAlias, conditional, leaf));
         ConfirmEntireChain(mongoQ, scope);
         return true;
     }

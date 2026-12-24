@@ -51,6 +51,15 @@ namespace MongoDB.EntityFrameworkCore.Query.Expressions;
 /// <c>MongoGroupingKeyPart.MarksMissing</c> and the flatten restores MISSING from the marker. A missing value reads
 /// as <c>default(T)</c>, a null throws.
 /// </param>
+/// <param name="RenderedAs">
+/// What the server evaluates instead of <paramref name="Expression"/>, when they differ: the same leaf with each value read from an
+/// optional joined document answering null when that document isn't there (<c>NativeJoinScopeProjectionBinder.CreateValueProjection</c>), so that it can be told from a
+/// document that lacks the element. <paramref name="Expression"/> stays what the leaf is resolved and classified by.
+/// </param>
+/// <param name="ThrowsWhenUnmatched">
+/// Read-side only: a null here means the joined document isn't there, so a non-nullable read throws EF's "Nullable object must have a
+/// value." A missing value still reads as it did without this flag.
+/// </param>
 internal readonly record struct MongoProjection(
     string Alias,
     MongoExpression Expression,
@@ -58,4 +67,11 @@ internal readonly record struct MongoProjection(
     bool ThrowsOnNull = false,
     bool ThrowsOnMalformedNull = false,
     bool DefaultsOnMalformedMissing = false,
-    System.Collections.Generic.IReadOnlyList<string>? PrunedElementFields = null);
+    System.Collections.Generic.IReadOnlyList<string>? PrunedElementFields = null,
+    MongoExpression? RenderedAs = null,
+    bool ThrowsWhenUnmatched = false)
+{
+    /// <summary>The expression the server evaluates.</summary>
+    public MongoExpression ServerExpression
+        => RenderedAs ?? Expression;
+}
