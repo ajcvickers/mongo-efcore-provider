@@ -129,8 +129,7 @@ public class LookupThroughMissingReferenceTests(TemporaryDatabaseFixture databas
         AssertRows(mode, ["1:1:1,2", "2:-:none", "3:-:none", "4:-:"],
             () => db.Orders.Include(o => o.Customer!.Notes).Include(o => o.Customer!.Card).OrderBy(o => o.Id).ToList()
                 .Select(o => $"{o.Id}:{Show(o.Customer?.Card?.Id)}:"
-                             + (o.Customer == null ? "none" : string.Join(",", o.Customer.Notes.Select(n => n.Id).Order()))),
-            refusedIn: MongoQueryProvider.NativeOnly);
+                             + (o.Customer == null ? "none" : string.Join(",", o.Customer.Notes.Select(n => n.Id).Order()))));
     }
 
     // These have no translation in any mode. One that is added has to return the same rows as the navigations above.

@@ -122,7 +122,11 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
         var graph = Data.CreateTrips();
         var expected = Dump(Apply(graph.Trips.AsQueryable(), graph.Bags.AsQueryable()).ToList(), pathList);
 
-        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        // The fallback answers sibling collections of a joined entity as well, and has to agree.
+        MongoQueryProvider[] modes = source == "join" && paths == "Bags Notes"
+            ? [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq]
+            : [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native];
+        foreach (var mode in modes)
         {
             foreach (var tracking in new[] { false, true })
             {
@@ -156,8 +160,72 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
     public void Includes_after_other_operators_load_the_same_graph(string source, string paths)
         => Check(source, paths);
 
+    public static readonly TheoryData<string, string> SourcesAndReducers = CreateSourcesAndReducers();
+
+    private static TheoryData<string, string> CreateSourcesAndReducers()
+    {
+        var result = new TheoryData<string, string>();
+        foreach (var source in new[]
+                 {
+                     "join", "left join", "join twice", "join then page", "join inner", "page then join", "one of a join", "one of a join inner", "none of a join"
+                 })
+        {
+            foreach (var reducer in new[] { "First", "FirstOrDefault", "Single", "SingleOrDefault", "Last", "LastOrDefault" })
+            {
+                result.Add(source, reducer);
+            }
+        }
+
+        return result;
+    }
+
+    // The one row, or the exception for none or too many, is that of the joined rows. A limit ahead of the join would be of the outer documents,
+    // which can have no match or several.
+    [Theory]
+    [MemberData(nameof(SourcesAndReducers))]
+    public void One_entity_of_a_join(string source, string reducer)
+    {
+        var graph = Data.CreateGraph();
+        foreach (var paths in new string[][] { [], ["Items", "Tags"], ["Home.Shops", "Items", "Tags", "Marks"] })
+        {
+            var expected = Run(Apply(source, graph.Nodes.AsQueryable(), graph.Items.AsQueryable()), paths);
+            foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+            {
+                using var db = data.CreateContext(mode);
+                Assert.Equal(expected, Run(Include(Apply(source, db.Nodes, db.Items).AsNoTracking(), paths), paths));
+            }
+        }
+
+        string Run(IQueryable<Node> nodes, string[] paths)
+        {
+            try
+            {
+                var node = reducer switch
+                {
+                    "First" => nodes.First(),
+                    "FirstOrDefault" => nodes.FirstOrDefault(),
+                    "Single" => nodes.Single(),
+                    "SingleOrDefault" => nodes.SingleOrDefault(),
+                    "Last" => nodes.Last(),
+                    "LastOrDefault" => nodes.LastOrDefault(),
+                    _ => throw new ArgumentOutOfRangeException(nameof(reducer))
+                };
+                return node is null ? "none" : Dump([node], paths);
+            }
+            catch (InvalidOperationException exception) when (exception.Message.StartsWith("Sequence contains", StringComparison.Ordinal))
+            {
+                return exception.Message;
+            }
+        }
+    }
+
     private void Check(string source, string paths)
     {
+        // The fallback answers sibling collections of a joined entity as well, and has to agree.
+        MongoQueryProvider[] modes = source == "join" && paths is "Items Tags" or "Items Tags Marks"
+            ? [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq]
+            : [MongoQueryProvider.NativeOnly, MongoQueryProvider.Native];
+
         const string special = "Special:";
         var pathList = paths.Split(' ').Select(p => p.StartsWith(special, StringComparison.Ordinal) ? p[special.Length..] : p).ToArray();
         var isSpecial = paths.StartsWith(special, StringComparison.Ordinal);
@@ -166,7 +234,7 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
         var expected = Dump(
             isSpecial ? graph.Nodes.OfType<SpecialNode>().ToList() : Apply(source, graph.Nodes.AsQueryable(), graph.Items.AsQueryable()).ToList(), pathList);
 
-        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        foreach (var mode in modes)
         {
             foreach (var tracking in new[] { false, true })
             {
@@ -201,6 +269,11 @@ public class IncludeShapeTests(IncludeShapeTests.Data data) : IClassFixture<Incl
                 .Join(nodes, x => x.n.ParentId, p => p.Id, (x, p) => new { x.n, x.i, p }).OrderBy(x => x.i.Id).Select(x => x.n),
             "join then page" => nodes.Join(items, n => n.Id, i => i.NodeId, (n, i) => new { n, i }).OrderBy(x => x.i.Id).Skip(1).Take(2).Select(x => x.n),
             "join inner" => items.Join(nodes, i => i.NodeId, n => n.Id, (i, n) => new { n, i }).OrderBy(x => x.i.Id).Select(x => x.n),
+            "page then join" => nodes.OrderByDescending(n => n.Id).Take(4).Join(items, n => n.Id, i => i.NodeId, (n, i) => new { n, i })
+                .OrderBy(x => x.i.Id).Select(x => x.n),
+            "one of a join" => nodes.Join(items.Where(i => i.Id == 3), n => n.Id, i => i.NodeId, (n, i) => n),
+            "one of a join inner" => items.Where(i => i.Id == 3).Join(nodes, i => i.NodeId, n => n.Id, (i, n) => n),
+            "none of a join" => nodes.Where(n => n.Id == -1).Join(items, n => n.Id, i => i.NodeId, (n, i) => n),
             _ => throw new ArgumentOutOfRangeException(nameof(source))
         };
 

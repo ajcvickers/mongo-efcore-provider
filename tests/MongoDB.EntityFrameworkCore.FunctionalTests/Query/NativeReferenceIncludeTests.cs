@@ -273,36 +273,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.All(driverResults, o => Assert.Equal("Midwest", o.Buyer.Address.Region?.Name));
     }
 
-    /// <summary>
-    /// Shapes <c>TryConfirmReferenceInclude</c> must decline rather than silently admit. Each row asserts that
-    /// <see cref="MongoQueryProvider.NativeOnly"/> throws and that <see cref="MongoQueryProvider.Native"/> returns the same
-    /// rows (by value) as <see cref="MongoQueryProvider.DriverLinq"/>.
-    /// </summary>
-    // Rows are description strings because a Func over the private ReferenceIncludeDbContext can't appear in a
-    // public [Theory] signature (CS0050/CS0051); GetDeclinedShapeBuilder maps them back.
-    public static TheoryData<string> DeclinedShapeDescriptions => new()
-    {
-        // A user join with a downstream Include: the trailing IncludeExpression's EntityExpression is a double
-        // hop (ti.Outer.Outer). See GetDeclinedShapeBuilder for what declines it.
-        "user join with downstream Include",
-        // Composite FK/PK is a separate test: driver LINQ can't translate it either, so there's no oracle.
-    };
-
-    private static Func<ReferenceIncludeDbContext, IQueryable> GetDeclinedShapeBuilder(string description)
-        => description switch
-        {
-            // No trailing Select: EF drops an unreferenced Include under a scalar Select, so the row would hit
-            // the generic non-entity-projection decline instead of the Include guard.
-            //
-            // The double hop matches what TryGetReferenceIncludeChain admits for an N=2 sibling chain; what
-            // declines this row is TryConfirmReferenceIncludeChain's Joins.Count != chain.Count check (two Joins
-            // — the user's and nav-expansion's — but one IncludeExpression). The candidate/confirmed counter
-            // (two candidates, one confirmation) backs it up independently.
-            "user join with downstream Include" =>
-                db => db.Orders.Join(db.Buyers, o => o.BuyerId, b => b.Id, (o, b) => o).Include(o => o.Buyer),
-            _ => throw new ArgumentOutOfRangeException(nameof(description), description, "Unknown declined shape.")
-        };
-
     [Fact]
     public void Distinct_then_Include_goes_native_with_correct_data()
     {
@@ -331,61 +301,6 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.Equal(driverCanonical, nativeCanonical);
         Assert.NotEmpty(nativeCanonical);
     }
-
-    [Theory]
-    [MemberData(nameof(DeclinedShapeDescriptions))]
-    public void Declined_shapes_throw_under_NativeOnly_and_match_DriverLinq_under_Native(string description)
-    {
-        var build = GetDeclinedShapeBuilder(description);
-        var testName = nameof(Declined_shapes_throw_under_NativeOnly_and_match_DriverLinq_under_Native) + "_"
-            + description.Replace(" ", "_").Replace("/", "_");
-
-        using (var nativeOnly = CreateContext(MongoQueryProvider.NativeOnly, testName + "_NativeOnly"))
-        {
-            var ex = Assert.Throws<NativeTranslationNotSupportedException>(
-                () => build(nativeOnly).Cast<object>().ToList());
-
-            // Pinning this message (the Route == Fallback guard) proves the Include guard declined, not the
-            // unrelated "Query projects a non-entity result" decline a trailing projection would trigger.
-            Assert.Contains("Query is not natively representable", ex.Message);
-        }
-
-        if (HasNoDriverLinqParityOracle(description))
-        {
-            // Driver LINQ can't materialize a chained-join whole-entity result ("Document element is missing
-            // for required non-nullable property 'Id'"), and projecting to a scalar would make the NativeOnly
-            // half hit the wrong decline, so parity is untestable for these rows.
-            return;
-        }
-
-        using var native = CreateContext(MongoQueryProvider.Native, testName + "_Native");
-        using var driverLinq = CreateContext(MongoQueryProvider.DriverLinq, testName + "_DriverLinq");
-
-        var nativeRows = build(native).Cast<object>().ToList();
-        var driverRows = build(driverLinq).Cast<object>().ToList();
-
-        var nativeCanonical = nativeRows.Select(Canonicalize).OrderBy(x => x, StringComparer.Ordinal).ToList();
-        var driverCanonical = driverRows.Select(Canonicalize).OrderBy(x => x, StringComparer.Ordinal).ToList();
-
-        Assert.Equal(driverRows.Count, nativeRows.Count);
-        Assert.Equal(driverCanonical, nativeCanonical);
-        Assert.NotEmpty(nativeCanonical); // guard against a vacuous pass from two empty result sets
-    }
-
-    private static bool HasNoDriverLinqParityOracle(string description)
-        => description is "same-target sibling Includes" or "user join with downstream Include";
-
-    // A seed-independent value for a row; ObjectIds differ across independently-seeded contexts.
-    private static string Canonicalize(object entity) => entity switch
-    {
-        Order o => $"Order:{o.Total}",
-        Line l => $"Line:{l.Quantity}",
-        Doc d => $"Doc:{d.Title}",
-        CompositeLine cl => $"CompositeLine:{cl.Quantity}",
-        decimal total => $"Total:{total}",
-        string title => $"Title:{title}",
-        _ => throw new NotSupportedException($"No canonical form registered for {entity.GetType()}.")
-    };
 
     /// <summary>
     /// Composite FK/PK Include declines. Driver LINQ can't translate a composite-key Join/Include either
@@ -773,35 +688,26 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.Equal(oracle, nativeResults.Select(o => o.Total).ToList());
     }
 
-    [Fact]
-    public void Two_joins_onto_the_same_target_stay_declined()
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly, true)]
+    [InlineData(MongoQueryProvider.NativeOnly, false)]
+    [InlineData(MongoQueryProvider.Native, true)]
+    [InlineData(MongoQueryProvider.Native, false)]
+    public void Join_and_Include_onto_the_same_target(MongoQueryProvider mode, bool includeFirst)
     {
-        // Include(Buyer).Join(db.Buyers, ...) registers two candidate joins onto Buyer; InnerCollections (keyed
-        // by entity type) collapses them to one entry, so only the candidate/confirmed counter catches this:
-        // HasUnconfirmedCandidateJoin stays true and Route computes Fallback.
-        using var nativeOnlyDb = CreateContext(MongoQueryProvider.NativeOnly,
-            nameof(Two_joins_onto_the_same_target_stay_declined) + "_NativeOnly");
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
-            nativeOnlyDb.Orders.Include(o => o.Buyer).Join(nativeOnlyDb.Buyers, o => o.BuyerId, b => b.Id, (o, b) => o)
-                .ToList());
+        // Two joins onto Buyer: the query's own, and the Include's. There is no DriverLinq oracle: the driver renders the second $lookup of two
+        // chained joins with the wrong localField.
+        using var db = CreateContext(mode, $"{nameof(Join_and_Include_onto_the_same_target)}_{mode}_{includeFirst}");
+        var buyers = db.Buyers.AsNoTracking().ToDictionary(b => b.Id, b => b.Name);
+        var expected = db.Orders.AsNoTracking().AsEnumerable()
+            .Where(o => buyers.ContainsKey(o.BuyerId)).Select(o => (o.Total, buyers[o.BuyerId])).OrderBy(x => x.Total).ToList();
 
-        // Projects o.Id rather than the whole entity: driver LINQ mis-renders two chained Joins (second $lookup
-        // localField "_outer._outer.BuyerId", "Document element is missing for required non-nullable property
-        // 'Id'"), independent of Include.
-        using var nativeDb = CreateContext(MongoQueryProvider.Native,
-            nameof(Two_joins_onto_the_same_target_stay_declined) + "_Native");
-        var nativeResults = nativeDb.Orders.Include(o => o.Buyer)
-            .Join(nativeDb.Buyers, o => o.BuyerId, b => b.Id, (o, b) => o.Id)
-            .ToList();
+        var orders = includeFirst
+            ? db.Orders.Include(o => o.Buyer).Join(db.Buyers, o => o.BuyerId, b => b.Id, (o, b) => o)
+            : db.Orders.Join(db.Buyers, o => o.BuyerId, b => b.Id, (o, b) => o).Include(o => o.Buyer);
 
-        using var driverDb = CreateContext(MongoQueryProvider.DriverLinq,
-            nameof(Two_joins_onto_the_same_target_stay_declined) + "_DriverLinq");
-        var driverResults = driverDb.Orders.Include(o => o.Buyer)
-            .Join(driverDb.Buyers, o => o.BuyerId, b => b.Id, (o, b) => o.Id)
-            .ToList();
-
-        Assert.Equal(driverResults.Count, nativeResults.Count);
-        Assert.Equal(3, nativeResults.Count); // 4 orders seeded, 1 dangling buyer, inner Join drops it.
+        Assert.Equal(3, expected.Count); // 4 orders seeded, 1 dangling buyer, the inner Join drops it.
+        Assert.Equal(expected, orders.AsNoTracking().ToList().Select(o => (o.Total, o.Buyer.Name)).OrderBy(x => x.Total));
     }
 
     [Fact]

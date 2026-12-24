@@ -754,7 +754,9 @@ internal sealed class MongoStreamingEntityMaterializerRewriter
                 {
                     Navigation = navigation,
                     Target = lookupTarget,
-                    ElementName = rootAlias
+                    ElementName = rootAlias,
+                    // The document of a reference of an owned type is beside the owned document, not in it.
+                    AtRoot = allowLookupReferences && !isRootPlan
                 });
                 continue;
             }

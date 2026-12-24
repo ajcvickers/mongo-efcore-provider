@@ -245,9 +245,9 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
         => k.Name + ":" + (k.Badge is null ? "-" : k.Badge.Code ?? "empty badge") + (k.Toys.Count == 0 ? "" : $"[{string.Join(" ", k.Toys.Select(t => t.Name))}]");
 
     // Runs `query` in every mode and returns the NativeOnly rows; Native and DriverLinq must produce the same rows. NativeOnly also runs
-    // without tracking. `expectNative` false means NativeOnly must refuse while Native still answers like the oracle.
+    // without tracking, unless `trackingOnly`.
     private string[] RunAllModes<TEntity>(
-        string test, Func<BesideDbContext, IQueryable<TEntity>> query, Func<TEntity, string> describe, bool expectNative,
+        string test, Func<BesideDbContext, IQueryable<TEntity>> query, Func<TEntity, string> describe,
         bool trackingOnly = false)
         where TEntity : class
     {
@@ -262,12 +262,6 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
         var oracle = Run(MongoQueryProvider.DriverLinq);
         Assert.Equal(oracle, Run(MongoQueryProvider.Native));
 
-        if (!expectNative)
-        {
-            Assert.ThrowsAny<NativeTranslationNotSupportedException>(() => Run(MongoQueryProvider.NativeOnly));
-            return oracle;
-        }
-
         Assert.Equal(oracle, Run(MongoQueryProvider.NativeOnly));
         if (!trackingOnly)
         {
@@ -278,8 +272,8 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
         return oracle;
     }
 
-    private string[] RunOwners(string test, Func<BesideDbContext, IQueryable<Owner>> query, bool expectNative = true)
-        => RunAllModes(test, query, Describe, expectNative);
+    private string[] RunOwners(string test, Func<BesideDbContext, IQueryable<Owner>> query, bool trackingOnly = false)
+        => RunAllModes(test, query, Describe, trackingOnly);
 
     private static string[] Names(string[] rows)
         => rows.Select(r => r.Split('|')[0]).ToArray();
@@ -421,7 +415,6 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
         var rows = RunAllModes(nameof(Collection_ThenInclude_off_a_reference_whose_target_has_owned_navigations),
             db => db.Kids.Include(k => k.Owner).ThenInclude(o => o!.Kids).OrderBy(k => k.Id),
             k => $"{Describe(k)} <- {(k.Owner is null ? "-" : Describe(k.Owner))}",
-            expectNative: true,
             trackingOnly: true); // EF refuses an Include cycle in a plain no-tracking query
 
         Assert.Equal("k11:b11 <- " + Ann + "|k11:b11,k12:-||-", rows[0]);
@@ -433,8 +426,7 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
     {
         var rows = RunAllModes(nameof(Reference_ThenInclude_off_a_reference_whose_target_has_owned_navigations),
             db => db.Kids.Include(k => k.Owner).ThenInclude(o => o!.Mentor).OrderBy(k => k.Id),
-            k => $"{k.Name}:{k.Badge?.Code ?? "-"} <- {(k.Owner is null ? "-" : Names([Describe(k.Owner)])[0] + "/" + k.Owner.Address?.City + "/" + k.Owner.Mentor?.Name)}",
-            expectNative: true);
+            k => $"{k.Name}:{k.Badge?.Code ?? "-"} <- {(k.Owner is null ? "-" : Names([Describe(k.Owner)])[0] + "/" + k.Owner.Address?.City + "/" + k.Owner.Mentor?.Name)}");
 
         Assert.Equal(["k11:b11 <- ann/Rome/mia", "k12:- <- ann/Rome/mia", "k21:b21 <- bob//max", "k31:- <- cat//", "k91:- <- -"], rows);
     }
@@ -444,8 +436,7 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
     {
         var rows = RunAllModes(nameof(Projected_children_without_their_owned_reference_read_it_as_null),
             db => db.Owners.OrderBy(o => o.Id).Select(o => new { o.Name, Kids = o.Kids.OrderBy(k => k.Id).ToList() }),
-            r => $"{r.Name}:{string.Join(",", r.Kids.Select(Describe))}",
-            expectNative: true);
+            r => $"{r.Name}:{string.Join(",", r.Kids.Select(Describe))}");
 
         Assert.Equal(["ann:k11:b11,k12:-", "bob:k21:b21", "cat:k31:-", "dan:"], rows);
     }
@@ -476,15 +467,15 @@ public class NativeCollectionIncludeBesideOwnedTests(TemporaryDatabaseFixture da
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Reference_included_from_the_owned_sibling_is_refused_natively_and_loaded_by_the_fallback(bool collectionFirst)
+    public void Reference_included_from_the_owned_sibling_is_loaded(bool collectionFirst)
     {
-        // Treating the owned sibling as transparent here would leave Address.Region null.
-        var rows = RunOwners(nameof(Reference_included_from_the_owned_sibling_is_refused_natively_and_loaded_by_the_fallback),
+        var rows = RunOwners(nameof(Reference_included_from_the_owned_sibling_is_loaded),
             db => (collectionFirst
                     ? (IQueryable<Owner>)db.Owners.Include(o => o.Kids).Include(o => o.Address!.Region)
                     : db.Owners.Include(o => o.Address!.Region).Include(o => o.Kids))
                 .OrderBy(o => o.Id),
-            expectNative: false);
+            // Tracking also finds the region of the note.
+            trackingOnly: true);
 
         Assert.StartsWith("ann|Rome/41/north|z1|", rows[0]);
         Assert.Contains("|k11:b11,k12:-|", rows[0]);

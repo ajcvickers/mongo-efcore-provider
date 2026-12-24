@@ -21,7 +21,7 @@ using MongoDB.EntityFrameworkCore.Infrastructure;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// An entity reached through more than one join: read from the document it is in, or the query refused, but never silently null.
+/// An entity reached through more than one join: read from the document it is in, never silently null.
 /// </summary>
 [XUnitCollection("QueryTests")]
 public class JoinedEntityIncludeTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
@@ -61,22 +61,30 @@ public class JoinedEntityIncludeTests(TemporaryDatabaseFixture database) : IClas
     }
 
     [Theory]
-    [MemberData(nameof(FallbackModes))]
-    public void Selecting_an_entity_reached_through_two_references_with_its_own_include_is_refused(MongoQueryProvider mode)
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Selecting_an_entity_reached_through_two_references_with_its_own_include(MongoQueryProvider mode)
     {
         using var db = CreateContext(mode);
+        var orders = db.Orders.AsNoTracking();
 
-        AssertRefused(() => db.Orders.Include(o => o.Customer!.Region!.Offices).Select(o => o.Customer!.Region).ToList());
-        AssertRefused(() => db.Orders.Include(o => o.Customer!.Region).Select(o => o.Customer).ToList());
+        Assert.Equal([null, "north@N:1", "south@:"],
+            orders.Include(o => o.Customer!.Region!.Offices).Select(o => o.Customer!.Region).ToList().Select(DescribeOffices).Order());
+        Assert.Equal([null, "1:north@N", "2:south@"],
+            orders.Include(o => o.Customer!.Region).Select(o => o.Customer).ToList()
+                .Select(c => c is null ? null : $"{c.Id}:{Describe(c.Region)}").Order());
 
-        AssertRefused(() => db.Orders.Include(o => o.Customer!.Region!.Offices)
-            .Select(o => o.Customer).Where(c => c!.Id > 0).Select(c => c!.Region).ToList());
+        // Two joins with an operator between them.
+        Assert.Equal(["north@N:1", "south@:"],
+            orders.Include(o => o.Customer!.Region!.Offices)
+                .Select(o => o.Customer).Where(c => c!.Id > 0).Select(c => c!.Region).ToList().Select(DescribeOffices).Order());
 
         // Nothing is read from the entity.
-        Assert.Equal(3, db.Orders.Include(o => o.Customer!.Region).Select(o => o.Customer).Count());
+        Assert.Equal(3, orders.Include(o => o.Customer!.Region).Select(o => o.Customer).Count());
 
-        static void AssertRefused(Action query)
-            => Assert.Contains("also includes its navigations", Assert.Throws<InvalidOperationException>(query).Message);
+        static string? DescribeOffices(Region? region)
+            => region is null ? null : $"{Describe(region)}:{string.Join(",", region.Offices.Select(o => o.Id))}";
     }
 
     private static string? Describe(Region? region)

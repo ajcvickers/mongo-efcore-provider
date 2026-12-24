@@ -75,7 +75,8 @@ internal sealed class MongoSelectDefinition
     private readonly List<MongoSelectOp> _postLookupPagingOps = [];
 
     /// <summary>
-    /// Ops moved out of <see cref="PipelineOps"/> by <see cref="DeferPipelineOpsPastConfirmedJoin"/>; emitted right
+    /// Ops moved out of <see cref="PipelineOps"/> by <see cref="DeferPipelineOpsPastConfirmedJoin"/>, and the limit of a reducer over the joined
+    /// rows (<see cref="AppendLimitAfterJoins"/>); emitted right
     /// after the confirmed join's <c>$lookup</c>/<c>$unwind</c> block(s), before any <c>$project</c>.
     /// </summary>
     public IReadOnlyList<MongoSelectOp> PostLookupPagingOps => _postLookupPagingOps;
@@ -220,6 +221,12 @@ internal sealed class MongoSelectDefinition
 
     public void AppendLimit(MongoExpression count) => ActiveOps.Add(new MongoLimitOp(count));
 
+    /// <summary>
+    /// Limits the rows that the joins give, where <see cref="AppendLimit"/> would limit the outer documents: <c>owners.Join(…).First()</c>.
+    /// It goes in <see cref="PostLookupPagingOps"/>, after everything else that follows the joins.
+    /// </summary>
+    internal void AppendLimitAfterJoins(MongoExpression count) => _postLookupPagingOps.Add(new MongoLimitOp(count));
+
     /// <summary>Whole-entity <c>Distinct()</c>; a projected Distinct uses <see cref="Grouping"/>.</summary>
     public void AppendDistinct() => ActiveOps.Add(new MongoDistinctOp());
 
@@ -272,9 +279,13 @@ internal sealed class MongoSelectDefinition
     /// stage). Returns <see langword="false"/> without mutating when the tail isn't a sort; Last then uses
     /// <see cref="MongoCardinality.UnorderedLastRow"/>, Reverse declines.
     /// </summary>
-    internal bool TryFlipTrailingSortDirection()
+    /// <param name="afterJoins">
+    /// Whether the rows are those the joins give (see <see cref="AppendLimitAfterJoins"/>). A sort ahead of the joins still orders them, but not if
+    /// paging was moved past the joins: that is then the tail.
+    /// </param>
+    internal bool TryFlipTrailingSortDirection(bool afterJoins = false)
     {
-        var ops = ActiveOps;
+        var ops = afterJoins && _postLookupPagingOps.Count > 0 ? _postLookupPagingOps : ActiveOps;
         if (ops.Count == 0 || ops[^1] is not MongoSortOp sort)
             return false;
 

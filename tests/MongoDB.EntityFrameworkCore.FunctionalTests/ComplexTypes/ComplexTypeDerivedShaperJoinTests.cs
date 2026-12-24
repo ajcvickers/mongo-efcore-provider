@@ -129,7 +129,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
             db => db.People.Where(p => p.ReferrerId != null).OrderBy(p => p.Name)
                 .Select(p => new { p, R = p.Referrer!.Name, L = p.Referrer.Level }).ToList()
                 .Select(x => $"{x.p.Name}|{x.p.Badge.Code}|{x.R}|{x.L}"),
-            ["Dev|B-dev|Boss|9", "Guest|B-guest|Boss|9"], NotNativeAny, Serves, Serves);
+            ["Dev|B-dev|Boss|9", "Guest|B-guest|Boss|9"], Serves, Serves, Serves);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         AssertPerMode(collection,
             db => db.People.OfType<Employee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.e.Desk.Lat}|{x.e.Badge.Code}|{x.R}"),
-            ["Dev|2|B-dev|Boss"], NotNativeAny, Serves, Serves);
+            ["Dev|2|B-dev|Boss"], Serves, Serves, Serves);
     }
 
     // ── The same reverse-direction shape with NO complex properties in the model ─────────────────────

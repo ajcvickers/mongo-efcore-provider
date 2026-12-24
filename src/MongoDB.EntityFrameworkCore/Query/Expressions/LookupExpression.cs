@@ -59,15 +59,17 @@ internal sealed class LookupExpression
         var targetEntityType = navigation.TargetEntityType;
         From = targetEntityType.GetCollectionName();
 
-        if (navigation.IsOnDependent)
+        var (localKey, foreignKeyProperties) = navigation.IsOnDependent
+            ? (foreignKey.Properties, foreignKey.PrincipalKey.Properties)
+            : (foreignKey.PrincipalKey.Properties, foreignKey.Properties);
+        LocalField = GetFieldPath(localKey[0]);
+        ForeignField = GetFieldPath(foreignKeyProperties[0]);
+        if (localKey.Count > 1)
         {
-            LocalField = GetFieldPath(foreignKey.Properties[0]);
-            ForeignField = GetFieldPath(foreignKey.PrincipalKey.Properties[0]);
-        }
-        else
-        {
-            LocalField = GetFieldPath(foreignKey.PrincipalKey.Properties[0]);
-            ForeignField = GetFieldPath(foreignKey.Properties[0]);
+            // Nothing references a null: the principal's parts always have a value, and $eq answers false for a value and null or nothing.
+            CompositeKey = localKey
+                .Zip(foreignKeyProperties, (local, foreign) => new LookupKeyPair(GetFieldPath(local), GetFieldPath(foreign), MayBeNull: false))
+                .ToList();
         }
 
         As = GetLookupAlias(navigation);
@@ -146,9 +148,8 @@ internal sealed class LookupExpression
 
     /// <summary>The field on the local document to match (the first pair's, for a <see cref="CompositeKey"/>).</summary>
     /// <remarks>
-    /// Re-prefixing (a transitive hop, the driver-LeftJoin <c>_outer</c>/<c>_inner</c> shape) throws for a
-    /// <see cref="CompositeKey"/> lookup: only the first pair would move, silently joining the rest on the wrong
-    /// fields. Today's re-prefix sites only touch navigation-built lookups, so the throw guards future callers.
+    /// Setting it throws for a <see cref="CompositeKey"/> lookup, whose other pairs would stay behind. <see cref="PrefixLocalField"/> moves
+    /// them all.
     /// </remarks>
     public string LocalField
     {
@@ -173,6 +174,13 @@ internal sealed class LookupExpression
     /// </summary>
     public LookupParentGuard? ParentGuard { get; set; }
 
+    /// <summary>Moves the local field, or each of a <see cref="CompositeKey"/>, to the path <paramref name="prefix"/> and a dot before it.</summary>
+    public void PrefixLocalField(string prefix)
+    {
+        CompositeKey = CompositeKey?.Select(key => key with { LocalField = $"{prefix}.{key.LocalField}" }).ToList();
+        _localField = $"{prefix}.{_localField}";
+    }
+
     /// <summary>
     /// Moves <see cref="LocalField"/> into the document an earlier join puts at <paramref name="documentPath"/>. Every lookup of a navigation
     /// that is read from a joined document has to go through here, or a row without that document gets unrelated entities (#243).
@@ -182,13 +190,16 @@ internal sealed class LookupExpression
     /// <param name="embeddedPath">The path, in that document, of the owned type that declares the navigation, if one does.</param>
     public void ReadLocalFieldThrough(string documentPath, bool mayBeMissing, string? embeddedPath = null)
     {
-        LocalField = embeddedPath is null ? $"{documentPath}.{LocalField}" : $"{documentPath}.{embeddedPath}.{LocalField}";
+        PrefixLocalField(embeddedPath is null ? documentPath : $"{documentPath}.{embeddedPath}");
 
         // From the dependent side the foreign field is a principal key, which every document has, so a missing local key matches nothing.
         if (mayBeMissing && Navigation is { IsOnDependent: false } navigation)
         {
             ParentGuard = LookupParentGuard.Create(
-                documentPath, [(LocalMayBeNull: false, ForeignField, ForeignMayBeNull: navigation.ForeignKey.Properties[0].IsNullable)]);
+                documentPath,
+                navigation.ForeignKey.Properties
+                    .Select(property => (LocalMayBeNull: false, GetFieldPath(property), ForeignMayBeNull: property.IsNullable))
+                    .ToList());
         }
     }
 
@@ -196,10 +207,10 @@ internal sealed class LookupExpression
     public string ForeignField { get; }
 
     /// <summary>
-    /// Every key pair of a navigation-less join on an anonymous key of two or more properties, or
-    /// <see langword="null"/> for a single-field lookup.
+    /// Every key pair of a navigation whose foreign key has two or more properties, or of a navigation-less join on an anonymous key of as
+    /// many. <see langword="null"/> for a single-field lookup.
     /// </summary>
-    public IReadOnlyList<LookupKeyPair>? CompositeKey { get; }
+    public IReadOnlyList<LookupKeyPair>? CompositeKey { get; private set; }
 
     /// <summary>The output array field name in the resulting document.</summary>
     public string As { get; set; }

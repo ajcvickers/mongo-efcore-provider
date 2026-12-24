@@ -293,7 +293,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         // The inner key is looked up by name on the inner ROOT type, so it must be a direct read (IsDirectKeyRead): a hop key
         // `a => a.Ref.Id` would otherwise match the PK `Id` and keep the navigation's `_id` $lookup. The outer key resolves on
         // the navigation's declaring type, which already accounts for owned segments (EF-380).
-        if (outerKeyName == null || innerKeyName == null || !IsDirectKeyRead(innerKeySelector))
+        // One written key is not the whole of a composite foreign key, which the navigation's lookup compares.
+        if (outerKeyName == null || innerKeyName == null || !IsDirectKeyRead(innerKeySelector) || lookup.CompositeKey != null)
         {
             return false;
         }
@@ -339,7 +340,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         else if (embeddedPath != null)
         {
             // Direct from root, but through an owned/embedded navigation (EF-380).
-            lookup.LocalField = $"{embeddedPath}.{lookup.LocalField}";
+            lookup.PrefixLocalField(embeddedPath);
         }
 
         return lookup;

@@ -99,6 +99,7 @@ internal sealed class LookupNestedStage(LookupExpression lookup) : LookupPipelin
            && Lookup.From == other.Lookup.From
            && Lookup.LocalField == other.Lookup.LocalField
            && Lookup.ForeignField == other.Lookup.ForeignField
+           && (Lookup.CompositeKey ?? []).SequenceEqual(other.Lookup.CompositeKey ?? [])
            && Lookup.As == other.Lookup.As
            && Lookup.ExcludesNullLocalKey == other.Lookup.ExcludesNullLocalKey
            && Lookup.ParentGuard == other.Lookup.ParentGuard

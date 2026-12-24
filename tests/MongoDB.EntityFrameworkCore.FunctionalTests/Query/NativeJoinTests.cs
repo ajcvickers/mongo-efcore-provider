@@ -721,44 +721,21 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.All(skippedDriverLinq, row => Assert.Contains(row, allJoined));
     }
 
-    [Fact]
-    public void First_after_a_confirmed_join_declines_cleanly_under_NativeOnly()
-    {
-        // TryBindReducer synthesizes its $limit into PipelineOps, ahead of the $lookup/$unwind. A reducer isn't hoisted
-        // ahead of the pending selector, so it needs TryBindReducer's own HasConfirmedJoinLookup gate. An order-less owner
-        // is seeded first: {$limit: 1} keeps it, the $unwind drops it, and First() returns nothing. Keep the whole-entity
-        // `Select(x => x.r)`: a wrapped scalar projection declines earlier for an unrelated reason.
-        var seed = SeedOrderlessOwnerFirst();
-        using var db = CreateContext(seed, MongoQueryProvider.NativeOnly,
-            nameof(First_after_a_confirmed_join_declines_cleanly_under_NativeOnly));
-
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
-            db.Owners
-                .Join(db.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
-                .Select(x => x.r)
-                .First());
-
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
-            db.Owners
-                .Join(db.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
-                .Select(x => x.r)
-                .FirstOrDefault());
-
-        // Pins the clean decline instead of wrong data natively; the correctness half is
-        // Reducer_after_a_bare_Inner_entity_leaf_over_a_join_returns_the_joined_row.
-    }
-
-    // Correctness half of the decline above: both modes run the driver-LINQ fallback, which must return the one joined
-    // Order. The bare-leaf arm registers the join's $lookup at translation time, so the driver pushed
-    // `Select(x => x.r)` down as `{ _v: "$_lookup_Orders" }` and the entity shaper (reading `_lookup_Orders`) found
-    // nothing. Fixed by the fallback's strip of that Select under a reducer (MongoSelectDefinition.HasBareJoinInnerEntityLeaf).
+    // An order-less owner is seeded first: a {$limit: 1} ahead of the $lookup would keep it, the $unwind drop it, and First() return nothing.
+    // In DriverLinq mode, the bare-leaf arm registers the join's $lookup at translation time, so the driver pushed `Select(x => x.r)` down as
+    // `{ _v: "$_lookup_Orders" }` and the entity shaper (reading `_lookup_Orders`) found nothing. Fixed by the fallback's strip of that Select
+    // under a reducer (MongoSelectDefinition.HasBareJoinInnerEntityLeaf).
     [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly, "First")]
     [InlineData(MongoQueryProvider.Native, "First")]
     [InlineData(MongoQueryProvider.DriverLinq, "First")]
+    [InlineData(MongoQueryProvider.NativeOnly, "FirstOrDefault")]
     [InlineData(MongoQueryProvider.Native, "FirstOrDefault")]
     [InlineData(MongoQueryProvider.DriverLinq, "FirstOrDefault")]
+    [InlineData(MongoQueryProvider.NativeOnly, "Single")]
     [InlineData(MongoQueryProvider.Native, "Single")]
     [InlineData(MongoQueryProvider.DriverLinq, "Single")]
+    [InlineData(MongoQueryProvider.NativeOnly, "SingleOrDefault")]
     [InlineData(MongoQueryProvider.Native, "SingleOrDefault")]
     [InlineData(MongoQueryProvider.DriverLinq, "SingleOrDefault")]
     public void Reducer_after_a_bare_Inner_entity_leaf_over_a_join_returns_the_joined_row(MongoQueryProvider mode, string reducer)
@@ -2207,82 +2184,43 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Equal(expected, result);
     }
 
-    // Must decline (and the fallback must be right). "PagingBetweenJoins": paging recorded BETWEEN two joins of the chain
-    // gives the second one a place of its own (HasPlacedJoin), which this arm doesn't take. "PagingAfterTheChain" pins its paging guard,
-    // the conservative mirror of the chained bare-leaf arm: paging recorded after the last join declines over a chain too.
+    // "PagingBetweenJoins": the second join has a place of its own (HasPlacedJoin). "InnerRootedInclude": the entity with the Include is not the root
+    // of the chain. "...TargetsRootType": another join has the type that declares the Include, so only the entity says which document it is read from.
+    // "SingleLevelInnerFilter": the join and the Include are of one navigation, and the filter reads the join's document.
     [Theory]
     [InlineData("PagingBetweenJoins")]
-    [InlineData("PagingAfterTheChain")]
-    public void Collection_Include_over_a_multi_level_join_chain_declines_when_unsupported(string shape)
+    [InlineData("InnerRootedInclude")]
+    [InlineData("NavlessLevelTargetsRootType")]
+    [InlineData("ReferenceLevelTargetsRootType")]
+    [InlineData("NavlessLevel0TargetsRootTypeOwners")]
+    [InlineData("SingleLevelNavlessTargetsRootType")]
+    [InlineData("SingleLevelInnerFilter")]
+    public void Collection_Include_of_an_entity_among_joins_goes_native(string shape)
     {
+        var seed = SeedRaggedOwnersOrdersAndLines();
+        var expected = RunMultiLevelCollectionInclude(seed, shape, db: null);
+        Assert.NotEmpty(expected);
+
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            using var db = CreateContext(seed, mode, nameof(Collection_Include_of_an_entity_among_joins_goes_native) + mode + shape);
+            Assert.Equal(expected, RunMultiLevelCollectionInclude(seed, shape, db));
+        }
+    }
+
+    // Paging recorded after the last join of a chain declines, as for a chained bare leaf, and the fallback must be right.
+    [Fact]
+    public void Collection_Include_over_a_paged_join_chain_declines()
+    {
+        const string shape = "PagingAfterTheChain";
         var seed = SeedRaggedOwnersOrdersAndLines();
         var expected = RunMultiLevelCollectionInclude(seed, shape, db: null);
         Assert.NotEmpty(expected);
 
         var result = NativeModeAssert.DeclinesCleanly(mode =>
         {
-            using var db = CreateContext(seed, mode,
-                nameof(Collection_Include_over_a_multi_level_join_chain_declines_when_unsupported) + mode + shape);
+            using var db = CreateContext(seed, mode, nameof(Collection_Include_over_a_paged_join_chain_declines) + mode + shape);
             return RunMultiLevelCollectionInclude(seed, shape, db);
-        });
-
-        Assert.Equal(expected, result);
-    }
-
-    // An Include rooted on a non-root chain level (`ti => Include(ti.Outer.Inner, Orders)`) must decline natively.
-    [Fact]
-    public void Collection_Include_on_a_non_root_level_of_a_join_chain_declines_under_NativeOnly()
-    {
-        var seed = SeedRaggedOwnersOrdersAndLines();
-        using var db = CreateContext(seed, MongoQueryProvider.NativeOnly,
-            nameof(Collection_Include_on_a_non_root_level_of_a_join_chain_declines_under_NativeOnly));
-
-        Assert.Throws<NativeTranslationNotSupportedException>(() => RunMultiLevelCollectionInclude(seed, "InnerRootedInclude", db));
-    }
-
-    // A join level whose $lookup is a reference/navigation-less hop TARGETING the Include's declaring (root) type: the
-    // Include binding picks its "intermediate" lookup by target type, nests the root Include's $lookup under that join's
-    // alias, and reads the plain alias at root (empty Includes, or a Document-vs-BsonArray read failure). Must decline
-    // natively. Only NativeOnly is asserted for the chain shapes: the driver-LINQ fallback is wrong for them too (same
-    // binding). The single-level shape (SingleLevelNavlessTargetsRootType) is correct under DriverLinq, which is asserted.
-    [Theory]
-    [InlineData("NavlessLevelTargetsRootType")]
-    [InlineData("ReferenceLevelTargetsRootType")]
-    [InlineData("NavlessLevel0TargetsRootTypeOwners")]
-    [InlineData("SingleLevelNavlessTargetsRootType")]
-    public void Collection_Include_over_a_join_level_targeting_the_root_type_declines_under_NativeOnly(string shape)
-    {
-        var seed = SeedRaggedOwnersOrdersAndLines();
-        using var db = CreateContext(seed, MongoQueryProvider.NativeOnly,
-            nameof(Collection_Include_over_a_join_level_targeting_the_root_type_declines_under_NativeOnly) + shape);
-
-        Assert.Throws<NativeTranslationNotSupportedException>(() => RunMultiLevelCollectionInclude(seed, shape, db));
-
-        if (shape == "SingleLevelNavlessTargetsRootType")
-        {
-            using var driverLinq = CreateContext(seed, MongoQueryProvider.DriverLinq,
-                nameof(Collection_Include_over_a_join_level_targeting_the_root_type_declines_under_NativeOnly) + shape + "DriverLinq");
-            Assert.Equal(
-                RunMultiLevelCollectionInclude(seed, shape, db: null),
-                RunMultiLevelCollectionInclude(seed, shape, driverLinq));
-        }
-    }
-
-    // A single-level collection Include whose join collides with the Include's alias, with a Where over the join's
-    // Inner side: the filter reads the join's original alias, which the single-level `_join` rename would point at the
-    // Include's array, so it declines, and the fallback must still see the unwound join document.
-    [Fact]
-    public void Collection_Include_over_a_colliding_single_level_join_with_an_inner_side_filter_reads_correctly()
-    {
-        var seed = SeedRaggedOwnersOrdersAndLines();
-        var expected = RunMultiLevelCollectionInclude(seed, "SingleLevelInnerFilter", db: null);
-        Assert.NotEmpty(expected);
-
-        var result = NativeModeAssert.DeclinesCleanly(mode =>
-        {
-            using var db = CreateContext(seed, mode,
-                nameof(Collection_Include_over_a_colliding_single_level_join_with_an_inner_side_filter_reads_correctly) + mode);
-            return RunMultiLevelCollectionInclude(seed, "SingleLevelInnerFilter", db);
         });
 
         Assert.Equal(expected, result);

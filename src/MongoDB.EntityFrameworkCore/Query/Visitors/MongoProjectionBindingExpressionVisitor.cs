@@ -849,7 +849,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                             var rootType = QueryExpression.CollectionExpression.EntityType;
                             if (declaringType == rootType || declaringType.IsOwned())
                             {
-                                lookup.LocalField = $"_outer.{lookup.LocalField}";
+                                lookup.PrefixLocalField("_outer");
                                 lookup.As = $"_outer.{lookup.As}";
                             }
                             else

@@ -42,12 +42,13 @@ internal static class NativeCardinalityBinder
         if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer)
             return false;
 
-        // A reducer after a confirmed two-sided join must fall back: its $limit lands in PipelineOps, before the join's $lookup/$unwind, so First()
-        // would limit to the first outer row and drop it if it has no match (scalar aggregates are safe). Exempt: every join row-count-preserving
-        // (a left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows, so a $limit before it equals one after; or an
-        // operator that read the joined side came before, so the $limit lands after the join too (MongoSelectDefinition.PostJoinOps).
-        if (select is { HasConfirmedJoinLookup: true, JoinInnerAccessConfirmed: false } && !mongoQ.AreAllJoinsRowCountPreserving())
-            return false;
+        // The $limit of a reducer after a confirmed two-sided join goes after the join: one in PipelineOps would be ahead of the $lookup/$unwind, so
+        // First() would limit to the first outer row and drop it if it has no match. It makes no difference if every join keeps the row count (a
+        // left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows. An operator that read the joined side has
+        // already moved what follows it past the join (MongoSelectDefinition.PostJoinOps).
+        var isAfterJoins = select is { HasConfirmedJoinLookup: true, JoinInnerAccessConfirmed: false }
+                           && select.SetOperation is null && !isPostDistinctReducer
+                           && !mongoQ.AreAllJoinsRowCountPreserving();
 
         // No HasLimit guard: consecutive $limits narrow monotonically (Take(3).First() emits [$limit 3, $limit 1]).
 
@@ -55,7 +56,7 @@ internal static class NativeCardinalityBinder
         // $group{_id:null,_last:{$last:"$$ROOT"}} + $replaceRoot. That collapses the whole input so must run after any $lookup, and has no slot
         // beside a projected Distinct's PostGroupOps, so that combination declines.
         var isUnorderedLast = kind is MongoReducerKind.Last or MongoReducerKind.LastOrDefault
-            && !select.TryFlipTrailingSortDirection();
+            && !select.TryFlipTrailingSortDirection(isAfterJoins);
 
         if (isUnorderedLast && isPostDistinctReducer)
             return false;
@@ -65,7 +66,11 @@ internal static class NativeCardinalityBinder
         if (!isUnorderedLast)
         {
             var limit = kind is MongoReducerKind.Single or MongoReducerKind.SingleOrDefault ? 2 : 1;
-            select.AppendLimit(new MongoConstantExpression(limit, forSerialization: null));
+            var count = new MongoConstantExpression(limit, forSerialization: null);
+            if (isAfterJoins)
+                select.AppendLimitAfterJoins(count);
+            else
+                select.AppendLimit(count);
         }
 
         // Cardinality and Grouping are normally exclusive; a post-Distinct reducer is the sanctioned exception (see TryBindAggregate).
