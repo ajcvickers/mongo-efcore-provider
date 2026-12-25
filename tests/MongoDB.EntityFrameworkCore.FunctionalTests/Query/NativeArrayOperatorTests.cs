@@ -569,8 +569,13 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
         Refused(q => q.Select(x => new { x.Name, N = x.Addresses.Count(a => EF.Property<int>(a, "Id") > 1) }));
         Refused(q => q.SelectMany(x => x.Addresses, (x, a) => new { x.Name, Key = EF.Property<int>(a, "Id") }));
         Refused(q => q.SelectMany(x => x.Addresses).Select(a => EF.Property<int>(a, "Id")));
-        Refused(q => q.SelectMany(x => x.Addresses).Where(a => EF.Property<int>(a, "Id") == 2).Select(a => a.City));
         Refused(q => q.SelectMany(x => x.Addresses).OrderBy(a => EF.Property<int>(a, "Id")).Select(a => a.City));
+
+        // The elements at one position can be found, because the position is the index in the array.
+        Assert.Equal(
+            rows.Where(x => x.Addresses.Count > 1).Select(x => x.Addresses[1].City).Order(StringComparer.Ordinal),
+            db.Entities.SelectMany(x => x.Addresses).Where(a => EF.Property<int>(a, "Id") == 2).Select(a => a.City).ToList()
+                .Order(StringComparer.Ordinal));
 
         // A stored property of the element can still be read.
         Assert.Equal(

@@ -68,6 +68,7 @@ public class MongoQueryTranslationPreprocessor : QueryTranslationPreprocessor
         }
 
         query = base.Process(query);
+        query = OwnedKeyRewritingVisitor.Rewrite(query, QueryCompilationContext);
         query = VectorSearchReplacer.ReplaceVectorSearchCalls(query, removed);
 
         return query;

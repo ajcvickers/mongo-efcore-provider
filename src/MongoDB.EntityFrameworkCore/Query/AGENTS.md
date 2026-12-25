@@ -819,6 +819,12 @@ Shapers and projections:
   - Any read by alias must accept a dotted one (`BsonBinding.TryGetAliasValue`): a literal-key lookup silently reads null.
 - **An owned entity result is a projection, never the root document** (#224). `VisitNativeShapedQuery` finds the result's entity type by CLR type, which
   also finds an owned type that the model uses once, so it excludes owned types.
+- **The key of an owned entity is rewritten before translation** (`OwnedKeyRewritingVisitor`, #256), because its document doesn't store it. `Reload` and
+  `GetDatabaseValues` of an owned entity query by that key.
+  - For an owned reference it is the owner's key, and a comparison also tests that the reference is there: the owner of a missing one has the same key,
+    and EF would take it for an entity whose values are all null.
+  - `SelectMany(o => o.Lines).Where([owner key and position])` becomes a read of `o.Lines.ElementAt(position - 1)`. Positions start at 1, and saving renumbers them.
+  - Anything else, such as an owned entity inside an element of a collection, is still refused (`UnstoredOwnedKeyRefusal`).
 - **Owned-entity equality** (`p.Home == x`, `Visits.Contains(x)`) is a per-property conjunction over every CLR-mapped
   non-shadow property (driver-LINQ's rewrite), not a sub-document match; `ElementParam` (not `SelfParam`, which enables
   root-entity arms wrong inside `$elemMatch`) marks the element operand. Parameter comparands over all-nullable
