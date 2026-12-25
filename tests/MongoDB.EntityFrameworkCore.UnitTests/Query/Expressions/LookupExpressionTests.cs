@@ -55,6 +55,61 @@ public class LookupExpressionTests
         Assert.True(stage.Document.Contains("$match"));
     }
 
+    [Fact]
+    public void A_key_with_a_foreign_field_that_is_never_null_needs_no_parent_guard()
+        => Assert.Null(LookupParentGuard.Create("_lookup_A", [(true, "X", true), (true, "Y", false)]));
+
+    [Fact]
+    public void A_key_that_is_never_null_in_a_document_guards_on_the_foreign_field()
+    {
+        var guard = LookupParentGuard.Create("_lookup_A", [(true, "X", true), (false, "Y", true)])!;
+        var let = new BsonDocument();
+        guard.AddLet(let);
+
+        Assert.Empty(let);
+        Assert.Equal(BsonDocument.Parse("{ $match: { Y: { $ne: null } } }"), guard.ToMatchStage());
+    }
+
+    [Fact]
+    public void A_key_that_can_be_null_in_a_document_guards_on_the_document()
+    {
+        var guard = LookupParentGuard.Create("_lookup_A", [(true, "X", true)])!;
+        var let = new BsonDocument();
+        guard.AddLet(let);
+
+        Assert.Equal(BsonDocument.Parse("{ parent: { $ifNull: ['$_lookup_A._id', null] } }"), let);
+        Assert.Equal(BsonDocument.Parse("{ $match: { $expr: { $ne: ['$$parent', null] } } }"), guard.ToMatchStage());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_navigation_read_through_a_joined_document_is_guarded_only_if_that_can_be_missing(bool mayBeMissing)
+    {
+        // Dog's foreign key is nullable. The lookup also narrows to the discriminator of Dog.
+        var lookup = new LookupExpression(GetOwnerDogsNavigation());
+        var guard = BsonDocument.Parse("{ $match: { OwnerId: { $ne: null } } }");
+        Assert.Null(lookup.ParentGuard);
+
+        lookup.ReadLocalFieldThrough("_lookup_A", mayBeMissing);
+
+        Assert.Equal("_lookup_A._id", lookup.LocalField);
+        Assert.Equal(mayBeMissing, lookup.ParentGuard is not null);
+        var pipeline = lookup.ToLookupStageDocument()["$lookup"]["pipeline"].AsBsonArray;
+        Assert.Equal(mayBeMissing ? 1 : 0, pipeline.Count(stage => stage == guard));
+    }
+
+    [Fact]
+    public void A_navigation_with_a_required_foreign_key_is_not_guarded()
+    {
+        var lookup = new LookupExpression(GetCustomerOrdersNavigation());
+
+        lookup.ReadLocalFieldThrough("_lookup_A", mayBeMissing: true);
+
+        Assert.Null(lookup.ParentGuard);
+        Assert.False(lookup.ToLookupStageDocument()["$lookup"].AsBsonDocument.Contains("pipeline"));
+    }
+
     private static Microsoft.EntityFrameworkCore.Metadata.INavigation GetCustomerOrdersNavigation()
     {
         using var db = new SimpleDbContext();

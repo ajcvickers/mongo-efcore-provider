@@ -167,6 +167,31 @@ internal sealed class LookupExpression
 
     private string _localField = null!;
 
+    /// <summary>
+    /// What keeps this lookup from matching anything when the document its local key is read from is missing, or <see langword="null"/> if
+    /// that can't happen or would match nothing anyway.
+    /// </summary>
+    public LookupParentGuard? ParentGuard { get; set; }
+
+    /// <summary>
+    /// Moves <see cref="LocalField"/> into the document an earlier join puts at <paramref name="documentPath"/>. Every lookup of a navigation
+    /// that is read from a joined document has to go through here, or a row without that document gets unrelated entities (#243).
+    /// </summary>
+    /// <param name="documentPath">The path of the joined document.</param>
+    /// <param name="mayBeMissing">Whether a row can lack that document, because the earlier join is left-outer.</param>
+    /// <param name="embeddedPath">The path, in that document, of the owned type that declares the navigation, if one does.</param>
+    public void ReadLocalFieldThrough(string documentPath, bool mayBeMissing, string? embeddedPath = null)
+    {
+        LocalField = embeddedPath is null ? $"{documentPath}.{LocalField}" : $"{documentPath}.{embeddedPath}.{LocalField}";
+
+        // From the dependent side the foreign field is a principal key, which every document has, so a missing local key matches nothing.
+        if (mayBeMissing && Navigation is { IsOnDependent: false } navigation)
+        {
+            ParentGuard = LookupParentGuard.Create(
+                documentPath, [(LocalMayBeNull: false, ForeignField, ForeignMayBeNull: navigation.ForeignKey.Properties[0].IsNullable)]);
+        }
+    }
+
     /// <summary>The field on the foreign document to match.</summary>
     public string ForeignField { get; }
 
@@ -610,13 +635,7 @@ internal sealed class LookupExpression
 
         if (!HasPipeline)
         {
-            return new BsonDocument("$lookup", new BsonDocument
-            {
-                { "from", From },
-                { "localField", LocalField },
-                { "foreignField", ForeignField },
-                { "as", As }
-            });
+            return ToKeyedLookupStageDocument([]);
         }
 
         return PipelineLookupStage(
@@ -625,10 +644,49 @@ internal sealed class LookupExpression
             renderStage);
     }
 
+    /// <summary>
+    /// The <c>localField</c>/<c>foreignField</c> form with the stages of <paramref name="pipeline"/>, if any, behind the
+    /// <see cref="ParentGuard"/>. This form can use an index on the foreign field.
+    /// </summary>
+    internal BsonDocument ToKeyedLookupStageDocument(BsonArray pipeline, BsonDocument? let = null)
+    {
+        var body = new BsonDocument
+        {
+            { "from", From },
+            { "localField", LocalField },
+            { "foreignField", ForeignField }
+        };
+
+        if (ParentGuard is { } guard)
+        {
+            guard.AddLet(let ??= []);
+            pipeline.Insert(0, guard.ToMatchStage());
+        }
+
+        if (let is { ElementCount: > 0 })
+        {
+            body.Add("let", let);
+        }
+
+        if (pipeline.Count > 0)
+        {
+            body.Add("pipeline", pipeline);
+        }
+
+        body.Add("as", As);
+        return new BsonDocument("$lookup", body);
+    }
+
     private BsonDocument PipelineLookupStage(
-        BsonValue let, BsonValue matchExpression, System.Func<LookupPipelineStage, BsonDocument>? renderStage)
+        BsonDocument let, BsonValue matchExpression, System.Func<LookupPipelineStage, BsonDocument>? renderStage)
     {
         var pipeline = new BsonArray { new BsonDocument("$match", new BsonDocument("$expr", matchExpression)) };
+        if (ParentGuard is { } guard)
+        {
+            guard.AddLet(let);
+            pipeline.Add(guard.ToMatchStage());
+        }
+
         foreach (var stage in PipelineStages)
         {
             pipeline.Add(renderStage is not null
@@ -708,6 +766,42 @@ internal sealed class LookupExpression
 /// parameter, never null), and with <paramref name="Guarded"/> the field is also not null.
 /// </summary>
 internal readonly record struct LookupOuterCondition(string LocalField, MongoExpression Value, bool Guarded);
+
+/// <summary>
+/// Keeps a <c>$lookup</c> whose local key is read from a document that an earlier left-outer join did not find from matching anything.
+/// <c>$lookup</c> takes a missing local value for null, and matches it to every document whose foreign field is null or missing.
+/// </summary>
+/// <param name="ParentPath">The path of the document that can be missing.</param>
+/// <param name="NonNullForeignField">
+/// A foreign field to require a value of, which excludes exactly the documents a missing key would match and lets the server use an index.
+/// It is <see langword="null"/> if a document that is there can have a null key too. That still matches null, so the test is then whether
+/// the document is there: whether it has an <c>_id</c>, because a lookup of a collection into a missing document creates it without one.
+/// </param>
+internal sealed record LookupParentGuard(string ParentPath, string? NonNullForeignField)
+{
+    private const string Variable = "parent";
+
+    /// <summary>The guard for a key, or <see langword="null"/> if a part of it has a foreign field that is never null: nothing equals that.</summary>
+    public static LookupParentGuard? Create(
+        string parentPath, IReadOnlyList<(bool LocalMayBeNull, string ForeignField, bool ForeignMayBeNull)> key)
+        => key.Any(part => !part.ForeignMayBeNull)
+            ? null
+            : new LookupParentGuard(parentPath, key.FirstOrDefault(part => !part.LocalMayBeNull).ForeignField);
+
+    /// <summary>Adds the variable that <see cref="ToMatchStage"/> reads, if it reads one.</summary>
+    public void AddLet(BsonDocument let)
+    {
+        if (NonNullForeignField is null)
+        {
+            let.Add(Variable, new BsonDocument("$ifNull", new BsonArray { $"${ParentPath}._id", BsonNull.Value }));
+        }
+    }
+
+    public BsonDocument ToMatchStage()
+        => new("$match", NonNullForeignField is not null
+            ? new BsonDocument(NonNullForeignField, new BsonDocument("$ne", BsonNull.Value))
+            : new BsonDocument("$expr", new BsonDocument("$ne", new BsonArray { $"$${Variable}", BsonNull.Value })));
+}
 
 /// <summary>
 /// One local/foreign field pair of a <see cref="LookupExpression.CompositeKey"/>. <see cref="MayBeNull"/> when either

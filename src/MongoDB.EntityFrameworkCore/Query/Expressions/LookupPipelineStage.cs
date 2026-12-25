@@ -101,6 +101,7 @@ internal sealed class LookupNestedStage(LookupExpression lookup) : LookupPipelin
            && Lookup.ForeignField == other.Lookup.ForeignField
            && Lookup.As == other.Lookup.As
            && Lookup.ExcludesNullLocalKey == other.Lookup.ExcludesNullLocalKey
+           && Lookup.ParentGuard == other.Lookup.ParentGuard
            && Lookup.PipelineStages.SequenceEqual(other.Lookup.PipelineStages);
 
     public override int GetHashCode() => HashCode.Combine(Lookup.From, Lookup.LocalField, Lookup.ForeignField, Lookup.As);
