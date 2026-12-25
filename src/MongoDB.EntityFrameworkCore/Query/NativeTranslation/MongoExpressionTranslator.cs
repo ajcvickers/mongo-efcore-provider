@@ -1023,7 +1023,7 @@ internal sealed partial class MongoExpressionTranslator
                 {
                     return TranslateInValuesRaw(collectionExpr, itemExpr.Type) is { } storedValues
                         ? new MongoInExpression(ScopeField(castProperty!, castPath!), storedValues, negated: false)
-                        : null;
+                        : TranslateListContains(collectionExpr, itemExpr);
                 }
 
                 if (TryResolveMember(Unwrap(itemExpr), out var property, out var fieldPath, out var itemIsOuter))

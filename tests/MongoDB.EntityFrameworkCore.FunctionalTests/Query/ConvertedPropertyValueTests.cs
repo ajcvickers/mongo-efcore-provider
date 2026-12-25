@@ -159,6 +159,11 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
             ["constant list Contains cast"] = (q => q.Where(x => new[] { 1, 2 }.Contains((int)x.Id)), "1,2"),
             ["list Contains nullable cast"] = (q => q.Where(x => optionals.Contains((int?)x.Optional)), "1,2"),
             ["list Contains implicit cast"] = (q => q.Where(x => codes.Contains((string)x.Code)), "1,3"),
+            ["inline list Contains cast"] = (q => q.Where(x => new[] { 1, x.Box.Size + 2 }.Contains((int)x.Id)), "1,2"),
+            ["inline list with a cast Contains"] = (q => q.Where(x => new[] { 7, (int)x.Id }.Contains(2)), "2"),
+            ["inline list with a cast Max"] = (q => q.Where(x => new[] { 2, (int)x.Id }.Max() == 2), "1,2"),
+            ["list Union Contains cast"] = (q => q.Where(x => ids.Union(new[] { 7 }).Contains((int)x.Id)), "1,3"),
+            ["list Any == cast"] = (q => q.Where(x => ids.Any(i => i == (int)x.Id)), "1,3"),
             ["list Contains cast of a complex member"] = (q => q.Where(x => ids.Contains((int)x.Box.Key)), "1,3"),
             ["widened cast == constant"] = (q => q.Where(x => (long)x.Id == 1L), "1"),
             ["widened cast == captured"] = (q => q.Where(x => (long)x.Id == two), "2"),
@@ -245,9 +250,11 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
     public void An_ordered_comparison_of_a_cast_is_refused()
     {
         using var context = CreateContext("CastOrder", MongoQueryProvider.NativeOnly);
+        var ids = new List<int> { 1, 3 };
 
         Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => (int)x.Id < 3).ToList());
         Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.OrderBy(x => (int)x.Text).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => ids.Any(i => i > (int)x.Id)).ToList());
     }
 
     // Two properties with different converters don't store equal values alike.
