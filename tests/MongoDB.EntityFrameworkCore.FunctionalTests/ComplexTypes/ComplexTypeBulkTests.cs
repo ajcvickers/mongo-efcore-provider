@@ -302,16 +302,33 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
     }
 
     [Fact]
-    public void Self_referencing_setter_on_a_represented_ROOT_scalar_writes_the_computed_type_PRE_EXISTING()
+    public void Self_referencing_setter_on_a_represented_ROOT_scalar_is_refused_natively()
+    {
+        var collection = database.NewCollection<RepRoot>(nameof(Self_referencing_setter_on_a_represented_ROOT_scalar_is_refused_natively) + Guid.NewGuid().ToString("N")[..6]);
+        using var db = SingleEntityDbContext.Create(collection,
+            mb => mb.Entity<RepRoot>().Property(r => r.Rep).Metadata.SetBsonRepresentation(BsonType.String, null, null),
+            optionsBuilderAction: b => new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly));
+        db.Entities.Add(new RepRoot { Rank = 3, Rep = 1 });
+        db.SaveChanges();
+
+        var exception = Assert.Throws<InvalidOperationException>(() => db.Entities.ExecuteUpdate(s => s.SetProperty(r => r.Rep, r => r.Rank)));
+        Assert.Contains("'Rep' is stored in another form", exception.FullMessage());
+        Assert.Equal(1, db.Entities.AsNoTracking().Single().Rep);
+    }
+
+    [Fact]
+    public void Self_referencing_setter_on_a_represented_ROOT_scalar_writes_the_computed_type_on_the_fallback_PRE_EXISTING()
     {
         // Characterization (pre-existing at 6740680c and before this task; unchanged; Jira candidate): a root scalar
         // stored with BsonRepresentation(String) receives the computed value in its own BSON type (int 3, not "3"). Only the
         // complex-leaf case is refused above, so root behaviour is untouched.
-        var collection = database.NewCollection<RepRoot>(nameof(Self_referencing_setter_on_a_represented_ROOT_scalar_writes_the_computed_type_PRE_EXISTING) + Guid.NewGuid().ToString("N")[..6]);
+        var collection = database.NewCollection<RepRoot>(nameof(Self_referencing_setter_on_a_represented_ROOT_scalar_writes_the_computed_type_on_the_fallback_PRE_EXISTING) + Guid.NewGuid().ToString("N")[..6]);
         var raw = collection.Database.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName);
         var id = ObjectId.GenerateNewId();
         raw.InsertOne(new BsonDocument { { "_id", id }, { "Rank", 3 }, { "Rep", "1" } });
-        using (var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<RepRoot>().Property(r => r.Rep).Metadata.SetBsonRepresentation(BsonType.String, null, null)))
+        using (var db = SingleEntityDbContext.Create(collection,
+                   mb => mb.Entity<RepRoot>().Property(r => r.Rep).Metadata.SetBsonRepresentation(BsonType.String, null, null),
+                   optionsBuilderAction: b => new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.Native)))
         {
             Assert.Equal(1, db.Entities.ExecuteUpdate(s => s.SetProperty(r => r.Rep, r => r.Rank)));
         }
@@ -502,6 +519,11 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
             Assert.Contains("could not be translated", ex.FullMessage());
             Assert.Contains("cannot set the complex property", ex.FullMessage());
             Assert.Contains("from a value that reads the entity being updated", ex.FullMessage());
+
+            // A number that is read from a string would otherwise be stored as a number.
+            var constructed = Assert.Throws<InvalidOperationException>(
+                () => db.Entities.ExecuteUpdate(s => s.SetProperty(c => c.Billing, c => new BAddr { Rep = c.Billing.Rep })));
+            Assert.Contains("from a value that reads the entity being updated", constructed.FullMessage());
         }
 
         store.AssertUnchanged();
@@ -561,11 +583,24 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
     }
 
     [Fact]
-    public void Relational_filters_on_converted_or_represented_leaves_are_refused_and_touch_nothing()
+    public void Relational_filters_on_leaves_stored_as_strings_use_the_number()
+    {
+        var store = Seed();
+        using (var db = store.Context())
+        {
+            Assert.Equal(2, db.Entities.Where(c => c.Shipping.Code > 3).ExecuteDelete());
+            Assert.Equal(1, db.Entities.Where(c => c.Billing.Rep < 40).ExecuteUpdate(s => s.SetProperty(c => c.Rank, 0)));
+        }
+
+        store.AssertStored(["b", "c"], ("a", d => d["Rank"] = 0));
+    }
+
+    [Fact]
+    public void Relational_filters_on_converted_or_represented_leaves_are_refused_by_the_bridge_and_touch_nothing()
     {
         // EF-337: "2" < "10" as strings; the stored form doesn't order like the int, so the bridge refuses.
         var store = Seed();
-        using (var db = store.Context())
+        using (var db = store.Context(MongoQueryProvider.DriverLinq))
         {
             var delete = Assert.Throws<InvalidOperationException>(() => db.Entities.Where(c => c.Shipping.Code > 3).ExecuteDelete());
             Assert.IsType<NotSupportedException>(delete.InnerException);

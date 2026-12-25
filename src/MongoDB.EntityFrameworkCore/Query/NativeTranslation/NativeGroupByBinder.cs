@@ -1256,10 +1256,13 @@ internal static class NativeGroupByBinder
         // count needs only injective serialization, which every serializer is.
         if (selectCall.Arguments[1].UnwrapLambdaFromQuote() is not { Body: MemberExpression } selector
             || !scope.Translator.TryTranslateField(selector.Body, out var selectorField)
-            || (!isSize && !StoredSerialization.HasDefaultKeySerialization(selectorField.Property)))
+            || (!isSize && !StoredSerialization.HasDefaultKeySerialization(selectorField.Property)
+                && !MongoExpressionTranslator.IsStoredNumberField(selectorField)))
             return false;
 
-        MongoExpression operand = selectorField;
+        MongoExpression operand = !isSize && MongoExpressionTranslator.IsStoredNumberField(selectorField)
+            ? new MongoConvertExpression(selectorField, selectorField.Type)
+            : selectorField;
 
         // A Where hop wraps the operand in $cond with "$$REMOVE" as else, so non-matching elements add nothing to the set.
         if (elementCondition is not null)
@@ -1642,7 +1645,7 @@ internal static class NativeGroupByBinder
 
     /// <summary>
     /// <c>Distinct(projection)</c>: converts the terminal <c>Select</c>'s projection into a key-only grouping plus a flatten reading each value back from <c>_id</c>.
-    /// <see langword="false"/> without a native projection or when a field key isn't default-serialized, unless a bare value-converted key (<see cref="IsBareValueConvertedDistinctKey"/>).
+    /// <see langword="false"/> without a native projection.
     /// </summary>
     internal static bool TryBindDistinctFromProjection(MongoQueryExpression mongoQ)
     {
@@ -1668,10 +1671,8 @@ internal static class NativeGroupByBinder
         var flatten = new List<MongoProjection>();
         foreach (var projection in select.Projection)
         {
-            // A bare field needs the default-serialization guard (or is a bare converted key); a computed key part has no IProperty, so no converter applies.
-            if (projection.Expression is MongoFieldExpression field && !StoredSerialization.HasDefaultKeySerialization(field.Property)
-                && !IsBareValueConvertedDistinctKey(select, field))
-                return false;
+            // A converted or represented field is fine: the $group compares the stored values, and the shaper and the operators after the Distinct read the
+            // key part through its property. Those that can't honor the converter decline (AllFieldsDefaultSerialized, StoredOrdering).
 
             // The flatten reads "_id.<alias>" without the property that the value has to be read through.
             if (projection.Expression is MongoArrayItemExpression { IsReadThroughProperty: true }
@@ -1743,24 +1744,7 @@ internal static class NativeGroupByBinder
     private static bool IsRequiredReferenceTypedFieldKey(MongoExpression keyExpression)
         => keyExpression is MongoFieldExpression { Property: { IsNullable: false } property }
            && !property.ClrType.IsValueType
-           && !property.IsPrimaryKey()
-           && StoredSerialization.HasDefaultKeySerialization(property);
-
-    /// <summary>
-    /// Whether <paramref name="field"/>, a non-default-serialized key part of a projected <c>Distinct()</c>, can still go native: the projection is a bare field
-    /// (<c>Select(o =&gt; o.Status).Distinct()</c>, not a wrapper such as <c>new { o.Status }</c>) and the property has a value converter but no <c>BsonRepresentation</c>.
-    /// </summary>
-    /// <remarks>
-    /// The <c>$group</c> dedups the stored (provider) values, as driver-LINQ's Distinct does; the value is flattened back under the bare projection's alias and read through
-    /// the property's own serializer (its <c>ProjectionMapping</c> leaf is still the <c>o.Status</c> member, resolved by <c>TryResolveFieldAccess</c>), so the converter applies.
-    /// Downstream the sole key part stays a <see cref="MongoFieldExpression"/> over the property (<c>MongoExpressionTranslator.TryResolveMember</c>'s bare-parameter arm), so
-    /// comparisons serialize through the converter and ordering/relational comparisons act on the stored value, as in an ordinary native <c>Where</c>/<c>OrderBy</c>. Operators
-    /// that can't honour a converter decline through existing guards (<c>AllFieldsDefaultSerialized</c>; the selector-less aggregates in <see cref="TryBindDistinctTerminalAggregate"/>).
-    /// The other conjuncts limit scope rather than fix a known wrong result: a wrapper projection (member-level post-Distinct consumers unaudited for converters) and a
-    /// <c>BsonRepresentation</c> key stay on the fallback.
-    /// </remarks>
-    private static bool IsBareValueConvertedDistinctKey(MongoSelectDefinition select, MongoFieldExpression field)
-        => select.IsBareProjection && field.Property.GetBsonRepresentation() == null;
+           && !property.IsPrimaryKey();
 
     /// <summary>
     /// Resolves an <c>OrderBy</c>/<c>ThenBy</c> key after a projected <c>Distinct()</c> against the Distinct's key part aliases, not the entity:
@@ -1825,12 +1809,16 @@ internal static class NativeGroupByBinder
         if (selector != null)
             return false;
 
-        // A value-converted key (admitted by IsBareValueConvertedDistinctKey) would reduce the stored values and read the result back through a generic CLR serializer: Max over an
+        // A value-converted key would reduce the stored values and read the result back through a generic CLR serializer: Max over an
         // enum stored as a string throws, Average over an int stored as a string answers 0. The ungrouped Select(o => o.X).Max() declines the same operand.
-        if (keyPart.FieldRef is MongoFieldExpression keyField && !StoredSerialization.HasDefaultKeySerialization(keyField.Property))
+        // A number stored as a string is converted.
+        var convertsStoredNumber = MongoExpressionTranslator.IsStoredNumberField(keyPart.FieldRef);
+        if (keyPart.FieldRef is MongoFieldExpression keyField && !convertsStoredNumber && !StoredSerialization.HasDefaultKeySerialization(keyField.Property))
             return false;
 
-        var operand = new MongoElementRefExpression(keyPart.Name, keyPart.FieldRef.Type, throwsOnNull: keyPart.ThrowsOnNull);
+        MongoExpression operand = new MongoElementRefExpression(keyPart.Name, keyPart.FieldRef.Type, throwsOnNull: keyPart.ThrowsOnNull);
+        if (convertsStoredNumber)
+            operand = new MongoConvertExpression(operand, keyPart.FieldRef.Type);
 
         // A non-nullable Min/Max/Average over a null-propagated key reduces an all-null input to null, read back as 0 where EF throws (as in TryBindAggregate); Sum skips a null.
         if (op is not MongoAggregateOperator.Sum && MongoAggregationExpressionRenderer.ReadsNullAsDefault(resultType, operand))

@@ -41,8 +41,8 @@ public class RepresentedPropertyPushdownTests(TemporaryDatabaseFixture database)
     [InlineData(MongoQueryProvider.Native)]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.DriverLinq)]
-    public void Owned_element_comparison_over_string_represented_property_is_converted_or_declined(MongoQueryProvider mode)
-        => Owned_element_comparison_over_string_represented_property_is_converted_or_declinedCore(mode);
+    public void Owned_element_comparison_over_string_represented_property_is_converted(MongoQueryProvider mode)
+        => Owned_element_comparison_over_string_represented_property_is_convertedCore(mode);
 
     [Theory]
     [MemberData(nameof(NarrowCases))]
