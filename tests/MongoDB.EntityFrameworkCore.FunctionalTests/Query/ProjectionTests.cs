@@ -1180,13 +1180,13 @@ public class ProjectionTests(ReadOnlySampleGuidesFixture database)
     [Fact]
     public void Select_projection_nested_collection_to_list()
     {
-        // Sub-query filtering within projections is not currently supported
-        Assert.ThrowsAny<Exception>(() =>
-            _db.Planets.Select(p => new
+        Assert.Equal(
+            _db.Planets.AsEnumerable().OrderBy(p => p.name).Select(p => p.name + string.Join(",", p.mainAtmosphere!.Where(a => a.Length > 1))),
+            _db.Planets.OrderBy(p => p.name).Select(p => new
             {
                 p.name,
                 Gases = p.mainAtmosphere!.Where(a => a.Length > 1).ToList()
-            }).ToList());
+            }).ToList().Select(p => p.name + string.Join(",", p.Gases)));
     }
 
     [Fact]

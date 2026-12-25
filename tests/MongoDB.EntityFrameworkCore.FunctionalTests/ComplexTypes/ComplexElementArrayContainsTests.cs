@@ -279,11 +279,9 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
             h => h.Top.Contains(5) || h.Many.Any(m => V(m).Nums.Contains(7)));
     }
 
-    // The native path declines these, so the fallback would run them over a null element: refused under Native, undecided
-    // (NotSupported) under NativeOnly, and fine under explicit DriverLinq over data that holds no null element.
-    private static IEnumerable<Case> DeclinedCases()
+    // Served natively over a null element too, where driver-LINQ fails (see A_null_element_still_fails_...).
+    private static IEnumerable<Case> ArrayOperatorCases()
     {
-        // Not natively translated whatever its predicate (a Where(..).Count() chain), so it reaches the null-element refusal.
         yield return new("Where(..).Count() chain", h => h.Many.Where(m => m.Nums.Contains(5)).Count() == 1,
             h => h.Many.Where(m => V(m).Nums.Contains(5)).Count() == 1);
         yield return new("element member as the item", h => h.Many.Any(m => m.Nums.Contains(m.Label.Length)),
@@ -344,24 +342,19 @@ public class ComplexElementArrayContainsTests(TemporaryDatabaseFixture database)
     }
 
     [Fact]
-    public void Shapes_the_native_path_declines_are_refused_over_a_null_element_and_served_by_explicit_driver_LINQ()
+    public void Array_operators_and_computed_items_are_served_natively_over_a_null_element()
     {
-        var withNull = Seed(nameof(Shapes_the_native_path_declines_are_refused_over_a_null_element_and_served_by_explicit_driver_LINQ) + "N", withNullElements: true);
-        var clean = Seed(nameof(Shapes_the_native_path_declines_are_refused_over_a_null_element_and_served_by_explicit_driver_LINQ) + "C", withNullElements: false);
+        var withNull = Seed(nameof(Array_operators_and_computed_items_are_served_natively_over_a_null_element) + "N", withNullElements: true);
+        var clean = Seed(nameof(Array_operators_and_computed_items_are_served_natively_over_a_null_element) + "C", withNullElements: false);
 
-        foreach (var (label, query, expected) in DeclinedCases())
+        foreach (var (label, query, expected) in ArrayOperatorCases())
         {
-            Assert.True(
-                Throws<NativeTranslationNotSupportedException>(() => Run(withNull, MongoQueryProvider.NativeOnly, query)), $"NativeOnly: {label}");
-            Assert.True(
-                Throws<NativeTranslationNotSupportedException>(() => Run(withNull, MongoQueryProvider.Native, query)), $"Native: {label}");
+            foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+            {
+                Assert.True(Expected(withNullElements: true, expected).SequenceEqual(Run(withNull, mode, query, label)), $"{mode}: {label}");
+                Assert.True(Expected(withNullElements: false, expected).SequenceEqual(Run(clean, mode, query, label)), $"{mode}, clean data: {label}");
+            }
 
-            // The refusal is structural: it applies over data that holds no null element too (a deliberate tightening of Native
-            // for shapes the native path cannot serve; explicit DriverLinq is the opt-in).
-            Assert.True(
-                Throws<NativeTranslationNotSupportedException>(() => Run(clean, MongoQueryProvider.Native, query)), $"Native, clean data: {label}");
-
-            // Explicit DriverLinq is the opt-in.
             Assert.True(
                 Expected(withNullElements: false, expected).SequenceEqual(Run(clean, MongoQueryProvider.DriverLinq, query, label)), $"DriverLinq: {label}");
         }

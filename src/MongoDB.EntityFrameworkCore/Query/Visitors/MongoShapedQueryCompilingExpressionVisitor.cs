@@ -281,7 +281,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         {
             ThrowIfNativeOnlyForbidsFallback(queryProvider, "Query groups without a supported aggregate projection");
             ThrowIfDriverLinqCaseMapsGroupedResult(mongoQueryExpression.CapturedExpression);
-            ThrowIfDriverLinqMisreadsNullElements(mongoQueryExpression, queryProvider);
+            ThrowIfDriverLinqMisreads(mongoQueryExpression, queryProvider);
         }
 
         VerifyNoClientConstant(shapedQueryExpression.ShaperExpression);
@@ -396,7 +396,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         // a coverage failure under NativeOnly.
         ThrowIfNativeOnlyForbidsFallback(queryProvider, "Query projects a non-entity result");
         ThrowIfDriverLinqCaseMapsGroupedResult(mongoQueryExpression.CapturedExpression);
-        ThrowIfDriverLinqMisreadsNullElements(mongoQueryExpression, queryProvider);
+        ThrowIfDriverLinqMisreads(mongoQueryExpression, queryProvider);
 
         // HasStringSequenceProjectionLeaf restores what ProjectionAnalyzer.CanPushDown can no longer see: the native string-sequence leaf
         // erases the Enumerable.* call from the shaper, and without this the driver throws ("unable to determine which serializer to use").
@@ -557,10 +557,13 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
     /// apply is refused under <see cref="MongoQueryProvider.Native"/> rather than served wrong (the native path reads a null element's
     /// members as null; the driver reads them as MISSING, below every value). Called at every point where the gate commits
     /// to the fallback; a no-op under explicit <see cref="MongoQueryProvider.DriverLinq"/> and on EF8/EF9 (no complex
-    /// collections). See <c>ComplexElementNullGuardRefusal</c> (an EF10-only type).
+    /// collections). See <c>ComplexElementNullGuardRefusal</c> (an EF10-only type). So is a query that reads the key of an owned element,
+    /// which is not stored (<see cref="UnstoredOwnedKeyRefusal"/>).
     /// </summary>
-    private static void ThrowIfDriverLinqMisreadsNullElements(MongoQueryExpression mongoQueryExpression, MongoQueryProvider mode)
+    private static void ThrowIfDriverLinqMisreads(MongoQueryExpression mongoQueryExpression, MongoQueryProvider mode)
     {
+        UnstoredOwnedKeyRefusal.ThrowIfDriverLinqReadsUnstoredKey(
+            mongoQueryExpression.CapturedExpression, mongoQueryExpression.CollectionExpression.EntityType.Model, mode);
 #if !EF8 && !EF9
         ComplexElementNullGuardRefusal.ThrowIfDriverLinqMisreadsNullElements(
             mongoQueryExpression.CapturedExpression, mongoQueryExpression.CollectionExpression.EntityType.Model, mode);
@@ -709,7 +712,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         if (nativeFactory == null)
         {
             ThrowIfDriverLinqCaseMapsGroupedResult(mongoQueryExpression.CapturedExpression);
-            ThrowIfDriverLinqMisreadsNullElements(mongoQueryExpression, mode);
+            ThrowIfDriverLinqMisreads(mongoQueryExpression, mode);
         }
 
         // Late-fallback strip: the driver renders the pushed-down Select with its own aliases, which disagree with the alias-addressed shaper

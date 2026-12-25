@@ -893,12 +893,12 @@ Shapers and projections:
   The `$ifNull` matters: `$in` over a missing array is a server error, and a NULL complex element reads every member as missing (#40).
   - The item is a constant or a query parameter of exactly the element type, serialized through the array's ELEMENT serializer. A
     converted or whole-collection-serialized array declines.
-  - Outside a complex element scope the item must be unable to be null (a null constant, a string or nullable parameter decline),
-    because the query dialect's `{f: null}` also matches a missing field.
+  - Outside a complex element scope the item must be unable to be null, because the query dialect's `{f: null}` also matches a missing
+    field. Any other item (null, a string or nullable parameter, a member) is a `MongoArrayAnyExpression.Contains`, see below.
   - Inside one (always the aggregation dialect, `ScopeField` NullSafe) `$in: [null, array]` is exactly `list.Contains(null)`, so
     null-capable items are translated.
   - `Any()`/`Count()`/`Length` over a primitive-collection PROPERTY reuse the owned size forms
-    (`TryResolvePrimitiveCollectionPath`); a missing/null array counts as empty. `Any(pred)`/`All(pred)` stay declined.
+    (`TryResolvePrimitiveCollectionPath`); a missing/null array counts as empty.
   - A string-keyed dictionary entry is the sub-field `<dict>.<key>` (`MongoDictionaryEntryExpression`, serialized by the
     dictionary's VALUE serializer, hence `MongoParameterExpression.ExplicitSerializer`); `ContainsKey` is `$exists`. Only a
     constant, dotted-path-addressable key (not empty, no `.`, no leading `$`, no NUL). The aggregation dialect
@@ -906,6 +906,28 @@ Shapers and projections:
   - `entities.Contains(e)` over a composite key is a per-entity `$or` of `_id.<Key>` conjunctions
     (`MongoCompositeKeyInExpression`), never an order-sensitive `_id: {$in: [docs]}`; a parameter list is built per
     execution (`CompositeKeyClauses`). An empty list emits one always-false clause (`$or: []`/`$nor: []` are server errors).
+- **Operators composed on an array field (#214)** live in `MongoExpressionTranslator.Arrays.cs`, over a primitive or an owned collection alike.
+  - **Nodes.** `MongoArrayExpression` is a stored array plus a list of `Where`/`Select`/`Skip`/`Take`/`Distinct` steps; `MongoArrayItemExpression`
+    is one item (index, `First`, `Last`), optionally a member path inside it; `MongoArrayAggregateExpression` is `$size`/`$max`/`$min`/`$sum`/`$avg`;
+    `MongoArrayAnyExpression` is `Any`/`All`/`Contains`. `MongoCurrentElementExpression` is the element itself (`n` in `n => n > 1`), so an element
+    translator over scalars has `ElementValueParam`/`ElementValue` set and resolves no member of the enclosing type.
+  - **An item that does not exist is null**, exactly like a missing field: `$ifNull` around `$arrayElemAt`, relational operators null-guarded, and
+    negation the exact complement. A missing/null array is empty. An `OrDefault` form puts `default(T)` in the `$ifNull` instead
+    (`MongoArrayItemExpression.DefaultValue`). A negative index would count from the end on the server, so a non-constant one is guarded.
+  - **A constant index into an array of scalars compared with a value is `{ "Nums.1": { $eq: v } }`**, which an index can serve. Never use the dotted
+    form for a member of a document (`"Addresses.0.City"` also matches a field named `0`), and never read it as `$arrayElemAt: ["$Addresses.City", 0]`:
+    `"$Addresses.City"` drops the elements that have no `City`, which shifts the rest. It is `$let` over the element.
+  - **Values are serialized by the array's ITEM serializer** (`TranslateElementValue`), and relational operators, `Max` and `Min` need
+    `IsServerOrdered`: a `Guid`, `TimeSpan` or `DateTimeOffset` does not sort as in .NET.
+  - **`Distinct` (`$setUnion`) has no order**, so nothing positional composes after it (`MongoArrayExpression.IsOrdered`).
+  - **An array of an optional reference that isn't there is empty** (`o.Customer.Nums.Count(..)` is 0, `Any` is false), as a collection subquery is
+    in relational providers, so `CreateValueProjection` (#244) leaves these nodes alone. An item of it is null, and a non-nullable read of that throws.
+  - **A property with an empty element name is not stored** (`IsStored`): the translator declines the synthesized key of an owned element instead of reading
+    a field `""`. The driver-LINQ fallback would do just that, so the fallback gate refuses it
+    (`UnstoredOwnedKeyRefusal`, called by `ThrowIfDriverLinqMisreads`). A `Select` inside a projection reads materialized elements and is left alone.
+  - **The projection side binds such a leaf whole** (`NativeProjectionBinder.ReadsArrayValue` and the matching arm of
+    `MongoProjectionBindingExpressionVisitor.Visit`): the element lambda has no client form over the projected value.
+  - The vectorSearch pre-filter language has neither `$elemMatch` nor `$expr`, so `NativeVectorSearchBinder` declines a filter that reads an array value.
 - **Spec scalar functions.**
   - Integer and enum `&`/`|`/`^`/`~` are `$bitAnd`/`$bitOr`/`$bitXor`/`$bitNot` (server 6.3+), in filters, sort and group keys and `Select` leaves
     (`MongoExpressionTranslator.Bitwise.cs`). An enum stored by its default serializer is its number, so the casts C# puts around the operands

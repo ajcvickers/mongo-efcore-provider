@@ -16,6 +16,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
@@ -126,19 +127,16 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     }
 
     [Fact]
-    public void Array_field_contains_a_captured_string_still_falls_back()
+    public void Array_field_contains_a_captured_string_goes_native()
     {
-        var collection = Seed(nameof(Array_field_contains_a_captured_string_still_falls_back));
+        var collection = Seed(nameof(Array_field_contains_a_captured_string_goes_native));
         var tag = "keep";
 
-        using (var native = CreateContext(collection, MongoQueryProvider.Native))
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly })
         {
-            Assert.Equal(["A", "C"], native.Entities.Where(e => e.Tags.Contains(tag)).OrderBy(e => e.Label).Select(e => e.Label).ToList());
+            using var db = CreateContext(collection, mode);
+            Assert.Equal(["A", "C"], db.Entities.Where(e => e.Tags.Contains(tag)).OrderBy(e => e.Label).Select(e => e.Label).ToList());
         }
-
-        using var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => nativeOnly.Entities.Where(e => e.Tags.Contains(tag)).Select(e => e.Label).ToList());
     }
 
     [Fact]
@@ -488,9 +486,9 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
     }
 
     [Fact]
-    public void Null_capable_items_outside_a_complex_element_scope_decline_natively()
+    public void Null_capable_items_match_only_a_null_element()
     {
-        var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(nameof(Null_capable_items_outside_a_complex_element_scope_decline_natively)));
+        var raw = database.MongoDatabase.GetCollection<BsonDocument>(UniqueCollectionName(nameof(Null_capable_items_match_only_a_null_element)));
         raw.InsertMany([
             new BsonDocument { { "Label", "has" }, { "Maybe", new BsonArray { 5, BsonNull.Value } }, { "OptCodes", new BsonArray() }, { "Names", new BsonArray() } },
             new BsonDocument { { "Label", "missing" } },
@@ -511,13 +509,18 @@ public class Ef382ArrayContainsTests(TemporaryDatabaseFixture database) : IClass
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly);
             });
 
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.Maybe.Contains(null)).Select(e => e.Label).ToList());
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => !e.Maybe.Contains(null)).Select(e => e.Label).ToList());
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.Maybe.Contains(five)).Select(e => e.Label).ToList());
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.Maybe.Contains(noInt)).Select(e => e.Label).ToList());
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.OptCodes.Contains(code)).Select(e => e.Label).ToList());
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.Names.Contains(name)).Select(e => e.Label).ToList());
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(e => e.Names.Contains(null)).Select(e => e.Label).ToList());
+        // { Maybe: null } would also match the missing and the null array, neither of which has a null element.
+        List<string> Labels(Expression<Func<NullableRow, bool>> predicate)
+            => db.Entities.Where(predicate).OrderBy(e => e.Label).Select(e => e.Label).ToList();
+
+        Assert.Equal(["has"], Labels(e => e.Maybe.Contains(null)));
+        Assert.Equal(["missing", "nulls"], Labels(e => !e.Maybe.Contains(null)));
+        Assert.Equal(["has"], Labels(e => e.Maybe.Contains(five)));
+        Assert.Equal(["has"], Labels(e => e.Maybe.Contains(noInt)));
+        Assert.Equal(["missing", "nulls"], Labels(e => !e.Maybe.Contains(noInt)));
+        Assert.Empty(Labels(e => e.OptCodes.Contains(code)));
+        Assert.Empty(Labels(e => e.Names.Contains(name)));
+        Assert.Empty(Labels(e => e.Names.Contains(null)));
     }
 
     private TestCollection<Row> Seed(string name)

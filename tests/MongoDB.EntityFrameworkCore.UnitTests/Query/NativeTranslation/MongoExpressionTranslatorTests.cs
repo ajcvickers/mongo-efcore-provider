@@ -1055,18 +1055,19 @@ public class MongoExpressionTranslatorTests
         Assert.Equal("Tags", containsExpr.Field.ElementName);
     }
 
-    // A field item with a field collection: neither the array-contains arm nor the $in arm represents it.
+    // A field item with a field collection: { Tags: value } needs a value, so this is an aggregation $in.
     [Fact]
-    public void Array_field_contains_field_item_still_declines()
+    public void Array_field_contains_field_item_is_an_aggregation_membership_test()
     {
         var entityType = GetOwnedBlogEntityType();
         var translator = NewTranslator(entityType);
         var body = PredicateBody<OwnedBlog>(b => b.Tags.Contains(b.Title));
 
-        var translated = translator.TryTranslate(body, out var result);
-
-        Assert.False(translated);
-        Assert.Null(result);
+        Assert.True(translator.TryTranslate(body, out var result));
+        var contains = Assert.IsType<MongoArrayAnyExpression>(result);
+        Assert.Equal("Tags", contains.Array.Path);
+        Assert.Equal("Title", Assert.IsType<MongoFieldExpression>(contains.Item).ElementName);
+        Assert.False(MongoQueryLanguageRenderer.IsQueryDialectRenderable(result));
     }
 
     // A whole-collection value converter has no per-element serializer, so this declines rather than compare
@@ -2332,14 +2333,17 @@ public class MongoExpressionTranslatorTests
     }
 
     [Fact]
-    public void Primitive_collection_Any_is_declined_by_the_quantifier_matcher()
+    public void Primitive_collection_Any_tests_the_elements_themselves()
     {
-        // Tags is a primitive collection property, not a navigation, so the path resolver declines. Defensive:
-        // EF rewrites this Any into Contains before the native translator sees it.
+        // Tags is a primitive collection property, not a navigation, so its elements have no members to resolve.
         var translator = NewTranslator(GetOwnedBlogEntityType());
         var body = PredicateBody<OwnedBlog>(b => b.Tags.Any(t => t == "x"));
 
-        Assert.False(translator.TryTranslate(body, out _));
+        Assert.True(translator.TryTranslate(body, out var result));
+        var any = Assert.IsType<MongoArrayAnyExpression>(result);
+        Assert.Equal("Tags", any.Array.Path);
+        Assert.IsType<MongoCurrentElementExpression>(Assert.IsType<MongoBinaryExpression>(any.Predicate).Left);
+        Assert.True(MongoQueryLanguageRenderer.IsQueryDialectRenderable(result));
     }
 
     [Fact]

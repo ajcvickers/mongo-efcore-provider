@@ -51,6 +51,7 @@ public class NativeJoinScopeMissingScalarTests(TemporaryDatabaseFixture database
     {
         public int Id { get; set; }
         public int Rank { get; set; }
+        public List<int> Nums { get; set; } = [];
         public bool Flag { get; set; }
         public Level Level { get; set; }
         public DateTime Since { get; set; }
@@ -145,6 +146,8 @@ public class NativeJoinScopeMissingScalarTests(TemporaryDatabaseFixture database
         ["distinct_flag"] = (q => Join(q.Select(o => o.Customer!.Flag).Distinct()), "True", "False"),
         ["distinct_key"] = (q => Join(q.Select(o => new { o.Customer!.Id, o.Customer.Rank }).Distinct().AsEnumerable().Select(a => $"{a.Id}:{a.Rank}")),
             "1:5", "4:0"),
+        ["array_item"] = (q => Join(q.Select(o => o.Customer!.Nums[1])), "4", Unmatched),
+        ["wrapped_array_max"] = (q => Join(q.Select(o => new { V = o.Customer!.Nums.Max() }).AsEnumerable().Select(a => a.V)), "4", Unmatched),
         ["concat"] = (q => Join(q.Select(o => o.Customer!.Rank).Concat(q.Where(o => o.Id > 99).Select(o => o.Id))), "5", "0"),
     };
 
@@ -204,6 +207,23 @@ public class NativeJoinScopeMissingScalarTests(TemporaryDatabaseFixture database
 
             Assert.Equal(expected, Run(prefix, mode, q => run(q.OrderBy(o => o.Id)), 10, 12, 15));
         }
+    }
+
+    // As in EF Core's relational providers, where a collection is a subquery.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void Array_of_a_reference_that_is_not_there_is_empty(MongoQueryProvider mode)
+    {
+        var prefix = Seed();
+        string Query(Func<IQueryable<Order>, string> run) => Run(prefix, mode, q => run(q.OrderBy(o => o.Id)), 10, 12, 15);
+
+        Assert.Equal("2,0,0", Query(q => Join(q.Select(o => o.Customer!.Nums.Count))));
+        Assert.Equal("1,0,0", Query(q => Join(q.Select(o => o.Customer!.Nums.Count(n => n > 3)))));
+        Assert.Equal("7,0,0", Query(q => Join(q.Select(o => o.Customer!.Nums.Sum()))));
+        Assert.Equal("True,False,False", Query(q => Join(q.Select(o => o.Customer!.Nums.Any(n => n > 3)))));
+        Assert.Equal("4,null,null", Query(q => Join(q.Select(o => (int?)o.Customer!.Nums[1]).AsEnumerable().Select(Show))));
+        Assert.Equal("12,15", Query(q => Join(q.Where(o => o.Customer!.Nums[1] != 4).Select(o => o.Id))));
     }
 
     // Reads whole documents: driver-LINQ, also as the fallback of the default mode.
@@ -289,7 +309,7 @@ public class NativeJoinScopeMissingScalarTests(TemporaryDatabaseFixture database
         [
             new()
             {
-                { "_id", 1 }, { "Rank", 5 }, { "Flag", true }, { "Level", 1 }, { "Since", new DateTime(2020, 6, 1, 0, 0, 0, DateTimeKind.Utc) },
+                { "_id", 1 }, { "Rank", 5 }, { "Nums", new BsonArray { 3, 4 } }, { "Flag", true }, { "Level", 1 }, { "Since", new DateTime(2020, 6, 1, 0, 0, 0, DateTimeKind.Utc) },
                 { "RegionId", 1 }
             },
             new() { { "_id", 2 }, { "Rank", 7 }, { "Flag", false } },

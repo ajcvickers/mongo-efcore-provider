@@ -86,7 +86,7 @@ internal static class NativeDateTimeKindReadBack
             MongoCoalesceExpression coalesce
                 => ReferencesKindSensitiveProperty(coalesce.Left) || ReferencesKindSensitiveProperty(coalesce.Right),
             MongoElementRefExpression { ValueProperty: { } valueProperty } => IsKindSensitive(valueProperty),
-            _ => false
+            _ => ReadsKindSensitiveArrayElement(value)
         };
 
     /// <summary>Whether adding <paramref name="unit"/>s is time-zone-dependent calendar arithmetic (a day is 23 or 25 hours across DST); hours and smaller are exact.</summary>
@@ -344,7 +344,19 @@ internal static class NativeDateTimeKindReadBack
             // DateTimeOffset.DateTime/LocalDateTime over a DateTimeOffset field: HasDateTimeKind applies only to DateTime
             // properties, so no configured kind is involved.
             MongoDateTimeOffsetLocalExpression => false,
+            MongoArrayItemExpression or MongoArrayAggregateExpression or MongoCurrentElementExpression => ReadsKindSensitiveArrayElement(value),
             _ => IsDateTimeTyped(value)
+        };
+
+    // An element of a List<DateTime> has no configured kind; one selected from documents has its property's.
+    private static bool ReadsKindSensitiveArrayElement(MongoExpression value)
+        => value switch
+        {
+            MongoArrayItemExpression item => item.Value.Property is { } property && IsKindSensitive(property),
+            MongoArrayAggregateExpression { ReturnsElement: true } aggregate
+                => aggregate.Array.Element.Property is { } property && IsKindSensitive(property),
+            MongoCurrentElementExpression current => current.Element.Property is { } property && IsKindSensitive(property),
+            _ => false
         };
 
     private static bool IsDateTimeTyped(MongoExpression value)
