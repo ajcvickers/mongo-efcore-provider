@@ -213,8 +213,8 @@ internal sealed class OwnedKeyRewritingVisitor : ExpressionVisitor
 
         var predicate = where.Arguments[1].UnwrapLambdaFromQuote();
         var conjuncts = SplitConjuncts(predicate.Body).ToList();
-        var position = conjuncts.Select(c => FindPosition(c, predicate.Parameters[0], navigation.TargetEntityType)).FirstOrDefault(p => p is not null);
-        if (position is null)
+        var positions = conjuncts.Select(c => FindPosition(c, predicate.Parameters[0], navigation.TargetEntityType)).OfType<Expression>().ToList();
+        if (positions is not [var position])
             return null;
 
         var exists = RegisterParameter(Expression.GreaterThan(position, Expression.Constant(0)));

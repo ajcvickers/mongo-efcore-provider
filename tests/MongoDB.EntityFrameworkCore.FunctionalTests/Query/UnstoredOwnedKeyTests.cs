@@ -207,6 +207,20 @@ public class UnstoredOwnedKeyTests(TemporaryDatabaseFixture database) : IClassFi
         Assert.Contains("the key property 'OrderId' of the owned type 'Place'", exception.Message);
     }
 
+    [Fact]
+    public void Filter_by_two_positions_is_refused()
+    {
+        // No element is at both, so reading either of them would be wrong.
+        using var db = Seed(nameof(Filter_by_two_positions_is_refused));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => db.Entities.SelectMany(o => o.Stops)
+                .Where(s => EF.Property<int>(s, "OrderId") == 1 && EF.Property<int>(s, "Id") == 1 && EF.Property<int>(s, "Id") == 2)
+                .Select(s => s.City).ToList());
+
+        Assert.Contains("of the owned type 'Place'", exception.Message);
+    }
+
     private SingleEntityDbContext<Order> Seed(string name, MongoQueryProvider mode = MongoQueryProvider.Native)
     {
         var collection = _collection = database.NewCollection<Order>(TemporaryDatabaseFixtureBase.CreateCollectionName(name));
