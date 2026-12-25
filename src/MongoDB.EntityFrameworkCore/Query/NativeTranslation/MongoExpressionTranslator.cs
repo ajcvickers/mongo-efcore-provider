@@ -1962,8 +1962,10 @@ internal sealed partial class MongoExpressionTranslator
                 return null;
 
             var ifFalse = TranslateConditionalBranch(conditional.IfFalse, allowNumericWidening);
-            if (ifFalse is null || !TryStoreCharsAlike(ref ifTrue, ref ifFalse))
+            if (ifFalse is null)
                 return null;
+
+            StoreCharsAlike(ref ifTrue, ref ifFalse);
 
             return new MongoConditionalExpression(test, ifTrue, ifFalse);
         }
@@ -1975,8 +1977,10 @@ internal sealed partial class MongoExpressionTranslator
                 return null;
 
             var right = TranslateOperand(coalesce.Right, allowNumericWidening);
-            if (right is null || !TryStoreCharsAlike(ref left, ref right))
+            if (right is null)
                 return null;
+
+            StoreCharsAlike(ref left, ref right);
 
             return new MongoCoalesceExpression(left, right);
         }
@@ -2308,10 +2312,14 @@ internal sealed partial class MongoExpressionTranslator
         if (value is null)
             return null;
 
-        if (operand.Type.UnwrapNullableType() == typeof(char) && value is not MongoStringFirstOrLastExpression
-            && AsCharString(value) is { } character)
+        if (operand.Type.UnwrapNullableType() == typeof(char) && value is not MongoStringFirstOrLastExpression)
+            return CharToText(value);
+
+        if (value is MongoParameterExpression { ForSerialization: null, ExplicitSerializer: null } boxed && operand.Type == typeof(object))
         {
-            return character;
+            value = new MongoParameterExpression(
+                boxed.Name, forSerialization: null, arrayElementIndex: boxed.ArrayElementIndex, valueType: boxed.ValueType,
+                runtimeEvaluator: boxed.RuntimeEvaluator, explicitSerializer: BoxedTextSerializer.Instance);
         }
 
         // Decide from the original expression's CLR type: an untyped constant/parameter node reports object and

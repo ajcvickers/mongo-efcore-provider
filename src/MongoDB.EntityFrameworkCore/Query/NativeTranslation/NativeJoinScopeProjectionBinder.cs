@@ -711,8 +711,7 @@ internal static class NativeJoinScopeProjectionBinder
             return false;
         }
 
-        if (!MongoExpressionTranslator.TryStoreCharsAlike(ref ifTrue, ref ifFalse))
-            return false;
+        MongoExpressionTranslator.StoreCharsAlike(ref ifTrue, ref ifFalse);
 
         leaf = new MongoConditionalExpression(nullCheck, ifTrue, ifFalse);
         return true;

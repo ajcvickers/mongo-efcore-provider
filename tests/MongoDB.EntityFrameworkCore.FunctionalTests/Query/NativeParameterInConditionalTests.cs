@@ -35,6 +35,7 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
         public int Id { get; set; }
         public int I { get; set; }
         public char C { get; set; }
+        public char? NC { get; set; }
         public string S { get; set; } = "";
         public Guid G { get; set; }
         public Guid? NG { get; set; }
@@ -65,7 +66,7 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
             },
             new()
             {
-                Id = 3, I = -1, C = 'b', S = "", G = G2, NG = G1, Date = Date1.AddDays(-1), NDate = Date1.AddDays(5), Time = Time1.AddHours(-1),
+                Id = 3, I = -1, C = 'b', NC = 'q', S = "", G = G2, NG = G1, Date = Date1.AddDays(-1), NDate = Date1.AddDays(5), Time = Time1.AddHours(-1),
                 Span = Span1 * 3, NSpan = Span1, Dto = Dto1.AddDays(-1), Text = G2
             }
         ];
@@ -82,6 +83,8 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
         var dto = Dto1;
         var ch = 'n';
         char[] chars = ['n'];
+        object boxed = 'n';
+        object boxedNumber = 5;
 
         return new()
         {
@@ -111,6 +114,10 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
             ["char_concat"] = x => x.S + ch == "abn",
             ["char_concat_constant"] = x => x.S + 'n' == "abn",
             ["char_concat_choice"] = x => x.S + (x.I > 0 ? ch : 'b') == "abn",
+            ["char_concat_boxed"] = x => x.S + boxed == "abn",
+            ["char_concat_boxed_number"] = x => x.S + boxedNumber == "ab5",
+            ["char_join"] = x => string.Join(ch, new[] { x.S, x.S }) == "abnab",
+            ["char_join_constant"] = x => string.Join('n', new[] { x.S, x.S }) == "abnab",
             ["char_concat_conditional"] = x => (x.I > 0 ? x.S + ch : x.S) == "abn"
         };
     }
@@ -145,6 +152,8 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
         void SameOrder<T>(Expression<Func<Row, T>> key)
             => Assert.Equal(rows.OrderBy(key.Compile()).Select(x => x.Id), db.Entities.OrderBy(key).Select(x => x.Id).ToList());
 
+        Same(x => guid);
+        Same(x => span);
         Same(x => x.NG ?? guid);
         Same(x => x.I > 0 ? x.Date : date);
         Same(x => x.NSpan ?? span);
@@ -152,6 +161,11 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
         Same(x => x.I > 0 ? x.C : ch);
         Same(x => x.I > 0 ? x.S.FirstOrDefault() : ch);
         Same(x => x.S + ch);
+
+        // Text in some rows and a number in others: the client reads both
+        Same(x => x.I > 0 ? x.S.FirstOrDefault() : x.C);
+        Same(x => new { V = x.I > 0 ? x.C : x.S.LastOrDefault() });
+        Same(x => x.NC ?? x.S.FirstOrDefault());
         SameOrder(x => x.I > 0 ? x.C : ch);
         SameOrder(x => x.I > 0 ? x.S.FirstOrDefault() : ch);
         SameOrder(x => x.I > 0 ? x.S.FirstOrDefault() : 'n');
@@ -160,7 +174,7 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
     }
 
     [Fact]
-    public void A_captured_value_can_be_a_group_key()
+    public void A_choice_that_includes_a_captured_value_can_be_a_group_key()
     {
         var rows = CreateRows();
         using var db = Seed(rows, MongoQueryProvider.NativeOnly);
@@ -177,13 +191,43 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
             Assert.Equal(expected.OrderBy(g => g.Key), actual.OrderBy(g => g.Key));
         }
 
-        Same(x => guid);
-        Same(x => date);
-        Same(x => time);
-        Same(x => span);
-        Same(x => dto);
         Same(x => x.NG ?? guid);
         Same(x => x.I > 0 ? x.Date : date);
+        Same(x => x.I > 0 ? x.Time : time);
+        Same(x => x.NSpan ?? span);
+        Same(x => x.I > 0 ? x.Dto : dto);
+    }
+
+    // Only the captured character: a stored char in a concatenation is still written as its number (#298).
+    [Fact]
+    public void A_captured_character_beside_a_stored_one_is_text_in_a_concatenation()
+    {
+        using var db = Seed(CreateRows(), MongoQueryProvider.NativeOnly);
+        var ch = 'n';
+
+        Assert.Equal([3], db.Entities.Where(x => x.S + (x.I > 0 ? x.C : ch) == "n").Select(x => x.Id).ToList());
+        Assert.Equal([2], db.Entities.Where(x => x.S + (x.NC ?? ch) == "abn").Select(x => x.Id).ToList());
+    }
+
+    [Fact]
+    public void A_set_operation_finds_a_captured_character_equal_to_one_of_a_string()
+    {
+        var rows = CreateRows();
+        using var db = Seed(rows, MongoQueryProvider.NativeOnly);
+        var ch = 'n';
+        var first = db.Entities.Select(x => x.S.FirstOrDefault());
+
+        Assert.Equal(['\0', 'a', 'n'], first.Union(db.Entities.Select(x => ch)).ToList().Order());
+        Assert.Equal(['\0', 'a', 'n'], first.Distinct().Union(db.Entities.Select(x => ch)).ToList().Order());
+        Assert.Equal(['a', 'n'], db.Entities.Where(x => x.I > 0).Select(x => x.I > 0 ? ch : 'b')
+            .Union(db.Entities.Where(x => x.I > 0).Select(x => x.S.FirstOrDefault())).ToList().Order());
+        Assert.Equal(
+            2,
+            db.Entities.Where(x => x.I > 0).Select(x => new { x.I, V = x.S.FirstOrDefault() })
+                .Union(db.Entities.Where(x => x.I > 0).Select(x => new { x.I, V = ch })).ToList().Count);
+        Assert.Equal(['a', 'b', 'n', 'z'], db.Entities.Select(x => x.C).Union(db.Entities.Select(x => ch)).ToList().Order());
+
+        Assert.Throws<NativeTranslationNotSupportedException>(() => first.Union(db.Entities.Select(x => x.C)).ToList());
     }
 
     // The value is not baked into the cached query.
@@ -212,6 +256,10 @@ public class NativeParameterInConditionalTests(TemporaryDatabaseFixture database
         Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(x => (x.I > 0 ? x.Text : guid) == guid).ToList());
         Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.OrderBy(x => x.I > 0 ? x.Text : guid).ToList());
         Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.OrderBy(x => x.I > 0 ? x.C : x.S.FirstOrDefault()).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Entities.GroupBy(x => x.I > 0 ? x.C : x.S.FirstOrDefault()).Select(g => new { g.Key, Count = g.Count() }).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Entities.Select(x => x.I > 0 ? x.C : x.S.FirstOrDefault()).Distinct().ToList());
         Assert.Throws<NativeTranslationNotSupportedException>(
             () => db.Entities.Where(x => (x.I > 0 ? x.S.FirstOrDefault() : ch) == 'n').ToList());
     }

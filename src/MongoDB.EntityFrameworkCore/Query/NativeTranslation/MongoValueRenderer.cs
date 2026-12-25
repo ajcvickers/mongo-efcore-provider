@@ -137,9 +137,13 @@ internal static class MongoValueRenderer
     /// </summary>
     /// <exception cref="ArgumentException">The type has no BSON form.</exception>
     internal static BsonValue SerializeByType(object? value)
-        => value is Guid or DateOnly or TimeOnly or TimeSpan or DateTimeOffset
+        => value is not null && NeedsTypeSerializer(value.GetType())
             ? BsonValueSerializer.SerializeNullAware(BsonSerializerFactory.CreateTypeSerializer(value.GetType()), value)
             : BsonValue.Create(value);
+
+    /// <summary>Whether <see cref="BsonValue.Create(object)"/> can't send a value of this type, but the type's serializer can.</summary>
+    internal static bool NeedsTypeSerializer(Type type)
+        => type == typeof(Guid) || type == typeof(DateOnly) || type == typeof(TimeOnly) || type == typeof(TimeSpan) || type == typeof(DateTimeOffset);
 
     // A property-less constant has only its CLR type to go on; SerializeByType throws ArgumentException for one it
     // cannot map. Scoped to this one call so it cannot mask other ArgumentExceptions.

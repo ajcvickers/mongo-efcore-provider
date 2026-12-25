@@ -153,7 +153,8 @@ internal static class NativeGroupByBinder
             throwsOnNull = true;
         }
 
-        if (!NativeSlotPopulator.TryProbeBareValueRenders(translated, NativeSlotPopulator.UnwrapBoxingToObjectType(body)))
+        if (MongoExpressionTranslator.MixesCharForms(translated)
+            || !NativeSlotPopulator.TryProbeBareValueRenders(translated, NativeSlotPopulator.UnwrapBoxingToObjectType(body)))
             return false;
 
         // `GroupBy(a => ((Dog)a).Bark)`: a row that is not a Dog has no value, which must not be read as a second group of 0.
@@ -563,9 +564,10 @@ internal static class NativeGroupByBinder
         {
             if (!TryTranslateGroupProjectionConditionOrValue(conditional.Test, scope, out var test)
                 || !TryTranslateGroupProjectionExpression(conditional.IfTrue, scope, out var ifTrue)
-                || !TryTranslateGroupProjectionExpression(conditional.IfFalse, scope, out var ifFalse)
-                || !MongoExpressionTranslator.TryStoreCharsAlike(ref ifTrue, ref ifFalse))
+                || !TryTranslateGroupProjectionExpression(conditional.IfFalse, scope, out var ifFalse))
                 return false;
+
+            MongoExpressionTranslator.StoreCharsAlike(ref ifTrue, ref ifFalse);
 
             result = new MongoConditionalExpression(test, ifTrue, ifFalse);
             return true;
@@ -575,9 +577,10 @@ internal static class NativeGroupByBinder
         if (expr is BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce)
         {
             if (!TryTranslateGroupProjectionExpression(coalesce.Left, scope, out var left)
-                || !TryTranslateGroupProjectionExpression(coalesce.Right, scope, out var right)
-                || !MongoExpressionTranslator.TryStoreCharsAlike(ref left, ref right))
+                || !TryTranslateGroupProjectionExpression(coalesce.Right, scope, out var right))
                 return false;
+
+            MongoExpressionTranslator.StoreCharsAlike(ref left, ref right);
 
             result = new MongoCoalesceExpression(left, right);
             return true;
@@ -1672,7 +1675,8 @@ internal static class NativeGroupByBinder
                 return false;
 
             // The flatten reads "_id.<alias>" without the property that the value has to be read through.
-            if (projection.Expression is MongoArrayItemExpression { IsReadThroughProperty: true })
+            if (projection.Expression is MongoArrayItemExpression { IsReadThroughProperty: true }
+                || MongoExpressionTranslator.MixesCharForms(projection.Expression))
                 return false;
 
             // A TimeOfDay leaf's milliseconds would be flattened back from "_id.<alias>" as a plain element reference, taken by the read side and every operator over the Distinct as a default-serialized TimeSpan.

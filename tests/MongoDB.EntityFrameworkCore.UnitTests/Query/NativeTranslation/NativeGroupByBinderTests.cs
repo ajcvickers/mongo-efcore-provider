@@ -471,18 +471,18 @@ public class NativeGroupByBinderTests
     public void Parameter_key_of_an_unmappable_CLR_type_declines_instead_of_throwing()
     {
         // TryTranslateValue checks translatability, not renderability: a parameter of a type BsonValue.Create
-        // can't map (Index) would throw ArgumentException at pipeline build. Same probe-before-admitting rule as
+        // can't map (Guid) would throw ArgumentException at pipeline build. Same probe-before-admitting rule as
         // NativeSlotPopulator.TryProbeBareValueRenders for sort keys.
         var mongoQ = TestQuery();
         var xParam = Expression.Parameter(typeof(Order), "x");
 #if EF8 || EF9
         const string paramName = QueryCompilationContext.QueryParameterPrefix + "g_0";
-        Expression efParam = Expression.Parameter(typeof(Index), paramName);
+        Expression efParam = Expression.Parameter(typeof(Guid), paramName);
 #else
         const string paramName = "__g_0";
-        Expression efParam = new QueryParameterExpression(paramName, typeof(Index));
+        Expression efParam = new QueryParameterExpression(paramName, typeof(Guid));
 #endif
-        var key = Expression.Lambda<Func<Order, Index>>(efParam, xParam);
+        var key = Expression.Lambda<Func<Order, Guid>>(efParam, xParam);
 
         Assert.False(NativeGroupByBinder.TryBindGroupKey(mongoQ, key));
         Assert.Null(mongoQ.Select.PendingGroupKey);
