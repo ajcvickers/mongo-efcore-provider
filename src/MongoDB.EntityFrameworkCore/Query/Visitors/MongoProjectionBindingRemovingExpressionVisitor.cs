@@ -396,6 +396,11 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                         return joinScopeRead;
                     }
 
+                    if (TryCreateStoredArrayItemRead(projection.Alias, projectionBindingExpression.Type, out var arrayItemRead))
+                    {
+                        return arrayItemRead;
+                    }
+
                     // Non-property expressions (arithmetic, constants, Mql.Field) and key-property bindings carry the value
                     // under the alias as the BSON element name: read raw by alias. A GroupBy key, $min/$max output or
                     // join-scope leaf over a Local-kind DateTime reads with that kind (CreateAliasRead).
@@ -1348,6 +1353,28 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
             read = BsonBinding.CreateGetScalarProjectionValueExpression(
                 DocParameter, alias, ((MongoFieldExpression)projection.Expression).Property, type);
             return true;
+        }
+
+        return false;
+    }
+
+    // A converted member of an item of a stored array (MongoExpressionTranslator.TryTranslateStoredArrayItem) is read by its property.
+    private bool TryCreateStoredArrayItemRead(string alias, Type type, [NotNullWhen(true)] out Expression? read)
+    {
+        read = null;
+        if (ReadsUnprojectedDocuments)
+        {
+            return false;
+        }
+
+        foreach (var projection in _queryExpression.Select.Projection)
+        {
+            if (projection.Alias == alias
+                && projection.Expression is MongoArrayItemExpression { IsReadThroughProperty: true, Value.Property: { } property })
+            {
+                read = BsonBinding.CreateGetScalarProjectionValueExpression(DocParameter, alias, property, type);
+                return true;
+            }
         }
 
         return false;
