@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
@@ -325,7 +326,38 @@ public class ReloadOwnedEntityTests(TemporaryDatabaseFixture database) : IClassF
         Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Select(t => new object[] { t.Name }).Union(codes).ToList());
     }
 
-    private SingleEntityDbContext<Trip> SeedTrips(string name, MongoQueryProvider mode)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Database_values_are_found_by_the_index_on_the_key(bool element)
+    {
+        var name = nameof(Database_values_are_found_by_the_index_on_the_key) + element;
+        var logs = new List<string>();
+        using var db = SeedTrips(name, MongoQueryProvider.NativeOnly, logs);
+        var trip = db.Entities.Single(t => t.Id == "1");
+        logs.Clear();
+
+        var values = db.Entry(element ? trip.Ports[1] : trip.Start!).GetDatabaseValues();
+
+        Assert.Equal(element ? "Bern" : "Oslo", values!["City"]);
+        var mql = logs.Single(l => l.Contains(".aggregate("));
+        var aggregate = mql.IndexOf(".aggregate(", StringComparison.Ordinal);
+        var collection = mql[(mql.LastIndexOf('.', aggregate - 1) + 1)..aggregate];
+        var pipeline = BsonSerializer.Deserialize<BsonArray>(mql[(aggregate + ".aggregate(".Length)..mql.LastIndexOf(')')]);
+        var command = new BsonDocument
+        {
+            { "aggregate", collection }, { "pipeline", pipeline }, { "cursor", new BsonDocument() }
+        };
+        var explained = database.MongoDatabase.RunCommand<BsonDocument>(
+            new BsonDocument { { "explain", command }, { "verbosity", "executionStats" } });
+
+        // The collection has two documents, so a scan would examine both.
+        var statistics = (explained.TryGetValue("stages", out var stages) ? stages[0]["$cursor"] : explained)["executionStats"];
+        Assert.Equal(1, statistics["totalDocsExamined"].ToInt32());
+        Assert.Equal(1, statistics["totalKeysExamined"].ToInt32());
+    }
+
+    private SingleEntityDbContext<Trip> SeedTrips(string name, MongoQueryProvider mode, List<string>? logs = null)
     {
         var collection = database.NewCollection<Trip>(TemporaryDatabaseFixtureBase.CreateCollectionName(name));
         using (var db = Create())
@@ -352,6 +384,8 @@ public class ReloadOwnedEntityTests(TemporaryDatabaseFixture database) : IClassF
             optionsBuilderAction: b =>
             {
                 b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
+                if (logs is not null)
+                    b.LogTo(logs.Add).EnableSensitiveDataLogging();
                 new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
             });
     }

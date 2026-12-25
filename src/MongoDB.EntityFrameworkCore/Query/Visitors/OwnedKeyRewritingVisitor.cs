@@ -61,21 +61,25 @@ internal sealed class OwnedKeyRewritingVisitor : ExpressionVisitor
         if (TryRewriteElementQuery(node) is { } elementQuery)
             return VisitMethodCall(elementQuery);
 
-        if (node.Method.DeclaringType == typeof(Queryable) && node.Arguments.Count > 1 && FindRowType(node.Arguments[0]) is { } rowType)
+        if (node.Method.DeclaringType == typeof(Queryable) && node.Arguments.Count > 1)
         {
-            var source = Visit(node.Arguments[0]);
-            var present = FindPresentReferences(source);
-            foreach (var argument in node.Arguments.Skip(1))
+            var arguments = new Expression[node.Arguments.Count];
+            for (var i = 0; i < arguments.Length; i++)
             {
-                if (argument is UnaryExpression { NodeType: ExpressionType.Quote, Operand: LambdaExpression { Parameters: [var row, ..] } }
+                // The rows of the inner key selector of a join are those of its second source.
+                var source = i == 3 && node.Arguments.Count >= 5 ? 1 : 0;
+                if (node.Arguments[i] is UnaryExpression { NodeType: ExpressionType.Quote, Operand: LambdaExpression { Parameters: [var row, ..] } }
+                    && FindRowType(node.Arguments[source]) is { } rowType
                     && row.Type.IsAssignableFrom(rowType.ClrType))
                 {
                     _rows[row] = rowType;
-                    _present[row] = present;
+                    _present[row] = FindPresentReferences(arguments[source]);
                 }
+
+                arguments[i] = Visit(node.Arguments[i]);
             }
 
-            return node.Update(null, node.Arguments.Skip(1).Select(a => Visit(a)).Prepend(source));
+            return node.Update(null, arguments);
         }
 
         return TryRewriteComparison(node, negate: false) ?? TryRewriteKey(node) ?? base.VisitMethodCall(node);

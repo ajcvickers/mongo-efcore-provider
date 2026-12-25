@@ -16,6 +16,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
@@ -28,6 +29,7 @@ public class UnstoredOwnedKeyTests(TemporaryDatabaseFixture database) : IClassFi
     private class Order
     {
         public int Id { get; set; }
+        public int Next { get; set; }
         public Place? Origin { get; set; }
         public List<Place> Stops { get; set; } = [];
     }
@@ -234,13 +236,26 @@ public class UnstoredOwnedKeyTests(TemporaryDatabaseFixture database) : IClassFi
             .Select(x => x.s.City).ToList());
     }
 
+    [Fact]
+    public void Filter_of_one_source_of_a_join_says_nothing_about_the_other()
+    {
+        // Order 2 has no origin, so its origin has no key that could match.
+        using var db = Seed(nameof(Filter_of_one_source_of_a_join_says_nothing_about_the_other), MongoQueryProvider.NativeOnly);
+        var withOrigin = db.Entities.Where(o => o.Origin != null);
+
+        Assert.Equal([1], db.Entities
+            .Join(withOrigin, o => o.Id, i => EF.Property<int>(i.Origin!, "OrderId"), (o, i) => i.Id).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => withOrigin
+            .Join(db.Entities, o => o.Next, i => EF.Property<int>(i.Origin!, "OrderId"), (o, i) => i.Id).ToList());
+    }
+
     private SingleEntityDbContext<Order> Seed(string name, MongoQueryProvider mode = MongoQueryProvider.Native)
     {
         var collection = _collection = database.NewCollection<Order>(TemporaryDatabaseFixtureBase.CreateCollectionName(name));
         using (var db = Create(collection, mode))
         {
             db.Add(new Order { Id = 2 });
-            db.Add(new Order { Id = 1, Origin = new Place { City = "Oslo", Country = new Country { Code = "NO" } }, Stops = [new Place { City = "Rome" }, new Place { City = "Bern" }] });
+            db.Add(new Order { Id = 1, Next = 2, Origin = new Place { City = "Oslo", Country = new Country { Code = "NO" } }, Stops = [new Place { City = "Rome" }, new Place { City = "Bern" }] });
             db.SaveChanges();
         }
 
