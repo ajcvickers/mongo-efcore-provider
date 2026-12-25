@@ -236,18 +236,12 @@ internal sealed partial class MongoExpressionTranslator
         result = null;
         if (!TryMatchComplexCollectionContains(call, out var collection, out var item)
             || !TryResolveEmbeddedCollectionPath(UnwrapAsQueryable(Unwrap(collection)), out var arrayPath, out var elementType, out var isOuter)
-            || isOuter
-            || elementType is not IComplexType elementComplexType
-            || elementComplexType.ComplexProperty is not { IsCollection: true } collectionProperty
-            || !TryClassifyComplexComparand(Unwrap(item), collectionProperty, out var comparand)
-            || comparand is ComplexComparand.Stored)
+            || isOuter)
         {
             return false;
         }
 
-        // mayBeAbsent: an element can be null. (TryBuildComplexEquality also ORs in the property's own optionality, which
-        // for a collection describes the array, not an element; already implied here.)
-        var pair = TryBuildComplexEquality(collectionProperty, CurrentElementPath, mayBeAbsent: true, comparand);
+        var pair = TryBuildComplexElementEquality(elementType, item);
         var elementPredicate = negated ? pair?.NotEqual : pair?.Equal;
         if (elementPredicate is null || !MongoAggregationExpressionRenderer.CanRender(elementPredicate))
             return false;
@@ -256,6 +250,24 @@ internal sealed partial class MongoExpressionTranslator
             new MongoElementRefExpression(arrayPath, collection.Type), elementPredicate,
             negated ? MongoQuantifierKind.All : MongoQuantifierKind.Any);
         return true;
+    }
+
+    private MongoExpression? TranslateComplexElementEquality(ITypeBase elementType, Expression item)
+        => TryBuildComplexElementEquality(elementType, item)?.Equal;
+
+    // Whether the current element of a complex collection equals `item`, and the exact complement.
+    private EqualityPair? TryBuildComplexElementEquality(ITypeBase elementType, Expression item)
+    {
+        if (elementType is not IComplexType { ComplexProperty: { IsCollection: true } collectionProperty }
+            || !TryClassifyComplexComparand(Unwrap(item), collectionProperty, out var comparand)
+            || comparand is ComplexComparand.Stored)
+        {
+            return null;
+        }
+
+        // mayBeAbsent: an element can be null. (TryBuildComplexEquality also ORs in the property's own optionality, which
+        // for a collection describes the array, not an element; already implied here.)
+        return TryBuildComplexEquality(collectionProperty, CurrentElementPath, mayBeAbsent: true, comparand);
     }
 
     /// <summary>

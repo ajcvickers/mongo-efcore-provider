@@ -15,6 +15,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 
@@ -25,6 +26,29 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// </summary>
 internal sealed partial class MongoQueryLanguageRenderer
 {
+    /// <summary>Whether <paramref name="b"/> compares an array field, or an item of one, in a form an index can serve.</summary>
+    internal static bool IsArrayFieldComparison(MongoBinaryExpression b)
+        => IsArrayItemComparison(b) || IsArrayListComparison(b);
+
+    private static BsonDocument RenderArrayFieldComparison(MongoBinaryExpression comparison, PlaceholderTable placeholders)
+        => IsArrayItemComparison(comparison)
+            ? RenderArrayItemComparison(comparison, placeholders)
+            : new BsonDocument(
+                ((MongoArrayExpression)comparison.Left).Path!,
+                new BsonDocument(
+                    ComparisonOperatorName(comparison.Operator),
+                    new BsonArray(((MongoArrayExpression)comparison.Right).Items!.Select(i => MongoValueRenderer.RenderValue(i, placeholders)))));
+
+    // { Nums: { $eq: [1, 10] } }. Not for an empty list, which equals a missing array too.
+    private static bool IsArrayListComparison(MongoBinaryExpression b)
+        => b is
+           {
+               Operator: MongoBinaryOperator.Equal or MongoBinaryOperator.NotEqual,
+               Left: MongoArrayExpression { Operation: MongoArrayOperation.Path, IsOuter: false },
+               Right: MongoArrayExpression { Items: { Count: > 0 } items }
+           }
+           && items.All(i => i is MongoConstantExpression or MongoParameterExpression);
+
     /// <summary>
     /// Whether <paramref name="b"/> compares an item at a constant position of a stored array of scalars with a value that can't be null, so it
     /// renders as <c>{ "Nums.1": { $op: value } }</c>.
@@ -33,7 +57,7 @@ internal sealed partial class MongoQueryLanguageRenderer
     /// Not against a value that may be null: <c>{ "Nums.1": null }</c> doesn't match an array that is too short, where the item reads as null.
     /// Not an item of an array of documents: <c>"Addresses.0.City"</c> also matches a field named <c>0</c> in any of the documents.
     /// </remarks>
-    internal static bool IsArrayItemComparison(MongoBinaryExpression b)
+    private static bool IsArrayItemComparison(MongoBinaryExpression b)
         => b is
            {
                IsComparison: true,

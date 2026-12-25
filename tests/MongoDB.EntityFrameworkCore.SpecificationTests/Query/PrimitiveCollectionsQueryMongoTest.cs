@@ -1442,11 +1442,16 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11
 #if (EF10 || EF11)
     public override async Task Column_collection_OrderByDescending_ElementAt()
     {
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
         await base.Column_collection_OrderByDescending_ElementAt();
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$sortArray" : { "input" : "$Ints", "sortBy" : -1 } }, 0] }, 111] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : [{ "$sortArray" : { "input" : { "$ifNull" : ["$Ints", []] }, "sortBy" : -1 } }, 0] }, null] }, 111] } } }
 """);
     }
 #endif
@@ -1570,7 +1575,7 @@ PrimitiveCollectionsEntity.{ "$project" : { "_v" : { "$cond" : { "if" : { "$ne" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : ["$Ints", [11, 111]] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$ifNull" : ["$Ints", []] }, { "$literal" : [11, 111] }] } }, 2] } } }
 """);
     }
 #endif
@@ -1582,7 +1587,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setIntersection" : ["$Ints", [11, 111]] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setIntersection" : [{ "$ifNull" : ["$Ints", []] }, [11, 111]] } }, 2] } } }
 """);
     }
 #endif
@@ -1606,7 +1611,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$ma
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 100] } } }, [50]] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 100] } } }, [50]] } }, 2] } } }
 """);
     }
 #endif
@@ -1630,7 +1635,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$concatArrays" : ["$Ints", [1, 10]] }, [1, 11, 111, 1, 10]] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$concatArrays" : [{ "$ifNull" : ["$Ints", []] }, { "$literal" : [1, 10] }] }, [1, 11, 111, 1, 10]] } } }
 """);
     }
 #endif
@@ -1654,7 +1659,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 """);
     }
 #endif
@@ -1666,7 +1671,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$ne" : ["$$i", 11] } } }, [1, 111]] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$ne" : ["$$e", 11] } } }, [1, 111]] } } }
 """);
     }
 #endif
@@ -1710,6 +1715,11 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 #if (EF10 || EF11)
     public override async Task Parameter_collection_in_subquery_Union_column_collection_nested()
     {
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
         await base.Parameter_collection_in_subquery_Union_column_collection_nested();
 
         AssertMql(
@@ -1748,7 +1758,7 @@ PrimitiveCollectionsEntity.
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : ["$Ints", 1, 2147483647] }, [10, 111]] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : [{ "$ifNull" : ["$Ints", []] }, 1, 2147483647] }, { "$literal" : [10, 111] }] } }, 3] } } }
 """);
     }
 #endif
@@ -1768,8 +1778,17 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" 
 #if (EF10 || EF11)
     public override async Task Project_collection_of_ints_ordered()
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_collection_of_ints_ordered(), "could not be translated");
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
+        await base.Project_collection_of_ints_ordered();
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$sortArray" : { "input" : { "$ifNull" : ["$Ints", []] }, "sortBy" : -1 } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -1800,8 +1819,17 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 #if (EF10 || EF11)
     public override async Task Project_collection_of_nullable_ints_with_paging2()
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_collection_of_nullable_ints_with_paging2(), "could not be translated");
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
+        await base.Project_collection_of_nullable_ints_with_paging2();
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : [{ "$sortArray" : { "input" : { "$ifNull" : ["$NullableInts", []] }, "sortBy" : 1 } }, 1, 2147483647] }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -1865,8 +1893,17 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Empty"
 #if (EF10 || EF11)
     public override async Task Project_multiple_collections()
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_multiple_collections(), "could not be translated");
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
+        await base.Project_multiple_collections();
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" : { "$ifNull" : ["$Ints", []] }, "OrderedInts" : { "$sortArray" : { "input" : { "$ifNull" : ["$Ints", []] }, "sortBy" : -1 } }, "FilteredDateTimes" : { "$filter" : { "input" : { "$ifNull" : ["$DateTimes", []] }, "as" : "e", "cond" : { "$ne" : [{ "$dayOfMonth" : "$$e" }, 1] } } }, "FilteredDateTimes2" : { "$filter" : { "input" : { "$ifNull" : ["$DateTimes", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", { "$date" : "2000-01-01T00:00:00Z" }] } } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -2985,11 +3022,16 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11
 #if EF8 || EF9
     public override async Task Column_collection_OrderByDescending_ElementAt(bool async)
     {
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
         await base.Column_collection_OrderByDescending_ElementAt(async);
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$sortArray" : { "input" : "$Ints", "sortBy" : -1 } }, 0] }, 111] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : [{ "$sortArray" : { "input" : { "$ifNull" : ["$Ints", []] }, "sortBy" : -1 } }, 0] }, null] }, 111] } } }
 """);
     }
 #endif
@@ -3113,7 +3155,7 @@ PrimitiveCollectionsEntity.{ "$project" : { "_v" : { "$cond" : { "if" : { "$ne" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : ["$Ints", [11, 111]] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$ifNull" : ["$Ints", []] }, { "$literal" : [11, 111] }] } }, 2] } } }
 """);
     }
 #endif
@@ -3125,7 +3167,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setIntersection" : ["$Ints", [11, 111]] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setIntersection" : [{ "$ifNull" : ["$Ints", []] }, [11, 111]] } }, 2] } } }
 """);
     }
 #endif
@@ -3149,7 +3191,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$ma
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 100] } } }, [50]] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 100] } } }, [50]] } }, 2] } } }
 """);
     }
 #endif
@@ -3173,7 +3215,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$concatArrays" : ["$Ints", [1, 10]] }, [1, 11, 111, 1, 10]] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$concatArrays" : [{ "$ifNull" : ["$Ints", []] }, { "$literal" : [1, 10] }] }, [1, 11, 111, 1, 10]] } } }
 """);
     }
 #endif
@@ -3183,17 +3225,10 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$concatArrays"
     {
         await base.Column_collection_equality_inline_collection(async);
 
-#if EF8
-        AssertMql(
-            """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
-""");
-#else
         AssertMql(
             """
 PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 """);
-#endif
     }
 #endif
 
@@ -3204,7 +3239,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints" : { "$eq" : [1, 10] } } }
 """);
     }
 #endif
@@ -3216,7 +3251,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints" : [1, 10] } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$ne" : ["$$i", 11] } } }, [1, 111]] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$ne" : ["$$e", 11] } } }, [1, 111]] } } }
 """);
     }
 #endif
@@ -3260,6 +3295,11 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 #if EF8 || EF9
     public override async Task Parameter_collection_in_subquery_Union_column_collection_nested(bool async)
     {
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
         await base.Parameter_collection_in_subquery_Union_column_collection_nested(async);
 
         AssertMql(
@@ -3288,7 +3328,7 @@ PrimitiveCollectionsEntity.
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : ["$Ints", 1, 2147483647] }, [10, 111]] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : [{ "$ifNull" : ["$Ints", []] }, 1, 2147483647] }, { "$literal" : [10, 111] }] } }, 3] } } }
 """);
     }
 #endif
@@ -3308,8 +3348,17 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" 
 #if EF8 || EF9
     public override async Task Project_collection_of_ints_ordered(bool async)
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_collection_of_ints_ordered(async), "could not be translated");
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
+        await base.Project_collection_of_ints_ordered(async);
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$sortArray" : { "input" : { "$ifNull" : ["$Ints", []] }, "sortBy" : -1 } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -3340,8 +3389,17 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 #if EF8 || EF9
     public override async Task Project_collection_of_nullable_ints_with_paging2(bool async)
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_collection_of_nullable_ints_with_paging2(async), "could not be translated");
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
+        await base.Project_collection_of_nullable_ints_with_paging2(async);
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : [{ "$sortArray" : { "input" : { "$ifNull" : ["$NullableInts", []] }, "sortBy" : 1 } }, 1, 2147483647] }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -3405,8 +3463,17 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Empty"
 #if EF8 || EF9
     public override async Task Project_multiple_collections(bool async)
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_multiple_collections(async), "could not be translated");
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
+        await base.Project_multiple_collections(async);
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" : { "$ifNull" : ["$Ints", []] }, "OrderedInts" : { "$sortArray" : { "input" : { "$ifNull" : ["$Ints", []] }, "sortBy" : -1 } }, "FilteredDateTimes" : { "$filter" : { "input" : { "$ifNull" : ["$DateTimes", []] }, "as" : "e", "cond" : { "$ne" : [{ "$dayOfMonth" : "$$e" }, 1] } } }, "FilteredDateTimes2" : { "$filter" : { "input" : { "$ifNull" : ["$DateTimes", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", { "$date" : "2000-01-01T00:00:00Z" }] } } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -3496,6 +3563,9 @@ PrimitiveCollectionsEntity.{ "$match" : { "_id" : { "$in" : [2, 999, 1000] } } }
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);
+
+    private TestServer TestServer
+        => ((MongoTestStore)Fixture.TestStore).TestServer;
 
     public class PrimitiveCollectionsQueryMongoFixture : PrimitiveCollectionsQueryFixtureBase
     {

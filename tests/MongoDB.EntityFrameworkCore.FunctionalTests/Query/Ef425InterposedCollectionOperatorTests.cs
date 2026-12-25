@@ -28,9 +28,9 @@ using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// EF-425: an operator (<c>Distinct</c>, <c>Take</c>, <c>Reverse</c>, <c>DefaultIfEmpty</c>, <c>Concat</c>)
-/// between an owned-collection <c>Select</c> and a materializing terminal must fail with an
-/// <see cref="InvalidOperationException"/> naming the operator and navigation, in every mode.
+/// EF-425: an operator between an owned-collection <c>Select</c> and a materializing terminal is applied by the server
+/// (<c>Distinct</c>, <c>Take</c>, <c>Reverse</c>) or fails with an <see cref="InvalidOperationException"/> naming the
+/// operator and navigation (<c>DefaultIfEmpty</c>, <c>Concat</c>), in every mode.
 /// </summary>
 /// <remarks>
 /// The failure fires during projection binding, before the gate reads <see cref="MongoQueryProvider"/>, so
@@ -87,7 +87,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
                     {
                         new BsonDocument("Heading", "a"),
                         new BsonDocument("Heading", "b"),
-                        new BsonDocument("Heading", "a")
+                        new BsonDocument("Heading", "b")
                     }
                 }
             },
@@ -162,14 +162,14 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     }
 
     [Fact]
-    public void Interposed_Reverse_declines_cleanly_in_every_mode()
+    public void Interposed_Reverse_is_served_in_every_mode()
     {
-        var collection = Seed(nameof(Interposed_Reverse_declines_cleanly_in_every_mode));
+        var collection = Seed(nameof(Interposed_Reverse_is_served_in_every_mode));
 
-        AssertDeclinesCleanlyInEveryMode(
+        AssertServedInEveryMode(
             collection,
-            "Reverse",
-            q => q.Select(b => b.Posts.Select(p => p.Heading).Reverse().ToList()).Cast<object>());
+            q => q.Select(b => b.Posts.Select(p => p.Heading).Reverse().ToList()),
+            ["", "b,b,a"]);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
     [Fact]
     public void Interposed_Concat_declines_cleanly_in_every_mode()
     {
-        // Control: already declined cleanly naming Concat; pins that the guard didn't change it.
+        // EF Core itself refuses this one, before the provider sees it.
         var collection = Seed(nameof(Interposed_Concat_declines_cleanly_in_every_mode));
 
         AssertDeclinesCleanlyInEveryMode(
@@ -213,7 +213,7 @@ public class Ef425InterposedCollectionOperatorTests(TemporaryDatabaseFixture dat
 
             Assert.Equal(2, rows.Count);
             Assert.Empty(rows[0]);                                  // "empty"
-            Assert.Equal(new[] { "a", "b", "a" }, rows[1].ToArray());       // "two"
+            Assert.Equal(new[] { "a", "b", "b" }, rows[1].ToArray());       // "two"
         }
     }
 }

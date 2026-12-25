@@ -222,7 +222,7 @@ internal static class MongoExpressionNegator
             // case wrong is silent wrong data.
             case MongoBinaryExpression comparison
                 when MongoQueryLanguageRenderer.IsQueryNativeComparison(comparison)
-                     || MongoQueryLanguageRenderer.IsArrayItemComparison(comparison):
+                     || MongoQueryLanguageRenderer.IsArrayFieldComparison(comparison):
                 return TryNegateComparison(comparison, out negated);
 
             // Array-count comparison: inverted, not wrapped, because it renders as $exists
