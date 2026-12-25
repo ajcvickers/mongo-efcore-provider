@@ -125,6 +125,7 @@ public class StoredValueConversionJoinTests(TemporaryDatabaseFixture database)
         var failures = new List<string>();
 
         Check(db, failures, "GroupJoin", (o, c) => c.GroupJoin(o, y => y.Id, x => x.CustomerId, (y, xs) => new { y, xs }).SelectMany(g => g.xs.DefaultIfEmpty(), (g, x) => new { g.y.Score, P = x == null ? 0 : x.Price }));
+        Check(db, failures, "nested", (o, _) => o.Where(x => x.CustomerId != null).Select(x => new { x.Id, C = new { x.Customer!.Name, x.Customer.Score } }));
         Check(db, failures, "GroupBy key plain", (o, _) => o.GroupBy(x => x.Price).Select(g => new { g.Key, N = g.Count() }));
         Check(db, failures, "GroupBy max", (o, _) => o.GroupBy(x => x.CustomerId).Select(g => new { g.Key, M = g.Max(x => x.Price) }));
         Check(db, failures, "SelectMany", (_, c) => c.SelectMany(y => y.Orders, (y, x) => new { y.Score, x.Price }));
@@ -177,7 +178,6 @@ public class StoredValueConversionJoinTests(TemporaryDatabaseFixture database)
         using var db = CreateDb(storage, MongoQueryProvider.NativeOnly);
         var failures = new List<string>();
 
-        CheckRefused(db, failures, "nested", (o, _) => o.Where(x => x.CustomerId != null).Select(x => new { x.Id, C = new { x.Customer!.Name, x.Customer.Score } }));
         CheckRefused(db, failures, "Concat", (o, _) => o.Where(x => x.CustomerId != null).Select(x => x.Customer!.Score).Concat(o.Where(x => x.CustomerId != null).Select(x => x.Price)));
         CheckRefused(db, failures, "GroupBy key", (o, _) => o.Where(x => x.CustomerId != null).GroupBy(x => x.Customer!.Score).Select(g => new { g.Key, N = g.Count(), S = g.Sum(x => x.Price) }));
         CheckRefused(db, failures, "GroupBy first", (o, _) => o.GroupBy(x => x.CustomerId).Select(g => new { g.Key, M = g.OrderBy(x => x.Id).Select(x => x.Price).First() }));
