@@ -2455,9 +2455,9 @@ internal static class NativeProjectionBinder
     {
         alias = null;
 
-        // Only the driver's pipeline fails on a missing array.
+        // The native pipeline reads a missing array as an empty one. The driver's fails.
         bool IsSafeSubtree(MongoExpression expression)
-            => IsArrayFreeComputedSubtree(expression) || (runsNatively && MongoAggregationExpressionRenderer.CanRender(expression));
+            => IsArrayFreeComputedSubtree(expression, allowSizes: runsNatively);
 
         switch (leaf)
         {
@@ -2602,37 +2602,38 @@ internal static class NativeProjectionBinder
     /// <summary>
     /// Whether every node renders without touching an array. An allow-list, so unknown node kinds and the size kinds fail closed. Needed because a top-node gate isn't enough: <c>b.Posts.Count * 2</c> has an
     /// arithmetic top node, but its un-stripped driver fallback renders a bare <c>$size</c> that aborts on a missing/null array, and <see cref="NullCoalesceSyntheticBareCountBody"/> only rewrites a body that is the count.
+    /// <paramref name="allowSizes"/> is for a query that runs natively, whose <c>$size</c> doesn't abort.
     /// </summary>
-    internal static bool IsArrayFreeComputedSubtree(MongoExpression expression)
+    internal static bool IsArrayFreeComputedSubtree(MongoExpression expression, bool allowSizes = false)
         => expression switch
         {
             MongoBinaryExpression binary
-                => IsArrayFreeComputedSubtree(binary.Left) && IsArrayFreeComputedSubtree(binary.Right),
-            MongoConvertExpression convert => IsArrayFreeComputedSubtree(convert.Operand),
-            MongoConcatExpression concat => concat.Operands.All(IsArrayFreeComputedSubtree),
+                => IsArrayFreeComputedSubtree(binary.Left, allowSizes) && IsArrayFreeComputedSubtree(binary.Right, allowSizes),
+            MongoConvertExpression convert => IsArrayFreeComputedSubtree(convert.Operand, allowSizes),
+            MongoConcatExpression concat => concat.Operands.All(operand => IsArrayFreeComputedSubtree(operand, allowSizes)),
             MongoConditionalExpression conditional
-                => IsArrayFreeComputedSubtree(conditional.Test)
-                    && IsArrayFreeComputedSubtree(conditional.IfTrue)
-                    && IsArrayFreeComputedSubtree(conditional.IfFalse),
+                => IsArrayFreeComputedSubtree(conditional.Test, allowSizes)
+                    && IsArrayFreeComputedSubtree(conditional.IfTrue, allowSizes)
+                    && IsArrayFreeComputedSubtree(conditional.IfFalse, allowSizes),
             MongoCoalesceExpression coalesce
-                => IsArrayFreeComputedSubtree(coalesce.Left) && IsArrayFreeComputedSubtree(coalesce.Right),
-            MongoDatePartExpression datePart => IsArrayFreeComputedSubtree(datePart.Operand),
-            MongoDateTimeOffsetLocalExpression local => IsArrayFreeComputedSubtree(local.Operand),
-            MongoMathExpression math => math.Operands.All(IsArrayFreeComputedSubtree),
+                => IsArrayFreeComputedSubtree(coalesce.Left, allowSizes) && IsArrayFreeComputedSubtree(coalesce.Right, allowSizes),
+            MongoDatePartExpression datePart => IsArrayFreeComputedSubtree(datePart.Operand, allowSizes),
+            MongoDateTimeOffsetLocalExpression local => IsArrayFreeComputedSubtree(local.Operand, allowSizes),
+            MongoMathExpression math => math.Operands.All(operand => IsArrayFreeComputedSubtree(operand, allowSizes)),
             MongoTrimExpression trim
-                => IsArrayFreeComputedSubtree(trim.Source) && (trim.Chars is null || IsArrayFreeComputedSubtree(trim.Chars)),
-            MongoSubstringExpression s => IsArrayFreeComputedSubtree(s.Source) && IsArrayFreeComputedSubtree(s.Start)
-                && (s.Length is null || IsArrayFreeComputedSubtree(s.Length)),
-            MongoReplaceExpression r => IsArrayFreeComputedSubtree(r.Input) && IsArrayFreeComputedSubtree(r.Find)
-                && IsArrayFreeComputedSubtree(r.Replacement),
-            MongoStringCompareExpression cmp => IsArrayFreeComputedSubtree(cmp.Left) && IsArrayFreeComputedSubtree(cmp.Right),
-            MongoStringFirstOrLastExpression firstOrLast => IsArrayFreeComputedSubtree(firstOrLast.Source),
-            MongoRegexExpression r => IsArrayFreeComputedSubtree(r.Field) && IsArrayFreeComputedSubtree(r.Term),
-            MongoStringLengthExpression l => IsArrayFreeComputedSubtree(l.Operand),
-            MongoStringIndexOfExpression io => IsArrayFreeComputedSubtree(io.Haystack) && IsArrayFreeComputedSubtree(io.Needle)
-                && (io.Start is null || IsArrayFreeComputedSubtree(io.Start)),
-            MongoUnaryExpression u => IsArrayFreeComputedSubtree(u.Operand),
-            MongoInExpression { Values: MongoConstantExpression } contains => IsArrayFreeComputedSubtree(contains.Field),
+                => IsArrayFreeComputedSubtree(trim.Source, allowSizes) && (trim.Chars is null || IsArrayFreeComputedSubtree(trim.Chars, allowSizes)),
+            MongoSubstringExpression s => IsArrayFreeComputedSubtree(s.Source, allowSizes) && IsArrayFreeComputedSubtree(s.Start, allowSizes)
+                && (s.Length is null || IsArrayFreeComputedSubtree(s.Length, allowSizes)),
+            MongoReplaceExpression r => IsArrayFreeComputedSubtree(r.Input, allowSizes) && IsArrayFreeComputedSubtree(r.Find, allowSizes)
+                && IsArrayFreeComputedSubtree(r.Replacement, allowSizes),
+            MongoStringCompareExpression cmp => IsArrayFreeComputedSubtree(cmp.Left, allowSizes) && IsArrayFreeComputedSubtree(cmp.Right, allowSizes),
+            MongoStringFirstOrLastExpression firstOrLast => IsArrayFreeComputedSubtree(firstOrLast.Source, allowSizes),
+            MongoRegexExpression r => IsArrayFreeComputedSubtree(r.Field, allowSizes) && IsArrayFreeComputedSubtree(r.Term, allowSizes),
+            MongoStringLengthExpression l => IsArrayFreeComputedSubtree(l.Operand, allowSizes),
+            MongoStringIndexOfExpression io => IsArrayFreeComputedSubtree(io.Haystack, allowSizes) && IsArrayFreeComputedSubtree(io.Needle, allowSizes)
+                && (io.Start is null || IsArrayFreeComputedSubtree(io.Start, allowSizes)),
+            MongoUnaryExpression u => IsArrayFreeComputedSubtree(u.Operand, allowSizes),
+            MongoInExpression { Values: MongoConstantExpression } contains => IsArrayFreeComputedSubtree(contains.Field, allowSizes),
             // A regex Field can be a Distinct alias ref; an element ref is a plain path read (never $size), so it can't abort a fallback on a missing array.
             MongoElementRefExpression => true,
             MongoFieldExpression or MongoConstantExpression or MongoParameterExpression => true,
@@ -2641,6 +2642,7 @@ internal static class NativeProjectionBinder
             MongoElementNullCheckExpression => true,
             // These do read an array, but none of them can abort on a missing one.
             MongoArrayExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression => true,
+            MongoSizeExpression or MongoFilteredSizeExpression => allowSizes && MongoAggregationExpressionRenderer.CanRender(expression),
             _ => false
         };
 
