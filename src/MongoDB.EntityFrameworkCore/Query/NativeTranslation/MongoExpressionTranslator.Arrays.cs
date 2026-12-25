@@ -103,7 +103,7 @@ internal sealed partial class MongoExpressionTranslator
     internal bool TryTranslateStoredArrayItem(Expression leaf, [NotNullWhen(true)] out MongoArrayItemExpression? item)
     {
         item = TranslateArrayItem(leaf) as MongoArrayItemExpression;
-        if (item is not { Value: { Property: not null, IsDefaultSerialized: false } } || !MongoAggregationExpressionRenderer.CanRender(item))
+        if (item is not { IsReadThroughProperty: true } || !MongoAggregationExpressionRenderer.CanRender(item))
             item = null;
 
         return item is not null;

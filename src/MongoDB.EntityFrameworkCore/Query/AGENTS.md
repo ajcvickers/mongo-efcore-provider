@@ -835,8 +835,13 @@ Shapers and projections:
 - **The key of an owned entity is rewritten before translation** (`OwnedKeyRewritingVisitor`, #256), because its document doesn't store it. `Reload` and
   `GetDatabaseValues` of an owned entity query by that key.
   - For an owned reference it is the owner's key, and a comparison also tests that the reference is there: the owner of a missing one has the same key,
-    and EF would take it for an entity whose values are all null.
+    and EF would take it for an entity whose values are all null. A key compared with a null parameter throws: matching null needs a second
+    condition, on which the server can't use the index on the key. The constant null works.
+  - A value compared with the key becomes a runtime parameter of the key's own type, because EF compares a `Guid` or `ObjectId` key as `object`.
   - `SelectMany(o => o.Lines).Where([owner key and position])` becomes a read of `o.Lines.ElementAt(position - 1)`. Positions start at 1, and saving renumbers them.
+    The collection may be below an owned reference (`o.Shipping.Lines`).
+  - A converted member of an array item is a leaf only in a `new object[] { .. }`, which is what `GetDatabaseValues` projects, and is read through its
+    property. `Distinct` and set operations decline it (`MongoArrayItemExpression.IsReadThroughProperty`), because their output loses the property.
   - Anything else, such as an owned entity inside an element of a collection, is still refused (`UnstoredOwnedKeyRefusal`).
 - **Owned-entity equality** (`p.Home == x`, `Visits.Contains(x)`) is a per-property conjunction over every CLR-mapped
   non-shadow property (driver-LINQ's rewrite), not a sub-document match; `ElementParam` (not `SelfParam`, which enables

@@ -30,11 +30,12 @@ namespace MongoDB.EntityFrameworkCore.Query.Visitors;
 /// Replaces the key of an owned entity, which its document doesn't store. For an owned reference it is the key of the owner:
 /// <c>o.Address.OrderId</c> becomes <c>o.Id</c>. For an element of an owned collection it is that and the element's position, so a query for
 /// one element, <c>orders.SelectMany(o => o.Lines).Where(l => l.OrderId == 1 &amp;&amp; l.Id == 2)</c>, reads the second element of the array.
+/// The collection can also be below an owned reference, <c>o.Shipping.Lines</c>.
 /// </summary>
 /// <remarks>
 /// EF Core reads an owned entity by that key in <c>Reload</c> and <c>GetDatabaseValues</c>. An owned entity that isn't there has no key, so
 /// a comparison also tests that it is there. Otherwise an owner without an address would match, and EF Core would take the address for
-/// one whose values are all null. Runs after navigation expansion, which has moved everything onto the root entity. What is not rewritten
+/// one whose values are all null. A key compared with a parameter that is null throws when the query runs. Runs after navigation expansion, which has moved everything onto the root entity. What is not rewritten
 /// here, such as a collection inside a collection, is still refused (<c>UnstoredOwnedKeyRefusal</c>).
 /// </remarks>
 internal sealed class OwnedKeyRewritingVisitor : ExpressionVisitor

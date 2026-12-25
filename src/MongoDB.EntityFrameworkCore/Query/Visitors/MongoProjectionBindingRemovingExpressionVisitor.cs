@@ -1368,7 +1368,7 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
         foreach (var projection in _queryExpression.Select.Projection)
         {
             if (projection.Alias == alias
-                && projection.Expression is MongoArrayItemExpression { Value: { Property: { } property, IsDefaultSerialized: false } })
+                && projection.Expression is MongoArrayItemExpression { IsReadThroughProperty: true, Value.Property: { } property })
             {
                 read = BsonBinding.CreateGetScalarProjectionValueExpression(DocParameter, alias, property, type);
                 return true;

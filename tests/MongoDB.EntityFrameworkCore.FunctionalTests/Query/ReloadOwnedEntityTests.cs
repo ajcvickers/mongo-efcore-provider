@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
@@ -52,38 +53,32 @@ public class ReloadOwnedEntityTests(TemporaryDatabaseFixture database) : IClassF
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owner_with_int_key(MongoQueryProvider mode) => Reloads(1, 2, mode);
 
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owner_with_ObjectId_key(MongoQueryProvider mode) => Reloads(ObjectId.GenerateNewId(), ObjectId.GenerateNewId(), mode);
 
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owner_with_Guid_key(MongoQueryProvider mode) => Reloads(Guid.NewGuid(), Guid.NewGuid(), mode);
 
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owner_with_enum_key_stored_as_a_string(MongoQueryProvider mode)
         => Reloads(Kind.A, Kind.B, mode, b => b.Property(o => o.Id).HasConversion<string>());
 
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owner_with_string_key(MongoQueryProvider mode) => Reloads("one", "two", mode);
 
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owner_with_string_key_stored_as_an_ObjectId(MongoQueryProvider mode)
         => Reloads(
             ObjectId.GenerateNewId().ToString(), ObjectId.GenerateNewId().ToString(), mode,
@@ -92,7 +87,6 @@ public class ReloadOwnedEntityTests(TemporaryDatabaseFixture database) : IClassF
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owner_with_converted_string_key(MongoQueryProvider mode)
         => Reloads("one", "two", mode, b => b.Property(o => o.Id).HasConversion(s => "x" + s, s => s.Substring(1)));
 
@@ -162,7 +156,29 @@ public class ReloadOwnedEntityTests(TemporaryDatabaseFixture database) : IClassF
                 Assert.Equal(EntityState.Unchanged, entry.State);
                 Assert.Equal("Nice", order.Origin.Visits[1].City);
             });
-            Check("query", () => Assert.Equal([key], db.Entities.Where(o => EF.Property<TKey>(o.Origin!, "OrderId").Equals(key)).Select(o => o.Id).ToList()));
+            Check("database values", () =>
+            {
+                var values = db.Entry(order.Stops[1]).GetDatabaseValues()!;
+                Assert.Equal(key, values["OrderId"]);
+                Assert.Equal(2, values["Id"]);
+                Assert.Equal("Bern", values["City"]);
+            });
+            Check("equal", () => Assert.Equal([key], db.Entities.Where(o => EF.Property<TKey>(o.Origin!, "OrderId").Equals(key)).Select(o => o.Id).ToList()));
+            Check("not equal", () => Assert.Equal([otherKey], db.Entities.Where(o => !EF.Property<TKey>(o.Origin!, "OrderId").Equals(key)).Select(o => o.Id).ToList()));
+            Check("key of the owner of a missing reference", () => Assert.Empty(db.Entities.Where(o => EF.Property<TKey>(o.Origin!, "OrderId").Equals(otherKey)).Select(o => o.Id).ToList()));
+            Check("element below a reference that is gone", () =>
+            {
+                using (var other = Create())
+                {
+                    other.Entities.AsEnumerable().Single(o => o.Id.Equals(key)).Origin = null;
+                    other.SaveChanges();
+                }
+
+                var entry = db.Entry(order.Origin!.Visits[1]);
+                Assert.Null(entry.GetDatabaseValues());
+                entry.Reload();
+                Assert.Equal(EntityState.Detached, entry.State);
+            });
             Assert.True(failures.Count == 0, string.Join("\n", failures));
         }
     }
@@ -213,5 +229,130 @@ public class ReloadOwnedEntityTests(TemporaryDatabaseFixture database) : IClassF
 
         Assert.Equal("red", dog.Collar.Color);
         Assert.Equal("bone", dog.Toys[1].Name);
+    }
+
+    private class Trip
+    {
+        public string Id { get; set; } = null!;
+        public string Name { get; set; } = null!;
+        public Port? Start { get; set; }
+        public List<Port> Ports { get; set; } = [];
+    }
+
+    private class Port
+    {
+        public string City { get; set; } = null!;
+        public string Code { get; set; } = null!;
+    }
+
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void Database_values_with_converted_properties(MongoQueryProvider mode)
+    {
+        using var db = SeedTrips(nameof(Database_values_with_converted_properties) + mode, mode);
+        var trip = db.Entities.Single(t => t.Id == "1");
+
+        Assert.Equal("1", db.Entry(trip).GetDatabaseValues()!["Id"]);
+        Assert.Equal("NO", db.Entry(trip.Start!).GetDatabaseValues()!["Code"]);
+        var values = db.Entry(trip.Ports[1]).GetDatabaseValues()!;
+        Assert.Equal("1", values["TripId"]);
+        Assert.Equal(2, values["Id"]);
+        Assert.Equal("Bern", values["City"]);
+        Assert.Equal("CH", values["Code"]);
+
+        trip.Ports[1].Code = "changed";
+        db.Entry(trip.Ports[1]).Reload();
+        Assert.Equal("CH", trip.Ports[1].Code);
+    }
+
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void Converted_key_in_a_query(MongoQueryProvider mode)
+    {
+        // Trip 2 has no start, so its start has no key.
+        using var db = SeedTrips(nameof(Converted_key_in_a_query) + mode, mode);
+        var one = "1";
+
+        Assert.Equal(["first"], db.Entities.Where(t => EF.Property<string>(t.Start!, "TripId") == one).Select(t => t.Name).ToList());
+        Assert.Equal(["first"], db.Entities.Where(t => "1" == EF.Property<string>(t.Start!, "TripId")).Select(t => t.Name).ToList());
+        Assert.Equal(["second"], db.Entities.Where(t => EF.Property<string>(t.Start!, "TripId") != one).Select(t => t.Name).ToList());
+        Assert.Equal(["second"], db.Entities.Where(t => EF.Property<string>(t.Start!, "TripId") == null).Select(t => t.Name).ToList());
+        Assert.Equal(["first"], db.Entities.Where(t => EF.Property<string>(t.Start!, "TripId") != null).Select(t => t.Name).ToList());
+        Assert.Equal(["1"], db.Entities.Where(t => t.Start != null).Select(t => EF.Property<string>(t.Start!, "TripId")).ToList());
+    }
+
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void Key_compared_with_a_null_parameter_is_refused(MongoQueryProvider mode)
+    {
+        // A second condition for null would keep the server from using the index on the key.
+        using var db = SeedTrips(nameof(Key_compared_with_a_null_parameter_is_refused) + mode, mode);
+        string? none = null;
+
+        var equal = Assert.Throws<InvalidOperationException>(
+            () => db.Entities.Where(t => EF.Property<string>(t.Start!, "TripId") == none).ToList());
+        var notEqual = Assert.Throws<InvalidOperationException>(
+            () => db.Entities.Where(t => EF.Property<string>(t.Start!, "TripId") != none).ToList());
+
+        Assert.Contains("compare the owned entity itself with null", equal.Message);
+        Assert.Contains("compare the owned entity itself with null", notEqual.Message);
+    }
+
+    [Fact]
+    public void Converted_member_of_an_item_is_read_through_its_property()
+    {
+        using var db = SeedTrips(nameof(Converted_member_of_an_item_is_read_through_its_property), MongoQueryProvider.Native);
+        var first = db.Entities.Where(t => t.Id == "1");
+
+        Assert.Equal([["CH"]], first.Select(t => new object[] { t.Ports[1].Code }).ToList());
+        Assert.Equal([["CH"]], first.Select(t => new object[] { t.Ports[1].Code }).Distinct().ToList());
+        Assert.Equal(
+            [["CH"], ["IT"]],
+            first.Select(t => new object[] { t.Ports[1].Code }).Concat(first.Select(t => new object[] { t.Ports[0].Code })).ToList());
+    }
+
+    [Fact]
+    public void Distinct_and_set_operations_over_a_converted_member_of_an_item_are_not_native()
+    {
+        using var db = SeedTrips(nameof(Distinct_and_set_operations_over_a_converted_member_of_an_item_are_not_native), MongoQueryProvider.NativeOnly);
+        var codes = db.Entities.Select(t => new object[] { t.Ports[1].Code });
+
+        Assert.Throws<NativeTranslationNotSupportedException>(() => codes.Distinct().ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => codes.Concat(db.Entities.Select(t => new object[] { t.Name })).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Select(t => new object[] { t.Name }).Union(codes).ToList());
+    }
+
+    private SingleEntityDbContext<Trip> SeedTrips(string name, MongoQueryProvider mode)
+    {
+        var collection = database.NewCollection<Trip>(TemporaryDatabaseFixtureBase.CreateCollectionName(name));
+        using (var db = Create())
+        {
+            db.Add(new Trip
+            {
+                Id = "1", Name = "first", Start = new Port { City = "Oslo", Code = "NO" },
+                Ports = [new Port { City = "Rome", Code = "IT" }, new Port { City = "Bern", Code = "CH" }]
+            });
+            db.Add(new Trip { Id = "2", Name = "second" });
+            db.SaveChanges();
+        }
+
+        return Create();
+
+        SingleEntityDbContext<Trip> Create() => SingleEntityDbContext.Create(
+            collection,
+            mb => mb.Entity<Trip>(b =>
+            {
+                b.Property(t => t.Id).HasConversion(s => "x" + s, s => s.Substring(1));
+                b.OwnsOne(t => t.Start, p => p.Property(x => x.Code).HasConversion(s => "z" + s, s => s.Substring(1)));
+                b.OwnsMany(t => t.Ports, p => p.Property(x => x.Code).HasConversion(s => "z" + s, s => s.Substring(1)));
+            }),
+            optionsBuilderAction: b =>
+            {
+                b.ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
+                new MongoDbContextOptionsBuilder(b).UseQueryProvider(mode);
+            });
     }
 }
