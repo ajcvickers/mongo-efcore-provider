@@ -203,9 +203,7 @@ Translated by the driver-LINQ fallback (correct results; slower; refused under `
   complex collections;
 - members reached through a join scope or a reference navigation, and join keys through a complex property (an anonymous
   join key with a complex member fails with an exception);
-- members declared only on a derived type, after `OfType`;
-- on **EF8/EF9 only**, projections of complex members from an entity that also has an owned navigation. A whole complex value
-  in such a projection fails with an exception on EF8/EF9 (EF10 translates all of these natively).
+- members declared only on a derived type, after `OfType`.
 
 ### Null elements in complex collections (EF10)
 
@@ -275,8 +273,6 @@ These are pinned in the provider's tests; the native path answers as C# does.
 - There is no fluent `HasElementName` for complex properties or their members; use the annotation spellings above.
 - A required complex property whose element is missing throws on read even when all its members are nullable (see
   Stored shape).
-- On EF8/EF9, projecting complex members from an entity that also has an owned navigation uses the driver-LINQ fallback,
-  and a whole complex value in such a projection fails (see Queries).
 - The `Native`-mode refusal for `null` complex collection elements is best effort (see the limits above).
 - A positive `Any` over a complex collection is evaluated in an aggregation element scope, so it cannot use an index on
   the array's members (owned collections use `$elemMatch`).
