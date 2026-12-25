@@ -153,17 +153,20 @@ public class NativeLocalCollectionContainsTests(TemporaryDatabaseFixture databas
     }
 
     [Fact]
-    public void Filter_capturing_another_variable_is_not_folded_and_declines_cleanly()
+    public void Filter_capturing_another_variable_is_evaluated_per_execution()
     {
-        var excluded = "a";
         var names = new List<string> { "a", "b" };
-        var collection = Seed(nameof(Filter_capturing_another_variable_is_not_folded_and_declines_cleanly));
-        var result = NativeModeAssert.DeclinesCleanly(mode =>
+        var collection = Seed(nameof(Filter_capturing_another_variable_is_evaluated_per_execution));
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.DriverLinq })
         {
-            using var db = CreateContext(collection, mode);
-            return db.Entities.Where(r => names.Where(n => n != excluded).Contains(r.Name)).Select(r => r.Name).ToList();
-        });
-        Assert.Equal(["b"], result);
+            foreach (var (excluded, expected) in new[] { ("a", "b"), ("b", "a") })
+            {
+                using var db = CreateContext(collection, mode);
+                Assert.Equal(
+                    [expected],
+                    db.Entities.Where(r => names.Where(n => n != excluded).Contains(r.Name)).Select(r => r.Name).ToList());
+            }
+        }
     }
 
     // The tuple haystack is serialized by the driver's global serializer registry (MongoAggregationExpressionRenderer
