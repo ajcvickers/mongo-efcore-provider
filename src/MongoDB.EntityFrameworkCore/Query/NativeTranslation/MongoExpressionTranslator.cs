@@ -1972,6 +1972,11 @@ internal sealed partial class MongoExpressionTranslator
                 if (!AllFieldsDefaultSerialized(converted))
                     return null;
 
+                // C# compares characters as integers. TranslateComparisonCore undoes that for a character of a string, but not inside ?: or ??,
+                // where the server would parse the character as a number.
+                if (converted is not MongoStringFirstOrLastExpression && IsCharAsString(converted))
+                    return null;
+
                 // An enum field's cast to its underlying type relabels the stored integer (identity-like): stage the
                 // field bare, as the driver does, so a MISSING field stays MISSING (driver-LINQ read default) rather
                 // than $toInt's null. A computed enum (`(int)o.OrderDate.DayOfWeek`) keeps its $toInt.
@@ -1999,6 +2004,8 @@ internal sealed partial class MongoExpressionTranslator
             if (ifFalse is null)
                 return null;
 
+            StoreCharsAlike(ref ifTrue, ref ifFalse);
+
             return new MongoConditionalExpression(test, ifTrue, ifFalse);
         }
 
@@ -2011,6 +2018,8 @@ internal sealed partial class MongoExpressionTranslator
             var right = TranslateOperand(coalesce.Right, allowNumericWidening);
             if (right is null)
                 return null;
+
+            StoreCharsAlike(ref left, ref right);
 
             return new MongoCoalesceExpression(left, right);
         }
@@ -2348,6 +2357,16 @@ internal sealed partial class MongoExpressionTranslator
         var value = TranslateOperand(operand, allowNumericWidening);
         if (value is null)
             return null;
+
+        if (operand.Type.UnwrapNullableType() == typeof(char) && value is not MongoStringFirstOrLastExpression)
+            return CharToText(value);
+
+        if (value is MongoParameterExpression { ForSerialization: null, ExplicitSerializer: null } boxed && operand.Type == typeof(object))
+        {
+            value = new MongoParameterExpression(
+                boxed.Name, forSerialization: null, arrayElementIndex: boxed.ArrayElementIndex, valueType: boxed.ValueType,
+                runtimeEvaluator: boxed.RuntimeEvaluator, explicitSerializer: BoxedTextSerializer.Instance);
+        }
 
         // Decide from the original expression's CLR type: an untyped constant/parameter node reports object and
         // would get a needless $toString.

@@ -24,6 +24,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure; // IsEFPropertyMethod()
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;           // QueryableMethods
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.EntityFrameworkCore.Extensions;        // GetDocumentPath(), IsEmbedded()
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Serializers;       // BsonSerializerFactory
@@ -671,9 +673,94 @@ internal sealed partial class MongoExpressionTranslator
             return new MongoConstantExpression(ch.ToString(), forSerialization: null);
 
         if (node.Type == typeof(char) && NativeQueryParameter.TryGetQueryParameterName(node, out var name))
-            return new MongoParameterExpression(name, forSerialization: null);
+            return new MongoParameterExpression(name, forSerialization: null, valueType: node.Type, explicitSerializer: CharAsString);
 
         return null;
+    }
+
+    /// <summary>
+    /// A character as a one-character string: a constant, a captured value, a character of a string, or a choice between those.
+    /// <see langword="null"/> for anything else, such as a stored <see cref="char"/>.
+    /// </summary>
+    internal static MongoExpression? AsCharString(MongoExpression value)
+        => value switch
+        {
+            MongoConstantExpression { ForSerialization: null, Value: char ch } => new MongoConstantExpression(ch.ToString(), forSerialization: null),
+            MongoParameterExpression { ForSerialization: null, ExplicitSerializer: null, ValueType: { } type } parameter
+                when type.UnwrapNullableType() == typeof(char)
+                => new MongoParameterExpression(
+                    parameter.Name, forSerialization: null, arrayElementIndex: parameter.ArrayElementIndex, valueType: type,
+                    runtimeEvaluator: parameter.RuntimeEvaluator, explicitSerializer: CharAsString),
+            MongoConstantExpression { Value: null } or MongoStringFirstOrLastExpression => value,
+            MongoConditionalExpression conditional
+                when AsCharString(conditional.IfTrue) is { } ifTrue && AsCharString(conditional.IfFalse) is { } ifFalse
+                => new MongoConditionalExpression(conditional.Test, ifTrue, ifFalse),
+            MongoCoalesceExpression coalesce when AsCharString(coalesce.Left) is { } left && AsCharString(coalesce.Right) is { } right
+                => new MongoCoalesceExpression(left, right),
+            _ => null
+        };
+
+    /// <summary>
+    /// If one of the two values that <c>?:</c> or <c>??</c> chooses from is a character of a string (<see cref="IsCharAsString"/>), sends a
+    /// constant or captured character in the other one as text too. A stored <see cref="char"/> stays a number: the result can still be
+    /// projected, but nothing on the server may compare it (<see cref="MixesCharForms"/>).
+    /// </summary>
+    internal static void StoreCharsAlike(ref MongoExpression first, ref MongoExpression second)
+    {
+        if (IsCharAsString(first))
+            second = AsCharString(second) ?? second;
+        else if (IsCharAsString(second))
+            first = AsCharString(first) ?? first;
+    }
+
+    /// <summary>
+    /// Whether a value is text in one row and a number in another (<c>x.Flag ? x.Name.FirstOrDefault() : x.Grade</c>), so that the server can't
+    /// sort, group or compare it.
+    /// </summary>
+    internal static bool MixesCharForms(MongoExpression value)
+    {
+        return value switch
+        {
+            MongoConditionalExpression conditional => Mixes(conditional.IfTrue, conditional.IfFalse),
+            MongoCoalesceExpression coalesce => Mixes(coalesce.Left, coalesce.Right),
+            _ => false
+        };
+
+        static bool Mixes(MongoExpression first, MongoExpression second)
+            => MixesCharForms(first) || MixesCharForms(second)
+               || ((IsCharAsString(first) || IsCharAsString(second)) && !(IsText(first) && IsText(second)));
+
+        static bool IsText(MongoExpression value)
+            => value switch
+            {
+                MongoConditionalExpression conditional => IsText(conditional.IfTrue) && IsText(conditional.IfFalse),
+                MongoCoalesceExpression coalesce => IsText(coalesce.Left) && IsText(coalesce.Right),
+                MongoConstantExpression { Value: null or string } => true,
+                MongoParameterExpression parameter => ReferenceEquals(parameter.ExplicitSerializer, CharAsString),
+                _ => IsCharAsString(value)
+            };
+    }
+
+    // The text of a character in a concatenation. Each branch of a choice on its own: a stored char is still written as its number (#298).
+    private static MongoExpression CharToText(MongoExpression value)
+        => AsCharString(value)
+           ?? value switch
+           {
+               MongoConditionalExpression conditional
+                   => new MongoConditionalExpression(conditional.Test, CharToText(conditional.IfTrue), CharToText(conditional.IfFalse)),
+               MongoCoalesceExpression coalesce => new MongoCoalesceExpression(CharToText(coalesce.Left), CharToText(coalesce.Right)),
+               _ => new MongoConvertExpression(value, typeof(string))
+           };
+
+    /// <summary>A captured <see cref="object"/> in a concatenation, which may turn out to be a <see cref="char"/>.</summary>
+    private sealed class BoxedTextSerializer : SerializerBase<object?>
+    {
+        public static readonly BoxedTextSerializer Instance = new();
+
+        public override void Serialize(
+            Bson.Serialization.BsonSerializationContext context, Bson.Serialization.BsonSerializationArgs args, object? value)
+            => Bson.Serialization.Serializers.BsonValueSerializer.Instance.Serialize(
+                context, args, value is char character ? new BsonString(character.ToString()) : MongoValueRenderer.SerializeByType(value));
     }
 
     // IndexOf(string|char[, int]) -> $indexOfCP (code points); StringComparison and count overloads fall through.
@@ -803,6 +890,13 @@ internal sealed partial class MongoExpressionTranslator
 
         if (!TryTranslateValue(call.Arguments[0], out var separator))
             return false;
+
+        if (call.Arguments[0].Type == typeof(char))
+        {
+            separator = AsCharString(separator);
+            if (separator is null)
+                return false;
+        }
 
         // Coalesce the separator too: a null one would null the whole $concat.
         separator = new MongoCoalesceExpression(separator, new MongoConstantExpression(string.Empty, forSerialization: null));
