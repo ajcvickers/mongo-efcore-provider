@@ -214,6 +214,42 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
         Assert.Equal([2, 3, 4], items.Select(x => (int)x.Id + 1).ToList().Order());
     }
 
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void A_cast_to_the_stored_type_is_sorted_and_aggregated(MongoQueryProvider mode)
+    {
+        using var context = CreateContext("CastSort" + mode, mode);
+        Seed(context);
+        var items = context.Items.AsNoTracking();
+
+        Assert.Equal([1, 2, 3], Ids(items.OrderBy(x => (int)x.Id)));
+        Assert.Equal([3, 2, 1], Ids(items.OrderBy(x => x.Box.Size).ThenByDescending(x => (int)x.Id)));
+        Assert.Equal([3, 1, 2], Ids(items.OrderByDescending(x => (int?)x.Optional)));
+        Assert.Equal([3, 1, 2], Ids(items.OrderBy(x => (string)x.Code)));
+        Assert.Equal([3, 2, 1], items.Select(x => (int)x.Id).OrderByDescending(x => x).ToList());
+
+        Assert.Equal(6, items.Sum(x => (int)x.Id));
+        Assert.Equal(3, items.Max(x => (int)x.Id));
+        Assert.Equal(5, items.Min(x => (int?)x.Optional));
+        Assert.Equal(2, items.Average(x => (int)x.Id));
+        Assert.Equal(6, items.Select(x => (int)x.Id).Sum());
+        Assert.Equal([6], items.GroupBy(x => x.Box.Size).Select(g => g.Sum(x => (int)x.Id)).ToList());
+
+        static IEnumerable<int> Ids(IQueryable<Item> query)
+            => query.AsEnumerable().Select(x => x.Id.Value);
+    }
+
+    // Text is stored as a string, which doesn't sort like the number.
+    [Fact]
+    public void An_ordered_comparison_of_a_cast_is_refused()
+    {
+        using var context = CreateContext("CastOrder", MongoQueryProvider.NativeOnly);
+
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => (int)x.Id < 3).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.OrderBy(x => (int)x.Text).ToList());
+    }
+
     // Two properties with different converters don't store equal values alike.
     [Fact]
     public void Properties_that_are_stored_differently_are_not_compared()

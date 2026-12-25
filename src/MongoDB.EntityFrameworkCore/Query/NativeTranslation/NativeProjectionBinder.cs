@@ -2515,11 +2515,9 @@ internal static class NativeProjectionBinder
             // `c.Address.Location.Lat`; a composite-key component `_id.A`). TryDeriveDocumentPathAlias declines it (a
             // dotted alias is read back as a literal key but rendered nested), but `_v` is exactly the driver's own bare
             // alias, so an un-stripped fallback push-down writes the element the shaper reads. The shaper resolves the
-            // leaf to its IProperty (TryResolveFieldAccess walks the hops), so D-F10 and the serializer apply. A
-            // non-default-serialized dotted leaf is excluded here as well as by TryTranslateLeaf (order-independent): the
-            // `_v` read must not depend on which arm declined a converter first.
-            case MongoFieldExpression field
-                when field.ElementName.Contains('.') && StoredSerialization.HasDefaultKeySerialization(field.Property):
+            // leaf to its IProperty (TryResolveFieldAccess walks the hops), so D-F10 and the serializer apply, including
+            // a converter or a BsonRepresentation.
+            case MongoFieldExpression field when field.ElementName.Contains('.'):
                 break;
 
             default:

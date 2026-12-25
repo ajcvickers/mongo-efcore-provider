@@ -602,10 +602,8 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
 
         Assert.Equal(["Ann", "Cid"], Both(q => q.Where(c => c.Box.Count == 3).OrderBy(c => c.Name).Select(c => c.Name)));
         Assert.Equal(["Bob"], Both(q => q.Where(c => c.Box.Code == 2).Select(c => c.Name)));
-        // A bare projected converted/represented dotted leaf still declines natively (measured); the fallback reads it through
-        // the converter. Inside a wrapped (anonymous) body the EF-322c base reads such a leaf natively through the property's
-        // serializer (it dropped the dotted-leaf guard), and every mode agrees.
-        Assert.Equal([3, 12, 3], NativeModeAssert.DeclinesCleanly(m => Run(collection, m, q => q.OrderBy(c => c.Name).Select(c => c.Box.Count), ConfigureConverted)));
+        // Read through the property's serializer, bare or in an object.
+        Assert.Equal([3, 12, 3], Both(q => q.OrderBy(c => c.Name).Select(c => c.Box.Count)));
         Assert.Equal([10, 2, 7], Both(q => q.OrderBy(c => c.Name).Select(c => new { c.Box.Code }).ToList().Select(x => x.Code)));
         // A default-serialized sibling leaf of the same complex property still projects natively.
         Assert.Equal(["x", "y", "z"], Both(q => q.OrderBy(c => c.Name).Select(c => c.Box.Label)));
@@ -629,6 +627,7 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
                      (q => q.Where(c => EF.Property<int>(c.Box, "Count") > 5).Select(c => c.Name), ["Bob"]),
                      (q => q.Select(c => c.Box.Code).OrderBy(x => x).Select(x => x.ToString()), ["2", "7", "10"]),
                      (q => new[] { q.Max(c => c.Box.Count).ToString() }, ["12"]),
+                     (q => new[] { q.Select(c => c.Box.Count).Max().ToString() }, ["12"]),
                      (q => new[] { q.Select(c => new { V = c.Box.Count }).Max(x => x.V).ToString() }, ["12"])
                  })
         {
@@ -636,10 +635,6 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
             var driver = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryProvider.DriverLinq, query, ConfigureConverted));
             Assert.Contains("stored through a value converter or a BsonRepresentation", driver.ToString());
         }
-
-        // A converted leaf can't be the whole projection yet; Max(c => c.Box.Count) above is the same query.
-        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
-            collection, MongoQueryProvider.NativeOnly, q => new[] { q.Select(c => c.Box.Count).Max().ToString() }, ConfigureConverted));
     }
 
     // ── R-b: nested struct leaf beside a client-mapped ToUpper ──────────────────────────────────────────────────
