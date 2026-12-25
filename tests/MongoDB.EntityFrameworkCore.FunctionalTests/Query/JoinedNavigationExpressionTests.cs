@@ -479,15 +479,6 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
             };
     }
 
-    // An owned object projected by itself is refused at the root too (#218).
-    [Fact]
-    public void An_owned_object_of_a_reference_projected_by_itself_is_refused()
-    {
-        using var db = Setup(MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Orders.AsNoTracking().Select(x => x.Customer!.Address).ToList());
-        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Orders.AsNoTracking().Select(x => x.Customer!.Region!.Office).ToList());
-    }
-
     private static (Func<Db, IEnumerable<object?>>, Func<List<Order>, IEnumerable<object?>>) Where(
         Func<IQueryable<Order>, IQueryable<Order>> query, Func<Order, bool> expected)
         => (db => query(db.Orders).OrderBy(o => o.Id).ToList().Select(o => (object?)o.Id), o => o.Where(expected).Select(x => (object?)x.Id));

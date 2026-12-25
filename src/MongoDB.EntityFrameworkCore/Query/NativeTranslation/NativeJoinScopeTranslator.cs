@@ -20,6 +20,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore.Metadata;
+using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 
 namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
@@ -109,6 +110,105 @@ internal static class NativeJoinScopeTranslator
         }
 
         return TryTranslate(translator, rewritten, valueMode, out result);
+    }
+
+    /// <summary>
+    /// A whole complex value of one document of a joined row (<c>o.Customer.Address</c>), as the reference to its stored element that the shaper
+    /// materializes it from.
+    /// </summary>
+    public static bool TryTranslateComplexValue(
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoElementRefExpression? result)
+    {
+        result = null;
+        if (!TryRewriteJoined(mongoQ, rootParam, body, out var joined)
+            || !joined.Translator.TryTranslateComplexValue(joined.Body, out var path, out var complexProperty))
+        {
+            return false;
+        }
+
+        result = new MongoElementRefExpression(path, complexProperty.ClrType, complexValue: complexProperty);
+        return true;
+    }
+
+    /// <summary>
+    /// The level whose document holds the owned object that <paramref name="body"/> selects (<c>o.Customer.Address</c>, through owned references
+    /// only). Not one of the root's: <see langword="false"/>.
+    /// </summary>
+    public static bool TryResolveOwnedReferenceLevel(
+        MongoJoinScope scope, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoJoinScopeLevel? level)
+    {
+        level = null;
+        if (!TryMatchOwnedReference(
+                body,
+                e => MongoTransparentScopeResolver.TryResolveScopeDepth(
+                    e, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops, scope.Levels.Count, out var index)
+                     && index > 0
+                    ? scope.Levels[index - 1].InnerEntityType
+                    : null,
+                out var entity, out _)
+            || !MongoTransparentScopeResolver.TryResolveScopeDepth(
+                entity, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops, scope.Levels.Count, out var levelIndex))
+        {
+            return false;
+        }
+
+        level = scope.Levels[levelIndex - 1];
+        return true;
+    }
+
+    /// <summary>
+    /// Matches a chain of owned references (<c>e.Address.Geo</c>, below the Includes of their own owned types) on an entity that
+    /// <paramref name="findEntityType"/> recognizes. Used on the selector and on the shaper made from it, so that both agree on what is one.
+    /// </summary>
+    public static bool TryMatchOwnedReference(
+        Expression body, Func<Expression, IEntityType?> findEntityType,
+        [NotNullWhen(true)] out Expression? entity, [NotNullWhen(true)] out IReadOnlyList<INavigation>? path)
+    {
+        Expression? root = null;
+        var navigations = new List<INavigation>();
+        var matched = FindSelectedType(body) is not null;
+        entity = matched ? root : null;
+        path = matched ? navigations : null;
+        return entity is not null && path is not null;
+
+        // The entity type that `node` selects.
+        IEntityType? FindSelectedType(Expression node)
+        {
+            node = NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(node);
+            if (!node.TryGetMemberOrEFProperty(out var receiver, out var name))
+            {
+                return null;
+            }
+
+            var operand = MemberOwnerType.StripCasts(receiver);
+            IEntityType? receiverType;
+            if (findEntityType(operand) is { } rootType)
+            {
+                root = operand;
+                receiverType = rootType;
+            }
+            else
+            {
+                receiverType = FindSelectedType(operand);
+            }
+
+            if (receiverType is null)
+            {
+                return null;
+            }
+
+            var declaringType = (IEntityType)MemberOwnerType.Narrow(receiverType, receiver);
+            if (declaringType != receiverType && MemberOwnerType.SharesElementWithSibling(declaringType, name)
+                || declaringType.FindNavigation(name) is not { IsCollection: false } navigation
+                || !navigation.IsEmbedded()
+                || node.Type != navigation.TargetEntityType.ClrType)
+            {
+                return null;
+            }
+
+            navigations.Add(navigation);
+            return navigation.TargetEntityType;
+        }
     }
 
     /// <summary>The single scope index <paramref name="body"/> resolves to, as <see cref="TryTranslateSingleScope"/> would, without translating.</summary>

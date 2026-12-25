@@ -220,13 +220,6 @@ CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "OptionalCusto
 #if !EF10 && !EF11
     public override async Task Project_complex_type_via_optional_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_complex_type_via_optional_navigation(async));
-            return;
-        }
-
         // The fixture's Address sorter dereferences null, and this query yields a null row for a group without an optional customer.
         await AssertQuery(
             async,
@@ -236,7 +229,7 @@ CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "OptionalCusto
 
         AssertMql(
 """
-CustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "Customer", "localField" : "_outer.OptionalCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$project" : { "_v" : "$_lookup_OptionalCustomer.ShippingAddress", "_id" : 0 } }
 """);
     }
 #endif
@@ -244,59 +237,24 @@ CustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" :
 #if EF10 || EF11
     public override async Task Project_complex_type_via_optional_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_complex_type_via_optional_navigation(async));
-            return;
-        }
-
         await base.Project_complex_type_via_optional_navigation(async);
 
         AssertMql(
 """
-CustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "Customer", "localField" : "_outer.OptionalCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$project" : { "_v" : "$_lookup_OptionalCustomer.ShippingAddress", "_id" : 0 } }
 """);
     }
 #endif
 
-#if !EF10 && !EF11
     public override async Task Project_complex_type_via_required_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_complex_type_via_required_navigation(async));
-            return;
-        }
-
         await base.Project_complex_type_via_required_navigation(async);
 
         AssertMql(
 """
-CustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "Customer", "localField" : "_outer.RequiredCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+CustomerGroup.{ "$lookup" : { "from" : "Customer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$match" : { "_lookup_RequiredCustomer.0" : { "$exists" : true } } }, { "$set" : { "_lookup_RequiredCustomer" : { "$arrayElemAt" : ["$_lookup_RequiredCustomer", 0] } } }, { "$project" : { "_v" : "$_lookup_RequiredCustomer.ShippingAddress", "_id" : 0 } }
 """);
     }
-#endif
-
-#if EF10 || EF11
-    public override async Task Project_complex_type_via_required_navigation(bool async)
-    {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_complex_type_via_required_navigation(async));
-            return;
-        }
-
-        await base.Project_complex_type_via_required_navigation(async);
-
-        AssertMql(
-"""
-CustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "Customer", "localField" : "_outer.RequiredCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
-""");
-    }
-#endif
 
     public override async Task Load_complex_type_after_subquery_on_entity_type(bool async)
     {
@@ -521,13 +479,6 @@ ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "O
 #if !EF10 && !EF11
     public override async Task Project_struct_complex_type_via_optional_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_struct_complex_type_via_optional_navigation(async));
-            return;
-        }
-
         // The expected (in-memory) query of the upstream test dereferences the null optional customer and throws before any result is
         // compared, because a struct projection cannot be null. Project a nullable struct so that the null row is represented.
         await AssertQuery(
@@ -539,7 +490,7 @@ ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "O
 
         AssertMql(
 """
-ValuedCustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "_outer.OptionalCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$project" : { "_v" : "$_lookup_OptionalCustomer.ShippingAddress", "_id" : 0 } }
 """);
     }
 #endif
@@ -547,18 +498,11 @@ ValuedCustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$loo
 #if EF10 || EF11
     public override async Task Project_struct_complex_type_via_optional_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_struct_complex_type_via_optional_navigation(async));
-            return;
-        }
-
         await base.Project_struct_complex_type_via_optional_navigation(async);
 
         AssertMql(
 """
-ValuedCustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "_outer.OptionalCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$project" : { "_v" : "$_lookup_OptionalCustomer.ShippingAddress", "_id" : 0 } }
 """);
     }
 #endif
@@ -566,36 +510,22 @@ ValuedCustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$loo
 #if EF10 || EF11
     public override async Task Project_nullable_struct_complex_type_via_optional_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_nullable_struct_complex_type_via_optional_navigation(async));
-            return;
-        }
-
         await base.Project_nullable_struct_complex_type_via_optional_navigation(async);
 
         AssertMql(
 """
-ValuedCustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "_outer.OptionalCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "OptionalCustomerId", "foreignField" : "_id", "as" : "_lookup_OptionalCustomer" } }, { "$set" : { "_lookup_OptionalCustomer" : { "$arrayElemAt" : ["$_lookup_OptionalCustomer", 0] } } }, { "$project" : { "_v" : "$_lookup_OptionalCustomer.ShippingAddress", "_id" : 0 } }
 """);
     }
 #endif
 
     public override async Task Project_struct_complex_type_via_required_navigation(bool async)
     {
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            // NativeOnly: the shape is not natively representable, so the driver-LINQ fallback it needs is refused.
-            await AssertTranslationFailed(() => base.Project_struct_complex_type_via_required_navigation(async));
-            return;
-        }
-
         await base.Project_struct_complex_type_via_required_navigation(async);
 
         AssertMql(
 """
-ValuedCustomerGroup.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "ValuedCustomer", "localField" : "_outer.RequiredCustomerId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+ValuedCustomerGroup.{ "$lookup" : { "from" : "ValuedCustomer", "localField" : "RequiredCustomerId", "foreignField" : "_id", "as" : "_lookup_RequiredCustomer" } }, { "$match" : { "_lookup_RequiredCustomer.0" : { "$exists" : true } } }, { "$set" : { "_lookup_RequiredCustomer" : { "$arrayElemAt" : ["$_lookup_RequiredCustomer", 0] } } }, { "$project" : { "_v" : "$_lookup_RequiredCustomer.ShippingAddress", "_id" : 0 } }
 """);
     }
 

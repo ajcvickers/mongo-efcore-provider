@@ -158,34 +158,34 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
     {
         // RED (5547cfa2): `B-dev ; B-guest` (the outer row's Badge) in Native and DriverLinq.
         var run = Seed(db => [.. Referred(db).Select(p => p.Referrer!.Badge).ToList().Select(b => b.Code)]);
-        Declines(NoTracking(run), "B-boss", "B-boss");
-        Declines(Tracking(run), "B-boss", "B-boss");
+        Native(NoTracking(run), "B-boss", "B-boss");
+        Native(Tracking(run), "B-boss", "B-boss");
     }
 
     [Fact]
     public void Whole_complex_value_through_a_same_type_reference_beside_root_members()
     {
         var run = Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Badge }).ToList().Select(x => $"{x.Name}|{x.Badge.Code}")]);
-        Declines(NoTracking(run), "Dev|B-boss", "Guest|B-boss");
-        Declines(Tracking(run), "Dev|B-boss", "Guest|B-boss");
+        Native(NoTracking(run), "Dev|B-boss", "Guest|B-boss");
+        Native(Tracking(run), "Dev|B-boss", "Guest|B-boss");
         // The EF.Property spelling.
-        Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, B = EF.Property<Badge>(p.Referrer!, nameof(Person.Badge)) })
+        Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, B = EF.Property<Badge>(p.Referrer!, nameof(Person.Badge)) })
             .ToList().Select(x => $"{x.Name}|{x.B.Code}")])), "Dev|B-boss", "Guest|B-boss");
         // The root's own value beside the referrer's (both from the right document).
-        Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { Mine = p.Badge, Theirs = p.Referrer!.Badge })
+        Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { Mine = p.Badge, Theirs = p.Referrer!.Badge })
             .ToList().Select(x => $"{x.Mine.Code}|{x.Theirs.Code}")])), "B-dev|B-boss", "B-guest|B-boss");
     }
 
     [Fact]
     public void Struct_complex_value_through_a_same_type_reference_navigation()
-        => Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Desk }).ToList().Select(x => $"{x.Name}|{x.Desk.Lat}")])),
+        => Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Desk }).ToList().Select(x => $"{x.Name}|{x.Desk.Lat}")])),
             "Dev|9", "Guest|9");
 
 #if !EF8 && !EF9
     [Fact]
     public void Optional_complex_value_through_a_same_type_reference_navigation()
         // Boss's Spare is S-boss; the outer rows' Spare is null / missing, which a wrong read shows as <null>.
-        => Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Spare }).ToList()
+        => Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Spare }).ToList()
                 .Select(x => $"{x.Name}|{x.Spare?.Code ?? "<null>"}")])),
             "Dev|S-boss", "Guest|S-boss");
 #endif
@@ -203,7 +203,7 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
     [Fact]
     public void Owned_whole_value_through_a_same_type_reference_navigation()
         // The owned analogue of the whole-value read (an owned reference navigation's target, not a complex value).
-        => Declines(NoTracking(SeedOwned(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Card }).ToList().Select(x => $"{x.Name}|{x.Card.Tag}")])),
+        => Native(NoTracking(SeedOwned(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Card }).ToList().Select(x => $"{x.Name}|{x.Card.Tag}")])),
             "Dev|c-boss", "Guest|c-boss");
 
     // ── The inner side of a same-type self-join ──────────────────────────────────────────────────────────────────
@@ -214,14 +214,14 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
         // RED (5547cfa2): `Dev|B-dev ; Guest|B-guest`.
         var run = Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p.Name, e.Badge })
             .OrderBy(x => x.Name).ToList().Select(x => $"{x.Name}|{x.Badge.Code}")]);
-        Declines(NoTracking(run), "Dev|B-boss", "Guest|B-boss");
-        Declines(Tracking(run), "Dev|B-boss", "Guest|B-boss");
-        Declines(NoTracking(Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => e.Badge)
+        Native(NoTracking(run), "Dev|B-boss", "Guest|B-boss");
+        Native(Tracking(run), "Dev|B-boss", "Guest|B-boss");
+        Native(NoTracking(Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => e.Badge)
             .ToList().Select(b => b.Code).Order()])), "B-boss", "B-boss");
-        Declines(NoTracking(Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p.Name, e.Desk })
+        Native(NoTracking(Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p.Name, e.Desk })
             .OrderBy(x => x.Name).ToList().Select(x => $"{x.Name}|{x.Desk.Lat}")])), "Dev|9", "Guest|9");
         // The outer side's own value in the same join (control: read off the root document).
-        Declines(NoTracking(Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p.Name, p.Badge })
+        Native(NoTracking(Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p.Name, p.Badge })
             .OrderBy(x => x.Name).ToList().Select(x => $"{x.Name}|{x.Badge.Code}")])), "Dev|B-dev", "Guest|B-guest");
     }
 
@@ -256,8 +256,7 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
         // 5547cfa2 `new { p, R = p.Referrer!.Name }` answered the outer Name (`Dev|Dev ; Guest|Guest`).
         Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p, R = p.Referrer!.Name, C = p.Referrer.Badge.Code }).ToList()
             .Select(x => $"{x.p.Name}|{x.p.Badge.Code}|{x.R}|{x.C}")])), "Dev|B-dev|Boss|B-boss", "Guest|B-guest|Boss|B-boss");
-        // A whole complex value of a joined document isn't projected natively (#218).
-        Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p, p.Referrer!.Badge }).ToList()
+        Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p, p.Referrer!.Badge }).ToList()
             .Select(x => $"{x.p.Name}|{x.p.Badge.Code}|{x.Badge.Code}")])), "Dev|B-dev|B-boss", "Guest|B-guest|B-boss");
     }
 

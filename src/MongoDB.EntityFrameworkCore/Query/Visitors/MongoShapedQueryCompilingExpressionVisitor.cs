@@ -656,7 +656,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
 
     /// <summary>
     /// Whether the <see cref="NativeRoute.Projection"/> route staged a whole-entity join inner leaf, whose alias
-    /// (the <c>$lookup</c> prefix, e.g. <c>_lookup_Orders</c>) the driver-LINQ bridge never renders.
+    /// (the <c>$lookup</c> prefix, e.g. <c>_lookup_Orders</c>) the driver-LINQ bridge never renders, or a whole complex value of a joined row.
     /// </summary>
     /// <remarks>
     /// On a late <c>TryBuildNativeFactory</c> decline the bridge renders <c>{"o": "$$ROOT", "r": "$_lookup_Orders"}</c>, so the inner entity would
@@ -667,7 +667,8 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
     private static bool HasJoinScopeInnerEntityProjectionLeaf(MongoQueryExpression mongoQueryExpression)
         => mongoQueryExpression.Select.JoinScope is { } scope
            && mongoQueryExpression.Select.Projection.Any(
-               p => p.Alias == scope.Levels[0].InnerPrefix && p.Expression is MongoElementRefExpression);
+               p => p.Expression is MongoElementRefExpression reference
+                    && (reference.ComplexValue is not null || scope.Levels.Any(l => l.InnerPrefix == p.Alias)));
 
     /// <summary>
     /// Like <see cref="HasJoinScopeInnerEntityProjectionLeaf"/>, for a constructed sub-entity leaf
