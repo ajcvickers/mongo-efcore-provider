@@ -338,10 +338,8 @@ public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture datab
         // member too (pre-existing). Never rows.
         PerMode(Owners(db => [.. db.Owners.OrderBy(o => o.Name).Select(o => o.Lots.Count(l => l.Plate.Label != "L2").ToString())]), ["1", "1"],
             Throws<InvalidOperationException>("could not be translated"), Throws<InvalidOperationException>("could not be translated"), Throws<InvalidOperationException>("could not be translated"));
-        // An owned-collection SelectMany projecting an element's complex leaf declines natively (the SelectMany projection
-        // binder binds one-hop members only); the owned unwind fallback serves.
-        Declines(Owners(db => [.. db.Owners.SelectMany(o => o.Lots, (o, l) => new { o.Name, l.Sku, l.Plate.Label }).ToList()
+        PerMode(Owners(db => [.. db.Owners.SelectMany(o => o.Lots, (o, l) => new { o.Name, l.Sku, l.Plate.Label }).ToList()
                 .Select(x => $"{x.Name}|{x.Sku}|{x.Label}").Order()]),
-            "Ann|x|L1", "Ann|y|L2", "Bob|z|L3");
+            ["Ann|x|L1", "Ann|y|L2", "Bob|z|L3"], Serves, Serves, Serves);
     }
 }

@@ -1657,12 +1657,11 @@ internal static class NativeGroupByBinder
             return false;
 
         // Declines:
-        // - A projected SelectMany (UnwindSource set): the lowerer's UnwindSource branch returns early, silently dropping the $group and reading never-grouped "_id.<alias>" as nulls.
         // - A projected-operand set op (OperandsProjected): Projection is operand-1's own, emitted before the set-op stage, so converting it would corrupt that operand. Keep
         //   narrow: a whole-entity set op's trailing projection (Union(A,B).Select(p).Distinct()) converts safely.
         // A bare projection is admitted (ApplyProjection's alias override also fires when IsDistinct is set). Source-side paging/ordering in PipelineOps is emitted before the $group.
         if (select.Projection.Count == 0 || select.Grouping != null || select.Cardinality != null
-            || select.UnwindSource != null || select.SetOperation is { OperandsProjected: true })
+            || select.SetOperation is { OperandsProjected: true })
             return false;
 
         var keyParts = new List<MongoGroupingKeyPart>();

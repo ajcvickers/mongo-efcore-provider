@@ -670,7 +670,7 @@ OwnedPerson.
 #if EF8 || EF9 || (EF10 || EF11)
     public override async Task NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(bool async, bool useAsTracking)
     {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
+        // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
         await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(async, useAsTracking));
     }
 #else

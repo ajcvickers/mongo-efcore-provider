@@ -41,7 +41,8 @@ internal static class NativeCardinalityBinder
 
         var isPostSetOpReducer = select.IsProjectedSetOpOutput;
 
-        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer && !isPostSetOpReducer)
+        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer && !isPostSetOpReducer
+            && !select.IsUnwindTerminalOnly)
             return false;
 
         // The $limit of a reducer after a confirmed two-sided join goes after the join: one in PipelineOps would be ahead of the $lookup/$unwind, so
@@ -102,7 +103,7 @@ internal static class NativeCardinalityBinder
     internal static MongoProjection? TryGetBareServerValueProjection(MongoQueryExpression mongoQ, Expression sourceShaper)
     {
         var select = mongoQ.Select;
-        if ((select.Grouping != null || select.HasTerminalOperator) && !select.IsProjectedSetOpOutput
+        if ((select.Grouping != null || select.HasTerminalOperator) && !select.IsProjectedSetOpOutput && !select.IsUnwindTerminalOnly
             || select.HasStringSequenceProjectionLeaf
             || select.Projection is not [var projection])
         {
@@ -166,6 +167,7 @@ internal static class NativeCardinalityBinder
         // `e == item` against the root would answer "is item any root row?".
         var elementType = sourceShaper.Type;
         if (select.Route != NativeRoute.WholeEntity
+            || select.UnwindSources.Count > 0
             || mongoQ.Joins.Count != 0
             || select.HasConfirmedJoinLookup
             || select.HasClientWrappedWholeEntityShaper
@@ -272,7 +274,12 @@ internal static class NativeCardinalityBinder
         // After a set operation over projected operands, the predicate lands in TrailingOps and the terminal stage follows them.
         var isPostSetOpAggregate = select.IsProjectedSetOpOutput;
 
-        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostGroupTerminalAggregate && !isPostSetOpAggregate)
+        // The rows of a SelectMany. A predicate or selector reads their documents (TryRewriteJoined), never the root's as the rows of the query.
+        var isUnwoundRowsAggregate = select.IsUnwindTerminalOnly && select.Cardinality == null
+            && (predicate ?? selector)?.Parameters[0].Type.IsTransparentIdentifierType() != false;
+
+        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostGroupTerminalAggregate && !isPostSetOpAggregate
+            && !isUnwoundRowsAggregate)
             return false;
 
         // A predicate after a keyed GroupBy.Select records into ActiveOps, which lower after this grouping's flatten only when
@@ -402,7 +409,7 @@ internal static class NativeCardinalityBinder
                     return false;
                 }
 
-                if (joinedPredicate.ReadsJoined)
+                if (joinedPredicate.ReadsJoined && !isUnwoundRowsAggregate)
                 {
                     select.MarkJoinInnerAccessConfirmed();
                 }
@@ -450,7 +457,7 @@ internal static class NativeCardinalityBinder
         if (readsJoinedValue && op is (MongoAggregateOperator.Min or MongoAggregateOperator.Max))
         {
             var value = NativeJoinScopeProjectionBinder.CreateValueProjection(
-                select.JoinScope!, NativeProjectionBinder.SyntheticBareProjectionAlias, selector!.Body, operand!);
+                NativeJoinScopeTranslator.TryGetRowScope(mongoQ)!, NativeProjectionBinder.SyntheticBareProjectionAlias, selector!.Body, operand!);
             operand = value.ServerExpression;
             skipsUnmatched = value.ThrowsWhenUnmatched;
         }

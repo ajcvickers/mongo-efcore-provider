@@ -754,10 +754,10 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                 mongoQueryExpression, selector, out var bareSelectManyLeafAlias))
         {
             // Bare body: bound under the alias the binder returned. Wrapped: walk member by member.
-            var selectManyShaper = bareSelectManyLeafAlias != null
-                ? BindProjectionByAlias(mongoQueryExpression, bareSelectManyLeafAlias, selector.Body)
-                : BuildSelectManyResultShaper(mongoQueryExpression, selector.Body, _projectionBindingExpressionVisitor);
-            return source.UpdateShaperExpression(selectManyShaper);
+            return bareSelectManyLeafAlias != null
+                ? BindBareJoinScopeLeaf()
+                : source.UpdateShaperExpression(
+                    BuildSelectManyResultShaper(mongoQueryExpression, selector.Body, _projectionBindingExpressionVisitor));
         }
 
         if (TryGetJoinedIncludes(selector, mongoQueryExpression.Joins.Count) is { } joinedIncludes)
@@ -904,6 +904,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         }
         else if (!IsTransparentIdentifierSelector(selector) && !IsSingleLevelCollectionIncludeSelector(selector)
                  && !IsTransparentIdentifierMemberAccessSelector(selector)
+                 && !IsUnwoundDocumentSelector(mongoQueryExpression.Select, selector)
                  && !IsOwnedEmbeddedIncludeSelector(selector))
         {
             // Post-terminal guard: a projected Select after a native GroupBy/Distinct/finalized Grouping reaches this branch
@@ -947,13 +948,14 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         // $replaceRoot and roots the DOM shaper at the element type; without it the gate would go native for an element never
         // materialized and crash with KeyNotFoundException. A computed-leaf selector falls back; a whole-outer or
         // unrepresentable element throws NotSupportedException (not the Native* one: this runs before the compile-time gate).
-        if (mongoQueryExpression.Select.UnwindSource is { } wholeElementCandidateUnwind
+        if (mongoQueryExpression.Select.UnwindSources is { Count: > 0 } unwindSources
             && mongoQueryExpression.Select.Projection.Count == 0)
         {
-            var wholeEntityMember = TryGetWholeEntityMemberAccess(selector);
+            var wholeEntityScope = TryGetWholeEntityScope(selector, unwindSources.Count);
 
-            if (wholeEntityMember is { Member.Name: "Inner" }
-                && wholeElementCandidateUnwind.Kind is MongoUnwindSourceKind.Owned or MongoUnwindSourceKind.Reference
+            if (wholeEntityScope is > 0
+                && unwindSources[wholeEntityScope.Value - 1] is var wholeElementCandidateUnwind
+                && !wholeElementCandidateUnwind.MayBeMissing
                 && IsWholeElementRepresentable(wholeElementCandidateUnwind.InnerEntityType, wholeElementCandidateUnwind.Kind))
             {
                 // Falls through to the generic fold below, which resolves TransparentIdentifier(outer, item).Inner
@@ -965,7 +967,13 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                 // BuildBareNavWrappedShaper, which runs before it is known whether the selector projects the whole element.
                 mongoQueryExpression.ReRootProjectionAt(wholeElementCandidateUnwind.InnerEntityType);
             }
-            else if (wholeEntityMember != null)
+            else if (mongoQueryExpression.Select.WholeElementSource is not null
+                     && selector.Body.UnwrapIncludes() == selector.Parameters[0]
+                     && !HasNonEmbeddedThenInclude(selector.Body))
+            {
+                // The element itself, with its owned types, after an operator over the whole elements (`Distinct`).
+            }
+            else if (wholeEntityScope != null)
             {
                 throw new NotSupportedException(
                     "Projecting a whole entity other than an owned or reference collection element from a "
@@ -1285,23 +1293,28 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     }
 
     /// <summary>
-    /// The <c>ti.Outer</c>/<c>ti.Inner</c> member access of a bare-nav SelectMany's whole-entity trailing selector,
-    /// unwrapping auto-Include layers first; otherwise <see langword="null"/>.
+    /// The same unwrap past the joins from the rows of a <c>SelectMany</c>: <c>ti.Outer.Inner</c>, the element. Includes as in
+    /// <see cref="IsTransparentIdentifierMemberAccessSelector"/>.
     /// </summary>
-    private static MemberExpression? TryGetWholeEntityMemberAccess(LambdaExpression selector)
-    {
-        if (selector.Parameters.Count != 1)
-        {
-            return null;
-        }
+    private static bool IsUnwoundDocumentSelector(MongoSelectDefinition select, LambdaExpression selector)
+        => select is { UnwindSources: { Count: > 1 } sources, Projection.Count: 0 }
+           && selector.Parameters is [{ } row]
+           && row.Type.IsTransparentIdentifierType()
+           && MongoTransparentScopeResolver.TryResolveScopeDepth(
+               NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(selector.Body), row,
+               MongoTransparentScopeResolver.TransparentIdentifierHops, sources.Count, out _);
 
-        var body = selector.Body.UnwrapIncludes();
-
-        return body is MemberExpression { Member.Name: "Outer" or "Inner" } member
-               && member.Expression == selector.Parameters[0]
-            ? member
+    /// <summary>
+    /// Which document of the row a bare-nav SelectMany's trailing selector returns whole (<c>ti.Inner</c>, or <c>ti.Outer.Inner</c> with a join after
+    /// it), unwrapping auto-Include layers first: 0 for the root, k for the k-th source; otherwise <see langword="null"/>.
+    /// </summary>
+    private static int? TryGetWholeEntityScope(LambdaExpression selector, int sourceCount)
+        => selector.Parameters is [{ } row]
+           && row.Type.IsTransparentIdentifierType()
+           && MongoTransparentScopeResolver.TryResolveScopeDepth(
+               selector.Body.UnwrapIncludes(), row, MongoTransparentScopeResolver.TransparentIdentifierHops, sourceCount, out var scope)
+            ? scope
             : null;
-    }
 
     /// <summary>
     /// Whether the element type is supported by whole-element re-rooting (<c>$unwind</c> + <c>$replaceRoot</c>, see
@@ -1499,8 +1512,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     }
 
     /// <summary>
-    /// Records a <see cref="MongoDistinctOp"/> for a whole-entity <c>Distinct()</c>. Declines if a projection, grouping,
-    /// cardinality or unwind source is already present.
+    /// Records a <see cref="MongoDistinctOp"/> for a whole-entity <c>Distinct()</c>. Declines if a projection, grouping
+    /// or cardinality is already present.
     /// </summary>
     /// <remarks>
     /// Over a bare join leaf (<see cref="MongoSelectDefinition.BareJoinEntityLeaf"/>) the op must run after the
@@ -1519,9 +1532,13 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             return true;
         }
 
-        if (select.Projection.Count > 0 || select.Grouping != null || select.Cardinality != null
-            || select.UnwindSource != null)
+        if (select.Projection.Count > 0 || select.Grouping != null || select.Cardinality != null)
             return false;
+
+        // Every row of a SelectMany is an element of its own: an owned one by its owner and its position, a referenced one by its key, and it has one
+        // owner. A join can give one document in several rows.
+        if (select.UnwindSources.Count > 0)
+            return select.WholeElementSource is not null && !select.UnwindSources.Any(source => source.IsJoin);
 
         if (select.BareJoinEntityLeaf is var (lookup, isInner))
         {
@@ -1771,6 +1788,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         if (mongoQueryExpression.Select.HasTerminalOperator)
             return null;
 
+        mongoQueryExpression.Select.UnwoundRootType =
+            (source.ShaperExpression.UnwrapIncludes() as StructuralTypeShaperExpression)?.StructuralType as IEntityType;
+
         // Query-syntax / explicit-result-selector form: a bare owned nav collection selector (o => o.Items.AsQueryable()), with
         // the real projection in the trailing Select (NativeSelectManyBinder.TryBindTransparentIdentifierProjection). The Inner
         // item shaper only type-checks as the TransparentIdentifier and lets an unsupported trailing projection fold during
@@ -1883,6 +1903,21 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     // bare leaves, set-op operands; like BindGroupMember). The DOM shaper reads the value raw by alias.
     private static Expression BindProjectionByAlias(MongoQueryExpression mongoQueryExpression, string alias, Expression valueExpression)
     {
+        // A boxed value is read as what it is, and boxed again: `object` has no serializer that would. Null, where there is no value, boxes to null.
+        if (valueExpression is UnaryExpression { NodeType: ExpressionType.Convert } boxing
+            && boxing.Type == typeof(object)
+            && boxing.Operand.Type.IsValueType)
+        {
+            var type = boxing.Operand.Type;
+            return Expression.Convert(
+                BindProjectionByAlias(
+                    mongoQueryExpression, alias,
+                    Nullable.GetUnderlyingType(type) is null
+                        ? Expression.Convert(boxing.Operand, typeof(Nullable<>).MakeGenericType(type))
+                        : boxing.Operand),
+                typeof(object));
+        }
+
         var index = mongoQueryExpression.AddToProjection(valueExpression, alias);
         return new ProjectionBindingExpression(mongoQueryExpression, index, valueExpression.Type);
     }
