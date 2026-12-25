@@ -276,6 +276,13 @@ internal static class NativeJoinScopeProjectionBinder
                 return false; // one untranslatable leaf declines the whole projection — no partial commit
             }
 
+            // The shaper reads a number that is stored as a string through its property, so the server doesn't have to convert it. As a field it can also
+            // be read from a whole document.
+            if (computedLeaf is MongoConvertExpression { Operand: MongoFieldExpression storedNumber } convert && MongoExpressionTranslator.IsStoredNumberRead(convert))
+            {
+                computedLeaf = new MongoFieldExpression(storedNumber.Property, storedNumber.ElementName);
+            }
+
             if (!TryStageTranslatedValue(mongoQ, scope, rootParam, alias, leafBody, computedLeaf, staged, seenAliases, clientMembers))
             {
                 return false;
