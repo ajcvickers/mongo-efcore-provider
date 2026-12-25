@@ -466,13 +466,11 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
         Assert.Equal(expected, ConvertedRunner(name + "_oracle", q => query(q.ToList().AsQueryable()))(MongoQueryProvider.Native));
     }
 
-    // An int stored as a string is read by the driver-LINQ bridge through $convert (EF-337), so an order-sensitive operator over it
-    // declines natively and answers correctly on the fallback.
-    private void AssertConvertedNumericFallback<T>(string name, Func<IQueryable<ConvertedOrder>, List<T>> query, List<T> expected)
+    // An int stored as a string is converted on the server, in every mode (EF-337, #292).
+    private void AssertConvertedNumber<T>(string name, Func<IQueryable<ConvertedOrder>, List<T>> query, List<T> expected)
     {
         var run = ConvertedRunner(name, query);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => run(MongoQueryProvider.NativeOnly));
-        Assert.Equal(expected, run(MongoQueryProvider.Native).OrderBy(v => v).ToList());
+        Assert.Equal(expected, run(MongoQueryProvider.NativeOnly).OrderBy(v => v).ToList());
         Assert.Equal(expected, run(MongoQueryProvider.DriverLinq).OrderBy(v => v).ToList());
     }
 
@@ -614,12 +612,12 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
         Assert.Equal([2021], result[1]);
         Assert.Equal([999, 2020], result[2]);
 
-        // Stored-string order and comparison ("999" > "2021") decline natively; the fallback converts the stored string (EF-337).
-        AssertConvertedNumericFallback(
+        // Not in the order of the stored strings ("999" > "2021").
+        AssertConvertedNumber(
             nameof(Bare_scalar_int_to_string_converted_Distinct_materializes_and_compares_goes_native) + "_OrderBy",
             q => q.Select(o => o.Year).Distinct().OrderBy(v => v).ToList(),
             [999, 2020, 2021]);
-        AssertConvertedNumericFallback(
+        AssertConvertedNumber(
             nameof(Bare_scalar_int_to_string_converted_Distinct_materializes_and_compares_goes_native) + "_Where",
             q => q.Select(o => o.Year).Distinct().Where(v => v > 2020).ToList(),
             [2021]);
@@ -712,33 +710,30 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     [Fact]
-    public void Bare_scalar_value_converted_Distinct_then_arithmetic_predicate_is_refused()
+    public void Bare_scalar_value_converted_Distinct_then_arithmetic_predicate_uses_the_number()
     {
-        // "$mod" over the stored strings used to match nothing on the fallback (EF-465); native declines, and the fallback now
-        // converts the stored string first (EF-337).
-        AssertConvertedNumericFallback(
-            nameof(Bare_scalar_value_converted_Distinct_then_arithmetic_predicate_is_refused),
+        // "$mod" over the stored strings used to match nothing on the fallback (EF-465).
+        AssertConvertedNumber(
+            nameof(Bare_scalar_value_converted_Distinct_then_arithmetic_predicate_uses_the_number),
             q => q.Select(o => o.Year).Distinct().Where(v => v % 2 == 1).ToList(),
             [999, 2021]);
     }
 
     [Fact]
-    public void One_member_anonymous_value_converted_Distinct_declines_cleanly()
+    public void One_member_anonymous_value_converted_Distinct_goes_native()
     {
-        // Scope pin: only a bare projection is admitted (IsBareValueConvertedDistinctKey). A wrapper's member-level
-        // post-Distinct consumers haven't been audited for converters, so it stays on the fallback.
-        var result = NativeModeAssert.DeclinesCleanly(ConvertedRunner(
-            nameof(One_member_anonymous_value_converted_Distinct_declines_cleanly),
+        var result = NativeModeAssert.NativeAndParity(ConvertedRunner(
+            nameof(One_member_anonymous_value_converted_Distinct_goes_native),
             q => q.Select(o => new { o.Status }).Distinct().ToList().Select(r => r.Status).OrderBy(v => v).ToList()));
 
         Assert.Equal([OrderStatus.New, OrderStatus.Shipped, OrderStatus.Cancelled], result);
     }
 
     [Fact]
-    public void Bare_scalar_bson_represented_Distinct_declines_cleanly()
+    public void Bare_scalar_bson_represented_Distinct_goes_native()
     {
-        var result = NativeModeAssert.DeclinesCleanly(ConvertedRunner(
-            nameof(Bare_scalar_bson_represented_Distinct_declines_cleanly),
+        var result = NativeModeAssert.NativeAndParity(ConvertedRunner(
+            nameof(Bare_scalar_bson_represented_Distinct_goes_native),
             q => q.Select(o => o.Status).Distinct().Where(v => v != OrderStatus.New).ToList().OrderBy(v => v).ToList(),
             mb => mb.Entity<ConvertedOrder>().Property(o => o.Status).HasBsonRepresentation(BsonType.String)));
 
@@ -746,37 +741,33 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     [Fact]
-    public void Bare_scalar_value_converted_Distinct_then_Contains_declines_cleanly()
+    public void Bare_scalar_value_converted_Distinct_then_Contains_compares_the_stored_value()
     {
-        // Contains(item) over the converted key stays on the fallback (no native Contains-over-Distinct for a
-        // non-default-serialized key). NB: the driver-LINQ fallback answers false here although Shipped is present
-        // (it compares the stored "Shipped" against the unconverted enum), so only parity is pinned, not the value.
-        var result = NativeModeAssert.DeclinesCleanly(ConvertedRunner(
-            nameof(Bare_scalar_value_converted_Distinct_then_Contains_declines_cleanly),
-            q => new List<bool> { q.Select(o => o.Status).Distinct().Contains(OrderStatus.Shipped) }));
+        // The driver compares the stored "Shipped" with the unconverted enum, and answers false.
+        var run = ConvertedRunner(
+            nameof(Bare_scalar_value_converted_Distinct_then_Contains_compares_the_stored_value),
+            q => new List<bool> { q.Select(o => o.Status).Distinct().Contains(OrderStatus.Shipped) });
 
-        Assert.Single(result);
+        Assert.Equal([true], run(MongoQueryProvider.NativeOnly));
+        Assert.Equal([true], run(MongoQueryProvider.Native));
     }
 
     [Fact]
-    public void Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Average_is_refused()
+    public void Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Average_uses_the_numbers()
     {
-        // Native once answered 0 here (a $avg over the stored strings, read back as a number). It declines
-        // (TryBindDistinctTerminalAggregate's non-default-serialized key guard), and the driver-LINQ fallback converts the
-        // stored strings (EF-337) rather than running a $avg over them.
-        AssertConvertedNumericFallback(
-            nameof(Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Average_is_refused),
+        // Native once answered 0 here (a $avg over the stored strings, read back as a number).
+        AssertConvertedNumber(
+            nameof(Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Average_uses_the_numbers),
             q => new List<double> { q.Select(o => o.Year).Distinct().Average() },
             [1680.0]);
     }
 
     [Fact]
-    public void Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Sum_is_refused()
+    public void Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Sum_uses_the_numbers()
     {
-        // Declines like Average; the driver-LINQ fallback converts the stored strings (EF-337) instead of a $sum that skips
-        // them and answers 0 (the true sum is 5040).
-        AssertConvertedNumericFallback(
-            nameof(Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Sum_is_refused),
+        // A $sum over the stored strings skips them and answers 0.
+        AssertConvertedNumber(
+            nameof(Bare_scalar_int_to_string_converted_Distinct_then_selectorless_Sum_uses_the_numbers),
             q => new List<int> { q.Select(o => o.Year).Distinct().Sum() },
             [5040]);
     }
@@ -1420,13 +1411,10 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     [Fact]
-    public void Distinct_bson_represented_projection_key_falls_back()
+    public void Distinct_bson_represented_projection_key_goes_native()
     {
-        // A non-default BsonRepresentation key (enum as string) can't be read back through a generic CLR serializer
-        // by the flattening $project, so it must not go native (shared HasDefaultKeySerialization guard; see
-        // NativeGroupByTests.GroupBy_bson_represented_key_falls_back).
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
-            nameof(Distinct_bson_represented_projection_key_falls_back)) + Guid.NewGuid().ToString("N")[..8];
+            nameof(Distinct_bson_represented_projection_key_goes_native)) + Guid.NewGuid().ToString("N")[..8];
         var collection = database.OpenCollection<Order>(collectionName);
         Action<ModelBuilder> configure = mb =>
             mb.Entity<Order>().Property(o => o.Status).HasBsonRepresentation(BsonType.String);
@@ -1437,19 +1425,11 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
             seedDb.SaveChanges();
         }
 
-        using (var nativeDb = Make(collection, MongoQueryProvider.Native, configure))
-        {
-            var result = nativeDb.Entities.Select(o => new { o.Status }).Distinct()
-                .AsEnumerable().OrderBy(r => r.Status).ToList();
-
-            Assert.Equal(
-                new[] { OrderStatus.New, OrderStatus.Shipped },
-                result.Select(r => r.Status).ToArray());
-        }
-
         using var nativeOnlyDb = Make(collection, MongoQueryProvider.NativeOnly, configure);
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
-            nativeOnlyDb.Entities.Select(o => new { o.Status }).Distinct().ToList());
+        var result = nativeOnlyDb.Entities.Select(o => new { o.Status }).Distinct()
+            .AsEnumerable().OrderBy(r => r.Status).ToList();
+
+        Assert.Equal([OrderStatus.New, OrderStatus.Shipped], result.Select(r => r.Status));
     }
 
     [Fact]
