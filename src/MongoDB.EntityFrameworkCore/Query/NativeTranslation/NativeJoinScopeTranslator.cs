@@ -289,6 +289,13 @@ internal static class NativeJoinScopeTranslator
     {
         public HashSet<int> Read { get; } = [];
 
+        // EF8 and EF9 read a value of a joined entity through the Includes of its owned types (`Include(ti.Inner, Address).Place`).
+        protected override Expression VisitExtension(Expression node)
+        {
+            var entity = NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(node);
+            return ReferenceEquals(entity, node) ? base.VisitExtension(node) : Visit(entity);
+        }
+
         protected override Expression VisitMember(MemberExpression node)
         {
             if (node.IsTransparentIdentifierOuterOrInnerAccess()

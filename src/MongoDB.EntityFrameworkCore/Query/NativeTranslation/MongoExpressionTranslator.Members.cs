@@ -108,8 +108,12 @@ internal sealed partial class MongoExpressionTranslator
 
         if (_joinedScopes is not null)
         {
-            if (FindJoinedScope(param) is not { } joinedScope || joinedScope.EntityType.FindProperty(memberName) is not { } joinedProperty)
+            if (FindJoinedScope(param) is not { } joinedScope
+                || joinedScope.EntityType.FindProperty(memberName) is not { } joinedProperty
+                || !IsStored(joinedProperty))
+            {
                 return false;
+            }
 
             property = joinedProperty;
             fieldPath = joinedScope.Prefix(GetPropertyFieldPath(joinedProperty));
