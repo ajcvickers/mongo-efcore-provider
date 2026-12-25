@@ -250,6 +250,41 @@ public class NativeReferenceIncludeTests(TemporaryDatabaseFixture database)
         Assert.All(nativeResults, l => Assert.NotNull(l.Order.Buyer));
     }
 
+    // #266: the $limit of First comes after the lookups that can drop a row, the ThenInclude's too.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void First_over_a_ThenInclude_looks_past_a_row_whose_second_reference_is_missing(MongoQueryProvider mode)
+    {
+        using var db = CreateContext(mode, nameof(First_over_a_ThenInclude_looks_past_a_row_whose_second_reference_is_missing) + "_" + mode);
+        var orderWithoutBuyer = db.Orders.AsNoTracking().Single(o => o.Total == 25);
+        db.Lines.Add(new Line { Id = ObjectId.GenerateNewId(), OrderId = orderWithoutBuyer.Id, ProductId = ObjectId.GenerateNewId() });
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+
+        // The line added last has the highest id, and its order has no buyer.
+        var line = db.Lines.Include(l => l.Order).ThenInclude(o => o.Buyer).OrderByDescending(l => l.Id).First();
+
+        Assert.NotEqual(orderWithoutBuyer.Id, line.OrderId);
+        Assert.NotNull(line.Order.Buyer);
+    }
+
+    [Fact]
+    public void First_over_a_required_reference_and_a_collection_joins_the_collection_for_one_row_only()
+    {
+        using var db = CreateContext(MongoQueryProvider.NativeOnly,
+            nameof(First_over_a_required_reference_and_a_collection_joins_the_collection_for_one_row_only), out var spyLogger);
+
+        var order = db.Orders.Include(o => o.Lines).Include(o => o.Buyer).OrderByDescending(o => o.Total).First(o => o.Total < 30);
+
+        // The order with a total of 25 has no buyer.
+        Assert.Equal(15, order.Total);
+        Assert.NotNull(order.Buyer);
+        Assert.NotEmpty(order.Lines);
+        spyLogger.AssertExecutedMqlContains("{ \"$limit\" : 1 }, { \"$lookup\"");
+    }
+
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]

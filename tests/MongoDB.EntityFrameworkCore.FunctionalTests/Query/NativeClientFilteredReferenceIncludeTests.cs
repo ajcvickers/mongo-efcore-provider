@@ -227,6 +227,86 @@ public class NativeClientFilteredReferenceIncludeTests(TemporaryDatabaseFixture 
             Describe(db.Articles.AsNoTracking().Include(a => a.Category).Include(a => a.Author).Single(a => a.Id == 6)));
     }
 
+    /// <summary>
+    /// EF applies the join of an <c>Include</c> before <c>First</c>, so the first document whose references resolve is the answer (#266), as in
+    /// a relational database, where the <c>TOP(1)</c> is over the <c>INNER JOIN</c>. Paging written in the query is under the join and stays ahead of it.
+    /// </summary>
+    public static TheoryData<string, int?> ReducersOverDroppedDocuments => new()
+    {
+        { "First", 6 },
+        { "FirstOrDefault", 6 },
+        { "First with a predicate", 6 },
+        { "First of the page after a skip", 6 },
+        { "FirstOrDefault of a page of dropped documents", null },
+        { "Last", 2 },
+        { "Last without a sort", 2 },
+        { "LastOrDefault of a page", 2 },
+        { "Single", 6 },
+        { "SingleOrDefault", 6 },
+        { "SingleOrDefault that matches dropped documents only", null },
+        { "First after a filter on the reference", 6 },
+        { "FirstOrDefault of a page after a filter on the reference", 6 },
+        { "FirstOrDefault of a dropped document after a filter on the reference", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(ReducersOverDroppedDocuments))]
+    public void A_reducer_looks_past_dropped_documents(string name, int? expected)
+    {
+        var suffix = Seed();
+        int[] twoDroppedAndOneNot = [3, 4, 6];
+
+        foreach (var tracked in new[] { false, true })
+        {
+            foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+            {
+                using var db = Db(mode, suffix);
+                var articles = (tracked ? db.Articles.AsTracking() : db.Articles.AsNoTracking()).Include(a => a.Category).Include(a => a.Author);
+
+                var article = name switch
+                {
+                    "First" => articles.OrderByDescending(a => a.Id).First(),
+                    "FirstOrDefault" => articles.OrderByDescending(a => a.Id).FirstOrDefault(),
+                    "First with a predicate" => articles.OrderBy(a => a.Id).First(a => a.Id > 2),
+                    "First of the page after a skip" => articles.OrderBy(a => a.Id).Skip(2).First(),
+                    "FirstOrDefault of a page of dropped documents" => articles.OrderBy(a => a.Id).Skip(2).Take(3).FirstOrDefault(),
+                    "Last" => articles.Where(a => a.Id < 6).OrderBy(a => a.Id).Last(),
+                    "Last without a sort" => articles.Where(a => a.Id < 6).Last(),
+                    "LastOrDefault of a page" => articles.OrderBy(a => a.Id).Take(4).LastOrDefault(),
+                    "Single" => articles.Single(a => twoDroppedAndOneNot.Contains(a.Id)),
+                    "SingleOrDefault" => articles.SingleOrDefault(a => twoDroppedAndOneNot.Contains(a.Id)),
+                    "SingleOrDefault that matches dropped documents only" => articles.SingleOrDefault(a => a.Id > 2 && a.Id < 6),
+                    "First after a filter on the reference" => articles.Where(a => a.Category.Name == "c1").OrderByDescending(a => a.AuthorId)
+                        .ThenBy(a => a.Id).First(),
+                    // Articles 4, 6 and 1, in this order; the author of article 4 is missing.
+                    "FirstOrDefault of a page after a filter on the reference" => articles.Where(a => a.Category.Name == "c1")
+                        .OrderByDescending(a => a.AuthorId).ThenBy(a => a.Id).Take(2).FirstOrDefault(),
+                    "FirstOrDefault of a dropped document after a filter on the reference" => articles.Where(a => a.Category.Name == "c1")
+                        .OrderByDescending(a => a.AuthorId).ThenBy(a => a.Id).Take(1).FirstOrDefault(),
+                    _ => throw new ArgumentOutOfRangeException(nameof(name))
+                };
+
+                Assert.Equal(expected, article?.Id);
+                Assert.Equal(tracked && article != null ? 3 : 0, db.ChangeTracker.Entries().Count());
+                if (article != null)
+                {
+                    Assert.NotNull(article.Category);
+                    Assert.NotNull(article.Author);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Single_still_finds_a_second_document()
+    {
+        var suffix = Seed();
+        using var db = Db(MongoQueryProvider.NativeOnly, suffix);
+
+        Assert.Throws<InvalidOperationException>(
+            () => db.Articles.Include(a => a.Category).Include(a => a.Author).OrderByDescending(a => a.Id).Single(a => a.Id > 1));
+    }
+
     [Fact]
     public void One_reference_include_drops_only_what_that_reference_misses()
     {

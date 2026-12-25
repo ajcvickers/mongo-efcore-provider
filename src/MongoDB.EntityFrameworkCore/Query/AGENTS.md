@@ -478,8 +478,9 @@ Scope, joins, grouping:
   (`StructuralPath.TryResolveSelectorLeaf`). On the bridge, join-result complex hops read through the complex
   serializer, and the mixed reader's `_outer` redirect applies to every hop's source (`ResolveWholeDocumentSource`).
 - **Paging vs. joins.** EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector; recorded ops are
-  deferred until after the join unless the join is a left-outer reference navigation. A reducer over a confirmed join that can change the row count
-  has its `$limit` after the joins (`NativeCardinalityBinder`, `AppendLimitAfterJoins`). Paging both before and after a join declines. Paging ahead
+  deferred until after the join unless the join is a left-outer reference navigation. A reducer over a join that can change the row count, one of the
+  query's own or that of a required reference Include, has its `$limit` after the joins (`NativeCardinalityBinder`, `AppendLimitAfterJoins`), so
+  `First` looks past the rows the join drops; a `Take` before it does not. Paging both before and after a join declines. Paging ahead
   of the first operator that reads a joined document stays ahead of the `$lookup`s if it pages outer rows or no join changes the row count. Paging *between* joins:
   a later join that can drop or repeat rows is recorded among `PostJoinOps` (`MongoJoinOp`, `AppendJoin`), as is every join after it, and the
   lowerer emits its `$lookup` there; `MovePagingPastRecordedJoins` first moves paging that was recorded ahead of the earlier joins. Not after a
