@@ -173,7 +173,20 @@ Scope, joins, grouping:
   - An owned object is read from the whole joined document, which is staged under its level's prefix, because its key says whether there is an entity. Both sides
     match it with `NativeJoinScopeTranslator.TryMatchOwnedReference`.
   - `ComplexValueProjectionExpression.Source` names the document (`ResolveJoinedEntities`), not only its type, or a reader of whole documents takes the first of two references to one type.
-  - Not yet: an owned object of the root beside a join, and either kind inside a nested construction or beside a computed value.
+  - An owned list (`o.Customer.Tags`, `o.Customer.Home.Notes`) is matched and read the same way, and is empty where there is nothing to hold it. An owned object or
+    list of the ROOT (#287) is projected under its own element name, with `_id`: the shaper reads both from the row's document. So a member of the
+    result that has the name of that element, but another value, declines (`TryStageRootElement`).
+  - Not yet: either kind inside a nested construction or beside a computed value.
+- **The collection of an entity of a joined row (#287)**, `new { k, Siblings = k.Parent.Kids.ToList() }`, reaches the binder as a query of its own that compares the
+  entity's key. `NativeJoinScopeProjectionBinder.TryResolveCollection` matches it on the emit side and `TryBindJoinedCollection` on the shaper side; both use
+  `TryMatchProjectedCollectionList`, and both get the alias from `MongoQueryExpression.PlaceProjectedCollection`.
+  - The array of a joined entity is in that entity's document, which is staged whole. The root's array is a projection of its own, and its lookup is registered by
+    the binder (`AddCollections`), ahead of the shaper, so that a paged Include of the navigation gets another alias.
+  - The same collection selected twice is one `$lookup` and one array, read twice.
+  - An element type that includes nothing has no `Select` in its query. Without a join that is an element leaf (`TryTranslateReferencedElementLeaf`), so only a
+    join scope passes `allowNoSelector`.
+  - The `$lookup` creates the document of a joined entity that isn't there (see "A projected collection's `$lookup`" above), so a scalar beside it is null
+    only because the shaper tests the document's key (`MongoMixedProjectionBindingRemovingExpressionVisitor.TryBindNativeFieldLeafAsDocumentPath`).
 - **What follows a `SelectMany` runs over the unwound rows (#284)**: `MongoSelectDefinition.UnwindOps` holds each unwind (`MongoUnwindOp`) and the
   operators after it, in the order written, and `ActiveOps` records there while `IsUnwindTerminalOnly`. The rows are resolved like a joined row
   (`NativeJoinScopeTranslator.TryGetRowScope`, `TryRewriteJoined`): the owner, then one scope for each source.
