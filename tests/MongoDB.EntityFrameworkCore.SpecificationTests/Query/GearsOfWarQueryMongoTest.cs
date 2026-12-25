@@ -3779,8 +3779,12 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Dom" } } }, { "$lookup" : { "fr
 
     public override async Task Project_derivied_entity_with_convert_to_parent(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Project_derivied_entity_with_convert_to_parent(async), "Document element is missing for required");
+        await base.Project_derivied_entity_with_convert_to_parent(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }
+""");
     }
 
     public override async Task Include_with_complex_order_by(bool async)
@@ -4000,8 +4004,12 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$
 
     public override async Task Select_as_operator(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Select_as_operator(async), "Document element is missing for required");
+        await base.Select_as_operator(async);
+
+        AssertMql(
+            """
+LocustLeaders.
+""");
     }
 
     public override async Task Select_datetimeoffset_comparison_in_projection(bool async)
