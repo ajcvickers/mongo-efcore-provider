@@ -492,10 +492,10 @@ Scope, joins, grouping:
   (`JoinInfo.Lookup != null`); a non-simple key declines. Composite-PK components live at `_id.<Name>`
   (`LookupExpression.GetFieldPath`). "Simple" includes an anonymous key of scalar properties (same anonymous type both
   sides, `StoredAlike` per pair), rendered as `let` + `$and`.
-- **A join key is resolved by property NAME only if it is a direct read**, on BOTH sides (`IsDirectKeyRead`: the key
-  parameter or an `Outer`/`Inner` chain, no owned/complex hop): `x => x.Ship.City` shares the root `City`'s simple name, and
-  `a => a.Ref.Id` the PK's, so the raw-key `$lookup` and navigation matching silently joined on them. Hop keys decline
-  natively. Selector-addressed fields elsewhere (bridge left-join keys, filtered-Include sort keys) resolve the whole chain
+- **A join key is resolved by its whole path, on both sides** (`TryResolveJoinKeyField`: off the key parameter or an `Outer`/`Inner` chain, directly or
+  through owned and complex objects), never by its last name: `x => x.Ship.City` shares the root `City`'s simple name, and `a => a.Ref.Id` the
+  PK's. A navigation's `$lookup` implements only an inner key that is a direct read (`IsDirectKeyRead`). A key inside an object must be stored alike
+  on both sides, or the join declines. Selector-addressed fields elsewhere (bridge left-join keys, filtered-Include sort keys) resolve the whole chain
   (`StructuralPath.TryResolveSelectorLeaf`). On the bridge, join-result complex hops read through the complex
   serializer, and the mixed reader's `_outer` redirect applies to every hop's source (`ResolveWholeDocumentSource`).
 - **Paging vs. joins.** EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector; recorded ops are
