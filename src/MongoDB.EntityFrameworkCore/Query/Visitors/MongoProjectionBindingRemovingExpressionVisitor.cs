@@ -1532,9 +1532,22 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
             type = complexType.ComplexProperty.DeclaringType;
         }
 
-        var viaNavigation = type is IEntityType owner
+        var viaNavigation = ReadsJoinedEntity(complexValue.Source)
+                            || type is IEntityType owner
                             && !_rootEntityType.IsAssignableFrom(owner) && !owner.IsAssignableFrom(_rootEntityType);
         return (viaOptionalComplex, viaNavigation);
+    }
+
+    // A joined entity can have the root's type, so its type does not tell.
+    private static bool ReadsJoinedEntity(Expression source)
+    {
+        source = source.RemoveConvert();
+        while (source.TryGetMemberOrEFProperty(out var receiver, out _))
+        {
+            source = receiver.RemoveConvert();
+        }
+
+        return source is ObjectAccessExpression access && access.Navigation?.IsEmbedded() != true;
     }
 
     /// <summary>

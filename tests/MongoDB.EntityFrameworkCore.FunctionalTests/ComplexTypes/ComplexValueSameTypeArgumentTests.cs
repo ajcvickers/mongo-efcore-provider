@@ -235,13 +235,13 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
 
     [Fact]
     public void Anonymous_type_of_outer_and_inner_value_of_the_same_type_through_a_join()
-        => Declines(Run(db => db.Sites.Join(db.Sites, l => l.ReferrerId, r => (ObjectId?)r.Id, (l, r) => new { L = l.Work, R = r.Work }).ToList()
+        => Native(Run(db => db.Sites.Join(db.Sites, l => l.ReferrerId, r => (ObjectId?)r.Id, (l, r) => new { L = l.Work, R = r.Work }).ToList()
                 .Select(p => F(p.L) + "|" + F(p.R))),
             "W2/ws2|W1/ws1");
 
     [Fact]
     public void Anonymous_type_of_own_and_referrer_value_of_the_same_type()
-        => Declines(Run(db => Sites(db).Where(s => s.ReferrerId != null).Select(s => new { s.Home, R = s.Referrer!.Home }).ToList()
+        => Native(Run(db => Sites(db).Where(s => s.ReferrerId != null).Select(s => new { s.Home, R = s.Referrer!.Home }).ToList()
                 .Select(p => F(p.Home) + "|" + F(p.R))),
             "H2/-|H1/hs1");
 }

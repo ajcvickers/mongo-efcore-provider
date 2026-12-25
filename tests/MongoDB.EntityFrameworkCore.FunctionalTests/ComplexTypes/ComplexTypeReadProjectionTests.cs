@@ -130,6 +130,12 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
 
     /// <summary>NativeOnly returns the answer or declines cleanly; Native and DriverLinq return the answer.</summary>
     private static void AssertRows(Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> run, params string[] expected)
+        => AssertRows(run, native: false, expected);
+
+    private static void AssertNativeRows(Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> run, params string[] expected)
+        => AssertRows(run, native: true, expected);
+
+    private static void AssertRows(Func<MongoQueryProvider, QueryTrackingBehavior, List<string>> run, bool native, string[] expected)
     {
         foreach (var mode in AllModes)
         {
@@ -140,7 +146,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
                 {
                     rows = run(mode, tracking);
                 }
-                catch (NativeTranslationNotSupportedException) when (mode == MongoQueryProvider.NativeOnly)
+                catch (NativeTranslationNotSupportedException) when (!native && mode == MongoQueryProvider.NativeOnly)
                 {
                     continue;
                 }
@@ -181,7 +187,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
     {
         // The navigation target EXISTS: a member missing from a present document is ordinary data and reads empty, as on the root.
         var c = SeedRecs(nameof(Required_complex_collection_stored_missing_or_null_reads_empty_through_a_navigation));
-        AssertRows((mode, tracking) =>
+        AssertNativeRows((mode, tracking) =>
         {
             using var db = new RContext(Options(database, mode, tracking), c.Recs, c.Kids);
             return [.. db.Kids.OrderBy(k => k.Tag).Select(k => k.Rec!.Stops).ToList().Select(Show)];
@@ -192,7 +198,7 @@ public class ComplexTypeReadProjectionTests(TemporaryDatabaseFixture database) :
     public void Required_complex_collection_stored_missing_or_null_reads_empty_from_an_inner_join_side()
     {
         var c = SeedRecs(nameof(Required_complex_collection_stored_missing_or_null_reads_empty_from_an_inner_join_side));
-        AssertRows((mode, tracking) =>
+        AssertNativeRows((mode, tracking) =>
         {
             using var db = new RContext(Options(database, mode, tracking), c.Recs, c.Kids);
             return [.. db.Kids.Join(db.Recs, k => k.RecId, r => r.Id, (k, r) => new { k.Tag, r.Stops })

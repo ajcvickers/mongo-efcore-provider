@@ -119,7 +119,6 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         => CompositionAssert.PerMode(mode => Outcome(collection, mode, query), expected, nativeOnly, native, driverLinq);
 
     private static readonly Outcome Serves = CompositionAssert.Serves;
-    private static readonly Outcome NotNativeAny = CompositionAssert.NotNative;
 
     [Fact]
     public void Mixed_projection_through_a_derived_reference_reads_the_joined_document()
@@ -140,7 +139,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
             db => db.People.Where(p => p.ReferrerId != null).OrderBy(p => p.Name)
                 .Select(p => new { p.Name, p.Referrer, D = p.Referrer!.Desk }).ToList()
                 .Select(x => $"{x.Name}|{x.Referrer!.Name}|{x.Referrer.Badge.Code}|{x.Referrer.Desk.Lat}|{x.D.Lat}"),
-            ["Dev|Boss|B-boss|9|9", "Guest|Boss|B-boss|9|9"], NotNativeAny, Serves, Serves);
+            ["Dev|Boss|B-boss|9|9", "Guest|Boss|B-boss|9|9"], Serves, Serves, Serves);
     }
 
     [Fact]
@@ -195,8 +194,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         AssertPerMode(collection,
             db => db.People.OfType<Employee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e.Name, e.Desk, R = e.Referrer!.Name }).ToList().Select(x => $"{x.Name}|{x.Desk.Lat}|{x.R}"),
-            // A whole complex value is not projected natively beside a joined member.
-            ["Dev|2|Boss"], NotNativeAny, Serves, Serves);
+            ["Dev|2|Boss"], Serves, Serves, Serves);
         AssertPerMode(collection,
             db => db.People.OfType<Employee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.e.Desk.Lat}|{x.e.Badge.Code}|{x.R}"),

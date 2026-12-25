@@ -241,7 +241,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                 when !(QueryExpression.Select.Route == NativeRoute.WholeEntity
                        && QueryExpression.Select.HasClientWrappedWholeEntityShaper)
                      && ResolveComplexValueProperty(expression) is { } complexValueProperty:
-                return new ComplexValueProjectionExpression(BindWholeLeaf(expression), complexValueProperty, expression);
+                return new ComplexValueProjectionExpression(
+                    BindWholeLeaf(expression), complexValueProperty, ResolveJoinedEntities(QueryExpression, expression));
 
             case MemberExpression memberExpression:
                 return BindWholeLeaf(memberExpression);
@@ -1903,7 +1904,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     /// The shaper for the owned navigation <paramref name="navigation"/> of the entity read from <paramref name="ownerProjection"/>, with the
     /// owned type's own eager embedded navigations included.
     /// </summary>
-    private static Expression CreateOwnedNavigationShaper(INavigation navigation, EntityProjectionExpression ownerProjection)
+    internal static Expression CreateOwnedNavigationShaper(INavigation navigation, EntityProjectionExpression ownerProjection)
         => ownerProjection.BindNavigation(navigation) switch
         {
             ObjectArrayProjectionExpression array => new CollectionShaperExpression(
@@ -2029,7 +2030,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         var projectionMember = GetCurrentProjectionMember();
         _projectionMapping[projectionMember] = QueryExpression.Select.Route == NativeRoute.Projection
             ? leaf
-            : new JoinedEntityResolver(QueryExpression).Visit(leaf);
+            : ResolveJoinedEntities(QueryExpression, leaf);
         return new ProjectionBindingExpression(QueryExpression, projectionMember, leaf.Type);
     }
 
@@ -2048,6 +2049,9 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             new ProjectionBindingExpression(QueryExpression, binding.ProjectionMember!, typeof(IEnumerable<>).MakeGenericType(elementType)));
     }
 
+    internal static Expression ResolveJoinedEntities(MongoQueryExpression queryExpression, Expression expression)
+        => new JoinedEntityResolver(queryExpression).Visit(expression);
+
     /// <summary>
     /// Replaces the shaper of a joined entity with the access to its document. What the shaper is bound to is only known until the projection
     /// is replaced; after that there is just its type, which the root or another joined entity may share.
@@ -2056,6 +2060,8 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     {
         protected override Expression VisitExtension(Expression node)
         {
+            // EF8 and EF9 read a value of an entity through the Includes of its owned types.
+            node = NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(node);
             if (node is not StructuralTypeShaperExpression { ValueBufferExpression: ProjectionBindingExpression binding }
                 || binding.QueryExpression != queryExpression)
             {

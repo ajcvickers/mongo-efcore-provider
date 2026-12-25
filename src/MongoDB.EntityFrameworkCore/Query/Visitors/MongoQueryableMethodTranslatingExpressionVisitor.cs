@@ -874,6 +874,15 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         {
             return BindBareJoinScopeLeaf();
         }
+        // A whole complex value of a document of the row, or an owned object of a joined entity (`Select(o => o.Customer.Address)`).
+        else if (NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out var structuralValueJoin)
+                 && NativeJoinScopeProjectionBinder.TryBindStructuralValueProjection(mongoQueryExpression, selector, structuralValueJoin))
+        {
+            return source.UpdateShaperExpression(
+                BindResultMember(
+                    mongoQueryExpression, NativeProjectionBinder.SyntheticBareProjectionAlias, selector.Body, _projectionBindingExpressionVisitor,
+                    ReplacingExpressionVisitor.Replace(selector.Parameters.Single(), source.ShaperExpression, selector.Body)));
+        }
         // A bare scalar/computed body over a join scope (`ti => ti.Inner.City`, what EF's null-check removal leaves of
         // `nav != null ? nav.Member : null`). A chain re-roots the leaf onto the one scope it resolves to, by hop chain and
         // never by CLR type; a leaf spanning scopes declines.
@@ -1939,6 +1948,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             return clientMember;
         }
 
+        if (foldedExpression is not null
+            && TryBindStructuralValue(mongoQueryExpression, alias, foldedExpression, out var structuralValue))
+        {
+            return structuralValue;
+        }
+
         var includeWrappers = new List<IncludeExpression>();
         var unwrappedFoldedExpression = foldedExpression;
         // Two kinds of Include wrapper can be rebound:
@@ -2007,6 +2022,43 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             : BindProjectionByAlias(mongoQueryExpression, alias, valueExpression);
     }
 
+    // The read side of what NativeJoinScopeProjectionBinder stages for a whole complex value and for an owned object of a joined entity.
+    private static bool TryBindStructuralValue(
+        MongoQueryExpression mongoQueryExpression, string alias, Expression foldedExpression, [NotNullWhen(true)] out Expression? bound)
+    {
+        bound = null;
+        var value = NativeJoinScopeProjectionBinder.UnwrapLifting(foldedExpression);
+        if (mongoQueryExpression.Select.Projection.FirstOrDefault(p => p.Alias == alias).Expression
+            is MongoElementRefExpression { ComplexValue: { } complexProperty })
+        {
+            // The entity's document is known here. Once the shaper is replaced, all that is left is its type, which another document may share.
+            var source = MongoProjectionBindingExpressionVisitor.ResolveJoinedEntities(mongoQueryExpression, value);
+            var index = mongoQueryExpression.AddToProjection(value, alias);
+            bound = new ComplexValueProjectionExpression(
+                new ProjectionBindingExpression(mongoQueryExpression, index, value.Type), complexProperty, source);
+        }
+        else if (NativeJoinScopeTranslator.TryMatchOwnedReference(
+                     foldedExpression,
+                     e => IsRebindableEntityShaper(e) ? ((StructuralTypeShaperExpression)e).StructuralType as IEntityType : null,
+                     out var owner, out var path))
+        {
+            var projection = GetEntityProjection(mongoQueryExpression, (StructuralTypeShaperExpression)owner);
+            foreach (var navigation in path.SkipLast(1))
+            {
+                projection = (EntityProjectionExpression)projection.BindNavigation(navigation);
+            }
+
+            bound = MongoProjectionBindingExpressionVisitor.CreateOwnedNavigationShaper(path[^1], projection);
+        }
+
+        if (bound is not null && bound.Type != foldedExpression.Type)
+        {
+            bound = Expression.Convert(bound, foldedExpression.Type);
+        }
+
+        return bound is not null;
+    }
+
     // A member the shaper constructs over a join scope (NativeJoinScopeProjectionBinder.TryStageClientMember): binds each node that reads the row
     // under the alias it was staged with, and keeps the rest.
     private static bool TryBindJoinedClientMember(
@@ -2060,15 +2112,19 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     private static Expression RebindEntityShaper(
         MongoQueryExpression mongoQueryExpression, StructuralTypeShaperExpression shaper, string? alias)
     {
-        var shaperBinding = (ProjectionBindingExpression)shaper.ValueBufferExpression;
-        var entityProjection = shaperBinding.Index is int existingIndex
-                               && shaperBinding.QueryExpression == mongoQueryExpression
-            ? (EntityProjectionExpression)mongoQueryExpression.Projection[existingIndex].Expression
-            : (EntityProjectionExpression)mongoQueryExpression.GetMappedProjection(shaperBinding.ProjectionMember!);
-
-        var entityIndex = mongoQueryExpression.AddToProjection(entityProjection, alias);
+        var entityIndex = mongoQueryExpression.AddToProjection(GetEntityProjection(mongoQueryExpression, shaper), alias);
 
         return shaper.Update(new ProjectionBindingExpression(mongoQueryExpression, entityIndex, typeof(ValueBuffer)));
+    }
+
+    private static EntityProjectionExpression GetEntityProjection(
+        MongoQueryExpression mongoQueryExpression, StructuralTypeShaperExpression shaper)
+    {
+        var shaperBinding = (ProjectionBindingExpression)shaper.ValueBufferExpression;
+        return shaperBinding.Index is int existingIndex
+               && shaperBinding.QueryExpression == mongoQueryExpression
+            ? (EntityProjectionExpression)mongoQueryExpression.Projection[existingIndex].Expression
+            : (EntityProjectionExpression)mongoQueryExpression.GetMappedProjection(shaperBinding.ProjectionMember!);
     }
 
     protected override ShapedQueryExpression? TranslateSelectMany(ShapedQueryExpression source, LambdaExpression selector)
