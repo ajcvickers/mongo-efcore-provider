@@ -111,6 +111,7 @@ public class StoredValueConversionJoinTests(TemporaryDatabaseFixture database)
         Check(db, failures, "Select after", (o, _) => o.Where(x => x.CustomerId != null).Select(x => new { x.Price, x.Customer!.Score }).Select(x => x.Price + x.Score));
         Check(db, failures, "Sum after", (o, _) => new[] { o.Where(x => x.CustomerId != null).Select(x => x.Customer!.Score).Sum() }.AsQueryable());
         Check(db, failures, "Max after", (o, _) => new[] { o.Where(x => x.CustomerId != null).Select(x => x.Customer!.Score).Max() }.AsQueryable());
+        Check(db, failures, "Sum", (o, _) => new[] { o.Where(x => x.CustomerId != null).Sum(x => x.Customer!.Score) }.AsQueryable());
         Check(db, failures, "OrderBy", (o, _) => o.Where(x => x.CustomerId != null).OrderByDescending(x => x.Customer!.Score).ThenByDescending(x => x.Price).Select(x => new { x.Id, x.Customer!.Score }).Take(1));
         Check(db, failures, "Where", (o, _) => o.Where(x => x.CustomerId != null && x.Customer!.Score > 9).Select(x => new { x.Id, x.Customer!.Score }));
 
@@ -167,17 +168,19 @@ public class StoredValueConversionJoinTests(TemporaryDatabaseFixture database)
     public void Not_translated_natively(StoredAs storage)
     {
         using var db = CreateDb(storage, MongoQueryProvider.NativeOnly);
+        var failures = new List<string>();
 
-        AssertRefused(db, (o, _) => o.Where(x => x.CustomerId != null).Select(x => new { x.Id, C = new { x.Customer!.Name, x.Customer.Score } }));
-        AssertRefused(db, (o, _) => new[] { o.Where(x => x.CustomerId != null).Sum(x => x.Customer!.Score) }.AsQueryable());
-        AssertRefused(db, (o, _) => o.Where(x => x.CustomerId != null).Select(x => x.Customer!.Score).Concat(o.Where(x => x.CustomerId != null).Select(x => x.Price)));
-        AssertRefused(db, (o, _) => o.Where(x => x.CustomerId != null).GroupBy(x => x.Customer!.Score).Select(g => new { g.Key, N = g.Count(), S = g.Sum(x => x.Price) }));
-        AssertRefused(db, (o, _) => o.GroupBy(x => x.CustomerId).Select(g => new { g.Key, M = g.OrderBy(x => x.Id).Select(x => x.Price).First() }));
-        AssertRefused(db, (_, c) => c.SelectMany(y => y.Orders).Select(x => x.Price));
-        AssertRefused(db, (o, _) => o.Where(x => x.Lines.Any()).Select(x => new { x.Id, L = x.Lines.Max(l => l.Quantity) }));
-        AssertRefused(db, (o, _) => o.Select(x => new { x.Id, L = x.Lines.Sum(l => l.Quantity) }));
-        AssertRefused(db, (_, c) => c.Select(y => new { y.Id, L = y.Orders.Sum(x => x.Price) }));
-        AssertRefused(db, (_, c) => c.Where(y => y.Orders.Any()).Select(y => new { y.Id, L = y.Orders.Max(x => x.Price) }));
+        CheckRefused(db, failures, "nested", (o, _) => o.Where(x => x.CustomerId != null).Select(x => new { x.Id, C = new { x.Customer!.Name, x.Customer.Score } }));
+        CheckRefused(db, failures, "Concat", (o, _) => o.Where(x => x.CustomerId != null).Select(x => x.Customer!.Score).Concat(o.Where(x => x.CustomerId != null).Select(x => x.Price)));
+        CheckRefused(db, failures, "GroupBy key", (o, _) => o.Where(x => x.CustomerId != null).GroupBy(x => x.Customer!.Score).Select(g => new { g.Key, N = g.Count(), S = g.Sum(x => x.Price) }));
+        CheckRefused(db, failures, "GroupBy first", (o, _) => o.GroupBy(x => x.CustomerId).Select(g => new { g.Key, M = g.OrderBy(x => x.Id).Select(x => x.Price).First() }));
+        CheckRefused(db, failures, "SelectMany bare", (_, c) => c.SelectMany(y => y.Orders).Select(x => x.Price));
+        CheckRefused(db, failures, "owned max", (o, _) => o.Where(x => x.Lines.Any()).Select(x => new { x.Id, L = x.Lines.Max(l => l.Quantity) }));
+        CheckRefused(db, failures, "owned sum", (o, _) => o.Select(x => new { x.Id, L = x.Lines.Sum(l => l.Quantity) }));
+        CheckRefused(db, failures, "nav sum", (_, c) => c.Select(y => new { y.Id, L = y.Orders.Sum(x => x.Price) }));
+        CheckRefused(db, failures, "nav max", (_, c) => c.Where(y => y.Orders.Any()).Select(y => new { y.Id, L = y.Orders.Max(x => x.Price) }));
+
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
     [Theory, MemberData(nameof(Storages))]
@@ -212,10 +215,12 @@ public class StoredValueConversionJoinTests(TemporaryDatabaseFixture database)
             => string.Join(" ", rows.ToList().Select(r => JsonSerializer.Serialize<object?>(r)).Order(StringComparer.Ordinal));
     }
 
-    private static void AssertRefused<T>(DbContext db, Func<IQueryable<Order>, IQueryable<Customer>, IQueryable<T>> query)
+    private static void CheckRefused<T>(
+        DbContext db, List<string> failures, string name, Func<IQueryable<Order>, IQueryable<Customer>, IQueryable<T>> query)
     {
-        var exception = Assert.ThrowsAny<Exception>(() => query(db.Set<Order>(), db.Set<Customer>()).ToList());
-        Assert.True(exception is NativeTranslationNotSupportedException or InvalidOperationException, exception.ToString());
+        var exception = Record.Exception(() => query(db.Set<Order>(), db.Set<Customer>()).ToList());
+        if (exception is not (NativeTranslationNotSupportedException or InvalidOperationException))
+            failures.Add($"{name}: {exception?.ToString() ?? "not refused"}");
     }
 
     private static (List<Order>, List<Customer>) Data()
