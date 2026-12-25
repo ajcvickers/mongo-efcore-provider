@@ -123,17 +123,17 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
         // Before this task the fallback rendered join-scope complex hops under their CLR names (`Inner.Shipping.City`, not
         // `Inner.ship.town`) and answered no rows / empty leaves (MongoEFToLinqTranslatingExpressionVisitor's join member
         // arm now maps complex hops through the complex serializer).
-        Declines(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+        Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
                 .Where(x => x.c.Shipping.City == "Rome" && x.o.Ship.Geo.Lat < 2)
                 .Select(x => new { x.o.Rank, B = x.c.Billing.City, S = x.o.Ship.City, x.c.Billing.Zip }).ToList()
                 .Select(x => $"{x.Rank}|{x.B}|{x.S}|{x.Zip}")]),
             "1|Paris|Rome|75");
-        Declines(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+        Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
                 .OrderBy(x => x.c.Shipping.Geo.Lon).ThenBy(x => x.o.Rank)
                 .Select(x => x.o.Ship.City + "|" + x.c.Shipping.City)]),
             "Rome|Rome", "Paris|Rome", "Oslo|Oslo", "Hidden|Paris");
         // The EF.Property spelling of the inner hop.
-        Declines(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+        Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
                 .Where(x => EF.Property<string>(EF.Property<Addr>(x.c, "Shipping"), "City") == "Oslo")
                 .Select(x => x.o.Rank + "|" + EF.Property<Addr>(x.c, "Billing").City)]),
             "5|Rome");
@@ -167,7 +167,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     public void Inner_entity_with_complex_values_beside_complex_leaves_in_a_join_projection()
         // The mixed reader used to read the root's `x.o.Ship.City` off a root `Ship` the {_outer, _inner} document doesn't
         // have (empty leaves); a hop's source now takes the `_outer` redirect (ResolveWholeDocumentSource).
-        => Declines(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+        => Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
                 .OrderBy(x => x.o.Rank).Select(x => new { x.c, x.o.Ship.City }).ToList().Select(x => Fmt(x.c) + "#" + x.City)]),
             "Ann|Paris/1/75/1|Rome/2/-/2#Rome", "Ann|Paris/1/75/1|Rome/2/-/2#Paris", "Hid|Hidden/5/-/4|Paris/5/-/4#Hidden",
             "Bob|Rome/3/-/2|Oslo/1/-/1#Oslo");
@@ -177,7 +177,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Left_join_with_complex_leaves_of_an_unmatched_inner_side()
         // o4's client does not exist: its inner leaves are null (reference) and the non-nullable Lat reads default.
-        => Declines(Shop(db => [.. (from o in db.Orders
+        => Native(Shop(db => [.. (from o in db.Orders
                     join c in db.Clients on o.ClientId equals (ObjectId?)c.Id into g
                     from c in g.DefaultIfEmpty()
                     orderby o.Rank
@@ -361,7 +361,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     public void Owned_hop_beside_a_whole_joined_entity_reads_the_outer_document()
         // Owned analogue of the complex-hop `_outer` redirect: `x.k.Home.City` beside the whole joined client used to read a
         // root `Home` the {_outer, _inner} document doesn't have (null; pre-existing for owned).
-        => Declines(Parcels(db => [.. db.Couriers.Join(db.Clients, k => k.ClientId, c => (ObjectId?)c.Id, (k, c) => new { k, c })
+        => Native(Parcels(db => [.. db.Couriers.Join(db.Clients, k => k.ClientId, c => (ObjectId?)c.Id, (k, c) => new { k, c })
                 .Select(x => new { x.c, x.k.Home.City }).ToList().Select(x => x.c.Name + "#" + x.City).Order()]),
             "Ann#Lima", "Bob#Rome");
 

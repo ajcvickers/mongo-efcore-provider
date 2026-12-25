@@ -29,9 +29,9 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 /// <summary>
 /// Real-database tests for paging written between two explicit joins of a chain, after a filter on the first
 /// join's Inner side (<c>Join(Ords).Where(x =&gt; x.r.Total &gt; 0).OrderBy(..).Take(1).Join(Lines)</c>). The
-/// filter routes later ops into <c>PostJoinOps</c>, which lower after EVERY <c>$lookup</c>/<c>$unwind</c>, so the
-/// <c>$limit</c> would page the row-multiplied result of the second join. Such a shape must decline (NativeOnly
-/// throws) and Native must return the driver-LINQ rows.
+/// filter routes later ops into <c>PostJoinOps</c>, which lower after the <c>$lookup</c>/<c>$unwind</c>s, so the second join
+/// is placed after the <c>$limit</c> among them (<c>MongoJoinOp</c>): ahead of it, the <c>$limit</c> would page the
+/// row-multiplied result of the second join.
 /// </summary>
 public class NativeChainedJoinPagingTests(TemporaryDatabaseFixture database)
     : IClassFixture<TemporaryDatabaseFixture>
@@ -65,7 +65,7 @@ public class NativeChainedJoinPagingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Paging_between_joins_after_a_first_level_filter_pages_before_the_second_join()
     {
-        var result = DeclinesCleanly(ctx =>
+        var result = RunsNatively(ctx =>
             ctx.Owners.Join(ctx.Ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Where(x => x.r.Total > 0).OrderBy(x => x.r.Total).Take(1)
                 .Join(ctx.Lines, e => e.r.Id, l => l.OrdId, (e, l) => new { e.o, e.r, l })
@@ -79,7 +79,7 @@ public class NativeChainedJoinPagingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Paging_between_joins_after_a_first_level_filter_then_a_second_level_filter()
     {
-        var result = DeclinesCleanly(ctx =>
+        var result = RunsNatively(ctx =>
             ctx.Owners.Join(ctx.Ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Where(x => x.r.Total > 0).OrderBy(x => x.r.Total).Take(1)
                 .Join(ctx.Lines, e => e.r.Id, l => l.OrdId, (e, l) => new { e.o, e.r, l })
@@ -93,7 +93,7 @@ public class NativeChainedJoinPagingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Paging_between_joins_after_a_first_level_filter_with_a_wrapped_projection()
     {
-        var result = DeclinesCleanly(ctx =>
+        var result = RunsNatively(ctx =>
             ctx.Owners.Join(ctx.Ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Where(x => x.r.Total > 0).OrderBy(x => x.r.Total).Take(1)
                 .Join(ctx.Lines, e => e.r.Id, l => l.OrdId, (e, l) => new { e.o.Name, l.Sku })
@@ -105,7 +105,7 @@ public class NativeChainedJoinPagingTests(TemporaryDatabaseFixture database)
     [Fact]
     public void Skip_between_joins_after_a_first_level_filter_skips_before_the_second_join()
     {
-        var result = DeclinesCleanly(ctx =>
+        var result = RunsNatively(ctx =>
             ctx.Owners.Join(ctx.Ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Where(x => x.r.Total > 0).OrderBy(x => x.r.Total).Skip(1)
                 .Join(ctx.Lines, e => e.r.Id, l => l.OrdId, (e, l) => new { e.o, e.r, l })
@@ -136,13 +136,13 @@ public class NativeChainedJoinPagingTests(TemporaryDatabaseFixture database)
         Assert.Equal(["Ann", "Ann"], result);
     }
 
-    private List<T> DeclinesCleanly<T>(
+    private List<T> RunsNatively<T>(
         Func<PagingDbContext, List<T>> query, [System.Runtime.CompilerServices.CallerMemberName] string testName = "")
     {
         var (owners, ords, lines) = CreateCollectionNames(testName);
         SeedData(owners, ords, lines);
 
-        return NativeModeAssert.DeclinesCleanly(mode =>
+        return NativeModeAssert.NativeAndParity(mode =>
         {
             using var ctx = new PagingDbContext(database, owners, ords, lines, mode);
             return query(ctx);

@@ -14,6 +14,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
@@ -158,6 +159,100 @@ internal static class NativeJoinScopeTranslator
         scopeIndex = resolved;
         rewritten = candidate;
         return true;
+    }
+
+    /// <summary>
+    /// An expression over a joined row, with each document it reads replaced by a parameter that <see cref="Translator"/> resolves.
+    /// </summary>
+    /// <param name="Translator">Resolves the members of every document of the row.</param>
+    /// <param name="Body">The rewritten expression.</param>
+    /// <param name="ReadsJoined">Whether it reads a document other than the root.</param>
+    /// <param name="ReadsAcross">Whether it reads more than one document.</param>
+    internal sealed record JoinedBody(MongoExpressionTranslator Translator, Expression Body, bool ReadsJoined, bool ReadsAcross)
+    {
+        /// <summary>Translates the expression as a value, which for a condition is its boolean result.</summary>
+        public bool TryTranslateValue([NotNullWhen(true)] out MongoExpression? result)
+            => Translator.TryTranslateValue(Body, out result)
+               || Body.Type == typeof(bool)
+               && Translator.TryTranslate(Body, out result)
+               && MongoAggregationExpressionRenderer.CanRender(result);
+    }
+
+    /// <summary>
+    /// Rewrites <paramref name="body"/> to read the documents of the joined row directly, however many it reads. The other methods here resolve an
+    /// expression that reads one document (or the two of a single join). <see langword="false"/> if the row has a document that is not a level of
+    /// the scope, or the expression reads the row in another way.
+    /// </summary>
+    /// <remarks>The result is valid only after every <c>$lookup</c>, and only if <see cref="JoinedBody.ReadsJoined"/> does it need them.</remarks>
+    public static bool TryRewriteJoined(
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out JoinedBody? joined)
+    {
+        joined = null;
+        if (!rootParam.Type.IsTransparentIdentifierType() || TryGetJoinedScopes(mongoQ) is not { } scopes)
+        {
+            return false;
+        }
+
+        var visitor = new JoinedScopeVisitor(rootParam, scopes);
+        var rewritten = visitor.Visit(body);
+        if (visitor.Read.Count == 0 || rewritten.ReferencesParameter(rootParam))
+        {
+            return false;
+        }
+
+        joined = new JoinedBody(
+            new MongoExpressionTranslator(scopes), rewritten, visitor.Read.Any(i => i > 0), visitor.Read.Count > 1);
+        return true;
+    }
+
+    /// <summary>The documents of a joined row, the root first, or <see langword="null"/> if a join is not a level of the scope or is not unwound.</summary>
+    public static MongoExpressionTranslator.JoinedScope[]? TryGetJoinedScopes(MongoQueryExpression mongoQ)
+    {
+        if (mongoQ.Select.JoinScope is not { } scope
+            || scope.Levels.Count != mongoQ.Joins.Count
+            || mongoQ.Joins.Any(j => j.Lookup is not { ForceUnwind: true }))
+        {
+            return null;
+        }
+
+        return
+        [
+            new(Expression.Parameter(scope.OuterEntityType.ClrType, "root"), scope.OuterEntityType, Path: null, MayBeMissing: false),
+            .. scope.Levels.Select((level, i) => new MongoExpressionTranslator.JoinedScope(
+                Expression.Parameter(level.InnerEntityType.ClrType, $"joined{i}"), level.InnerEntityType, level.InnerPrefix, level.IsLeftOuter))
+        ];
+    }
+
+    private sealed class JoinedScopeVisitor(ParameterExpression rootParam, MongoExpressionTranslator.JoinedScope[] scopes) : ExpressionVisitor
+    {
+        public HashSet<int> Read { get; } = [];
+
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            if (node.IsTransparentIdentifierOuterOrInnerAccess()
+                && MongoTransparentScopeResolver.TryResolveScopeDepth(
+                    node, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops, scopes.Length - 1, out var index)
+                && scopes[index].Parameter.Type == node.Type)
+            {
+                Read.Add(index);
+                return scopes[index].Parameter;
+            }
+
+            // `(o.Customer != null ? o.Customer : o.Other).Name` is a value of whichever document is chosen.
+            if (node.Expression.RemoveConvert() is ConditionalExpression { Type.IsValueType: false } conditional)
+            {
+                return Visit(
+                    Expression.Condition(
+                        conditional.Test,
+                        Expression.MakeMemberAccess(ConvertTo(conditional.IfTrue, node.Expression!.Type), node.Member),
+                        Expression.MakeMemberAccess(ConvertTo(conditional.IfFalse, node.Expression.Type), node.Member)));
+            }
+
+            return base.VisitMember(node);
+
+            static Expression ConvertTo(Expression expression, Type type)
+                => expression.Type == type ? expression : Expression.Convert(expression, type);
+        }
     }
 
     /// <summary>

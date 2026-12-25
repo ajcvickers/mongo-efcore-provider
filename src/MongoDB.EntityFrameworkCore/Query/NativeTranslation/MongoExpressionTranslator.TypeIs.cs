@@ -119,7 +119,7 @@ internal sealed partial class MongoExpressionTranslator
             return false;
         }
 
-        pathPrefix = isOuter ? null : _innerPrefix;
+        pathPrefix = _joinedScopes is not null ? FindJoinedScope(Unwrap(node))?.Path : isOuter ? null : _innerPrefix;
         return true;
     }
 }

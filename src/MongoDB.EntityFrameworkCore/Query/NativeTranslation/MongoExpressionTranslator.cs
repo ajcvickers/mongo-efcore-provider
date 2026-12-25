@@ -184,7 +184,7 @@ internal sealed partial class MongoExpressionTranslator
         if (translated is MongoFieldExpression { NullSafe: true } bareField
             && !StructuralPath.IsComplexElementScope(_scopeType)
             && _outerParam is null && _innerPrefix is null
-            && CrossesOptionalComplexHop(valueBody))
+            && (_joinedScopes is not null || CrossesOptionalComplexHop(valueBody)))
         {
             translated = new MongoFieldExpression(bareField.Property, bareField.ElementName, nullSafe: false);
         }
@@ -706,6 +706,10 @@ internal sealed partial class MongoExpressionTranslator
         if (TryCreateRuntimeClockParameter(node, forSerialization: null) is { } runtimeClock)
             return runtimeClock;
 
+        // A joined document against null, another document or a value of its type. See MongoExpressionTranslator.JoinedScopes.cs.
+        if (_joinedScopes is not null && TryTranslateJoinedEntityComparison(node, out var joinedComparison))
+            return joinedComparison;
+
         switch (node)
         {
             case BinaryExpression andAlso when IsLogicalAnd(andAlso):
@@ -1056,6 +1060,19 @@ internal sealed partial class MongoExpressionTranslator
 
             case MethodCallExpression call when TryMatchRegexMethod(call, out var kind, out var receiver, out var termExpr, out var caseInsensitive):
             {
+                // `x.S.ToUpper().StartsWith("A")`: ignoring case, as TryTranslateCaseMappingComparison does for `==`.
+                if (IsCaseMappingCall(receiver, out var caseMapped, out var toUpper))
+                {
+                    if (Unwrap(termExpr) is not ConstantExpression { Value: string caseTerm })
+                        return null;
+
+                    if (!caseInsensitive && caseTerm != (toUpper ? caseTerm.ToUpperInvariant() : caseTerm.ToLowerInvariant()))
+                        return new MongoConstantExpression(false, forSerialization: null);
+
+                    receiver = caseMapped;
+                    caseInsensitive = true;
+                }
+
                 MongoExpression fieldNode;
                 IProperty? property = null;
                 var receiverIsOuter = false;
@@ -1341,7 +1358,8 @@ internal sealed partial class MongoExpressionTranslator
     /// null guard (MayBeNull). Owned element scopes and the document root are unchanged (<paramref name="nullSafe"/> only).
     /// </summary>
     private MongoFieldExpression ScopeField(IProperty property, string path, bool nullSafe = false)
-        => new(property, path, nullSafe || ReadsMissingAsNull || StructuralPath.IsComplexElementScope(_scopeType));
+        => new(property, path,
+            nullSafe || ReadsMissingAsNull || MayBeMissingInJoin(property, path) || StructuralPath.IsComplexElementScope(_scopeType));
 
     /// <summary>
     /// A field read in VALUE position (an arithmetic/math/date-part operand, or the member side of a relational comparison

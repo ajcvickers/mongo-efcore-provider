@@ -90,23 +90,31 @@ internal static class NativeJoinScopeGate
         // unless every join is 1:1; paging instead defers the recorded PipelineOps past the $lookup/$unwind block.
         if (mongoQueryExpression.Select.Cardinality?.Reducer != null)
         {
-            // Reducer case (First/FirstOrDefault/Single/...).
-            if (!mongoQueryExpression.AreAllJoinsRowCountPreserving())
+            // Reducer case (First/FirstOrDefault/Single/...). Its $limit is after the join when an operator that read the joined side came before it.
+            if (!mongoQueryExpression.AreAllJoinsRowCountPreserving()
+                && mongoQueryExpression.Select is not { JoinInnerAccessConfirmed: true, HasPaging: false })
             {
                 return false;
             }
         }
         else if (mongoQueryExpression.Select.HasPaging)
         {
-            // PostJoinOps and PostLookupPagingOps aren't mutually exclusive: if an inner-predicate Where over a required
-            // reference nav already populated PostJoinOps, deferring earlier paging would emit filter-then-page for
-            // page-then-filter (`Skip(1).Take(2).Where(od => od.Order.CustomerID != "ALFKI")`). Decline.
+            var everyJoinPreLookupSafe = mongoQueryExpression.AreAllJoinsRowCountPreserving();
+
+            // An operator has read the joined side, so it and what follows are in PostJoinOps, after the $lookups; the paging came first and stays ahead
+            // of them (`Take(3).Where(o => o.Customer.Rank < o.Total)`). Right if it pages the outer rows, or if the joins keep the row count. Paging of
+            // joined rows would have to be deferred past the $lookups, which would put it after that operator: decline.
             if (mongoQueryExpression.Select.JoinInnerAccessConfirmed)
             {
-                return false;
-            }
+                if (!everyJoinPreLookupSafe
+                    && mongoQueryExpression.Select is not { HasPagingRecordedBeforeAnyJoin: true, HasPagingRecordedAfterAJoin: false })
+                {
+                    return false;
+                }
 
-            var everyJoinPreLookupSafe = mongoQueryExpression.AreAllJoinsRowCountPreserving();
+                joinInfo = candidate;
+                return true;
+            }
 
             // Keep paging before the $lookup when every join is 1:1-safe; otherwise defer it past the $lookup/$unwind. Paging
             // before a required reference dereference then pages the joined result, which differs only for dangling references
@@ -133,9 +141,9 @@ internal static class NativeJoinScopeGate
                     }
                 }
                 // Paging BETWEEN two joins of a chain (`Join(a, ...).Skip(1).Take(2).Join(b, ...)`) pages the earlier join's rows, but
-                // the deferred snapshot is emitted after EVERY join's $lookup/$unwind. The lowerer has no per-join boundary to place
-                // it at, so decline; the driver-LINQ fallback emits each $lookup at its own boundary. Checked before deferring, so a
-                // decline mutates nothing. Pinned by Ef373InterleavedPagingTests.
+                // the deferred snapshot is emitted after EVERY join's $lookup/$unwind. TranslateJoinCore placed the later join after the
+                // paging where it could (MongoJoinOp); what is left has paging from before the joins too, so decline. Checked before
+                // deferring, so a decline mutates nothing.
                 else if (mongoQueryExpression.Select.HasPagingRecordedBetweenJoins(mongoQueryExpression.Joins.Count))
                 {
                     return false;

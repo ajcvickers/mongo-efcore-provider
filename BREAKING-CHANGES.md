@@ -220,12 +220,7 @@ The query throws `InvalidOperationException` with the message of reading the `Va
 
 A value that is `null`, or not used, when the entity is not there is not affected: `(int?)o.Customer.Rank`, `o.Customer.Name`, `o.Customer == null ? -1 : o.Customer.Rank`, a comparison such as `o.Customer.Rank > 3`, or a condition in a `Where`. Neither is an entity that is there, but whose document has no element for the property.
 
-A query that runs through the driver's LINQ provider still returns the default value in most cases. That is every query with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and with the default provider a query it cannot translate itself:
-
-- the selected property has a value converter, or belongs to an owned type of the referenced entity
-- a conditional is the whole selected value: `Select(o => o.IsPaid ? 0 : o.Customer.Rank)`
-- the whole selected value belongs to a second reference, and the query also sorts or pages: `OrderBy(o => o.Id).Select(o => o.Customer.Region.Size)`
-- the value is selected inside the aggregate: `Min(o => o.Customer.Rank)` or `Max(o => o.Customer.Rank)`
+A query that runs through the driver's LINQ provider still returns the default value in most cases. That is every query with `UseQueryProvider(MongoQueryProvider.DriverLinq)`, and with the default provider a query it cannot translate itself, such as one that selects a property with a value converter.
 
 The exception is a value selected beside the entity and an `Include` of the reference, `Include(o => o.Customer).Select(o => new { o, o.Customer.Rank })`, which now throws with every query provider that runs it.
 
@@ -286,6 +281,35 @@ The filter was silently ignored, so the results contained entities that the mode
 #### Mitigations
 
 Load the filtered entities with a query of their own, `db.Dogs.Where(d => ids.Contains(d.Id))`. In a tracking query, EF Core connects them to the entities that refer to them.
+
+### A comparison with a value of a reference that is not there gives the result it has in C#
+
+#### Old behavior
+
+This applies to a query that uses a value of a referenced entity inside a larger expression, a sort or an aggregate. It ran through the driver's LINQ provider, which gives different results when the reference, or the value, is missing:
+
+```csharp
+// Order 2 has no customer, and no label.
+db.Orders.Where(o => o.Customer.Name == o.Label);         // did not return order 2
+db.Orders.Where(o => o.Customer.Rank < o.Total);          // returned order 2
+db.Orders.Select(o => o.Label + "/" + o.Customer.Name);   // was null when either value is missing
+db.Orders.Min(o => (int?)o.Customer.Rank);                // null when any order has no customer
+db.Orders.OrderBy(o => o.Customer.Name.Length);           // threw when any order has no customer
+```
+
+#### New behavior
+
+When the default query provider translates the query itself, a value of a missing reference is `null` in the whole expression. `null == null` is true, `<` and `>` with `null` are false, `+` treats `null` as an empty string, and `Min`, `Max`, `Sum` and `Average` ignore it.
+
+A query that the default provider leaves to the driver's LINQ provider still gives the previous results, as does every query with `UseQueryProvider(MongoQueryProvider.DriverLinq)`. `UseQueryProvider(MongoQueryProvider.NativeOnly)` refuses such a query, which shows whether yours is one.
+
+#### Why
+
+The previous results differ from the ones that EF Core defines for these queries.
+
+#### Mitigations
+
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` restores the previous results. A condition that is there to work around them, such as `o.Customer != null &&` before `<`, does no harm and can stay.
 
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 

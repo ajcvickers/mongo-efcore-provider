@@ -357,10 +357,33 @@ internal sealed class MongoSelectLowerer
         List<MongoPipelineStage> stages,
         SyntheticSortFieldAllocator sortFields)
     {
+        var placed = query.Select.PostJoinOps.OfType<MongoJoinOp>().Select(op => op.Join.Lookup!.As).ToHashSet(StringComparer.Ordinal);
         var deferred = LookupsToRunAfterPaging(query);
+        if (placed.Count > 0)
+        {
+            // An Include of a placed join's entity reads the document that join adds.
+            deferred.UnionWith(query.Lookups.Where(
+                lookup => !placed.Contains(lookup.As) && placed.Any(alias => MayRead(lookup, alias))));
+        }
 
-        AppendLookupStages(query, stages, lookup => !deferred.Contains(lookup));
-        AppendSelectOpStages(query.Select.PostJoinOps, stages, sortFields);
+        AppendLookupStages(query, stages, lookup => !deferred.Contains(lookup) && !placed.Contains(lookup.As));
+
+        var ops = new List<MongoSelectOp>();
+        foreach (var op in query.Select.PostJoinOps)
+        {
+            if (op is MongoJoinOp placedJoin)
+            {
+                AppendSelectOpStages(ops, stages, sortFields);
+                ops.Clear();
+                AppendLookupStages(query, stages, lookup => lookup.As == placedJoin.Join.Lookup!.As);
+            }
+            else
+            {
+                ops.Add(op);
+            }
+        }
+
+        AppendSelectOpStages(ops, stages, sortFields);
         AppendSelectOpStages(query.Select.PostLookupPagingOps, stages, sortFields);
 
         if (deferred.Count > 0)
@@ -369,9 +392,9 @@ internal sealed class MongoSelectLowerer
         }
     }
 
-    // The array lookups (a collection Include) that can wait until the ops held back for some other join have paged the rows, so they run
-    // for the rows returned and not for every row paged over. An array lookup leaves the row count and every other field alone, so it
-    // commutes with $match/$sort/$skip/$limit that don't read its array. The server doesn't make this move itself. Not a Distinct:
+    // The array lookups (a collection Include) and the left-outer lookups by `_id` (an optional reference) that can wait until the ops held back
+    // for some other join have paged the rows, so they run for the rows returned and not for every row paged over. Such a lookup leaves the row
+    // count and every other field alone, so it commutes with $match/$sort/$skip/$limit that don't read its output. The server doesn't make this move itself. Not a Distinct:
     // it compares whole documents, array included. Without paging there is nothing to gain and the lookups keep their place.
     private static HashSet<LookupExpression> LookupsToRunAfterPaging(MongoQueryExpression query)
     {
@@ -386,7 +409,8 @@ internal sealed class MongoSelectLowerer
         foreach (var lookup in lookups)
         {
             // An alias inside another lookup's document changes that document, which an op may null-check.
-            if (IsArrayLookup(lookup)
+            if ((IsArrayLookup(lookup)
+                    || lookup is { IsReference: true, HasPipeline: false, PreserveNullAndEmptyArrays: true, MatchesAtMostOneDocument: true })
                 && !lookup.As.Contains('.')
                 && !ops.Exists(op => MayRead(op, lookup.As))
                 && !lookups.Any(other => other != lookup && MayRead(other, lookup.As)))
@@ -413,7 +437,7 @@ internal sealed class MongoSelectLowerer
             _ => true
         };
 
-    // Whether an expression may read the root field an array lookup fills. Any node without an arm counts as reading it: that only
+    // Whether an expression may read the root field a lookup fills. Any node without an arm counts as reading it: that only
     // keeps the lookup where it was, while a wrong "no" would sort or filter on an array that isn't there yet.
     private static bool MayRead(MongoExpression expression, string alias)
         => expression switch

@@ -194,9 +194,9 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
     public void Leaf_through_a_same_type_reference_navigation_was_already_correct()
         // Controls (correct before the fix): a complex leaf and an owned leaf through the same navigation.
     {
-        Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Badge.Code }).ToList().Select(x => $"{x.Name}|{x.Code}")])),
+        Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Badge.Code }).ToList().Select(x => $"{x.Name}|{x.Code}")])),
             "Dev|B-boss", "Guest|B-boss");
-        Declines(NoTracking(SeedOwned(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Card.Tag }).ToList().Select(x => $"{x.Name}|{x.Tag}")])),
+        Native(NoTracking(SeedOwned(db => [.. Referred(db).Select(p => new { p.Name, p.Referrer!.Card.Tag }).ToList().Select(x => $"{x.Name}|{x.Tag}")])),
             "Dev|c-boss", "Guest|c-boss");
     }
 
@@ -232,8 +232,8 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
         // with an OWNED inner leaf and a root-scalar inner leaf too. RED (5547cfa2): `Dev|B-dev ; Guest|B-guest`.
         var run = Seed(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
             .OrderBy(x => x.p.Name).Select(x => new { x.p, x.e.Badge.Code }).ToList().Select(x => x.p.Name + "|" + x.Code)]);
-        Declines(NoTracking(run), "Dev|B-boss", "Guest|B-boss");
-        Declines(NoTracking(SeedOwned(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
+        Native(NoTracking(run), "Dev|B-boss", "Guest|B-boss");
+        Native(NoTracking(SeedOwned(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
             .OrderBy(x => x.p.Name).Select(x => new { x.p, x.e.Card.Tag }).ToList().Select(x => x.p.Name + "|" + x.Tag)])),
             "Dev|c-boss", "Guest|c-boss");
         // Served natively (no owned navigation in this model), and on the fallback through the fixed arm.
@@ -241,7 +241,7 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
             .OrderBy(x => x.p.Name).Select(x => new { x.p, x.e.Name }).ToList().Select(x => x.p.Name + "|" + x.Name)])),
             "Dev|Boss", "Guest|Boss");
         // NON-complex: at 5547cfa2 this answered `Dev|Dev|c-dev ; Guest|Guest|c-guest`.
-        Declines(NoTracking(SeedOwned(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
+        Native(NoTracking(SeedOwned(db => [.. db.People.Join(db.People, p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
             .OrderBy(x => x.p.Name).Select(x => new { x.p, E = x.e.Name, x.e.Card.Tag }).ToList().Select(x => x.p.Name + "|" + x.E + "|" + x.Tag)])),
             "Dev|Boss|c-boss", "Guest|Boss|c-boss");
     }
@@ -254,8 +254,9 @@ public class ComplexTypeSameTypeReferenceTests(TemporaryDatabaseFixture database
         // The mixed reader's `_inner` arm (`shaper.StructuralType == _rootEntityType` declines it) and the field-access arm
         // agree: the referrer's Name and Badge leaf are read off the joined document. NON-complex `R`: at
         // 5547cfa2 `new { p, R = p.Referrer!.Name }` answered the outer Name (`Dev|Dev ; Guest|Guest`).
-        Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p, R = p.Referrer!.Name, C = p.Referrer.Badge.Code }).ToList()
+        Native(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p, R = p.Referrer!.Name, C = p.Referrer.Badge.Code }).ToList()
             .Select(x => $"{x.p.Name}|{x.p.Badge.Code}|{x.R}|{x.C}")])), "Dev|B-dev|Boss|B-boss", "Guest|B-guest|Boss|B-boss");
+        // A whole complex value of a joined document isn't projected natively (#218).
         Declines(NoTracking(Seed(db => [.. Referred(db).Select(p => new { p, p.Referrer!.Badge }).ToList()
             .Select(x => $"{x.p.Name}|{x.p.Badge.Code}|{x.Badge.Code}")])), "Dev|B-dev|B-boss", "Guest|B-guest|B-boss");
     }

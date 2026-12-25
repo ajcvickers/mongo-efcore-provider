@@ -158,7 +158,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X020 | ~~Cross-collection Include/join/navigation not translated on EF8/EF9 (works on EF10)~~ — resolved, no remaining tags |
 | EF-X021 | Filtered Include / query filter on cross-collection target not translated (no test is tagged) |
 | EF-X022 | Join/GroupJoin whose inner source is a filtered or ordered sub-query is rejected |
-| EF-X024 | `Where`/entity materialization over a flattened multi-join chain onto ambiguous same-navigation or navigation-less siblings is not translated |
+| EF-X024 | **Resolved** (#217): `Where`/entity materialization over a flattened multi-join chain onto ambiguous same-navigation or navigation-less siblings is not translated |
 | EF-X016 | Bulk `ExecuteUpdate`/`ExecuteDelete` source restricted to a single collection scoped by `Where` |
 | EF-X400 | **Fixed:** `DbUpdateConcurrencyException` is now raised through `ISaveChangesInterceptor.ThrowingConcurrencyException[Async]` (#104); a suppressed conflict is counted as applied, like the relational providers |
 | EF-X401 | Ambiguous foreign key discovery between a join/owned type and its owner (`Both relationships ... could use {'PostId'}`) |
@@ -272,7 +272,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X543 | Property converted to nullable/other type in a projection: no coercion operator defined (int to string) |
 | EF-X544 | Model validation: an owned entity type used in multiple navigations is rejected (fixed for EF9 and later by #65; still pinned on EF8) |
 | EF-X545 | Model validation: cannot determine the relationship represented by a navigation (fixed for EF9 and later by #65; still pinned on EF8) |
-| EF-X546 | Filter on a nested DTO via an interface: serializer value type mismatch |
+| EF-X546 | **Resolved** (#217): Filter on a nested DTO via an interface: serializer value type mismatch |
 | EF-X547 | Single-property primary key with a name other than Id must be mapped to '_id' (test model does not) |
 | EF-X538 | Fixed (#65). A type deriving from a root entity type that was first reached through a navigation (the base type's navigation to its derived type, with no `DbSet` for the derived type) was owned by convention, which cut it off from its base type's hierarchy and broke the explicit one-to-one between the two ("the dependent side could not be determined"). Such a type is no longer auto-owned, so `InheritanceRelationshipsQueryMongoFixture` no longer needs `DoNotOwnTypes` |
 | EF-X548 | `JsonQueryTestBase<>`: saving a `uint[]`, `List<uint>` or `ulong[]` property holding a value above `Int32.MaxValue` / `Int64.MaxValue` throws `OverflowException` (`UInt32Serializer` goes through `RepresentationConverter.ToInt32`). The fixture clamps those seed values so the rest of the suite runs; the tests that compare them with the expected data (the `TestUnsignedInt32Collection` family) still fail with a value mismatch |
@@ -617,49 +617,9 @@ this ticket tracks. Functional coverage:
 `CrossCollectionIncludeTests.Filtered_collection_include_predicate_is_not_silently_dropped` and
 `CrossCollectionIncludeTests.Query_filter_on_collection_include_target_is_not_silently_dropped`.
 
-### EF-X024 — `Where`/entity materialization over a flattened multi-join chain onto ambiguous same-navigation or navigation-less siblings is not translated
-Comment pattern: `// Fails: Where over a flattened multi-join chain is not translated EF-X024`, or
-`// Fails: two navigation-less same-target-type joins chained off root, ... EF-X024`.
-Affected: 2 spec overrides — `NorthwindJoinQueryMongoTest.Join_GroupJoin_DefaultIfEmpty_Where` (there is no longer a separate EF8/EF9 arm; the former `EF-X020` rejection is gone) and
-`NorthwindJoinQueryMongoTest.Join_same_collection_multiple`.
-Once a query has two or more cross-collection joins it is emitted in **flat** mode (one root-level
-`$lookup` + `$unwind` per join, `MongoQueryExpression.UsesDriverJoinFields == false`). A composed operator
-(`Where`, a projecting `Select`, etc.) wrapped around the join chain is reattached onto the flattened
-`_lookup_<Navigation>` fields by `MongoEFToLinqTranslatingExpressionVisitor.StripJoinForLookup` /
-`ReattachComposedOperator`, retargeting `TransparentIdentifier` `.Outer`/`.Inner` member accesses via
-`TransparentIdentifierToLookupFieldRewriter`. That reattachment is now the general case — see
-`SameTargetTypeJoinTests.Filter_after_a_flattened_multi_join_chain_is_applied_not_dropped`, which asserts a
-`Where` placed after **two** joins (same-typed and different-typed chains) is genuinely applied, not
-dropped or rejected.
-The ONE shape that still fails is two INDEPENDENT (non-chained) joins that resolve the SAME navigation with
-the SAME foreign-key property — e.g. `Join_GroupJoin_DefaultIfEmpty_Where`'s two plain joins from
-`Customer` to `Order` on `CustomerID`. `TransparentIdentifierToLookupFieldRewriter.ResolveLookup`'s
-ambiguity fallback disambiguates by structural position (a self-referencing CHAIN, where a later hop's
-`$lookup.localField` is prefixed by an earlier hop's alias — see EF-372); two siblings with no
-chaining/prefix relationship between them can't be told apart that way, so `StripJoinForLookup` declines
-(returns `null`) and the join chain would otherwise survive to be rendered by the driver's native
-`LeftJoin` support — which itself only handles a single cross-collection join and would silently
-double-nest under a second `_outer`, materializing null entities. `GuardAgainstUnstrippableMultiJoin`
-(`MongoEFToLinqTranslatingExpressionVisitor`) catches exactly that combination (`stripped == null` with 2+
-forced-unwind lookups already registered) and fails translation loudly instead of falling back to that
-broken native rendering. Disambiguating true siblings — the remaining piece this ticket tracks — needs a
-way to tell two same-navigation, same-FK, non-chained joins apart (e.g. by originating LINQ join-clause
-identity) that `ResolveLookup` doesn't have today.
-
-`Join_same_collection_multiple` hits the same `GuardAgainstUnstrippableMultiJoin` decline via a different
-route: two plain (inner) `Join` calls onto `Customer` with **no corresponding model navigation** at all
-(a bare key-equality `Join`, not `Include`-driven). A navigation-less hop's `$lookup` (built directly from
-the raw outer/inner key property paths — see EF-377) still registers as a forced-unwind lookup and still
-triggers flat mode, but `StripJoinForLookup`/`ResolveLookup` key their matching on `LookupExpression.Navigation`
-and structural position, which a bare hop can't fully disambiguate either, so the strip declines here too.
-Unlike the `Where`-over-a-scalar-projection case this ticket originally tracked, this query materializes a
-raw entity (`c3`) directly — the guard's original narrowing (reject only when a declined join is
-left-outer, since a scalar/anonymous projection's baked-in field paths tolerate native-rendered inner-join
-chains) doesn't hold for an entity-shaped result: entity materialization always reads through the
-`_lookup_<Alias>`/`_inner` alias keyed by `MongoQueryExpression.UsesDriverJoinFields`, which the native
-fallback doesn't produce once 2+ lookups are registered, regardless of join kind. The guard now rejects
-every declined multi-lookup shape when the result is entity-shaped (reached via `Translate`, not
-`TranslateProjected`), not only the left-outer ones.
+### EF-X024 — fixed (was: a flattened multi-join chain onto the same navigation, or without a navigation, is not translated)
+The native translator answers these since #217, so `NorthwindJoinQueryMongoTest.Join_GroupJoin_DefaultIfEmpty_Where` and `Join_same_collection_multiple` call `base`. The driver LINQ path
+still cannot tell two independent joins on one foreign key apart, and `GuardAgainstUnstrippableMultiJoin` (`MongoEFToLinqTranslatingExpressionVisitor`) refuses them.
 
 ### EF-X400 — fixed (was: `DbUpdateConcurrencyException` thrown without invoking `ThrowingConcurrencyException`)
 `MongoDatabaseWrapper` used to throw `DbUpdateConcurrencyException` directly, so `ISaveChangesInterceptor.ThrowingConcurrencyException[Async]` never ran and an interceptor could not observe or suppress the conflict. It now logs `CoreEventId.OptimisticConcurrencyException` and
@@ -758,7 +718,6 @@ data rows (or depends on the machine time zone) the override uses `SpecFails.*So
 - **Test-data adjustments (not failures)**: the `Translations` fixture seeds `DateTime`/`DateTimeOffset` with UTC kind and millisecond precision (MongoDB `Date` has millisecond
   precision and `Unspecified` kind is treated as local time), both for the stored and the expected data. `DateTimeOffset.Now/UtcNow` do not assert MQL because it embeds the current time.
 
-- `MusicStoreMongoTest.Music_store_project_to_mapped_entity` is skipped on EF8 only: the EF8 base test throws from an `async void` body, so the exception escapes the `SpecFails` wrapper (EF-X311).
 - `ValueConvertersEndToEndTestBase` has non-public `[ConditionalFact]` helper methods that cannot be overridden, so that class has no `Check_all_tests_overridden`.
 ### EF-X200 — `Find`/derived-type set over a type hierarchy does not filter by discriminator
 Comment pattern: `// Fails: Find through a derived-type set does not filter by discriminator, so a base-type document is materialized as the derived type EF-X200`.

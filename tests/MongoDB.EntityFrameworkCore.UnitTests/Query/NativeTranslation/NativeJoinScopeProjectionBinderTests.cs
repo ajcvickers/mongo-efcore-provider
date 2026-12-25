@@ -103,26 +103,27 @@ public class NativeJoinScopeProjectionBinderTests
     }
 
     [Fact]
-    public void Declines_when_the_checked_level_is_an_inner_not_left_outer_join()
+    public void Binds_when_the_checked_level_is_an_inner_not_left_outer_join()
     {
-        // A plain Join drops unmatched rows rather than unwinding them as null, so the null check is degenerate —
-        // must decline, not admit an always-true test.
+        // A plain Join drops unmatched rows rather than unwinding them as null, so the test is always true.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Select(x => x.r != null ? x.r.Total : 0m));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.IsType<MongoConditionalExpression>(Assert.Single(mongoQ.Select.Projection).Expression);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 
     [Fact]
-    public void Declines_a_conditional_whose_test_is_not_a_scope_null_check()
+    public void Binds_a_conditional_whose_test_is_not_a_scope_null_check()
     {
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.GroupJoin(orders, o => o.Id, r => r.OwnerId, (o, rs) => new { o, rs })
                 .SelectMany(x => x.rs.DefaultIfEmpty(), (x, r) => new { x.o, r })
                 .Select(x => x.o.Name == "Alice" ? 1m : 0m));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.IsType<MongoConditionalExpression>(Assert.Single(mongoQ.Select.Projection).Expression);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 
     // Separate fixture types for the chained test: adding a List<OrderLine> nav to the shared Order (while the
@@ -639,45 +640,38 @@ public class NativeJoinScopeProjectionBinderTests
     }
 
     [Fact]
-    public void Declines_a_chain_scalar_leaf_that_spans_two_scopes()
+    public void Binds_a_chain_scalar_leaf_that_spans_two_scopes()
     {
-        // `Mixed = e.r.Total + l.Id` spans scopes 1 and 2 in one leaf; must decline the whole projection, not
-        // partially commit the other leaf.
+        // `Mixed = e.r.Total + l.Id` spans scopes 1 and 2 in one leaf.
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e.o.Name, Mixed = e.r.Total + l.Id }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
+        Assert.Equal(["Name", "Mixed"], mongoQ.Select.Projection.Select(p => p.Alias));
 
-        // Not empty: TranslateJoinCore registers both lookups once Joins.Count > 1, before this binder runs.
         Assert.Equal(2, mongoQ.Lookups.Count);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 
     [Fact]
-    public void Declines_a_nested_wrapped_leaf_over_a_two_level_chain()
+    public void Stages_the_members_of_a_nested_construction_over_a_two_level_chain()
     {
-        // A nested wrapped leaf over a two-level chain is out of scope (gated to Levels.Count == 1). The scalar
-        // arm must exclude nested-projection-shaped leaves before TryTranslateSingleScope, or the NewExpression is
-        // admitted as a MongoDocumentConstructionExpression. Must decline the whole projection.
+        // The shaper builds the nested value from its members, each projected under an alias of its own.
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e.o.Name, Nested = new { Value = l.Sku } }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
         Assert.Equal(2, mongoQ.Select.JoinScope!.Levels.Count);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(["Name", "_cr0"], mongoQ.Select.Projection.Select(p => p.Alias));
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 
     [Fact]
-    public void Declines_a_bare_nav_null_check_ternary_over_a_two_level_chain_whose_second_level_is_not_left_outer()
+    public void Binds_a_bare_nav_null_check_ternary_over_a_two_level_chain_whose_second_level_is_not_left_outer()
     {
-        // The ternary's test resolves (via TryMatchScopeNullCheck) to the second join's Inner, but that join is a
-        // plain Join, so "Inner != null" is always true and TryBindConditionalProjection's `!level.IsLeftOuter`
-        // guard declines. Not a depth restriction — see
-        // Binds_a_bare_nav_null_check_ternary_over_a_two_level_chain for the LeftJoin positive case.
+        // The second join is a plain Join, so "Inner != null" is always true: bound as a computed value, not by the null-check arm.
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e, l })
@@ -685,8 +679,8 @@ public class NativeJoinScopeProjectionBinderTests
 
         Assert.NotNull(mongoQ.Select.JoinScope);
         Assert.Equal(2, mongoQ.Select.JoinScope!.Levels.Count);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.IsType<MongoConditionalExpression>(Assert.Single(mongoQ.Select.Projection).Expression);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 
     // Self-contained fixture for the LeftJoin-at-level-2 test: the second level's outer side must hold the FK
