@@ -30,8 +30,8 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 /// <summary>
 /// A projection leaf that only relabels the CLR type of a non-default-stored scalar (<c>(long)x.IntAsString</c>,
 /// <c>(int?)x.IntAsString</c>) projects the bare stored field and is read through the property's serializer, then cast
-/// (<c>NativeProjectionBinder.IsClientRelabelCast</c>). A narrowing cast would need the cast operator to run over the
-/// stored string, so it declines.
+/// (<c>NativeProjectionBinder.IsClientRelabelCast</c>). For a narrowing cast the server converts the stored string
+/// to the number first.
 /// </summary>
 public class NativeRelabelCastProjectionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
@@ -79,12 +79,29 @@ public class NativeRelabelCastProjectionTests(TemporaryDatabaseFixture database)
             ["1:7", "2:12"]);
 
     [Fact]
-    public void Narrowing_cast_over_a_string_stored_long_declines_cleanly()
+    public void Narrowing_cast_over_a_string_stored_long_goes_native_and_reads_the_number()
+        => NativeModeAssert.NativeAndExpected(
+            mode =>
+            {
+                using var db = Create(Seed(), mode);
+                return db.Entities.AsNoTracking().OrderBy(x => x.Id).Select(x => (int)x.LongAsString).ToList();
+            },
+            [70, 120]);
+
+    // As for a long that is stored as a number (NativeCastTests): the server's $toInt refuses it, it doesn't wrap.
+    [Fact]
+    public void Narrowing_cast_over_a_string_stored_long_that_is_too_large_throws()
     {
         var collection = Seed();
+        using (var seed = Create(collection, MongoQueryProvider.NativeOnly))
+        {
+            seed.Add(new Row { Id = 3, LongAsString = int.MaxValue + 1L });
+            seed.SaveChanges();
+        }
+
         using var db = Create(collection, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.OrderBy(x => x.Id).Select(x => (int)x.LongAsString).ToList());
+        var exception = Assert.ThrowsAny<Exception>(() => db.Entities.Select(x => (int)x.LongAsString).ToList());
+        Assert.Contains("overflow", exception.Message);
     }
 
     private static SingleEntityDbContext<Row> Create(TestCollection<Row> collection, MongoQueryProvider mode)

@@ -356,7 +356,8 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
             2, rows.Where(x => Math.Max(2, x.Rank) == 2).Select(x => x.Id).ToList());
     }
 
-    // The element predicate would compare the stored string with a number.
+    // The element predicate would compare the stored value, which the server can't convert back. A number stored as a string is converted: see
+    // StoredValueConversionTests.Lists.
     [Fact]
     public void A_converted_property_beside_a_list_is_refused()
     {
@@ -427,7 +428,7 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
     private static void BuildModel(ModelBuilder modelBuilder)
         => modelBuilder.Entity<Row>(b =>
         {
-            b.Property(x => x.Converted).HasConversion<string>();
+            b.Property(x => x.Converted).HasConversion(v => 1000 - v, v => 1000 - v);
             b.OwnsMany(x => x.Addresses);
         });
 }

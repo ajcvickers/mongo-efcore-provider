@@ -1091,12 +1091,11 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         Native(m => Run(collection, m, Configure, q => N(q.Where(t => t.Inbound.Any(l => l.Code == "CD")))), "x");
         Native(m => Run(collection, m, Configure, q => N(q.Where(t => t.Inbound.Any(l => l.Seats == 4)))), "x");
         Native(m => Run(collection, m, Configure, q => N(q.Where(t => t.Outbound.Count(l => l.Seats > 1) == 1))), "x");
-        // A relational comparison runs on the stored form: over a string-represented leaf it declines natively (EF-337);
-        // the fallback refuses it too. In Native mode the null-element gate refusal (a relational comparison in a complex element
-        // scope) fires first, at compile time; under explicit DriverLinq the bridge's EF-337 refusal fires.
-        // (Before this task Native's fallback and DriverLinq compared the stored "4" with 100 and served `x`: wrong rows.)
+        // A relational comparison converts the stored string: as text, "4" > "100". Under explicit DriverLinq the bridge refuses it (EF-337).
+        PerMode(m => Run(collection, m, Configure, q => N(q.Where(t => t.Inbound.Any(l => l.Seats > 3)))), ["x"],
+            Serves, Serves, Throws<NotSupportedException>("stored through a value converter or a BsonRepresentation"));
         PerMode(m => Run(collection, m, Configure, q => N(q.Where(t => t.Inbound.Any(l => l.Seats > 100)))), [],
-            NotNative, NullElementRefusal, Throws<NotSupportedException>("stored through a value converter or a BsonRepresentation"));
+            Serves, Serves, Throws<NotSupportedException>("stored through a value converter or a BsonRepresentation"));
     }
 
     [Fact]

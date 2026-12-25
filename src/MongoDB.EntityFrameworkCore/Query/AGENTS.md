@@ -548,8 +548,12 @@ Rendering (null/missing/dialect semantics):
   `StoredOrdering.PreservesClrOrdering` and `PreservesClrOrderingForAggregateAndSort`; equality is never gated. Native
   aggregates stay on `HasDefaultKeySerialization`. The bridge walks the whole key/operand; an unclassifiable construct is
   refused if the query reads such a property.
-  A numeric property stored as a string is the exception: the bridge reads it through `$convert` (`StoredValueConversion`) and
-  doesn't refuse it; native still declines it.
+  A numeric property stored as a string is the exception (`StoredValueConversion`, #292): the server converts it. The bridge does so for root properties only.
+  Native reads it as `MongoConvertExpression` over the field (`TranslateOperand`), and `AllFieldsDefaultSerialized` accepts exactly that form.
+  - Equality with a value still compares the stored string, which an index can serve. The other comparisons go to `$expr`.
+  - `$elemMatch` can't convert, so such a predicate over an owned collection is a `MongoQuantifierExpression`, like a correlated one.
+  - The conversion of a missing element is null, so `MayBeNull` is true for it and `<` gets its null guard.
+  - Don't store such a value: `ExecuteUpdate` declines a computed value for a property that isn't stored as its CLR value (`NativeBulkTranslation`).
   - **Opt-in (EF-472)**: `HasOrderPreservingStorage()` / `HaveOrderPreservingStorage()` (annotation `Mongo:OrderPreservingStorage`) and EF's
     `DateTimeToTicks`/`TimeSpanToTicks`/`BoolToZeroOne` converters count as order-preserving (`StoredOrdering.IsDeclaredOrderPreserving`,
     folded into `PreservesClrOrdering`). It is an ordering claim only: `Sum`/`Average` (bridge use `SumOrAverage`), functions
@@ -614,7 +618,16 @@ Rendering (null/missing/dialect semantics):
     (`Mql`, `DateTime.Truncate`), and conversions to `object` or `Enum`, or of an enum operand, because translators look at the type below them.
 - **A user-defined cast of a converted property to the type it is stored as reads the stored value** (`(string)x.Code == "a"`,
   `CastToStoredTypeSerializer`), as in EF's relational providers; the value goes through the converter's provider-type serializer. It is taken on
-  trust that the operator agrees with the converter, so a framework conversion (`x.Quantity == 5m`, int to decimal) must not take this path. Only `==`, `!=` and `Equals` with a value are translated (#260).
+  trust that the operator agrees with the converter, so a framework conversion (`x.Quantity == 5m`, int to decimal) must not take this path.
+  Elsewhere (`TryTranslateCastToStoredType`) it is a plain field reference: `Contains` (`$in`), arithmetic, projections, sort keys, aggregates and comparison with
+  another cast or property. `<` and `>` with a value are refused, and so is everything here if the property also has a `BsonRepresentation`, or if its
+  parent may be missing (`ValueScopeField`) and the cast isn't to a nullable type: a missing value sorts below every number.
+- **EF8 and EF9 include an entity's owned navigations also where only a complex property is read** (`Include(b, b.Owned).Complex.Year`).
+  `MongoQueryTranslationPreprocessor.ComplexMemberIncludeRemover` removes such an include; EF10 and EF11 don't add it. Without this, every projection of a complex member
+  or value of an entity with an owned navigation is refused natively.
+- **Two converted properties can be compared if they are stored alike** (`AreFieldsStoredAlike`: the same CLR type, representation and converter); `<` and `>`
+  also need a stored form that is ordered like the values. `AllFieldsDefaultSerialized` accepts such a comparison, because its result is a bool, so it can
+  be projected, sorted and grouped by. C# compares enums as numbers; `TryUnwrapEnumRelabel` takes that conversion off again.
 - **Local-collection folding never evaluates the filter at compile time** (`LocalCollectionFilterFoldingVisitor`). Every
   source, constant included, becomes a runtime parameter filtered per execution, and a non-deterministic call is not folded
   at all. The fold runs in the preprocessor for every mode, so a compile-time fold would bake a clock reading, or the answer

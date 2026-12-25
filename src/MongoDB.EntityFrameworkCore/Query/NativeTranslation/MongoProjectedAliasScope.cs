@@ -61,10 +61,14 @@ internal sealed record MongoProjectedAliasScope(ParameterExpression? Parameter, 
     /// Whether an aggregate without a selector can reduce the bare value under <paramref name="alias"/>: every operand stores it in its default form,
     /// and none has a null that a non-nullable result would have to throw for.
     /// </summary>
-    public static bool CanReduce(MongoSelectDefinition select, string alias, Type resultType)
+    public static bool CanReduce(MongoSelectDefinition select, string alias, Type resultType, bool convertsStoredNumber)
     {
+        // A number stored as a string is converted, which every operand must need.
         var scope = For(parameter: null, select);
-        return scope.HasDefaultStorage(alias) && scope.HasValueInEveryRow(alias, resultType);
+        return (convertsStoredNumber
+                   ? scope.Values(alias).All(MongoExpressionTranslator.IsStoredNumberField)
+                   : scope.HasDefaultStorage(alias))
+               && scope.HasValueInEveryRow(alias, resultType);
     }
 
     /// <summary>The projection that <paramref name="node"/> reads: the row itself when it is a bare value, or a member of the row.</summary>

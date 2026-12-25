@@ -551,14 +551,12 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
         Assert.NotEqual(MainInsertionOrderLabels, labels);
     }
 
-    // The element predicate `p.Code > 5` would compare the raw stored strings ("10" < "5"), so both server paths
-    // used to return [cA, cB, cC] where C# answers [cB, cC, cA]. That was once accepted as a Native == DriverLinq
-    // divergence; EF-337 (StoredOrdering) refuses the relational comparison on every path instead.
+    // Comparing the raw stored strings ("10" < "5") would return [cA, cB, cC] where C# answers [cB, cC, cA]. The server converts them.
     [Fact]
-    public void Filtered_owned_collection_count_sort_key_over_a_string_represented_operand_is_refused()
+    public void Filtered_owned_collection_count_sort_key_over_a_string_represented_operand_uses_the_number()
     {
         var collection = database.OpenCollection<CodeOwner>(
-            UniqueCollectionName(nameof(Filtered_owned_collection_count_sort_key_over_a_string_represented_operand_is_refused)));
+            UniqueCollectionName(nameof(Filtered_owned_collection_count_sort_key_over_a_string_represented_operand_uses_the_number)));
 
         // Code is stored as a string; for `Code > 5`, "10" < "5" lexically while 10 > 5 numerically, so each
         // owner's count differs between the two semantics, with no ties under either:
@@ -600,16 +598,7 @@ public class NativeComputedSortTests(TemporaryDatabaseFixture database) : IClass
             .SelectMany(d => d["Posts"].AsBsonArray.Select(p => p["Code"])).ToList();
         Assert.All(storedCodes, c => Assert.Equal(BsonType.String, c.BsonType));
 
-        using (var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly, CodeOwnerModel))
-        {
-            Assert.Throws<NativeTranslationNotSupportedException>(() => nativeOnly.Entities.AsNoTracking()
-                .OrderBy(x => x.Posts.Count(p => p.Code > 5))
-                .Select(x => x.Label).ToList());
-        }
-
-        // Legs 2 and 3 — default Native falls back, and DriverLinq goes straight to the bridge, which reads the numeric
-        // property stored as a string through $convert (EF-337), so the order is the CLR one.
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             using var db = CreateContext(collection, mode, CodeOwnerModel);
             Assert.Equal(["cB", "cC", "cA"], db.Entities.AsNoTracking()
