@@ -162,15 +162,16 @@ public class NativeTphTypeTestTests(TemporaryDatabaseFixture database) : IClassF
         Assert.Equal(7, db.Entities.Count(e => e.GetType() != typeof(Unrelated)));
     }
 
-    [Fact]
-    public void A_derived_member_through_a_cast_declines_cleanly()
+    [Theory]
+    [InlineData("real")]
+    [InlineData("shadow")]
+    public void A_derived_member_through_a_cast_does_not_read_a_siblings_element_of_the_same_name(string mapping)
     {
-        var collection = Seed("real");
-        using var db = Create(collection, MongoQueryProvider.NativeOnly, "real");
+        var collection = Seed(mapping);
+        using var db = Create(collection, MongoQueryProvider.NativeOnly, mapping);
 
-        // The rows are not narrowed by a cast, so a sibling's same-named element must not be read natively.
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.Where(e => ((Customer)e).CustomerName == "x").ToList());
+        Assert.Equal(["c1", "sc"], db.Entities.Where(e => ((Customer)e).CustomerName == "x").Select(e => e.Label).ToList().Order());
+        Assert.Equal(["s1"], db.Entities.Where(e => ((Supplier)e).CustomerName == "x").Select(e => e.Label).ToList());
     }
 
     private static SingleEntityDbContext<Base> Create(TestCollection<Base> collection, MongoQueryProvider mode, string mapping)

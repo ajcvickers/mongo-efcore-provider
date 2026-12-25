@@ -483,9 +483,8 @@ internal sealed class MongoSelectLowerer
         }
     }
 
-    // The operand's sub-pipeline: its ops, then either its pre-combine $group/$project (projected operand) or
-    // its own set-op chain (right-nested whole-entity operand). Mutually exclusive: the QMTEV admits nesting
-    // only via IsWholeEntitySetOpOperandSelect, which requires no projection.
+    // The operand's sub-pipeline: its ops, its pre-combine $group/$project (projected operand), then its own set-op chain
+    // (right-nested operand, A.Concat(B.Union(C))) and what follows that.
     private static List<MongoPipelineStage> AppendSetOpOperandStages(
         MongoSetOperation link,
         SyntheticSortFieldAllocator sortFields)
@@ -497,12 +496,9 @@ internal sealed class MongoSelectLowerer
         {
             AppendProjectedOperandStages(link.OperandSelect, operandStages, sortFields);
         }
-        else
-        {
-            AppendSetOpChainStages(link.OperandSelect, operandStages, sortFields);
 
-            AppendSelectOpStages(link.OperandSelect.TrailingOps, operandStages, sortFields);
-        }
+        AppendSetOpChainStages(link.OperandSelect, operandStages, sortFields);
+        AppendSelectOpStages(link.OperandSelect.TrailingOps, operandStages, sortFields);
 
         return operandStages;
     }
@@ -593,7 +589,7 @@ internal sealed class MongoSelectLowerer
 
     // Whether a lookup that isn't a plain reference is emitted as a bare $lookup whose joined documents stay an array (no $unwind).
     private static bool IsArrayLookup(LookupExpression lookup)
-        => !(lookup.IsReference && !lookup.HasPipeline)
+        => !(lookup.IsReference && (!lookup.HasPipeline || lookup.IsNarrowedReference))
            && (lookup.IsNativeCollectionLookup
                // A renamed lookup must still be non-ForceUnwind and not DiscriminatorNarrowed, or a TPH-derived collection Include
                // target that collided with a join would render natively and leak sibling-subtype rows.
@@ -625,7 +621,7 @@ internal sealed class MongoSelectLowerer
                 continue;
             }
 
-            if (lookup.IsReference && !lookup.HasPipeline)
+            if (lookup.IsReference && (!lookup.HasPipeline || lookup.IsNarrowedReference))
             {
                 // $unwind follows the navigation's requiredness via PreserveNullAndEmptyArrays (inner for required, left-outer for
                 // optional); a fixed default would get one wrong. Broader than IsStreamableReference: also admits transitive hops

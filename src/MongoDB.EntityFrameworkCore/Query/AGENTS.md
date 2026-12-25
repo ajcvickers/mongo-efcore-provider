@@ -470,11 +470,18 @@ Scope, joins, grouping:
   nullable/reference elements; entity elements decline.
 - **Set ops form a tree; each `Union`'s dedup belongs to its own link**, never hoisted or flattened
   (`A.Concat(B.Union(C))` differs from a left chain). Ops recorded between links go to `TrailingOps`, then move to the new
-  link's `PrecedingOps` (`AppendSetOperation`). `Intersect`/`Except` never nest.
+  link's `PrecedingOps` (`AppendSetOperation`). Whole-entity `Intersect`/`Except` never nest; projected operands nest and chain with all
+  four operators (`IsProjectedSetOpChainSelect`).
 - **Projected set-op operands are read through source1's shaper.** Bare scalars with different aliases re-alias source2
   (`CanAlignBareScalarAliases`). A constant/parameter on source1 declines unless `CanRebindConstantLeafToDocument`.
   source1 may be a single-level confirmed join scope; source2 has no lookups. Operands must store each alias the same way
   (`OperandSerializationsMatch`).
+- **Operators after a projected set op read its aliases, in `TrailingOps`** (`IsProjectedSetOpOutput`, `MongoProjectedAliasScope.For`): `Where`,
+  sorting, paging, `First`/`Single`/`Last`, scalar aggregates, `Contains`, `Distinct` and further set ops. An alias's rows come from every
+  operand, so check all of them (`Operands`): each must be a property stored alike, which then serializes the other side of a comparison, or a
+  default-serialized value of a type `BsonValue.Create` maps. A value that some operand can store as null behind a non-nullable type declines,
+  because a filter would silently drop or keep the row that reading must throw for (`HasValueInEveryRow`). `GroupBy` declines unless source1
+  is itself a `Distinct` or `GroupBy`, and EF rejects a second `Select`.
 - **A composite `$group` `_id` omits a missing sub-key**; `RenderCompositeKeyPart` `$ifNull`-normalizes every possibly-null
   part once. Key-only accumulator conditions use `NullSafeKeyRead`.
 
@@ -551,6 +558,11 @@ Rendering (null/missing/dialect semantics):
   closed subtree holding one becomes a `MongoParameterExpression` with a `RuntimeEvaluator`, evaluated per `Build`; one
   predicate (`RuntimeClock.IsRuntimeEvaluable`) gates `IsSimpleValue` and the factory. `TryEvaluateClosedSubtree` declines
   any clock.
+- **A value constructed in the query (`x.Id == new Key { V = 1 }`) uses the same `RuntimeEvaluator`** unless its type is in the core library:
+  its constructor is user code. EF evaluates everything else that is closed, but leaves a `new` with only constants in the tree.
+- **A user-defined cast of a converted property to the type it is stored as reads the stored value** (`(string)x.Code == "a"`,
+  `CastToStoredTypeSerializer`), as in EF's relational providers; the value goes through the converter's provider-type serializer. It is taken on
+  trust that the operator agrees with the converter, so a framework conversion (`x.Quantity == 5m`, int to decimal) must not take this path. Only `==`, `!=` and `Equals` with a value are translated (#260).
 - **Local-collection folding never evaluates the filter at compile time** (`LocalCollectionFilterFoldingVisitor`). Every
   source, constant included, becomes a runtime parameter filtered per execution, and a non-deterministic call is not folded
   at all. The fold runs in the preprocessor for every mode, so a compile-time fold would bake a clock reading, or the answer
@@ -751,6 +763,11 @@ Shapers and projections:
   whole-entity operand) fetch whole documents (`HasClientWrappedWholeEntityShaper`, so set ops decline). Binder and shaper
   gate both call `NativeClientWholeEntityShape`; at least one whole-entity operand is required (`new[] { x.Id }` must not
   match).
+- **A whole entity cast to another reference type** (`x => (object)x`, which EF adds for `FindAsync(Type, ...)`; also `(Derived)x`,
+  `x as Derived`) is translated as the entity, and the cast is applied to each row (`TranslateSelectCore`, `IsCastEntityShaper`), but only when
+  nothing except an operator that does not read the rows (`IsProjectedValueFreeOperator`: paging, `First`, `Count`) follows it. EF adds no Include when another operator (`Distinct`, a set operation) does, so the
+  entities would lack their owned data and saving one would erase it. This is decided before the `Select` is translated
+  (`_selectorsReadByAnOperator`): declining at the later operator leaves the fallback with a shaper that cannot read its rows.
 - **Positional containers of scalars** (`new[] { x.A, x.B }`) are `_ctorArg<N>` leaves read by index
   (`HasPositionalCtorProjectionShaper`); both sides peel the boxing `Convert` with
   `NativeProjectionBinder.UnwrapContainerElementBoxing`. A whole-entity element never takes this path
@@ -828,12 +845,24 @@ Shapers and projections:
 - **One discriminator test for `OfType<T>`, `x is T` and `x.GetType() ==/!= typeof(T)`**
   (`MongoDiscriminatorPredicate.TryBuild`): values go through the discriminator property's serializer, and an abstract type
   contributes no value (its `null` in `$in` would match a document with no discriminator). A `GetType()` test against a
-  type outside the hierarchy folds to false (EF-202: driver-LINQ answers every row). Root-level, one-scope only. A member
-  declared only on `TDerived` resolves by the lambda parameter's own type after `OfType<TDerived>`;
-  `((Derived)e).Member` is not narrowed and declines.
+  type outside the hierarchy folds to false (EF-202: driver-LINQ answers every row). It tests the root row or either side of a
+  join (`pathPrefix`), never an array element.
+- **Members of a derived type resolve on the type the row is narrowed to** (`MemberOwnerType.Narrow`): by the parameter's own type
+  after `OfType<TDerived>`, or by the cast in `((Derived)e).Member` / `(e as Derived).Member`. Always narrow before `FindProperty` /
+  `FindNavigation`: resolving on the base type finds nothing, and a join built without its navigation is an inner join that loses rows.
+  - A row of another type has no such element, so a read through a cast counts as optional (`CrossesOptionalHop`): `<` and `<=` need the
+    null-safe form, or `$lt` matches the missing value.
+  - Sibling types can store different properties under one element name (`MemberOwnerType.SharesElementWithSibling`). A cast member then
+    reads `{ $cond: [<is type>, "$Element", null] }`; navigations and owned data keyed on such an element decline. An `Include` is
+    safe, because its fix-up skips rows of other types. Code that resolves a selector to a bare path must check
+    `MemberOwnerType.ReadsSiblingElementThroughCast`.
+- **The bridge refuses to strip a join whose inner side is filtered** (`GuardAgainstDiscardedInnerFilter`): the `$lookup` that replaces the join
+  has no place for the filter. A filter carried natively is refused earlier, by `LookupExpression.IsJoinWithNativeOnlyInnerFilter`; this guard
+  covers a filter that could not be carried, such as one on a narrowed reference.
 - **TPH `$lookup` to a derived type must narrow by discriminator** (in `LookupExpression`'s constructor). The kind
-  `LookupPipelineKind.DiscriminatorNarrowed` is write-once; native for a top-level collection Include only. Reference
-  navigations, renamed-to-avoid-collision lookups and correlated reducers still decline.
+  `LookupPipelineKind.DiscriminatorNarrowed` is write-once; native for a top-level collection Include and for a reference
+  (`LookupExpression.IsNarrowedReference`, when the type test is the join inner's only filter). Renamed-to-avoid-collision lookups and
+  correlated reducers still decline.
 - **Primitive collections, dictionaries and composite-key `Contains` are query-dialect only**, except `arrayField.Contains(item)`
   (`MongoArrayContainsExpression`), which also has an aggregation form `{$in: [item, {$ifNull: [<array>, []]}]}` (negation wraps `$not`).
   The `$ifNull` matters: `$in` over a missing array is a server error, and a NULL complex element reads every member as missing (#40).

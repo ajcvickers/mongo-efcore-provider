@@ -41,7 +41,7 @@ public class InheritanceQueryMongoTest : InheritanceQueryTestBase<InheritanceQue
 
         AssertMql(
             """
-Drinks.{ "$match" : { "Ints" : { "$ne" : null, "$not" : { "$size" : 0 } } } }
+Drinks.{ "$match" : { "Ints.0" : { "$exists" : true } } }
 """);
     }
 #endif
@@ -138,10 +138,9 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" } } }
     {
         await base.Can_use_is_kiwi_with_cast(async);
 
-        // Review finding: the non-entity projection runs on the driver-LINQ fallback; NativeOnly refuses it ("Query projects a non-entity result").
         AssertMql(
             """
-Animals.{ "$project" : { "Value" : { "$cond" : { "if" : { "$eq" : ["$_t", "Kiwi"] }, "then" : "$FoundOn", "else" : 0 } }, "_id" : 0 } }
+Animals.{ "$project" : { "Value" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "Kiwi" }] }, "then" : { "$ifNull" : ["$FoundOn", null] }, "else" : { "$literal" : 0 } } }, "_id" : 0 } }
 """);
     }
 
@@ -177,10 +176,9 @@ Animals.{ "$match" : { "_t" : { "$eq" : "Kiwi" }, "CountryId" : { "$eq" : 1 } } 
     {
         await base.Can_use_is_kiwi_in_projection(async);
 
-        // Review finding: the projection runs on the driver-LINQ fallback (the whole document is fetched, no $project); NativeOnly refuses it ("Query projects a non-entity result").
         AssertMql(
             """
-Animals.
+Animals.{ "$project" : { "_v" : { "$eq" : ["$_t", { "$literal" : "Kiwi" }] }, "_id" : 0 } }
 """);
     }
 
@@ -305,10 +303,9 @@ Plants.{ "$sort" : { "_id" : 1 } }
     {
         await base.Filter_on_property_inside_complex_type_on_derived_type(async);
 
-        // Review finding: runs on the driver-LINQ fallback; NativeOnly refuses it ("Query is not natively representable").
         AssertMql(
             """
-Plants.{ "$match" : { "_t" : "Daisy" } }, { "$match" : { "AdditionalInfo.LeafStructure.AreLeavesBig" : true } }
+Plants.{ "$match" : { "_t" : { "$eq" : "Daisy" }, "AdditionalInfo.LeafStructure.AreLeavesBig" : { "$eq" : true } } }
 """);
     }
 #endif

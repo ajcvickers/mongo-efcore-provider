@@ -1192,13 +1192,11 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
         NativeModeAssert.NativeAndExpected(
             m => Run(collection, m, q => q.OfType<Employee>().ToList().Select(FmtPerson), Configure),
             ["E:Bob|c|9,8"]);
-        // A scalar declared only on the derived type (`e.Level`) is native after OfType (the selector resolves against the
-        // derived type set the OfType narrowed to, EF-322c). A complex value declared only on the derived type (`e.Desk`)
-        // still declines natively (pre-existing; follow-up). The fallback answers correctly.
+        // Members only the derived type declares, after OfType.
         NativeModeAssert.NativeAndExpected(
             m => Run(collection, m, q => q.OfType<Employee>().Select(e => e.Level), Configure), [4]);
-        Assert.Equal(["9,8"], NativeModeAssert.DeclinesCleanly(
-            m => Run(collection, m, q => q.OfType<Employee>().Select(e => e.Desk).ToList().Select(Fmt), Configure)));
+        NativeModeAssert.NativeAndExpected(
+            m => Run(collection, m, q => q.OfType<Employee>().Select(e => e.Desk).ToList().Select(Fmt), Configure), ["9,8"]);
         // A complex value declared on the base type projects natively over the hierarchy.
         NativeModeAssert.NativeAndExpected(
             m => Run(collection, m, q => q.OrderBy(p => p.Name).Select(p => p.Address.City), Configure), ["c", "c"]);

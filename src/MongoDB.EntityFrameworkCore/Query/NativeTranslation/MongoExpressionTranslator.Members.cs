@@ -53,9 +53,9 @@ internal sealed partial class MongoExpressionTranslator
             node = nullableReceiver;
         }
 
-        // A keyed GroupBy.Select's output aliases have no IProperty; TryResolveFlattenedAlias owns them.
-        if (ProjectedAliasScope is not null)
-            return false;
+        // A keyed GroupBy.Select's output aliases have no IProperty; TryResolveFlattenedAlias owns them, and a set operation's computed ones.
+        if (ProjectedAliasScope is { } projectedScope)
+            return projectedScope.TryGetProperty(node, out property, out fieldPath);
 
         // A bare-scalar Distinct's parameter (`Select(o => o.Country).Distinct().OrderBy(x => x.IndexOf(term))`)
         // resolves by identity to the sole field-backed key part; a computed sole key declines.
@@ -78,6 +78,10 @@ internal sealed partial class MongoExpressionTranslator
                 param = memberParam;
                 memberName = me.Member.Name;
                 break;
+
+            // A member of a derived type through a cast: ((Dog)a).Bark, (a as Dog)!.Bark. Ahead of the next arm, which drops the cast.
+            case var cast when TryGetDowncastMember(cast, out var castScope, out var castName, out isOuter):
+                return TryResolveDowncastMember(castScope, castName, isOuter, out property, out fieldPath);
 
             // Single-hop EF.Property; Unwrap strips the Convert-to-object the compiler may add.
             case MethodCallExpression call
@@ -137,6 +141,120 @@ internal sealed partial class MongoExpressionTranslator
             fieldPath = _innerPrefix + "." + fieldPath;
 
         return true;
+    }
+
+    /// <summary>
+    /// Matches one hop off a row through a downcast to a mapped derived type (<c>((Dog)a).Bark</c>, <c>(a as Dog)!.Bark</c>, the
+    /// <c>EF.Property</c> spellings).
+    /// </summary>
+    private bool TryGetDowncastMember(
+        Expression node, [NotNullWhen(true)] out IEntityType? derivedType, [NotNullWhen(true)] out string? memberName, out bool isOuter)
+    {
+        derivedType = null;
+        isOuter = false;
+        return node.TryGetMemberOrEFProperty(out var receiver, out memberName)
+               && TryGetDowncastRow(receiver, out derivedType, out isOuter);
+    }
+
+    private bool TryGetDowncastRow(Expression receiver, [NotNullWhen(true)] out IEntityType? derivedType, out bool isOuter)
+    {
+        derivedType = null;
+        isOuter = false;
+        if (MemberOwnerType.StripCasts(receiver) is var row
+            && !ReferenceEquals(row, receiver)
+            && TryGetRow(row, out var rowType, out isOuter)
+            && MemberOwnerType.Narrow(rowType, receiver) is IEntityType narrowed
+            && !ReferenceEquals(narrowed, rowType))
+        {
+            derivedType = narrowed;
+        }
+
+        return derivedType is not null;
+    }
+
+    // Set while TryTranslateSharedElementMember resolves the member it guards.
+    private bool _guardsSiblingElement;
+
+    private bool MayReadSiblingElement(IEntityType derivedType, string memberName)
+        => !_guardsSiblingElement && MemberOwnerType.SharesElementWithSibling(derivedType, memberName);
+
+    /// <summary>
+    /// A member read through a cast (<c>((Fox)a).Mood</c>) whose element a sibling type also writes (<c>Cat.Mood</c>): null on the rows
+    /// that are not of the cast type, <c>{ $cond: [&lt;is Fox&gt;, "$Mood", null] }</c>. A plain field read would answer the sibling's value.
+    /// </summary>
+    private bool TryTranslateSharedElementMember(Expression node, [NotNullWhen(true)] out MongoExpression? result)
+    {
+        result = null;
+        if (_guardsSiblingElement)
+            return false;
+
+        var root = node;
+        string? firstMember = null;
+        while (root.TryGetMemberOrEFProperty(out var receiver, out var name))
+        {
+            root = receiver;
+            firstMember = name;
+        }
+
+        if (firstMember is null
+            || !TryGetDowncastRow(root, out var derivedType, out var isOuter)
+            || !MemberOwnerType.SharesElementWithSibling(derivedType, firstMember)
+            || !TryGetHierarchyRow(MemberOwnerType.StripCasts(root), out _, out var pathPrefix)
+            || !MongoDiscriminatorPredicate.TryBuild(derivedType, includeDerived: true, negated: false, out var isOfType, pathPrefix))
+        {
+            return false;
+        }
+
+        _guardsSiblingElement = true;
+        try
+        {
+            if (!TryResolveMember(node, out var property, out var fieldPath, out _))
+                return false;
+
+            result = new MongoConditionalExpression(
+                isOfType,
+                isOuter ? OuterField(property, fieldPath, node) : new MongoFieldExpression(property, fieldPath),
+                new MongoConstantExpression(null, forSerialization: null));
+            return true;
+        }
+        finally
+        {
+            _guardsSiblingElement = false;
+        }
+    }
+
+    /// <summary>
+    /// Matches a parameter standing for a whole entity of this translator's scope (or, with <paramref name="isOuter"/>, of the
+    /// enclosing one). A projected row, after a <c>Distinct</c> or a keyed <c>GroupBy</c>, is not an entity.
+    /// </summary>
+    private bool TryGetRow(Expression node, [NotNullWhen(true)] out IEntityType? rowType, out bool isOuter)
+    {
+        rowType = null;
+        isOuter = false;
+        if (node is not ParameterExpression row
+            || DistinctAliasScope is not null || ProjectedAliasScope is not null
+            || IsQueryParameterRoot(row)
+            || (SelfParam is not null && !ReferenceEquals(row, SelfParam)))
+        {
+            return false;
+        }
+
+        isOuter = _outerParam is not null && ReferenceEquals(row, _outerParam);
+        rowType = (isOuter ? _outerEntityType : ResolveScopeEntityType(row)) as IEntityType;
+
+        return rowType is not null && rowType.ClrType.IsAssignableFrom(row.Type);
+    }
+
+    private bool TryResolveDowncastMember(
+        IEntityType derivedType, string memberName, bool isOuter,
+        [NotNullWhen(true)] out IProperty? property, [NotNullWhen(true)] out string? fieldPath)
+    {
+        property = MayReadSiblingElement(derivedType, memberName) ? null : derivedType.FindProperty(memberName);
+        fieldPath = property is null ? null : GetPropertyFieldPath(property);
+        if (fieldPath is not null && !isOuter && _innerPrefix is not null)
+            fieldPath = _innerPrefix + "." + fieldPath;
+
+        return property is not null;
     }
 
     /// Resolves a primitive-collection PROPERTY (<c>string[]</c>, <c>List&lt;int&gt;</c>) stored as a BSON array of
@@ -222,8 +340,8 @@ internal sealed partial class MongoExpressionTranslator
     /// lambda parameter is the derived type while this translator stays bound to the root type, so a derived-only member
     /// is invisible to the root's <c>FindProperty</c>. Only for <see cref="SelfParam"/>, by identity (sibling subtypes can
     /// share a CLR name with different element names). Sound because a derived parameter type only reaches here after
-    /// OfType records the discriminator conjunct; <c>Cast&lt;TDerived&gt;</c> declines at the gate and
-    /// <c>((Derived)e).Member</c> is not narrowed.
+    /// OfType records the discriminator conjunct; <c>Cast&lt;TDerived&gt;</c> declines at the gate. A cast in the body,
+    /// <c>((Derived)e).Member</c>, is <see cref="TryGetDowncastRow"/>'s.
     private ITypeBase ResolveScopeEntityType(ParameterExpression param)
         => _outerParam is null
            && ReferenceEquals(param, SelfParam)
@@ -328,58 +446,48 @@ internal sealed partial class MongoExpressionTranslator
     {
         fieldRef = null;
 
-        string alias;
-        if (ReferenceEquals(node, scope.Parameter))
-        {
-            // A bare Select(g => g.Sum(...)) projects under the reserved bare alias; a wrapped projection has no
-            // single target for the bare parameter.
-            if (scope.Projections is not [{ Alias: NativeProjectionBinder.SyntheticBareProjectionAlias }])
-                return false;
-
-            alias = NativeProjectionBinder.SyntheticBareProjectionAlias;
-        }
-        else if (node is MemberExpression { Expression: ParameterExpression memberParam } member
-                 && ReferenceEquals(memberParam, scope.Parameter))
-        {
-            alias = member.Member.Name;
-        }
-        else
-        {
+        if (!scope.TryGetProjection(node, out var projection))
             return false;
-        }
 
-        foreach (var projection in scope.Projections)
+        if (projection.Expression is MongoDocumentConstructionExpression)
+            return false;
+
+        // A strict grouped accumulator (NativeGroupByBinder, #73): a comparison would silently drop the null group that reading this output must
+        // throw for. A throw-on-null group KEY is not declined (it is still read, so its null group throws), as before.
+        if (projection.Expression is MongoElementRefExpression { ThrowsOnNull: true })
+            return false;
+
+        // The lambda's view must agree with the projection's read up to nullability; the nullable side is kept so
+        // the null-ordering guard still fires.
+        var readType = projection.Expression.Type;
+        var viewType = node.Type;
+        var scalarType = readType.UnwrapNullableType();
+        if (scalarType != viewType.UnwrapNullableType())
+            return false;
+
+        // No IProperty: a constant/parameter compared with the alias serializes by CLR type (BsonValue.Create),
+        // which throws for e.g. Guid, so admit only types it maps to their default stored form.
+        if (!IsRawComparableAliasType(scalarType))
+            return false;
+
+        if (scope.IsSetOperation)
         {
-            if (projection.Alias != alias)
-                continue;
-
-            if (projection.Expression is MongoDocumentConstructionExpression)
+            // Any operand's values can be in the row. A DateTime is excluded because a constant would ignore a property's DateTimeKind.
+            if (scalarType == typeof(DateTime)
+                || !scope.HasValueInEveryRow(projection.Alias, viewType)
+                || !scope.HasDefaultStorage(projection.Alias)
+                || scope.Types(projection.Alias).Any(type => type.UnwrapNullableType() != scalarType))
+            {
                 return false;
+            }
 
-            // A strict grouped accumulator (NativeGroupByBinder, #73): a comparison would silently drop the null group that reading this output must
-            // throw for. A throw-on-null group KEY is not declined (it is still read, so its null group throws), as before.
-            if (projection.Expression is MongoElementRefExpression { ThrowsOnNull: true })
-                return false;
-
-            // The lambda's view must agree with the projection's read up to nullability; the nullable side is kept so
-            // the null-ordering guard still fires.
-            var readType = projection.Expression.Type;
-            var viewType = node.Type;
-            var scalarType = readType.UnwrapNullableType();
-            if (scalarType != viewType.UnwrapNullableType())
-                return false;
-
-            // No IProperty: a constant/parameter compared with the alias serializes by CLR type (BsonValue.Create),
-            // which throws for e.g. Guid, so admit only types it maps to their default stored form.
-            if (!IsRawComparableAliasType(scalarType))
-                return false;
-
-            fieldRef = new MongoElementRefExpression(
-                projection.Alias, Nullable.GetUnderlyingType(viewType) is not null ? viewType : readType);
-            return true;
+            readType = scope.Types(projection.Alias).FirstOrDefault(type => Nullable.GetUnderlyingType(type) is not null, readType);
         }
 
-        return false;
+        var type = Nullable.GetUnderlyingType(viewType) is not null ? viewType : readType;
+        // A property that is not in the document is not in the row either; $group, unlike $project, writes a null for it.
+        fieldRef = new MongoElementRefExpression(projection.Alias, type, nullSafe: scope.IsSetOperation && type.IsNullableType());
+        return true;
     }
 
     // Scalar CLR types BsonValue.Create maps to the form the default serializer stores. Enums are admitted because
@@ -435,6 +543,10 @@ internal sealed partial class MongoExpressionTranslator
             current = inner;
         }
 
+        IEntityType? derivedType = null;
+        if (current is not ParameterExpression && TryGetDowncastRow(current, out derivedType, out _))
+            current = MemberOwnerType.StripCasts(current);
+
         if (current is not ParameterExpression rootParam || hopNames.Count < minimumHops || IsQueryParameterRoot(rootParam))
             return false;
 
@@ -444,8 +556,11 @@ internal sealed partial class MongoExpressionTranslator
 
         hopNames.Reverse();
 
+        if (derivedType is not null && MayReadSiblingElement(derivedType, hopNames[0]))
+            return false;
+
         names = hopNames;
-        scopeType = isOuter ? _outerEntityType! : _scopeType;
+        scopeType = derivedType ?? (isOuter ? _outerEntityType! : ResolveScopeEntityType(rootParam));
         return true;
     }
 
@@ -614,6 +729,10 @@ internal sealed partial class MongoExpressionTranslator
             node = Unwrap(nullableReceiver);
         }
 
+        // A row that is not of the cast type has none of its elements, like a row whose optional parent is absent.
+        if (ReadsThroughDowncast(node))
+            return true;
+
         if (!TryBeginOwnedHopWalk(node, minimumHops: 2, scopeRootFallback: false, out var names, out var scopeType, out _))
             return false;
 
@@ -634,6 +753,16 @@ internal sealed partial class MongoExpressionTranslator
         }
 
         return false;
+    }
+
+    private bool ReadsThroughDowncast(Expression node)
+    {
+        while (node.TryGetMemberOrEFProperty(out var receiver, out _))
+        {
+            node = receiver;
+        }
+
+        return TryGetDowncastRow(node, out _, out _);
     }
 
     /// True when <paramref name="property"/> is a composite primary key component; such a key nests under an <c>_id</c>

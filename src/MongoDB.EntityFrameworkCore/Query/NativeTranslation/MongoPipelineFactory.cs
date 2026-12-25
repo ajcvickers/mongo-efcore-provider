@@ -776,8 +776,8 @@ internal sealed class MongoPipelineFactory
 
         // Inner (second operand) side, rendered into the shared placeholder table, itself deduped + tagged.
         var innerPipeline = new BsonArray();
-        foreach (var operandStage in stage.OperandStages)
-            innerPipeline.Add(RenderStage(operandStage, renderer, placeholders));   // shared placeholders
+        foreach (var rendered in RenderOperandStages(stage.OperandStages, renderer, placeholders))
+            innerPipeline.Add(rendered);   // shared placeholders
         innerPipeline.Add(GroupByRootStage());
         innerPipeline.Add(Tag(a: false, b: true));
         yield return new BsonDocument("$unionWith", new BsonDocument

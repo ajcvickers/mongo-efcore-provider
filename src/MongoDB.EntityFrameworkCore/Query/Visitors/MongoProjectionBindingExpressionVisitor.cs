@@ -343,6 +343,12 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                     VisitThroughConversions(dateTimeToString.Object!), dateTimeToString.Method,
                     dateTimeToString.Arguments.Select(a => Visit(a)!));
 
+            // A type test (`a is Dog`, `!(a is Dog)`, `(a as Dog) == null`) that native $project computes: only its value is
+            // read, so the entity it tests is never materialized.
+            case TypeBinaryExpression or BinaryExpression or UnaryExpression { NodeType: ExpressionType.Not }
+                when IsNativeComputedLeaf(expression) && ExpressionSearch.Contains(expression, IsTypeTest):
+                return BindWholeLeaf(expression);
+
             // A computed string/math/predicate leaf (`x.S.Substring(1, 2)`, `x.S == null`) that native $project computes
             // whole. Bind it as usual (receiver to the alias, call re-applied client-side) so the mixed shaper and
             // driver-LINQ push-down keep working, and wrap it so the native alias reader can read the computed value
@@ -582,7 +588,17 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                or MongoConstantExpression
                // A complex value's null check (`c.Address != null`): the client form would materialize the complex value
                // from the alias, which holds the bool.
-               or MongoElementNullCheckExpression;
+               or MongoElementNullCheckExpression
+               // `a is Dog`, where Dog has derived types.
+               or MongoInExpression;
+
+    private static bool IsTypeTest(Expression expression)
+        => expression is TypeBinaryExpression
+           || expression is BinaryExpression { NodeType: ExpressionType.Equal or ExpressionType.NotEqual } comparison
+           && (IsNullCheckOf(comparison.Left, comparison.Right) || IsNullCheckOf(comparison.Right, comparison.Left));
+
+    private static bool IsNullCheckOf(Expression operand, Expression other)
+        => MemberOwnerType.IsDowncast(operand, out _, out _) && other.RemoveConvert() is ConstantExpression { Value: null };
 
     /// <summary>
     /// True for a computed scalar leaf the mixed reader can re-evaluate client-side over document reads

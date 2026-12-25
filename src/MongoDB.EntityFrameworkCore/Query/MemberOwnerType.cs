@@ -14,7 +14,11 @@
  */
 
 using System;
+using System.Linq;
 using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using MongoDB.EntityFrameworkCore.Extensions;
 
 namespace MongoDB.EntityFrameworkCore.Query;
 
@@ -82,5 +86,64 @@ internal static class MemberOwnerType
         operand = StripCasts(receiver);
 
         return castType != operand.Type && operand.Type.IsAssignableFrom(castType);
+    }
+
+    /// <summary>
+    /// The entity type a member of <paramref name="receiver"/> is looked up on, given that its innermost operand is a
+    /// <paramref name="scope"/>: the mapped type a downcast (<c>((Dog)a).Bark</c>, <c>(a as Dog)!.Bark</c>) or an <c>OfType</c> narrows to, else
+    /// <paramref name="scope"/> itself. A row that is not a <c>Dog</c> has no such element, so the member reads as missing there.
+    /// </summary>
+    public static ITypeBase Narrow(ITypeBase scope, Expression receiver)
+    {
+        if (scope is not IEntityType entityScope)
+        {
+            return scope;
+        }
+
+        var castType = Of(receiver);
+
+        return castType == scope.ClrType
+            ? scope
+            : entityScope.GetDerivedTypes().FirstOrDefault(t => t.ClrType == castType) ?? scope;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="memberName"/> is read off a downcast of a <paramref name="scope"/> row (<c>((Fox)a).Mood</c>), from an element a
+    /// sibling type also writes (<see cref="SharesElementWithSibling"/>). After an <c>OfType</c> there is no cast, and no row of another type.
+    /// </summary>
+    public static bool ReadsSiblingElementThroughCast(IEntityType scope, Expression receiver, string memberName)
+        => IsDowncast(receiver, out _, out _)
+           && Narrow(scope, receiver) is IEntityType castType
+           && SharesElementWithSibling(castType, memberName);
+
+    /// <summary>
+    /// Whether the element holding <paramref name="memberName"/> of <paramref name="entityType"/> is also written by a type of the
+    /// hierarchy that doesn't have the member (<c>Cat.Mood</c> and <c>Fox.Mood</c>). Read through a cast on a row of that other type, it
+    /// answers with the other type's value instead of nothing.
+    /// </summary>
+    public static bool SharesElementWithSibling(IEntityType entityType, string memberName)
+    {
+        var member = (IReadOnlyPropertyBase?)entityType.FindProperty(memberName)
+                     ?? (IReadOnlyPropertyBase?)entityType.FindNavigation(memberName) ?? entityType.FindComplexProperty(memberName);
+        if (member?.DeclaringType is not IEntityType { BaseType: not null } declaringType
+            || GetElementName(member) is not { } elementName)
+        {
+            return false;
+        }
+
+        return declaringType.GetRootType().GetDerivedTypes()
+            .Where(t => !declaringType.IsAssignableFrom(t) && !t.IsAssignableFrom(declaringType))
+            .Any(t => t.GetDeclaredProperties().Cast<IReadOnlyPropertyBase>()
+                .Concat(t.GetDeclaredNavigations()).Concat(t.GetDeclaredComplexProperties())
+                .Any(p => GetElementName(p) == elementName));
+
+        static string? GetElementName(IReadOnlyPropertyBase member)
+            => member switch
+            {
+                IReadOnlyProperty property => property.GetElementName(),
+                IReadOnlyComplexProperty complexProperty => complexProperty.GetElementName(),
+                IReadOnlyNavigation navigation when navigation.IsEmbedded() => navigation.TargetEntityType.GetContainingElementName(),
+                _ => null
+            };
     }
 }

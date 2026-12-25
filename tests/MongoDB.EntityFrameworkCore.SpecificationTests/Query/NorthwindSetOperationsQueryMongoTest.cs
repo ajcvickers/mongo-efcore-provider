@@ -239,7 +239,12 @@ Customers.{ "$match" : { "CompanyName" : { "$regularExpression" : { "pattern" : 
 
     public override async Task Select_Union_unrelated(bool async)
     {
-        await AssertNoMultiCollectionQuerySupport(() => base.Select_Union_unrelated(async));
+        await base.Select_Union_unrelated(async);
+
+        AssertMql(
+            """
+Customers.{ "$project" : { "CompanyName" : "$CompanyName", "_id" : 0 } }, { "$unionWith" : { "coll" : "Products", "pipeline" : [{ "$project" : { "CompanyName" : "$ProductName", "_id" : 0 } }] } }, { "$group" : { "_id" : "$$ROOT" } }, { "$replaceRoot" : { "newRoot" : "$_id" } }, { "$match" : { "CompanyName" : { "$regularExpression" : { "pattern" : "^C", "options" : "s" } } } }, { "$sort" : { "CompanyName" : 1 } }
+""");
     }
 
     public override async Task Select_Union_different_fields_in_anonymous_with_subquery(bool async)
