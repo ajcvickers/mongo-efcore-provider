@@ -708,6 +708,9 @@ internal static class NativeSlotPopulator
             return false;
         }
 
+        if (!MongoExpressionTranslator.TryStoreCharsAlike(ref ifTrue, ref ifFalse))
+            return false;
+
         result = new MongoConditionalExpression(
             new MongoLookupNullCheckExpression(level.InnerPrefix, isNotNull), ifTrue, ifFalse);
         return true;
@@ -895,7 +898,7 @@ internal static class NativeSlotPopulator
                 return TryRender(constant);
 
             case MongoParameterExpression:
-                // A looser declared type (object boxing an int) may over-decline, costing nativeness only. Must track SerializeParameter's use of BsonValue.Create.
+                // A looser declared type (object boxing an int) may over-decline, costing nativeness only. Constants and parameters share MongoValueRenderer.SerializeByType.
                 var underlying = Nullable.GetUnderlyingType(declaredType) ?? declaredType;
                 if (underlying.IsValueType)
                 {

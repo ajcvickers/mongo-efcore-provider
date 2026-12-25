@@ -671,9 +671,52 @@ internal sealed partial class MongoExpressionTranslator
             return new MongoConstantExpression(ch.ToString(), forSerialization: null);
 
         if (node.Type == typeof(char) && NativeQueryParameter.TryGetQueryParameterName(node, out var name))
-            return new MongoParameterExpression(name, forSerialization: null);
+            return new MongoParameterExpression(name, forSerialization: null, valueType: node.Type, explicitSerializer: CharAsString);
 
         return null;
+    }
+
+    /// <summary>
+    /// A character as a one-character string: a constant, a captured value, a character of a string, or a choice between those.
+    /// <see langword="null"/> for anything else, such as a stored <see cref="char"/>.
+    /// </summary>
+    private static MongoExpression? AsCharString(MongoExpression value)
+        => value switch
+        {
+            MongoConstantExpression { ForSerialization: null, Value: char ch } => new MongoConstantExpression(ch.ToString(), forSerialization: null),
+            MongoParameterExpression { ForSerialization: null, ExplicitSerializer: null, ValueType: { } type } parameter
+                when type.UnwrapNullableType() == typeof(char)
+                => new MongoParameterExpression(
+                    parameter.Name, forSerialization: null, arrayElementIndex: parameter.ArrayElementIndex, valueType: type,
+                    runtimeEvaluator: parameter.RuntimeEvaluator, explicitSerializer: CharAsString),
+            MongoConstantExpression { Value: null } or MongoStringFirstOrLastExpression => value,
+            MongoConditionalExpression conditional
+                when AsCharString(conditional.IfTrue) is { } ifTrue && AsCharString(conditional.IfFalse) is { } ifFalse
+                => new MongoConditionalExpression(conditional.Test, ifTrue, ifFalse),
+            MongoCoalesceExpression coalesce when AsCharString(coalesce.Left) is { } left && AsCharString(coalesce.Right) is { } right
+                => new MongoCoalesceExpression(left, right),
+            _ => null
+        };
+
+    /// <summary>
+    /// Makes the two values that <c>?:</c> or <c>??</c> chooses from the same BSON type if one is a character of a string
+    /// (<see cref="IsCharAsString"/>). <see langword="false"/> if they can't be, for example because the other one is a stored <see cref="char"/>.
+    /// </summary>
+    internal static bool TryStoreCharsAlike(ref MongoExpression first, ref MongoExpression second)
+    {
+        var firstIsString = IsCharAsString(first);
+        if (firstIsString == IsCharAsString(second))
+            return true;
+
+        if (AsCharString(firstIsString ? second : first) is not { } converted)
+            return false;
+
+        if (firstIsString)
+            second = converted;
+        else
+            first = converted;
+
+        return true;
     }
 
     // IndexOf(string|char[, int]) -> $indexOfCP (code points); StringComparison and count overloads fall through.

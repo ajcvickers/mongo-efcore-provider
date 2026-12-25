@@ -1933,6 +1933,11 @@ internal sealed partial class MongoExpressionTranslator
                 if (!AllFieldsDefaultSerialized(converted))
                     return null;
 
+                // C# compares characters as integers. TranslateComparisonCore undoes that for a character of a string, but not inside ?: or ??,
+                // where the server would parse the character as a number.
+                if (converted is not MongoStringFirstOrLastExpression && IsCharAsString(converted))
+                    return null;
+
                 // An enum field's cast to its underlying type relabels the stored integer (identity-like): stage the
                 // field bare, as the driver does, so a MISSING field stays MISSING (driver-LINQ read default) rather
                 // than $toInt's null. A computed enum (`(int)o.OrderDate.DayOfWeek`) keeps its $toInt.
@@ -1957,7 +1962,7 @@ internal sealed partial class MongoExpressionTranslator
                 return null;
 
             var ifFalse = TranslateConditionalBranch(conditional.IfFalse, allowNumericWidening);
-            if (ifFalse is null)
+            if (ifFalse is null || !TryStoreCharsAlike(ref ifTrue, ref ifFalse))
                 return null;
 
             return new MongoConditionalExpression(test, ifTrue, ifFalse);
@@ -1970,7 +1975,7 @@ internal sealed partial class MongoExpressionTranslator
                 return null;
 
             var right = TranslateOperand(coalesce.Right, allowNumericWidening);
-            if (right is null)
+            if (right is null || !TryStoreCharsAlike(ref left, ref right))
                 return null;
 
             return new MongoCoalesceExpression(left, right);
@@ -2302,6 +2307,12 @@ internal sealed partial class MongoExpressionTranslator
         var value = TranslateOperand(operand, allowNumericWidening);
         if (value is null)
             return null;
+
+        if (operand.Type.UnwrapNullableType() == typeof(char) && value is not MongoStringFirstOrLastExpression
+            && AsCharString(value) is { } character)
+        {
+            return character;
+        }
 
         // Decide from the original expression's CLR type: an untyped constant/parameter node reports object and
         // would get a needless $toString.

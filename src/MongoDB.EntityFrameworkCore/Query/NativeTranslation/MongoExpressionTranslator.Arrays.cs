@@ -810,7 +810,7 @@ internal sealed partial class MongoExpressionTranslator
     private static readonly CharSerializer CharAsString = new(BsonType.String);
 
     // The first or last character of a string is a one-character string on the server, but a char in an array is stored as a number.
-    private static bool IsCharAsString(MongoExpression value)
+    internal static bool IsCharAsString(MongoExpression value)
         => value switch
         {
             MongoStringFirstOrLastExpression => true,

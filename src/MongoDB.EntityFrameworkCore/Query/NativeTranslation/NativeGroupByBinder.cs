@@ -563,7 +563,8 @@ internal static class NativeGroupByBinder
         {
             if (!TryTranslateGroupProjectionConditionOrValue(conditional.Test, scope, out var test)
                 || !TryTranslateGroupProjectionExpression(conditional.IfTrue, scope, out var ifTrue)
-                || !TryTranslateGroupProjectionExpression(conditional.IfFalse, scope, out var ifFalse))
+                || !TryTranslateGroupProjectionExpression(conditional.IfFalse, scope, out var ifFalse)
+                || !MongoExpressionTranslator.TryStoreCharsAlike(ref ifTrue, ref ifFalse))
                 return false;
 
             result = new MongoConditionalExpression(test, ifTrue, ifFalse);
@@ -574,7 +575,8 @@ internal static class NativeGroupByBinder
         if (expr is BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce)
         {
             if (!TryTranslateGroupProjectionExpression(coalesce.Left, scope, out var left)
-                || !TryTranslateGroupProjectionExpression(coalesce.Right, scope, out var right))
+                || !TryTranslateGroupProjectionExpression(coalesce.Right, scope, out var right)
+                || !MongoExpressionTranslator.TryStoreCharsAlike(ref left, ref right))
                 return false;
 
             result = new MongoCoalesceExpression(left, right);

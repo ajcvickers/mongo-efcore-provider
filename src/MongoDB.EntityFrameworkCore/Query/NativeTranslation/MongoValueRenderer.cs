@@ -52,16 +52,17 @@ internal static class MongoValueRenderer
                 if (parameter.RuntimeEvaluator is { } evaluator)
                     placeholders.RegisterRuntimeEvaluator(parameter.Name, evaluator);
 
-                if (parameter.ExplicitSerializer is { } explicitSerializer)
-                    return placeholders.CreatePlaceholder(parameter.Name, explicitSerializer);
-
                 if (parameter.ArrayElementIndex is int elementIndex)
                     return placeholders.CreateArrayElementPlaceholder(
                         parameter.Name,
                         elementIndex,
-                        parameter.ForSerialization is null
+                        parameter.ExplicitSerializer
+                        ?? (parameter.ForSerialization is null
                             ? null
-                            : BsonSerializerFactory.GetPropertySerializationInfo(parameter.ForSerialization).Serializer);
+                            : BsonSerializerFactory.GetPropertySerializationInfo(parameter.ForSerialization).Serializer));
+
+                if (parameter.ExplicitSerializer is { } explicitSerializer)
+                    return placeholders.CreatePlaceholder(parameter.Name, explicitSerializer);
 
                 if (parameter.ForSerialization is null)
                     return placeholders.CreatePlaceholder(parameter.Name, serializer: null);
@@ -130,13 +131,23 @@ internal static class MongoValueRenderer
         }
     }
 
-    // A property-less constant has only its CLR type to go on; BsonValue.Create throws ArgumentException for one it
-    // cannot map (a Guid, ...). Scoped to this one call so it cannot mask other ArgumentExceptions.
+    /// <summary>
+    /// The BSON of a value that belongs to no property, as its type is stored by default. A stored value beside it
+    /// (<c>x.Key ?? key</c>) is default-serialized too, or the query is declined (<c>AllFieldsDefaultSerialized</c>).
+    /// </summary>
+    /// <exception cref="ArgumentException">The type has no BSON form.</exception>
+    internal static BsonValue SerializeByType(object? value)
+        => value is Guid or DateOnly or TimeOnly or TimeSpan or DateTimeOffset
+            ? BsonValueSerializer.SerializeNullAware(BsonSerializerFactory.CreateTypeSerializer(value.GetType()), value)
+            : BsonValue.Create(value);
+
+    // A property-less constant has only its CLR type to go on; SerializeByType throws ArgumentException for one it
+    // cannot map. Scoped to this one call so it cannot mask other ArgumentExceptions.
     private static BsonValue CreateBsonValue(object? value)
     {
         try
         {
-            return BsonValue.Create(value);
+            return SerializeByType(value);
         }
         catch (ArgumentException)
         {

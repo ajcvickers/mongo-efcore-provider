@@ -858,6 +858,9 @@ Shapers and projections:
   - A converted member of an array item is a leaf only in a `new object[] { .. }`, which is what `GetDatabaseValues` projects, and is read through its
     property. `Distinct` and set operations decline it (`MongoArrayItemExpression.IsReadThroughProperty`), because their output loses the property.
   - Anything else, such as an owned entity inside an element of a collection, is still refused (`UnstoredOwnedKeyRefusal`).
+- **A constant or captured value beside no property** (a branch of `?:` or `??`, a group key) is sent as its type is stored by default
+  (`MongoValueRenderer.SerializeByType`), so a converted property beside it must decline (`AllFieldsDefaultSerialized`). A `char` is a number there, but the
+  operand of a string operator is text (`CharAsString`). `TryStoreCharsAlike` makes the two branches agree when one is a character of a string.
 - **Owned-entity equality** (`p.Home == x`, `Visits.Contains(x)`) is a per-property conjunction over every CLR-mapped
   non-shadow property (driver-LINQ's rewrite), not a sub-document match; `ElementParam` (not `SelfParam`, which enables
   root-entity arms wrong inside `$elemMatch`) marks the element operand. Parameter comparands over all-nullable
