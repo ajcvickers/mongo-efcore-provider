@@ -110,6 +110,10 @@ internal sealed partial class MongoExpressionTranslator
         // cannot be mis-routed.
         isOuter = _outerParam is not null && ReferenceEquals(param, _outerParam);
 
+        // A scalar array element has no mapped members (`s.Length` must not resolve to a property named Length).
+        if (!isOuter && ElementValue is not null)
+            return false;
+
         // After a Distinct, members resolve against its flattened output, never the entity: an unmatched name must
         // decline, not fall through to a same-named entity property.
         if (!isOuter && DistinctAliasScope is { } distinctScope)
@@ -130,7 +134,7 @@ internal sealed partial class MongoExpressionTranslator
         var scopeType = isOuter ? _outerEntityType! : ResolveScopeEntityType(param);
 
         var resolved = scopeType.FindProperty(memberName);
-        if (resolved is null)
+        if (resolved is null || !IsStored(resolved))
             return false;
 
         property = resolved;
@@ -267,10 +271,21 @@ internal sealed partial class MongoExpressionTranslator
         if (!TryResolveMember(Unwrap(source), out var property, out var path, out isOuter))
             return false;
 
+        if (!IsStoredAsScalarArray(property))
+            return false;
+
+        arrayPath = path;
+        return true;
+    }
+
+    private static bool IsStoredAsScalarArray(IProperty property)
+    {
         var elementType = property.ClrType.TryGetEnumerableElementType();
         if (property.ClrType == typeof(string)
             || elementType is null
-            || (elementType != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(elementType)))
+            // A string or byte[] element is one scalar value.
+            || (elementType != typeof(string) && elementType != typeof(byte[])
+                && typeof(System.Collections.IEnumerable).IsAssignableFrom(elementType)))
         {
             return false;
         }
@@ -279,14 +294,8 @@ internal sealed partial class MongoExpressionTranslator
             return false;
 
         var serializer = BsonSerializerFactory.GetPropertySerializationInfo(property).Serializer;
-        if (serializer is not MongoDB.Bson.Serialization.IBsonArraySerializer
-            || serializer is MongoDB.Bson.Serialization.IBsonDictionarySerializer)
-        {
-            return false;
-        }
-
-        arrayPath = path;
-        return true;
+        return serializer is MongoDB.Bson.Serialization.IBsonArraySerializer
+               and not MongoDB.Bson.Serialization.IBsonDictionarySerializer;
     }
 
     /// Resolves <c>Mql.Field(p, "element", serializer)</c> to the one top-level property stored under that element name.
@@ -310,7 +319,7 @@ internal sealed partial class MongoExpressionTranslator
 
         isOuter = _outerParam is not null && ReferenceEquals(parameter, _outerParam);
 
-        if (!isOuter && DistinctAliasScope is not null)
+        if (!isOuter && (DistinctAliasScope is not null || ElementValue is not null))
             return false;
 
         var scopeType = isOuter ? _outerEntityType! : ResolveScopeEntityType(parameter);
@@ -554,6 +563,10 @@ internal sealed partial class MongoExpressionTranslator
         if (_outerParam is not null && !isOuter && !scopeRootFallback)
             return false;
 
+        // A scalar array element has no members.
+        if (!isOuter && ElementValue is not null)
+            return false;
+
         hopNames.Reverse();
 
         if (derivedType is not null && MayReadSiblingElement(derivedType, hopNames[0]))
@@ -587,7 +600,8 @@ internal sealed partial class MongoExpressionTranslator
         // A composite-PK leaf keeps the "_id.<name>" local to its declaring type after the hop prefix (e.g.
         // "Author._id.City"); StructuralPath builds the leaf segment with GetPropertyFieldPath.
         if (!StructuralPath.TryResolve(scopeType, names, names.Count - 1, out var path)
-            || path.Leaf is not IProperty leaf)
+            || path.Leaf is not IProperty leaf
+            || !IsStored(leaf))
         {
             return false;
         }
@@ -596,6 +610,11 @@ internal sealed partial class MongoExpressionTranslator
         fieldPath = string.Join(".", path.Segments);
         return true;
     }
+
+    // The key of an element of an owned collection is its position, which has no element (its name is empty): a filter on it would match a
+    // field named "", which is to say nothing, or fail on the server.
+    private static bool IsStored(IProperty property)
+        => property.GetElementName().Length > 0;
 
     /// <summary>
     /// Resolves a whole complex value (<c>c.Address</c>, <c>c.Address.Location</c>, <c>EF.Property&lt;A&gt;(c, "Address")</c>,

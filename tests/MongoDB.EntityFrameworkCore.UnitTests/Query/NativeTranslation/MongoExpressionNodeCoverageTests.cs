@@ -20,6 +20,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 using Xunit;
@@ -124,6 +125,8 @@ public class MongoExpressionNodeCoverageTests
         var flagField = new MongoFieldExpression(flag, "Flag", nullSafeOperands);
         var headingField = new MongoFieldExpression(heading, "Heading", nullSafeOperands);
         var rankConstant = new MongoConstantExpression(5, rank);
+        var tagElement = new MongoArrayElementInfo(typeof(string), StringSerializer.Instance, tags, null, IsDefaultSerialized: !valueConverted);
+        var tagArray = MongoArrayExpression.ForPath("Tags", isOuter: false, tagElement);
 
         var samples = new MongoExpression[]
         {
@@ -150,6 +153,11 @@ public class MongoExpressionNodeCoverageTests
                 headingField, new MongoConstantExpression(new[] { "a", "b" }, heading), negated: false),
             new MongoArrayContainsExpression(
                 new MongoFieldExpression(tags, "Tags"), new MongoConstantExpression("a", null), negated: false),
+            tagArray,
+            new MongoArrayItemExpression(tagArray, new MongoConstantExpression(1, null), tagElement),
+            new MongoArrayAggregateExpression("$max", tagArray, typeof(string)),
+            MongoArrayAnyExpression.Contains(tagArray, new MongoConstantExpression("a", null)),
+            new MongoCurrentElementExpression(tagElement),
             new MongoArrayReduceExpression("$avg", "Total", typeof(double)),
             new MongoMappedArrayReduceExpression(
                 "$sum", "Posts", new MongoBinaryExpression(MongoBinaryOperator.Multiply, rankField, rankConstant), typeof(int)),
@@ -448,6 +456,53 @@ public class MongoExpressionNodeCoverageTests
     /// </remarks>
     private static readonly Dictionary<string, string> ExpectedMatrix = new(StringComparer.Ordinal)
     {
+        ["MongoArrayAggregateExpression|Agg.CanRender"] = "true",
+        ["MongoArrayAggregateExpression|Agg.Render"] = "rendered",
+        ["MongoArrayAggregateExpression|AllFieldsDefaultSerialized"] = "true",
+        ["MongoArrayAggregateExpression|AllFieldsDefaultSerialized(converted)"] = "false",
+        ["MongoArrayAggregateExpression|Negator.TryNegate"] = "false",
+        ["MongoArrayAggregateExpression|PrefixRewriter.Rewrite"] = "rendered",
+        ["MongoArrayAggregateExpression|QL.IsQueryDialectRenderable"] = "false",
+        ["MongoArrayAggregateExpression|QL.Render"] = "rendered",
+
+        // Safe over converted elements by construction: an item is serialized as the elements are, and a predicate is checked when it is built.
+        ["MongoArrayAnyExpression|Agg.CanRender"] = "true",
+        ["MongoArrayAnyExpression|Agg.Render"] = "rendered",
+        ["MongoArrayAnyExpression|AllFieldsDefaultSerialized"] = "true",
+        ["MongoArrayAnyExpression|AllFieldsDefaultSerialized(converted)"] = "true",
+        ["MongoArrayAnyExpression|Negator.TryNegate"] = "true",
+        ["MongoArrayAnyExpression|PrefixRewriter.Rewrite"] = "rendered",
+        ["MongoArrayAnyExpression|QL.IsQueryDialectRenderable"] = "true",
+        ["MongoArrayAnyExpression|QL.Render"] = "rendered",
+
+        ["MongoArrayExpression|Agg.CanRender"] = "true",
+        ["MongoArrayExpression|Agg.Render"] = "rendered",
+        ["MongoArrayExpression|AllFieldsDefaultSerialized"] = "true",
+        ["MongoArrayExpression|AllFieldsDefaultSerialized(converted)"] = "false",
+        ["MongoArrayExpression|Negator.TryNegate"] = "false",
+        ["MongoArrayExpression|PrefixRewriter.Rewrite"] = "rendered",
+        ["MongoArrayExpression|QL.IsQueryDialectRenderable"] = "false",
+        ["MongoArrayExpression|QL.Render"] = "rendered",
+
+        ["MongoArrayItemExpression|Agg.CanRender"] = "true",
+        ["MongoArrayItemExpression|Agg.Render"] = "rendered",
+        ["MongoArrayItemExpression|AllFieldsDefaultSerialized"] = "true",
+        ["MongoArrayItemExpression|AllFieldsDefaultSerialized(converted)"] = "false",
+        ["MongoArrayItemExpression|Negator.TryNegate"] = "false",
+        ["MongoArrayItemExpression|PrefixRewriter.Rewrite"] = "rendered",
+        ["MongoArrayItemExpression|QL.IsQueryDialectRenderable"] = "false",
+        ["MongoArrayItemExpression|QL.Render"] = "rendered",
+
+        // No path of its own to prefix; the array expression that owns it carries it over unvisited.
+        ["MongoCurrentElementExpression|Agg.CanRender"] = "true",
+        ["MongoCurrentElementExpression|Agg.Render"] = "rendered",
+        ["MongoCurrentElementExpression|AllFieldsDefaultSerialized"] = "true",
+        ["MongoCurrentElementExpression|AllFieldsDefaultSerialized(converted)"] = "false",
+        ["MongoCurrentElementExpression|Negator.TryNegate"] = "false",
+        ["MongoCurrentElementExpression|PrefixRewriter.Rewrite"] = "declined",
+        ["MongoCurrentElementExpression|QL.IsQueryDialectRenderable"] = "false",
+        ["MongoCurrentElementExpression|QL.Render"] = "rendered",
+
         ["MongoArrayContainsExpression|Agg.CanRender"] = "true",
         ["MongoArrayContainsExpression|Agg.Render"] = "rendered",
         ["MongoArrayContainsExpression|AllFieldsDefaultSerialized"] = "true",

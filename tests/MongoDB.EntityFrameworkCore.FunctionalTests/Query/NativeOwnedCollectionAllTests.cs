@@ -479,15 +479,18 @@ public class NativeOwnedCollectionAllTests(TemporaryDatabaseFixture database) : 
     }
 
     [Fact]
-    public void Primitive_collection_All_with_equality_reaches_the_matcher_and_declines_at_path_resolution()
+    public void Primitive_collection_All_with_equality_goes_native()
     {
         // Tags.All(t => t == "x") isn't rewritten upstream and arrives as Enumerable.All with a bare lambda and no
-        // AsQueryable(). The matcher matches it, then TryResolveEmbeddedCollectionPath declines because Tags is a
-        // primitive collection, not a navigation. Pins a clean decline rather than a crash.
-        var collection = SeedWellFormed(
-            nameof(Primitive_collection_All_with_equality_reaches_the_matcher_and_declines_at_path_resolution));
+        // AsQueryable().
+        var collection = Seed(
+            nameof(Primitive_collection_All_with_equality_goes_native),
+            RowWithTags("allX", new BsonArray { "x", "x" }),
+            RowWithTags("someX", new BsonArray { "x", "y" }),
+            RowWithTags("nullTag", new BsonArray { "x", BsonNull.Value }),
+            RowWithTags("emptyTags", new BsonArray()));
 
-        AssertDeclinesCleanly(collection, q => q.Where(b => b.Tags.All(t => t == "x")));
+        Assert.Equal(["allX", "emptyTags"], RunTitles(collection, q => q.Where(b => b.Tags.All(t => t == "x")), MongoQueryProvider.NativeOnly));
     }
 
     // Differential matrix — the primary correctness bar for the negator

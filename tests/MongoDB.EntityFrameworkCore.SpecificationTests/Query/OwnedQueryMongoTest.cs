@@ -182,8 +182,8 @@ OwnedPerson.{ "$match" : { "PersonAddress.Country.Name" : { "$eq" : "USA" } } },
 #if EF9 || (EF10 || EF11)
     public override async Task SelectMany_with_result_selector(bool async)
     {
-        // Fails: The server rejects the generated pipeline (MongoCommandException) EF-X601
-        await SpecFails.ThrowsAsync<global::MongoDB.Driver.MongoCommandException>(() => base.SelectMany_with_result_selector(async));
+        // Fails: The generated key of an owned element is not stored, so a query that reads it is refused EF-X515
+        await SpecFails.ThrowsAsync(() => base.SelectMany_with_result_selector(async), "is not stored in the document");
     }
 #endif
 
@@ -800,8 +800,8 @@ OwnedPerson.{ "$group" : { "_id" : "$_id", "Sum" : { "$sum" : "$PersonAddress.Co
 #if EF9 || (EF10 || EF11)
     public override async Task Any_with_predicate_over_owned_collection(bool async)
     {
-        // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
-        await SpecFails.ThrowsAsync(() => base.Any_with_predicate_over_owned_collection(async), "Values differ");
+        // Fails: The generated key of an owned element is not stored, so a query that reads it is refused EF-X515
+        await SpecFails.ThrowsAsync(() => base.Any_with_predicate_over_owned_collection(async), "is not stored in the document");
     }
 #endif
 
@@ -816,24 +816,24 @@ OwnedPerson.{ "$group" : { "_id" : "$_id", "Sum" : { "$sum" : "$PersonAddress.Co
 #if EF9 || (EF10 || EF11)
     public override async Task ElementAt_over_owned_collection(bool async)
     {
-        // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
-        await SpecFails.ThrowsAsync(() => base.ElementAt_over_owned_collection(async), "Values differ");
+        // Fails: The generated key of an owned element is not stored, so a query that reads it is refused EF-X515
+        await SpecFails.ThrowsAsync(() => base.ElementAt_over_owned_collection(async), "is not stored in the document");
     }
 #endif
 
 #if EF9 || (EF10 || EF11)
     public override async Task ElementAtOrDefault_over_owned_collection(bool async)
     {
-        // Fails: Server aggregate error for owned-collection element access EF-X516
-        await SpecFails.ThrowsAsync(() => base.ElementAtOrDefault_over_owned_collection(async), "Command aggregate failed");
+        // Fails: The generated key of an owned element is not stored, so a query that reads it is refused EF-X515
+        await SpecFails.ThrowsAsync(() => base.ElementAtOrDefault_over_owned_collection(async), "is not stored in the document");
     }
 #endif
 
 #if EF9 || (EF10 || EF11)
     public override async Task OrderBy_ElementAt_over_owned_collection(bool async)
     {
-        // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
-        await SpecFails.ThrowsAsync(() => base.OrderBy_ElementAt_over_owned_collection(async), "Expression not supported");
+        // Fails: The generated key of an owned element is not stored, so a query that reads it is refused EF-X515
+        await SpecFails.ThrowsAsync(() => base.OrderBy_ElementAt_over_owned_collection(async), "is not stored in the document");
     }
 #endif
 
@@ -848,8 +848,8 @@ OwnedPerson.{ "$group" : { "_id" : "$_id", "Sum" : { "$sum" : "$PersonAddress.Co
 #if EF9 || (EF10 || EF11)
     public override async Task FirstOrDefault_over_owned_collection(bool async)
     {
-        // Fails: Owned indexer properties / owned-collection element expressions not supported by driver LINQ EF-X514
-        await SpecFails.ThrowsAsync(() => base.FirstOrDefault_over_owned_collection(async), "Expression not supported");
+        // Fails: The generated key of an owned element is not stored, so a query that reads it is refused EF-X515
+        await SpecFails.ThrowsAsync(() => base.FirstOrDefault_over_owned_collection(async), "is not stored in the document");
     }
 #endif
 
@@ -864,8 +864,8 @@ OwnedPerson.{ "$group" : { "_id" : "$_id", "Sum" : { "$sum" : "$PersonAddress.Co
 #if EF9 || (EF10 || EF11)
     public override async Task Union_over_owned_collection(bool async)
     {
-        // Fails: Wrong results for owned-collection operators (ElementAt/Union/...) EF-X515
-        await SpecFails.ThrowsAsync(() => base.Union_over_owned_collection(async), "Values differ");
+        // Fails: The generated key of an owned element is not stored, so a query that reads it is refused EF-X515
+        await SpecFails.ThrowsAsync(() => base.Union_over_owned_collection(async), "is not stored in the document");
     }
 #endif
 

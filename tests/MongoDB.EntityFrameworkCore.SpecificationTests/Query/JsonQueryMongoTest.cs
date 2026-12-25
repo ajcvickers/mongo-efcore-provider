@@ -346,7 +346,7 @@ Junk.{ "$match" : { "_id" : { "$eq" : 2 } } }, { "$limit" : 1 }, { "$project" : 
 
         AssertMql(
             """
-MyEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "ArrayElement" : { "$arrayElemAt" : ["$Reference.IntArray", 0] }, "ListElement" : { "$arrayElemAt" : ["$Reference.ListOfString", 1] }, "_id" : 0 } }
+MyEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "ArrayElement" : { "$ifNull" : [{ "$arrayElemAt" : ["$Reference.IntArray", 0] }, null] }, "ListElement" : { "$ifNull" : [{ "$arrayElemAt" : ["$Reference.ListOfString", 1] }, null] }, "_id" : 0 } }
 """);
     }
 
@@ -838,17 +838,29 @@ JsonEntitiesInheritance.{ "$match" : { "_t" : { "$eq" : "JsonEntityInheritanceDe
     public override Task Json_collection_index_outside_bounds2(bool async)
         => SpecFails.ThrowsAsync(() => base.Json_collection_index_outside_bounds2(async), "could not be translated");
 
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Json_collection_index_outside_bounds_with_property_access(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_collection_index_outside_bounds_with_property_access(async), "could not be translated");
+    public override async Task Json_collection_index_outside_bounds_with_property_access(bool async)
+    {
+        await base.Json_collection_index_outside_bounds_with_property_access(async);
+
+        AssertMql(
+            """
+JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 25] } }, "in" : "$$item.Number" } }, null] }, "_id" : 0 } }
+""");
+    }
 
     // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
     public override Task Json_collection_index_in_projection_nested(bool async)
         => SpecFails.ThrowsAsync(() => base.Json_collection_index_in_projection_nested(async), "could not be translated");
 
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Json_collection_index_in_projection_nested_project_scalar(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_collection_index_in_projection_nested_project_scalar(async), "could not be translated");
+    public override async Task Json_collection_index_in_projection_nested_project_scalar(bool async)
+    {
+        await base.Json_collection_index_in_projection_nested_project_scalar(async);
+
+        AssertMql(
+            """
+JsonEntitiesBasic.{ "$project" : { "_v" : { "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : [{ "$literal" : 1 }, 0] }, "then" : { "$arrayElemAt" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 0] } }, "in" : "$$item.OwnedCollectionBranch" } }, { "$literal" : 1 }] }, "else" : null } } }, "in" : "$$item.Date" } }, null] }, "_id" : 0 } }
+""");
+    }
 
     // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
     public override Task Json_collection_index_in_projection_nested_project_reference(bool async)
@@ -868,7 +880,7 @@ JsonEntitiesInheritance.{ "$match" : { "_t" : { "$eq" : "JsonEntityInheritanceDe
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$arrayElemAt" : ["$OwnedCollectionRoot.Name", 0] }, "Foo"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 0] } }, "in" : "$$item.Name" } }, null] }, { "$literal" : "Foo" }] } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -878,7 +890,7 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$arrayElemAt" : ["$Owne
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$arrayElemAt" : ["$OwnedCollectionRoot.Name", 1] }, "Foo"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : [{ "$literal" : 1 }, 0] }, "then" : { "$arrayElemAt" : ["$OwnedCollectionRoot", { "$literal" : 1 }] }, "else" : null } } }, "in" : "$$item.Name" } }, null] }, { "$literal" : "Foo" }] } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -888,7 +900,7 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$arrayElemAt" : ["$Owne
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : ["$OwnedCollectionRoot.Name", "$_id"] }, "e1_c2"] } } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : ["$_id", 0] }, "then" : { "$arrayElemAt" : ["$OwnedCollectionRoot", "$_id"] }, "else" : null } } }, "in" : "$$item.Name" } }, null] }, { "$literal" : "e1_c2" }] } } }, { "$project" : { "Id" : "$_id", "x" : "$$ROOT", "_id" : 0 } }
 """);
     }
 
@@ -898,7 +910,7 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : ["$Owne
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : ["$OwnedCollectionRoot.Name", { "$cond" : { "if" : { "$eq" : ["$_id", 1] }, "then" : 0, "else" : 1 } }] }, "e1_c1"] } } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : [{ "$cond" : { "if" : { "$eq" : ["$_id", 1] }, "then" : { "$literal" : 0 }, "else" : { "$literal" : 1 } } }, 0] }, "then" : { "$arrayElemAt" : ["$OwnedCollectionRoot", { "$cond" : { "if" : { "$eq" : ["$_id", 1] }, "then" : { "$literal" : 0 }, "else" : { "$literal" : 1 } } }] }, "else" : null } } }, "in" : "$$item.Name" } }, null] }, { "$literal" : "e1_c1" }] } } }, { "$project" : { "Id" : "$_id", "x" : "$$ROOT", "_id" : 0 } }
 """);
     }
 
@@ -912,7 +924,7 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : ["$Owne
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$arrayElemAt" : ["$OwnedCollectionRoot.Name", 1] }, "Foo"] } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 1] } }, "in" : "$$item.Name" } }, null] }, { "$literal" : "Foo" }] } } }, { "$project" : { "_id" : "$_id" } }
 """);
     }
 
@@ -922,13 +934,19 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$ne" : [{ "$arrayElemAt" : ["$Owne
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$let" : { "vars" : { "this" : { "$let" : { "vars" : { "this" : { "$arrayElemAt" : [{ "$let" : { "vars" : { "this" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 1] } }, "in" : "$$this.OwnedCollectionBranch" } }, 0] } }, "in" : "$$this.OwnedCollectionLeaf" } } }, "in" : "$$this.SomethingSomething" } }, { "$subtract" : ["$_id", 1] }] }, "e1_c2_c1_c1"] } } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : [{ "$subtract" : ["$_id", 1] }, 0] }, "then" : { "$arrayElemAt" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : [{ "$literal" : 0 }, 0] }, "then" : { "$arrayElemAt" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 1] } }, "in" : "$$item.OwnedCollectionBranch" } }, { "$literal" : 0 }] }, "else" : null } } }, "in" : "$$item.OwnedCollectionLeaf" } }, { "$subtract" : ["$_id", 1] }] }, "else" : null } } }, "in" : "$$item.SomethingSomething" } }, null] }, { "$literal" : "e1_c2_c1_c1" }] } } }
 """);
     }
 
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Json_collection_ElementAt_and_pushdown(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_collection_ElementAt_and_pushdown(async), "could not be translated");
+    public override async Task Json_collection_ElementAt_and_pushdown(bool async)
+    {
+        await base.Json_collection_ElementAt_and_pushdown(async);
+
+        AssertMql(
+            """
+JsonEntitiesBasic.{ "$project" : { "Id" : "$_id", "CollectionElement" : { "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 0] } }, "in" : "$$item.Number" } }, null] }, "_id" : 0 } }
+""");
+    }
 
     public override async Task Json_collection_Any_with_predicate(bool async)
     {
@@ -946,7 +964,7 @@ JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.OwnedCollectionBranch" : { 
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$map" : { "input" : { "$filter" : { "input" : "$OwnedReferenceRoot.OwnedCollectionBranch", "as" : "o", "cond" : { "$eq" : ["$$o.Enum", -3] } } }, "as" : "o", "in" : "$$o.OwnedReferenceLeaf.SomethingSomething" } }, 0] }, "e1_r_c2_r"] } } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : [{ "$filter" : { "input" : { "$ifNull" : ["$OwnedReferenceRoot.OwnedCollectionBranch", []] }, "as" : "e", "cond" : { "$eq" : [{ "$ifNull" : ["$$e.Enum", null] }, -3] } } }, 0] } }, "in" : "$$item.OwnedReferenceLeaf.SomethingSomething" } }, null] }, { "$literal" : "e1_r_c2_r" }] } } }
 """);
     }
 
@@ -956,7 +974,7 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$ma
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$map" : { "input" : { "$slice" : ["$OwnedReferenceRoot.OwnedCollectionBranch", 1, 2147483647] }, "as" : "o", "in" : "$$o.OwnedReferenceLeaf.SomethingSomething" } }, 0] }, "e1_r_c2_r"] } } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : [{ "$slice" : [{ "$ifNull" : ["$OwnedReferenceRoot.OwnedCollectionBranch", []] }, 1, 2147483647] }, 0] } }, "in" : "$$item.OwnedReferenceLeaf.SomethingSomething" } }, null] }, { "$literal" : "e1_r_c2_r" }] } } }
 """);
     }
 
@@ -1079,7 +1097,7 @@ JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "OwnedCollection
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.Names.0" : "e1_r1" } }
+JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.Names.0" : { "$eq" : "e1_r1" } } }
 """);
     }
 
@@ -1089,7 +1107,7 @@ JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.Names.0" : "e1_r1" } }
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$arrayElemAt" : ["$OwnedReferenceRoot.OwnedReferenceBranch.Enums", 0] }, "_id" : 0 } }
+JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$ifNull" : [{ "$arrayElemAt" : ["$OwnedReferenceRoot.OwnedReferenceBranch.Enums", 0] }, null] }, "_id" : 0 } }
 """);
     }
 
@@ -1099,7 +1117,7 @@ JsonEntitiesBasic.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$array
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$arrayElemAt" : ["$OwnedReferenceRoot.Numbers", 0] } } }, { "$sort" : { "_key1" : 1 } }, { "$replaceRoot" : { "newRoot" : "$_document" } }
+JsonEntitiesBasic.{ "$set" : { "__sort0" : { "$ifNull" : [{ "$arrayElemAt" : ["$OwnedReferenceRoot.Numbers", 0] }, null] } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }
 """);
     }
 
@@ -1113,13 +1131,25 @@ JsonEntitiesBasic.{ "$match" : { "OwnedReferenceRoot.Names" : { "$eq" : "e1_r1" 
 """);
     }
 
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Json_collection_index_with_parameter_Select_ElementAt(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_collection_index_with_parameter_Select_ElementAt(async), "could not be translated");
+    public override async Task Json_collection_index_with_parameter_Select_ElementAt(bool async)
+    {
+        await base.Json_collection_index_with_parameter_Select_ElementAt(async);
 
-    // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
-    public override Task Json_collection_index_with_expression_Select_ElementAt(bool async)
-        => SpecFails.ThrowsAsync(() => base.Json_collection_index_with_expression_Select_ElementAt(async), "could not be translated");
+        AssertMql(
+            """
+JsonEntitiesBasic.{ "$project" : { "Id" : "$_id", "CollectionElement" : { "$ifNull" : [{ "$arrayElemAt" : [{ "$map" : { "input" : { "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : [{ "$literal" : 0 }, 0] }, "then" : { "$arrayElemAt" : ["$OwnedCollectionRoot", { "$literal" : 0 }] }, "else" : null } } }, "in" : "$$item.OwnedCollectionBranch" } }, []] }, "as" : "e", "in" : { "$literal" : "Foo" } } }, 0] }, null] }, "_id" : 0 } }
+""");
+    }
+
+    public override async Task Json_collection_index_with_expression_Select_ElementAt(bool async)
+    {
+        await base.Json_collection_index_with_expression_Select_ElementAt(async);
+
+        AssertMql(
+            """
+JsonEntitiesBasic.{ "$project" : { "_v" : { "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : [{ "$let" : { "vars" : { "item" : { "$cond" : { "if" : { "$gte" : [{ "$add" : [0, "$_id"] }, 0] }, "then" : { "$arrayElemAt" : ["$OwnedCollectionRoot", { "$add" : [0, "$_id"] }] }, "else" : null } } }, "in" : "$$item.OwnedCollectionBranch" } }, 0] } }, "in" : "$$item.OwnedReferenceLeaf.SomethingSomething" } }, null] }, "_id" : 0 } }
+""");
+    }
 
     // Fails: a JSON-owned collection that is indexed (ElementAt/indexer), projected or composed in a subquery is not translated EF-X549
     public override Task Json_collection_Select_entity_collection_ElementAt(bool async)
@@ -1241,7 +1271,7 @@ JsonEntitiesBasic.{ "$group" : { "_id" : "$OwnedReferenceRoot.Name", "Count" : {
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$group" : { "_id" : { "$arrayElemAt" : ["$OwnedCollectionRoot.Name", 0] }, "__agg0" : { "$sum" : 1 } } }, { "$project" : { "Key" : "$_id", "Count" : "$__agg0", "_id" : 0 } }
+JsonEntitiesBasic.{ "$group" : { "_id" : { "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : ["$OwnedCollectionRoot", 0] } }, "in" : "$$item.Name" } }, null] }, "Count" : { "$sum" : 1 } } }, { "$project" : { "Key" : "$_id", "Count" : "$Count", "_id" : 0 } }
 """);
     }
 

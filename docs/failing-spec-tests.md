@@ -234,7 +234,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X501 | Inline List<T> collection (Min/Max/Contains/index) not translated or serialized |
 | EF-X502 | Single/SingleOrDefault over a primitive collection not translated |
 | EF-X504 | Contains over collection of structs with value converter not translated or serializer mismatch |
-| EF-X505 | Wrong result: collection index compared with nullable column |
+| EF-X505 | **Resolved** (#214). Formerly: Wrong result: collection index compared with nullable column |
 | EF-X506 | Server error: input to $map must be an array (enum collection cast) |
 | EF-X507 | EF8 only: inline empty-collection Count query returns no rows |
 | EF-X508 | Microsecond DateTime values are truncated to milliseconds so distinct elements collapse/duplicate |
@@ -244,7 +244,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X512 | Materializing an owned collection from a BsonDocument throws ArgumentNullException (derivedType) |
 | EF-X513 | Owned-collection operators (SelectMany/GroupBy/equality/...) not translated |
 | EF-X514 | Owned indexer properties / owned-collection element expressions not supported by driver LINQ |
-| EF-X515 | Wrong results for owned-collection operators (ElementAt/Union/...) |
+| EF-X515 | The generated key of an owned element is not stored, so a query that reads it is refused (#214; it returned wrong results before) |
 | EF-X516 | Server aggregate error for owned-collection element access |
 | EF-X517 | Projecting an owned entity (or an owned reference's indexer, or `.ToArray()` over an owned element Select) without its owner in a tracking query; EF Core refuses this too. A scalar-only owned element `Select(..).ToList()` is exempt |
 | EF-X518 | Provider throws a different exception type than the base test expects |
@@ -306,9 +306,9 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X809 | Boolean `^` (Xor over boolean) is not supported: MongoDB has no boolean `$xor` operator |
 | EF-X810 | `<<` (left shift) is not supported by the driver |
 | EF-X811 | `>>` (right shift) is not supported by the driver |
-| EF-X812 | **Wrong results.** EF11 `Primitive_collection_in_query` (`array.Count(a => a.Equals(value)) == 2`) silently matches no document for TimeSpan, SByte, UShort, Char, Decimal, DateTimeOffset, UInt, Float, ULong and byte[] element types (int, long, short, string, bool, double, DateTime and the enum pass) |
-| EF-X813 | DateOnly/TimeOnly array elements in a primitive collection query are serialized through the object serializer and rejected (`BsonSerializationException`) |
-| EF-X814 | Guid array elements in a primitive collection query cannot be serialized (GuidRepresentation Unspecified) |
+| EF-X812 | **Resolved** (#214). Formerly: **Wrong results.** EF11 `Primitive_collection_in_query` (`array.Count(a => a.Equals(value)) == 2`) silently matches no document for TimeSpan, SByte, UShort, Char, Decimal, DateTimeOffset, UInt, Float, ULong and byte[] element types (int, long, short, string, bool, double, DateTime and the enum pass) |
+| EF-X813 | **Resolved** (#214). Formerly: DateOnly/TimeOnly array elements in a primitive collection query are serialized through the object serializer and rejected (`BsonSerializationException`) |
+| EF-X814 | **Resolved** (#214). Formerly: Guid array elements in a primitive collection query cannot be serialized (GuidRepresentation Unspecified) |
 | EF-X815 | A `byte` primitive collection (`byte[]` field) cannot be queried as an array: `ByteArraySerializer` is not an `IBsonArraySerializer` |
 | EF-X850 | Navigations suites: query results have null associate navigations (documents in the other collection are not loaded or fixed up). Not root-caused; may mix several causes |
 | EF-X851 | Unsupported cross-DbSet query: the associate is a separate collection and the query needs a join |
@@ -320,7 +320,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X857 | EF11-only tests: null associate navigation in the result is not populated |
 | EF-X858 | Distinct/Select over an owned collection (`EF.Property<List<T>>.AsQueryable()`) cannot be translated |
 | EF-X859 | GroupBy over an owned collection: driver `ExpressionNotSupportedException` |
-| EF-X860 | Nested aggregate over an owned collection inside a Select cannot be translated |
+| EF-X860 | **Resolved** (#214). Formerly: Nested aggregate over an owned collection inside a Select cannot be translated |
 | EF-X863 | Projection over an owned collection materializes different values than expected (strings differ) |
 | EF-X864 | Set operation over different owned collections fails in the server aggregate (`MongoCommandException`) |
 | EF-X865 | Equality between owned associates: driver `ExpressionNotSupportedException` |
