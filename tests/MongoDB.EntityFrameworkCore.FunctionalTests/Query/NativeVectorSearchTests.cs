@@ -614,6 +614,31 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
                 .ToList());
     }
 
+    // Each of these pre-filters computes a value, which needs $expr.
+    [AtlasFact]
+    public void Pre_filter_that_needs_expr_is_declined()
+    {
+        using var db = CreateContext(MongoQueryProvider.NativeOnly);
+
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Docs.VectorSearch(e => e.Embedding, e => e.Price > 9, QueryVector, limit: 4).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Docs.VectorSearch(e => e.Embedding, e => e.Flag && e.Price > 9, QueryVector, limit: 4).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Docs.VectorSearch(e => e.Embedding, e => e.Weight * 2 > 4, QueryVector, limit: 4).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Docs.VectorSearch(e => e.Embedding, e => e.Label.Length == 1, QueryVector, limit: 4).ToList());
+    }
+
+    [AtlasFact]
+    public void Pre_filter_on_a_number_stored_as_a_string_compares_the_stored_value()
+    {
+        using var db = CreateContext(MongoQueryProvider.NativeOnly);
+
+        Assert.Equal(["B"], db.Docs.VectorSearch(e => e.Embedding, e => e.Price == 20, QueryVector, limit: 4).ToList().Select(e => e.Label));
+        Assert.Equal(["A", "C"], db.Docs.VectorSearch(e => e.Embedding, e => e.Price == 9 || e.Price == 10, QueryVector, limit: 4).ToList().Select(e => e.Label));
+    }
+
     private static readonly object SeedLock = new();
     private static string? SeededCollection;
 
@@ -654,27 +679,27 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
             db.Docs.AddRange(
                 new VectorDoc
                 {
-                    Label = "D", Embedding = [1.0f, 1.0f], Flag = false, Tags = ["keep"], Weight = 4.0,
+                    Label = "D", Embedding = [1.0f, 1.0f], Flag = false, Tags = ["keep"], Weight = 4.0, Price = 100,
                     Meta = new VectorMeta { Note = "note-D", Pages = 4 }
                 },
                 new VectorDoc
                 {
-                    Label = "C", Embedding = [1.0f, 0.5f], Flag = true, Tags = ["keep"], Weight = 3.0,
+                    Label = "C", Embedding = [1.0f, 0.5f], Flag = true, Tags = ["keep"], Weight = 3.0, Price = 10,
                     Meta = new VectorMeta { Note = "note-C", Pages = 3 }
                 },
                 new VectorDoc
                 {
-                    Label = "A", Embedding = [1.0f, 0.0f], Flag = false, Tags = ["keep"], Weight = 1.0,
+                    Label = "A", Embedding = [1.0f, 0.0f], Flag = false, Tags = ["keep"], Weight = 1.0, Price = 9,
                     Meta = new VectorMeta { Note = "note-A", Pages = 1 }
                 },
                 new VectorDoc
                 {
-                    Label = "B", Embedding = [1.0f, 0.2f], Flag = true, Tags = ["skip"], Weight = 2.0,
+                    Label = "B", Embedding = [1.0f, 0.2f], Flag = true, Tags = ["skip"], Weight = 2.0, Price = 20,
                     Meta = new VectorMeta { Note = "note-B", Pages = 2 }
                 },
                 new VectorDoc
                 {
-                    Label = "E", Embedding = [0.0f, 1.0f], Flag = true, Tags = ["skip"], Weight = 5.0,
+                    Label = "E", Embedding = [0.0f, 1.0f], Flag = true, Tags = ["skip"], Weight = 5.0, Price = 5,
                     Meta = new VectorMeta { Note = "note-E", Pages = 5 }
                 });
             db.SaveChanges();
@@ -695,6 +720,7 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
         public bool Flag { get; set; }
         public List<string> Tags { get; set; } = [];
         public double Weight { get; set; }
+        public int Price { get; set; }
 
         // Owned reference mirroring the spec suite's Book/Preface; keeps the entity streaming-eligible (see
         // StreamingEligibility.IsEligible) so bare queries use the one-pass streaming reader.
@@ -749,11 +775,13 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
             {
                 b.ToCollection(collection);
                 b.OwnsOne(e => e.Meta);
+                b.Property(e => e.Price).HasConversion<string>();
                 b.HasIndex(e => e.Embedding, "VecIndex").IsVectorIndex(VectorSimilarity.Cosine, 2, i =>
                 {
                     i.AllowsFiltersOn(e => e.Flag);
                     i.AllowsFiltersOn(e => e.Label);
                     i.AllowsFiltersOn(e => e.Tags);
+                    i.AllowsFiltersOn(e => e.Price);
                 });
             });
         }
