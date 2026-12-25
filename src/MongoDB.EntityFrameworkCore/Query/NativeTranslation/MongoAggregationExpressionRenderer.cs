@@ -712,7 +712,7 @@ internal static partial class MongoAggregationExpressionRenderer
     // StartsWithContainsOrEndsWithMethodToAggregationExpressionTranslator.CreateAst; field-to-field has no null guarding, as there.
     private static BsonValue RenderRegexAsExpr(MongoRegexExpression regex, PlaceholderTable placeholders, string? elementVariable)
     {
-        var field = Render(regex.Field, placeholders, elementVariable);
+        var field = RenderOperand(regex.Field, placeholders, elementVariable);
 
         // Never the $toLower fold below for these: $toLower only folds ASCII, so an OrdinalIgnoreCase term would miss
         // a non-ASCII match ("École" vs "école"), whereas the regex "i" option is Unicode-correct.

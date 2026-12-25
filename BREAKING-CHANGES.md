@@ -172,6 +172,8 @@ These queries were run by the driver's LINQ provider. When the array was missing
 
 - `x.Addresses[1].City`, where `Addresses` is an owned collection, skipped every address without a `City` in the document, and returned the city of a later address.
 - `x.Addresses[1].Zip < 30` and `x.Nums[1] < x.Rank` were true if there was no such element. So was `x.Nums.Max() < 3` for an empty array.
+- `list.Count(i => i > x.NullableRank)` counted every item if `NullableRank` was `null`, and `nullableList.Count(i => i < x.Rank)` counted an item that is `null`, because MongoDB orders `null` before numbers.
+- `(x.Name + "z").Contains(x.Name + "")` was false if `Name` was `null`.
 - `x.NullableNums[1] == null` was true for a missing array, but false for an array that was too short.
 - `x.NullableNums.Contains(null)` and `x.NullableNums.Any(n => n == null)` were true for a document without the array.
 - `x.Nums[x.Rank]` and `list[x.Rank]` counted from the end of the array if `Rank` was negative.
@@ -186,6 +188,8 @@ These queries were run by the driver's LINQ provider. When the array was missing
 A missing or `null` array is an empty array. An element that does not exist, and the `Max`, `Min` or `Average` of an empty array, is `null`, as in EF Core's relational providers:
 
 - `== value` and the relational operators are false, `!= value` is true, `== null` is true, and `!= null` is false. `string.Compare` and `CompareTo` order it before every string, as .NET does with `null`.
+- Inside a lambda over a list in the query, `<`, `<=`, `>` and `>=` are false if either side is `null`, as in .NET.
+- A `null` in a string concatenation is an empty string, also in the argument of `StartsWith`, `EndsWith` and `Contains`, as in .NET. An argument that is itself `null` matches nothing.
 - `FirstOrDefault`, `LastOrDefault` and `ElementAtOrDefault` return the default value of the element type.
 - A negative index is not an element of the array.
 - A sequence computed from an array is never `null`. If the array is missing or `null`, `x.Nums.Concat(x.Arr)` contains the elements of `x.Arr`, and `x.Nums.OrderBy(n => n)` is empty. A captured list that is `null` is an empty list in these operators, in `Count`, `Any` and `All`, and in an index.

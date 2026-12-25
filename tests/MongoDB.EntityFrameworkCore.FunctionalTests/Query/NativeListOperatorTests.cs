@@ -237,6 +237,12 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
         ["endswith_owned_member"] = (x => x.Addresses.Any(a => (x.Str + "Oslo").EndsWith(a.City)), null),
         ["contains_computed_text"] = (x => (x.Str + "1").Contains(x.Str + x.Rank), null),
 
+        // The text "$Str" searched for a value of the row is not the field.
+        ["constant_contains_row"] = (x => "$Str".Contains(x.Str!), x => Test("$Str", x.Str, (a, b) => a.Contains(b))),
+        ["constant_startswith_row"] = (x => "$Str".StartsWith(x.Str!), x => Test("$Str", x.Str, (a, b) => a.StartsWith(b))),
+        ["constant_endswith_row"] = (x => "$Str".EndsWith(x.Str!), x => Test("$Str", x.Str, (a, b) => a.EndsWith(b))),
+        ["constant_variable_contains_row"] = (x => "$$ROOT".Contains(x.Str!), x => Test("$$ROOT", x.Str, (a, b) => a.Contains(b))),
+
         // Combined
         ["conditional"] = (x => (x.Rank >= 0 && x.Rank < 3 ? Ints[x.Rank] : -1) == 30, null)
     };
