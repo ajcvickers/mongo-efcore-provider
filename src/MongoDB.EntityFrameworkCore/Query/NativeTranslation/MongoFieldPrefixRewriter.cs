@@ -140,10 +140,15 @@ internal static class MongoFieldPrefixRewriter
             MongoArrayOperation.Path => array.IsOuter ? array : MongoArrayExpression.ForPath(prefix + "." + array.Path, isOuter: false, array.Element),
             MongoArrayOperation.ItemMember => MongoArrayExpression.ForItemMember(RewriteArrayItem(array.Item!, prefix), array.Element),
             // The predicate or selector is relative to the array's element.
-            MongoArrayOperation.Filter or MongoArrayOperation.Map or MongoArrayOperation.Distinct
-                => array.WithSource(RewriteArray(array.Source!, prefix), array.Argument),
+            MongoArrayOperation.Filter or MongoArrayOperation.Map or MongoArrayOperation.Distinct or MongoArrayOperation.Sort
+                or MongoArrayOperation.Reverse
+                => array.With(RewriteArray(array.Source!, prefix), array.Argument),
             MongoArrayOperation.Skip or MongoArrayOperation.Take
-                => array.WithSource(RewriteArray(array.Source!, prefix), Rewrite(array.Argument!, prefix)),
+                => array.With(RewriteArray(array.Source!, prefix), Rewrite(array.Argument!, prefix)),
+            MongoArrayOperation.Concat or MongoArrayOperation.Union or MongoArrayOperation.Intersect or MongoArrayOperation.Except
+                => array.With(RewriteArray(array.Source!, prefix), second: RewriteArray(array.Second!, prefix)),
+            MongoArrayOperation.Values
+                => array.Items is null ? array : MongoArrayExpression.ForItems(array.Items.Select(i => Rewrite(i, prefix)).ToList(), array.Element),
             _ => throw new NativeTranslationNotSupportedException($"Cannot prefix-rewrite the array operation '{array.Operation}'.")
         };
 

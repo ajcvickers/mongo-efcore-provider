@@ -91,6 +91,12 @@ internal sealed partial class MongoExpressionTranslator
     /// </summary>
     internal bool ReadsMissingAsNull { get; init; }
 
+    /// <summary>
+    /// Whether the predicate is the <c>filter</c> of a <c>$vectorSearch</c>, which has only the implicit element match of <c>{ field: value }</c>
+    /// for <c>array.Contains(value)</c>, also where <c>value</c> can be null.
+    /// </summary>
+    internal bool IsVectorSearchFilter { get; init; }
+
     // Path of a staged (not unwound) $lookup output array, and its element entity type.
     internal readonly record struct ReferencedCollectionSource(
         string ArrayPath, IEntityType ElementType, LookupExpression? Lookup = null, Action<ReferencedUse>? RecordUse = null);
@@ -637,7 +643,8 @@ internal sealed partial class MongoExpressionTranslator
                 && (mappedReduce.ResultExpression is null || AllFieldsDefaultSerialized(mappedReduce.ResultExpression)),
             // The predicate of a filter compares its fields with values serialized as they are.
             MongoArrayExpression array => (array.Element.StructuralType is not null || array.Element.IsDefaultSerialized)
-                && (array.Source is null || array.Operation == MongoArrayOperation.Map || AllFieldsDefaultSerialized(array.Source)),
+                && (array.Source is null || array.Operation == MongoArrayOperation.Map || AllFieldsDefaultSerialized(array.Source))
+                && (array.Second is null || AllFieldsDefaultSerialized(array.Second)),
             MongoArrayItemExpression item => item.Value.IsDefaultSerialized,
             MongoArrayAggregateExpression aggregate => !aggregate.ReturnsElement || aggregate.Array.Element.IsDefaultSerialized,
             MongoCurrentElementExpression current => current.Element.IsDefaultSerialized,
@@ -956,7 +963,7 @@ internal sealed partial class MongoExpressionTranslator
                 // A NullSafe field is a complex element scope, which always renders in the aggregation dialect, where `$in` of a
                 // null item is exactly `list.Contains(null)`; the query dialect's `{ field: null }` is not (it matches a missing field).
                 var arrayFieldExpr = ScopeField(arrayProperty, arrayFieldPath);
-                var itemNode = TranslateArrayContainsItem(Unwrap(containsItem), arrayProperty, allowNull: arrayFieldExpr.NullSafe);
+                var itemNode = TranslateArrayContainsItem(Unwrap(containsItem), arrayProperty, allowNull: arrayFieldExpr.NullSafe || IsVectorSearchFilter);
                 if (itemNode is null)
                     return TranslateArrayContains(call); // a null item; or e.g. a value-converted array, or a type mismatch — decline.
 
@@ -1521,6 +1528,9 @@ internal sealed partial class MongoExpressionTranslator
 
         if (TryTranslateArrayItemComparison(left, right, nodeType, out var arrayItemComparison))
             return arrayItemComparison;
+
+        if (TryTranslateArrayComparison(left, right, nodeType, out var arrayComparison))
+            return arrayComparison;
 
         // `x.P.ToString() == value` over a property stored as the string ToString() would produce.
         if (nodeType is ExpressionType.Equal or ExpressionType.NotEqual
@@ -2472,7 +2482,7 @@ internal sealed partial class MongoExpressionTranslator
             _ when MongoQueryLanguageRenderer.HasPartitioningOperatorForm(node) => true,
             // Reads a missing or null array as an empty one in both dialects, and an item it doesn't have as null.
             MongoArrayAnyExpression => MongoAggregationExpressionRenderer.CanRender(node),
-            MongoBinaryExpression itemComparison when MongoQueryLanguageRenderer.IsArrayItemComparison(itemComparison) => true,
+            MongoBinaryExpression itemComparison when MongoQueryLanguageRenderer.IsArrayFieldComparison(itemComparison) => true,
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not } not
                 => IsDialectInvariantForNegation(not.Operand) && MongoAggregationExpressionRenderer.CanRender(not),
             _ => !MongoQueryLanguageRenderer.IsQueryDialectRenderable(node)

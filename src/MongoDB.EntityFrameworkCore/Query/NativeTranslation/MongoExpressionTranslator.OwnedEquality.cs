@@ -89,7 +89,7 @@ internal sealed partial class MongoExpressionTranslator
                 var name = GetPropertyFieldPath(property);
                 return new MongoBinaryExpression(
                     isNotEqual ? MongoBinaryOperator.NotEqual : MongoBinaryOperator.Equal,
-                    new MongoFieldExpression(property, prefix.Length == 0 ? name : prefix + "." + name),
+                    new MongoFieldExpression(property, prefix.Length == 0 ? name : prefix + "." + name, ReadsMissingAsNull),
                     value);
             },
             combineWithAnd: !isNotEqual);
