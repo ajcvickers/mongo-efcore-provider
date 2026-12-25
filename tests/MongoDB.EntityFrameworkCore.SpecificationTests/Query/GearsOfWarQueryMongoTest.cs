@@ -7111,7 +7111,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 
         AssertMql(
             """
-Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander", null] }, null] }, "else" : { "$literal" : false } } } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "else" : { "$literal" : false } } } } }
 """);
     }
 #endif
