@@ -126,11 +126,10 @@ public class LookupThroughMissingReferenceTests(TemporaryDatabaseFixture databas
     public void ThenInclude_collection_and_reference_of_a_missing_reference(MongoQueryProvider mode)
     {
         using var db = Setup(mode);
-        AssertRows(mode, ["1:1:1,2", "2:-:none", "3:-:none", "4:-:"],
-            () => db.Orders.Include(o => o.Customer!.Notes).Include(o => o.Customer!.Card).OrderBy(o => o.Id).ToList()
+        Assert.Equal(["1:1:1,2", "2:-:none", "3:-:none", "4:-:"],
+            db.Orders.Include(o => o.Customer!.Notes).Include(o => o.Customer!.Card).OrderBy(o => o.Id).ToList()
                 .Select(o => $"{o.Id}:{Show(o.Customer?.Card?.Id)}:"
-                             + (o.Customer == null ? "none" : string.Join(",", o.Customer.Notes.Select(n => n.Id).Order()))),
-            refusedIn: MongoQueryProvider.NativeOnly);
+                             + (o.Customer == null ? "none" : string.Join(",", o.Customer.Notes.Select(n => n.Id).Order()))));
     }
 
     // These have no translation in any mode. One that is added has to return the same rows as the navigations above.
@@ -154,8 +153,8 @@ public class LookupThroughMissingReferenceTests(TemporaryDatabaseFixture databas
     public void Explicit_left_joins_on_a_key(MongoQueryProvider mode)
     {
         using var db = Setup(mode);
-        AssertRows(mode, ["1:1", "2:-", "3:-", "4:-"],
-            () => (from o in db.Orders
+        Assert.Equal(["1:1", "2:-", "3:-", "4:-"],
+            (from o in db.Orders
                    join c in db.Customers on o.CustomerId equals c.Id into cs
                    from c in cs.DefaultIfEmpty()
                    join k in db.Cards on c.Id equals k.CustomerId into ks
@@ -183,8 +182,8 @@ public class LookupThroughMissingReferenceTests(TemporaryDatabaseFixture databas
     public void Explicit_left_joins_on_a_nullable_value_keep_matching_null_to_null(MongoQueryProvider mode)
     {
         using var db = Setup(mode);
-        AssertRows(mode, ["1:1", "2:-", "3:-", "4:2", "4:3"],
-            () => (from o in db.Orders
+        Assert.Equal(["1:1", "2:-", "3:-", "4:2", "4:3"],
+            (from o in db.Orders
                    join c in db.Customers on o.CustomerId equals c.Id into cs
                    from c in cs.DefaultIfEmpty()
                    join k in db.Cards on c.Region equals k.Region into ks
@@ -197,8 +196,8 @@ public class LookupThroughMissingReferenceTests(TemporaryDatabaseFixture databas
     public void Explicit_left_joins_on_nullable_values_keep_matching_null_to_null(MongoQueryProvider mode)
     {
         using var db = Setup(mode);
-        AssertRows(mode, ["1:1", "2:-", "3:-", "4:2", "4:3"],
-            () => (from o in db.Orders
+        Assert.Equal(["1:1", "2:-", "3:-", "4:2", "4:3"],
+            (from o in db.Orders
                    join c in db.Customers on o.CustomerId equals c.Id into cs
                    from c in cs.DefaultIfEmpty()
                    join k in db.Cards on new { c.Region, c.Zone } equals new { k.Region, k.Zone } into ks
@@ -247,19 +246,6 @@ public class LookupThroughMissingReferenceTests(TemporaryDatabaseFixture databas
     }
 
     // A mode that can't translate a shape has to say so: it can never return other rows.
-    private static void AssertRows(
-        MongoQueryProvider mode, string[] expected, Func<IEnumerable<string>> query, params MongoQueryProvider[] refusedIn)
-    {
-        if (refusedIn.Contains(mode))
-        {
-            AssertRefused(() => query().ToList());
-        }
-        else
-        {
-            Assert.Equal(expected, query());
-        }
-    }
-
     private static void AssertRefused(Func<object> query)
     {
         var exception = Assert.ThrowsAny<Exception>(query);

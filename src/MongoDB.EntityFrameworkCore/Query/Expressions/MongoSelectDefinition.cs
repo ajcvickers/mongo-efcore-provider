@@ -75,7 +75,8 @@ internal sealed class MongoSelectDefinition
     private readonly List<MongoSelectOp> _postLookupPagingOps = [];
 
     /// <summary>
-    /// Ops moved out of <see cref="PipelineOps"/> by <see cref="DeferPipelineOpsPastConfirmedJoin"/>; emitted right
+    /// Ops moved out of <see cref="PipelineOps"/> by <see cref="DeferPipelineOpsPastConfirmedJoin"/>, and the limit of a reducer over the joined
+    /// rows (<see cref="AppendLimitAfterJoins"/>); emitted right
     /// after the confirmed join's <c>$lookup</c>/<c>$unwind</c> block(s), before any <c>$project</c>.
     /// </summary>
     public IReadOnlyList<MongoSelectOp> PostLookupPagingOps => _postLookupPagingOps;
@@ -118,13 +119,21 @@ internal sealed class MongoSelectDefinition
     /// like <see cref="JoinInnerAccessConfirmed"/> but separate so <see cref="Route"/> can decline this shape alone.
     /// </summary>
     /// <remarks>
-    /// The <c>$lookup</c> is registered before it is known whether a set op, projected <c>Distinct</c>/keyed
-    /// <c>GroupBy</c> or <c>Join</c> will attach, and those lowerer branches don't flush <see cref="PostJoinOps"/>
-    /// where this <c>$match</c> needs it, so <see cref="Route"/> declines the whole combination.
+    /// The <c>$lookup</c> is registered before it is known whether a set op or projected <c>Distinct</c>/keyed
+    /// <c>GroupBy</c> will attach, and those lowerer branches don't flush <see cref="PostJoinOps"/>
+    /// where this <c>$match</c> needs it, so <see cref="Route"/> declines the whole combination. A join is no obstacle: its <c>$lookup</c> is
+    /// ahead of <see cref="PostJoinOps"/> too, or has a place among them (<see cref="AppendJoin"/>). A join onto the counted collection itself
+    /// is declined when it is recorded, since both would have one alias.
     /// </remarks>
     internal bool ReferenceCollectionCountPredicateConfirmed => _referenceCollectionCountPredicateConfirmed;
 
     internal void MarkReferenceCollectionCountPredicateConfirmed() => _referenceCollectionCountPredicateConfirmed = true;
+
+    /// <summary>
+    /// Whether an operator has read what a <c>$lookup</c> adds, a joined document or the array behind a <c>Count</c> or <c>Any</c>, so it and
+    /// what follows are in <see cref="PostJoinOps"/>.
+    /// </summary>
+    internal bool RecordsPastLookups => _joinInnerAccessConfirmed || _referenceCollectionCountPredicateConfirmed;
 
     /// <summary>
     /// Moves a trailing <see cref="MongoSortOp"/> (earlier Outer-only keys of the same ordering chain) from
@@ -164,7 +173,7 @@ internal sealed class MongoSelectDefinition
         => SetOperation != null ? _trailingOps
             : IsProjectedDistinctOutput ? _postGroupOps
             : IsKeyedGroupOutput ? _postGroupOps
-            : _joinInnerAccessConfirmed || _referenceCollectionCountPredicateConfirmed ? _postJoinOps
+            : RecordsPastLookups ? _postJoinOps
             : _pipelineOps;
 
     /// <summary>
@@ -220,6 +229,12 @@ internal sealed class MongoSelectDefinition
 
     public void AppendLimit(MongoExpression count) => ActiveOps.Add(new MongoLimitOp(count));
 
+    /// <summary>
+    /// Limits the rows that the joins give, where <see cref="AppendLimit"/> would limit the outer documents: <c>owners.Join(…).First()</c>.
+    /// It goes in <see cref="PostLookupPagingOps"/>, after everything else that follows the joins.
+    /// </summary>
+    internal void AppendLimitAfterJoins(MongoExpression count) => _postLookupPagingOps.Add(new MongoLimitOp(count));
+
     /// <summary>Whole-entity <c>Distinct()</c>; a projected Distinct uses <see cref="Grouping"/>.</summary>
     public void AppendDistinct() => ActiveOps.Add(new MongoDistinctOp());
 
@@ -272,6 +287,10 @@ internal sealed class MongoSelectDefinition
     /// stage). Returns <see langword="false"/> without mutating when the tail isn't a sort; Last then uses
     /// <see cref="MongoCardinality.UnorderedLastRow"/>, Reverse declines.
     /// </summary>
+    /// <remarks>
+    /// Not for a sort that is ahead of a join which gives several rows for a document: flipping it turns the documents round, but not the rows of
+    /// each one. See <see cref="NativeTranslation.NativeCardinalityBinder.IsSortAheadOfRowChangingJoins"/>.
+    /// </remarks>
     internal bool TryFlipTrailingSortDirection()
     {
         var ops = ActiveOps;
@@ -1184,8 +1203,6 @@ internal sealed class MongoSelectDefinition
     /// </summary>
     internal void MarkSawNonBareJoinInner() => _sawNonBareJoinInner = true;
 
-    internal bool SawNonBareJoinInner => _sawNonBareJoinInner;
-
     /// <summary>
     /// Whether nothing at all is recorded on this select (including a declined operator, which records no op yet
     /// disqualifies). Required of a reference-<c>Include</c> join's inner side, because the flat <c>$lookup</c> carries no sub-pipeline.
@@ -1243,7 +1260,7 @@ internal sealed class MongoSelectDefinition
     internal NativeRoute Route
         => _hasUnsupportedOperator || HasUnconfirmedCandidateJoin
             || (_referenceCollectionCountPredicateConfirmed
-                && (SetOperation != null || Grouping != null || JoinScope != null || _unwindSources.Count > 0))
+                && (SetOperation != null || Grouping != null || _unwindSources.Count > 0))
             ? NativeRoute.Fallback
             // A GroupBy key was bound but no aggregate Select finalized it: fall back rather than emit an ungrouped scan.
             : PendingGroupKey != null && Grouping == null ? NativeRoute.Fallback
