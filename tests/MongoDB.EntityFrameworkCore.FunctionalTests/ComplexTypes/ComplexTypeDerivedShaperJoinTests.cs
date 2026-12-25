@@ -162,8 +162,8 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
             };
         }
 
-        AssertPerMode(collection, db => Run(db, 0), ["Dev|B-boss", "Guest|B-boss"], NotNativeAny, Serves, Serves);
-        AssertPerMode(collection, db => Run(db, 1), ["Dev|Boss|B-boss", "Guest|Boss|B-boss"], NotNativeAny, Serves, Serves);
+        AssertPerMode(collection, db => Run(db, 0), ["Dev|B-boss", "Guest|B-boss"], Serves, Serves, Serves);
+        AssertPerMode(collection, db => Run(db, 1), ["Dev|Boss|B-boss", "Guest|Boss|B-boss"], Serves, Serves, Serves);
         NativeModeAssert.NativeAndExpected(m => Outcome(collection, m, db => Run(db, 2)), ["Dev|Boss|B-boss|9", "Guest|Boss|B-boss|9"]);
     }
 

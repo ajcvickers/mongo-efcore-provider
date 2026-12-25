@@ -95,7 +95,7 @@ internal sealed partial class MongoExpressionTranslator
             keyProperties,
             keyProperty =>
             {
-                if (!TryExtractEntityMemberValue(otherSide, keyProperty, out var valueExpr))
+                if (!TryExtractEntityKeyValue(otherSide, keyProperty, out var valueExpr))
                     return null;
 
                 return new MongoBinaryExpression(
@@ -126,6 +126,23 @@ internal sealed partial class MongoExpressionTranslator
         }
 
         return combined;
+    }
+
+    // As TryExtractEntityMemberValue, also for a construction that does not set the key (`new Customer()`): the instance has its default.
+    private static bool TryExtractEntityKeyValue(Expression entityValue, IProperty key, [NotNullWhen(true)] out MongoExpression? result)
+    {
+        if (TryExtractEntityMemberValue(entityValue, key, out result))
+            return true;
+
+        var construction = entityValue is MemberInitExpression memberInit
+                           && !memberInit.Bindings.Any(b => MemberMatchesProperty(b.Member, key))
+            ? memberInit.NewExpression
+            : entityValue as NewExpression;
+        if (construction is not { Constructor: { } constructor, Arguments.Count: 0 })
+            return false;
+
+        result = new MongoConstantExpression(key.GetGetter().GetClrValue(constructor.Invoke(null)), key);
+        return true;
     }
 
     private static bool TryExtractEntityMemberValue(Expression entityValue, IProperty property, [NotNullWhen(true)] out MongoExpression? result)

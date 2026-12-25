@@ -143,8 +143,8 @@ public class AdHocQueryFiltersQueryMongoTest : AdHocQueryFiltersQueryTestBase
 #if (EF10 || EF11)
     public override async Task Query_filter_with_pk_fk_optimization()
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Query_filter_with_pk_fk_optimization(), "Expression not supported");
+        // Fails: The seeded entity gets a generated key other than the 1 that the test looks for EF-X522
+        await SpecFails.ThrowsAsync(() => base.Query_filter_with_pk_fk_optimization(), "Sequence contains no elements");
     }
 #endif
 
@@ -215,8 +215,8 @@ public class AdHocQueryFiltersQueryMongoTest : AdHocQueryFiltersQueryTestBase
 #if EF9
     public override async Task Query_filter_with_pk_fk_optimization()
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.TranslationFailedAsync(() => base.Query_filter_with_pk_fk_optimization());
+        // Fails: The seeded entity gets a generated key other than the 1 that the test looks for EF-X522
+        await SpecFails.ThrowsAsync(() => base.Query_filter_with_pk_fk_optimization(), "Sequence contains no elements");
     }
 #endif
 

@@ -328,20 +328,24 @@ internal sealed class MongoStreamingEntityMaterializerRewriter
 
         // The whole document is read before the row is judged, so the reader is left after it either way. A row missing a required reference is
         // dropped here rather than by a `$match` on the server (which costs about as much as the lookup it filters); the enumerator skips it.
-        var missing = rootPlan.LookupReferences
-            .Where(lookup => _requiredReferences.Any(required => lookup.Navigation == required || lookup.Navigation.Name == required.Name))
-            .ToList();
-        RowDroppingReferences = missing.Select(lookup => lookup.Navigation).ToList();
+        RowDroppingReferences = GetRowDroppingReferences(rootPlan).Select(lookup => lookup.Navigation).ToList();
         body.Add(
-            missing.Count == 0
-                ? rewrittenBody
-                : Expression.Condition(
-                    missing.Select(lookup => (Expression)Expression.Not(lookup.Target.Present!)).Aggregate(Expression.OrElse),
-                    Expression.Default(resultType),
-                    rewrittenBody));
+            IsRowDropped(rootPlan) is { } rowDropped
+                ? Expression.Condition(rowDropped, Expression.Default(resultType), rewrittenBody)
+                : rewrittenBody);
 
         return Expression.Block(resultType, allLocals, body);
     }
+
+    private IEnumerable<LookupReferencePlan> GetRowDroppingReferences(EntityPlan rootPlan)
+        => rootPlan.LookupReferences.Where(
+            lookup => _requiredReferences.Any(required => lookup.Navigation == required || lookup.Navigation.Name == required.Name));
+
+    // Whether, once the document has been read, its row is one to drop; null when no row is ever dropped.
+    private Expression? IsRowDropped(EntityPlan rootPlan)
+        => GetRowDroppingReferences(rootPlan)
+            .Select(lookup => (Expression)Expression.Not(lookup.Target.Present!))
+            .Aggregate((Expression?)null, (all, next) => all == null ? next : Expression.OrElse(all, next));
 
     /// <summary>
     /// Builds a reader of one owned collection of the root, for a projection that returns the collection (<c>new { o.Code, o.Lines }</c>):
@@ -1017,12 +1021,15 @@ internal sealed class MongoStreamingEntityMaterializerRewriter
 
         // A joined document always has its key. One without it is not a document at all: where a ThenInclude's parent matched nothing, `$lookup`
         // still creates the parent to hold the array. Nothing of it is required then (see BuildLookupReferenceDescent).
-        var keyPresent = tolerateNoKey ? KeyPresentFlag(plan) : null;
+        // Nor is anything required of a row that is dropped: a document without the foreign key itself matches nothing.
+        Expression? required = tolerateNoKey
+            ? KeyPresentFlag(plan)
+            : isDocumentRoot && IsRowDropped(plan) is { } rowDropped ? Expression.Not(rowDropped) : null;
         foreach (var (property, presenceFlag) in plan.RequiredPresence)
         {
             body.Add(
                 Expression.IfThen(
-                    keyPresent == null ? Expression.Not(presenceFlag) : Expression.AndAlso(keyPresent, Expression.Not(presenceFlag)),
+                    required == null ? Expression.Not(presenceFlag) : Expression.AndAlso(required, Expression.Not(presenceFlag)),
                     Expression.Throw(
                         Expression.New(
                             InvalidOperationExceptionCtor,

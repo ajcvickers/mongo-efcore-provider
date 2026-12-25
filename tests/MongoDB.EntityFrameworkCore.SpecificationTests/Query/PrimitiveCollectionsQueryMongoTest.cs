@@ -1770,7 +1770,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "String" : { "$eq" : "foo" } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : [{ "$literal" : [10, 111] }, 1, 2147483647] }, { "$literal" : [7, 42] }] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : true } }
 """);
     }
 #endif
@@ -3368,7 +3368,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : [{ "$literal" : [10, 111] }, 1, 2147483647] }, { "$literal" : [7, 42] }] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : true } }
 """);
     }
 #endif

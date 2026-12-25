@@ -303,8 +303,7 @@ public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
 #if (EF10 || EF11)
     public override async Task Filter_on_nested_DTO_with_interface_gets_simplified_correctly(bool async)
     {
-        // Fails: Filter on a nested DTO via an interface: serializer value type mismatch EF-X546
-        await SpecFails.ThrowsAsync(() => base.Filter_on_nested_DTO_with_interface_gets_simplified_correctly(async), "Value type of serializer");
+        await base.Filter_on_nested_DTO_with_interface_gets_simplified_correctly(async);
     }
 #endif
 
@@ -318,8 +317,7 @@ public class AdHocMiscellaneousQueryMongoTest : AdHocMiscellaneousQueryTestBase
 #if EF9
     public override async Task Filter_on_nested_DTO_with_interface_gets_simplified_correctly(bool async)
     {
-        // Fails: Argument exception while translating or materializing EF-X603
-        await SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Filter_on_nested_DTO_with_interface_gets_simplified_correctly(async));
+        await base.Filter_on_nested_DTO_with_interface_gets_simplified_correctly(async);
     }
 #endif
 

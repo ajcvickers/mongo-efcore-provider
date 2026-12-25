@@ -347,19 +347,16 @@ public class NativeJoinScopeConditionalProjectionTests(TemporaryDatabaseFixture 
         Assert.Equal(new[] { "1:False", "2:True", "3:True" }, actual);
     }
 
-    // An INNER join's Inner side is never null, so the check is constant; the shared gate declines it (as for the
-    // ternary and Where arms) rather than render a constant. The single matched row answers `false` for `== null`.
-    // The decline is conservative: with the left-outer guard removed the native query still answers correctly (the
-    // inner $unwind drops unmatched rows first), so this test, not a wrong result, is what pins that guard.
+    // An INNER join's Inner side is never null, so the check is constant. The single matched row answers `false` for `== null`.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Bare_entity_null_check_over_an_inner_join_declines(bool isNotNull)
+    public void Bare_entity_null_check_over_an_inner_join_is_served_natively(bool isNotNull)
     {
         var (ordersName, customersName, regionsName) = SeedNullCheckRows(
-            nameof(Bare_entity_null_check_over_an_inner_join_declines) + isNotNull);
+            nameof(Bare_entity_null_check_over_an_inner_join_is_served_natively) + isNotNull);
 
-        var actual = NativeModeAssert.DeclinesCleanly(mode =>
+        NativeModeAssert.NativeAndExpected(mode =>
         {
             using var db = new JoinScopeDbContext(database, ordersName, customersName, regionsName, mode);
             var joined = db.Set<Order>()
@@ -368,9 +365,7 @@ public class NativeJoinScopeConditionalProjectionTests(TemporaryDatabaseFixture 
             return isNotNull
                 ? joined.Select(x => x.c != null).ToList()
                 : joined.Select(x => x.c == null).ToList();
-        });
-
-        Assert.Equal(new[] { isNotNull }, actual);
+        }, [isNotNull]);
     }
 
     // Seeds OrderNo 1 (customer matched, region matched), 2 (null CustomerId) and 3 (dangling CustomerId: the customer

@@ -37,7 +37,7 @@ public class GearsOfWarQueryMongoTest : GearsOfWarQueryTestBase<GearsOfWarQueryM
 
         AssertMql(
             """
-Gears.{ "$match" : { "_id.Nickname" : null, "_id.SquadId" : 0 } }
+Gears.{ "$match" : { "_id.Nickname" : { "$eq" : null }, "_id.SquadId" : { "$eq" : 0 } } }
 """);
     }
 
@@ -337,7 +337,7 @@ Gears.{ "$match" : { "_t" : { "$eq" : "Officer" } } }, { "$lookup" : { "from" : 
 
         AssertMql(
             """
-Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Owner" : { "$ifNull" : ["$_lookup_Owner", null] } } }, { "$match" : { "_lookup_Owner._id.Nickname" : { "$ne" : "Paduk" } } }, { "$lookup" : { "from" : "Cities", "localField" : "_lookup_Owner.CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$unwind" : { "path" : "$_lookup_CityOfBirth", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_CityOfBirth" : { "$ifNull" : ["$_lookup_CityOfBirth", null] } } }, { "$sort" : { "_lookup_CityOfBirth._id" : 1, "_id" : 1 } }
+Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Cities", "localField" : "_lookup_Owner.CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$match" : { "_lookup_Owner._id.Nickname" : { "$ne" : "Paduk" } } }, { "$sort" : { "_lookup_CityOfBirth._id" : 1, "_id" : 1 } }
 """);
     }
 #endif
@@ -1039,7 +1039,7 @@ Gears.{ "$unionWith" : { "coll" : "Gears", "pipeline" : [] } }, { "$project" : {
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$unwind" : { "path" : "$_lookup_CityOfBirth", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$unwind" : { "path" : "$_lookup_AssignedCity", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_AssignedCity" : { "$ifNull" : ["$_lookup_AssignedCity", null] } } }, { "$match" : { "$expr" : { "$ne" : [{ "$let" : { "vars" : { "this" : { "$cond" : { "if" : { "$ne" : ["$_lookup_AssignedCity", null] }, "then" : "$_lookup_AssignedCity", "else" : "$_lookup_CityOfBirth" } } }, "in" : "$$this._id" } }, "Ephyra"] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_AssignedCity", null] }, null] }, "then" : { "$ifNull" : ["$_lookup_AssignedCity._id", null] }, "else" : "$_lookup_CityOfBirth._id" } }, { "$literal" : "Ephyra" }] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 #endif
@@ -1051,7 +1051,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "fore
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$unwind" : { "path" : "$_lookup_CityOfBirth", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$unwind" : { "path" : "$_lookup_AssignedCity", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_AssignedCity" : { "$ifNull" : ["$_lookup_AssignedCity", null] } } }, { "$match" : { "$expr" : { "$eq" : [{ "$let" : { "vars" : { "this" : { "$cond" : { "if" : { "$ne" : ["$_lookup_AssignedCity", null] }, "then" : "$_lookup_AssignedCity", "else" : "$_lookup_CityOfBirth" } } }, "in" : "$$this.Nation" } }, "Tyrus"] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "FullName" : "$FullName", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_AssignedCity", null] }, null] }, "then" : { "$ifNull" : ["$_lookup_AssignedCity.Nation", null] }, "else" : { "$ifNull" : ["$_lookup_CityOfBirth.Nation", null] } } }, { "$literal" : "Tyrus" }] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "FullName" : "$FullName", "_id" : 0 } }
 """);
     }
 #endif
@@ -1708,7 +1708,7 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Tags", "lo
 
         AssertMql(
             """
-Gears.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "Tags", "localField" : "_outer._id.Nickname", "foreignField" : "GearNickName", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "Outer" : "$_outer", "Inner" : "$_inner", "_id" : 0 } }, { "$sort" : { "Inner.Note" : 1 } }, { "$match" : { "Inner.GearNickName" : { "$ne" : "Cole Train" } } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "Tags", "localField" : "_outer.Outer._id.Nickname", "foreignField" : "GearNickName", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "Outer" : "$_outer", "Inner" : "$_inner", "_id" : 0 } }, { "$sort" : { "Outer.Outer._id.Nickname" : 1, "Inner._id" : 1 } }, { "$project" : { "_v" : "$Outer.Outer._id.Nickname", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag_1" } }, { "$unwind" : { "path" : "$_lookup_Tag_1", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "Tags", "localField" : "_id.Nickname", "foreignField" : "GearNickName", "as" : "_lookup_Tag" } }, { "$unwind" : { "path" : "$_lookup_Tag", "preserveNullAndEmptyArrays" : false } }, { "$sort" : { "_lookup_Tag.Note" : 1 } }, { "$match" : { "_lookup_Tag.GearNickName" : { "$ne" : "Cole Train" } } }, { "$sort" : { "_id.Nickname" : 1, "_lookup_Tag_1._id" : 1 } }, { "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 
@@ -2783,7 +2783,7 @@ Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "forei
 
         AssertMql(
             """
-Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "foreignField" : "_id", "as" : "_lookup_SynergyWith" } }, { "$unwind" : { "path" : "$_lookup_SynergyWith", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_SynergyWith" : { "$ifNull" : ["$_lookup_SynergyWith", null] } } }, { "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Owner" : { "$ifNull" : ["$_lookup_Owner", null] } } }, { "$sort" : { "IsAutomatic" : 1, "_lookup_Owner._id.Nickname" : -1, "_lookup_Owner._id.SquadId" : -1, "_lookup_SynergyWith._id" : 1, "Name" : 1 } }
+Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "foreignField" : "_id", "as" : "_lookup_SynergyWith" } }, { "$set" : { "_lookup_SynergyWith" : { "$arrayElemAt" : ["$_lookup_SynergyWith", 0] } } }, { "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "IsAutomatic" : 1, "_lookup_Owner._id.Nickname" : -1, "_lookup_Owner._id.SquadId" : -1, "_lookup_SynergyWith._id" : 1, "Name" : 1 } }
 """);
     }
 #endif
@@ -3326,8 +3326,12 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #if (EF10 || EF11)
     public override async Task Double_order_by_on_Like(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Double_order_by_on_Like(async), "Expression not supported");
+        await base.Double_order_by_on_Like(async);
+
+        AssertMql(
+            """
+Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "foreignField" : "_id", "as" : "_lookup_SynergyWith" } }, { "$set" : { "_lookup_SynergyWith" : { "$arrayElemAt" : ["$_lookup_SynergyWith", 0] } } }, { "$set" : { "__sort0" : { "$regexMatch" : { "input" : { "$ifNull" : ["$_lookup_SynergyWith.Name", null] }, "regex" : { "$regularExpression" : { "pattern" : "^.*Lancer\\z", "options" : "is" } } } } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }
+""");
     }
 #endif
 
@@ -3758,7 +3762,7 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Dom" } } }, { "$lookup" : { "fr
 
         AssertMql(
             """
-Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$project" : { "_v" : "$_lookup_Commander", "_id" : 0 } }, { "$project" : { "_lookup_Commander" : "$_v", "_id" : 0 } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$project" : { "_lookup_Commander" : "$_lookup_Commander", "_id" : 0 } }
 """);
     }
 #endif
@@ -3965,7 +3969,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignF
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander", null] }, null] }, "else" : { "$literal" : false } } } } }
 """);
     }
 #endif
@@ -5576,7 +5580,7 @@ Tags.{ "$project" : { "A" : "$GearNickName", "B" : { "$toString" : "$_id" }, "_i
 
         AssertMql(
             """
-Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Owner" : { "$ifNull" : ["$_lookup_Owner", null] } } }, { "$match" : { "_lookup_Owner._id.Nickname" : { "$ne" : "Paduk" } } }, { "$lookup" : { "from" : "Cities", "localField" : "_lookup_Owner.CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$unwind" : { "path" : "$_lookup_CityOfBirth", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_CityOfBirth" : { "$ifNull" : ["$_lookup_CityOfBirth", null] } } }, { "$sort" : { "_lookup_CityOfBirth._id" : 1, "_id" : 1 } }
+Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Cities", "localField" : "_lookup_Owner.CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$match" : { "_lookup_Owner._id.Nickname" : { "$ne" : "Paduk" } } }, { "$sort" : { "_lookup_CityOfBirth._id" : 1, "_id" : 1 } }
 """);
     }
 #endif
@@ -6779,7 +6783,7 @@ Weapons.{ "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "forei
 
         AssertMql(
             """
-Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "foreignField" : "_id", "as" : "_lookup_SynergyWith" } }, { "$unwind" : { "path" : "$_lookup_SynergyWith", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_SynergyWith" : { "$ifNull" : ["$_lookup_SynergyWith", null] } } }, { "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Owner" : { "$ifNull" : ["$_lookup_Owner", null] } } }, { "$sort" : { "IsAutomatic" : 1, "_lookup_Owner._id.Nickname" : -1, "_lookup_Owner._id.SquadId" : -1, "_lookup_SynergyWith._id" : 1, "Name" : 1 } }
+Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "foreignField" : "_id", "as" : "_lookup_SynergyWith" } }, { "$set" : { "_lookup_SynergyWith" : { "$arrayElemAt" : ["$_lookup_SynergyWith", 0] } } }, { "$lookup" : { "from" : "Gears", "localField" : "OwnerFullName", "foreignField" : "FullName", "as" : "_lookup_Owner" } }, { "$unwind" : { "path" : "$_lookup_Owner", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "IsAutomatic" : 1, "_lookup_Owner._id.Nickname" : -1, "_lookup_Owner._id.SquadId" : -1, "_lookup_SynergyWith._id" : 1, "Name" : 1 } }
 """);
     }
 #endif
@@ -6831,8 +6835,12 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #if EF8 || EF9
     public override async Task Double_order_by_on_Like(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.TranslationFailedAsync(() => base.Double_order_by_on_Like(async));
+        await base.Double_order_by_on_Like(async);
+
+        AssertMql(
+            """
+Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "foreignField" : "_id", "as" : "_lookup_SynergyWith" } }, { "$set" : { "_lookup_SynergyWith" : { "$arrayElemAt" : ["$_lookup_SynergyWith", 0] } } }, { "$set" : { "__sort0" : { "$regexMatch" : { "input" : { "$ifNull" : ["$_lookup_SynergyWith.Name", null] }, "regex" : { "$regularExpression" : { "pattern" : "^.*Lancer\\z", "options" : "is" } } } } } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }
+""");
     }
 #endif
 
@@ -6999,7 +7007,7 @@ Tags.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+W
 
         AssertMql(
             """
-Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$project" : { "_v" : "$_lookup_Commander", "_id" : 0 } }, { "$project" : { "_lookup_Commander" : "$_v", "_id" : 0 } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$project" : { "_lookup_Commander" : "$_lookup_Commander", "_id" : 0 } }
 """);
     }
 #endif
@@ -7067,7 +7075,7 @@ Gears.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander", null] }, null] }, "else" : { "$literal" : false } } } } }
 """);
     }
 #endif
