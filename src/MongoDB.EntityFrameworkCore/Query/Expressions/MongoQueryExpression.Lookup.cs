@@ -265,6 +265,17 @@ internal sealed partial class MongoQueryExpression
     }
 
     /// <summary>
+    /// Whether a row can lack the document a join puts at <paramref name="path"/> (<c>_inner</c>, or the alias of a <c>$lookup</c>), because
+    /// the join is left-outer. A path no join is known by counts as one that can be missing.
+    /// </summary>
+    internal bool IsJoinedDocumentOptional(string path)
+        => UsesDriverJoinFields
+            ? _joins.Any(j => j.IsLeftOuter)
+            : _pendingLookups.FirstOrDefault(l => l.As == path)?.PreserveNullAndEmptyArrays
+              ?? _joins.FirstOrDefault(j => j.Alias == path)?.IsLeftOuter
+              ?? true;
+
+    /// <summary>
     /// Whether this query involves join operations across multiple collections.
     /// </summary>
     public bool IsJoinQuery => _innerCollections.Count > 0;

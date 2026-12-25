@@ -449,14 +449,22 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Multiple_optional_navigation_with_Include(bool async)
     {
-        // Fails: Wrong results: a reference of an optional reference that matched nothing matches every document with no foreign key, and repeats the row EF-X530
-        await SpecFails.ThrowsAsync(() => base.Multiple_optional_navigation_with_Include(async), "Values differ");
+        await base.Multiple_optional_navigation_with_Include(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "Level3", "localField" : "_lookup_Level2._id", "foreignField" : "OneToOne_Optional_PK_Inverse3Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse3Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$lookup" : { "from" : "Level4", "localField" : "_lookup_Level3._id", "foreignField" : "OneToMany_Optional_Inverse4Id", "pipeline" : [{ "$match" : { "OneToMany_Optional_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level3._lookup_OneToMany_Optional3" } }
+""");
     }
 
     public override async Task Multiple_optional_navigation_with_string_based_Include(bool async)
     {
-        // Fails: Wrong results: a reference of an optional reference that matched nothing matches every document with no foreign key, and repeats the row EF-X530
-        await SpecFails.ThrowsAsync(() => base.Multiple_optional_navigation_with_string_based_Include(async), "Values differ");
+        await base.Multiple_optional_navigation_with_string_based_Include(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "Level3", "localField" : "_lookup_Level2._id", "foreignField" : "OneToOne_Optional_PK_Inverse3Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse3Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$lookup" : { "from" : "Level4", "localField" : "_lookup_Level3._id", "foreignField" : "OneToMany_Optional_Inverse4Id", "pipeline" : [{ "$match" : { "OneToMany_Optional_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level3._lookup_OneToMany_Optional3" } }
+""");
     }
 
     public override async Task Optional_navigation_with_order_by_and_Include(bool async)
