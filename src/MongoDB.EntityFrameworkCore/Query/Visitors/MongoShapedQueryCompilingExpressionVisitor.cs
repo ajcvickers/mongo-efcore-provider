@@ -235,7 +235,9 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         // Whole-element owned SelectMany: the lowerer emits $unwind + $replaceRoot, so root the shaper at the owned type; each document is one element.
         // Must precede the projectedEntityType == null fallback: FindEntityType returns null for a shared-type owned element, but
         // InnerEntityType (from the navigation) is correct.
-        if (mongoQueryExpression.Select.UnwindSource is { WholeElement: true } wholeElementUnwind)
+        // An aggregate over the elements (`Distinct().Count()`) returns a value.
+        if (mongoQueryExpression.Select.WholeElementSource is { } wholeElementUnwind
+            && mongoQueryExpression.Select.Route != NativeRoute.ScalarAggregate)
         {
             var elementType = wholeElementUnwind.InnerEntityType;
             return CompileShapedQuery(shapedQueryExpression, mongoQueryExpression, elementType,
@@ -1703,8 +1705,20 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
             }
         }
 
+        // A join from the rows of a SelectMany is the driver's to run: the $lookup made for it reads the native pipeline's rows, not the driver's.
+        var unwoundJoins = queryExpression.Select.UnwindSources.Where(s => s.IsJoin).ToList();
+        foreach (var innerEntityType in unwoundJoins.Select(s => s.Lookup!.TargetEntityType))
+        {
+            innerSources[innerEntityType] = CreateInnerSource(
+                mongoQueryContext, bsonSerializerFactory, innerEntityType, innerEntityType.GetCollectionName(), transaction);
+        }
+
+        var pendingLookups = unwoundJoins.Count == 0
+            ? queryExpression.GetPendingLookups()
+            : queryExpression.GetPendingLookups().Where(lookup => !unwoundJoins.Any(s => s.Lookup == lookup)).ToList();
+
         var queryTranslator = new MongoEFToLinqTranslatingExpressionVisitor(
-            queryContext, source.Expression, bsonSerializerFactory, queryExpression.GetPendingLookups(), innerSources);
+            queryContext, source.Expression, bsonSerializerFactory, pendingLookups, innerSources);
         var translatedQuery = translate(queryTranslator, queryExpression.CapturedExpression);
 
         var executableQuery = new MongoExecutableQuery(

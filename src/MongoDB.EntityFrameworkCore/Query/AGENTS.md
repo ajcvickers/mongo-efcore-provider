@@ -167,6 +167,20 @@ Scope, joins, grouping:
   the root's field of that name, without an error. A document that may be missing (a left-outer level, or one read through it) makes its
   fields `NullSafe`, which is what gives the comparisons their null guards. An entity is compared by key, and `== null` tests its document. The
   single-scope arms run first and keep their pipelines; this is what they decline. What it projects goes through `CreateValueProjection` (#244, below).
+- **What follows a `SelectMany` runs over the unwound rows (#284)**: `MongoSelectDefinition.UnwindOps` holds each unwind (`MongoUnwindOp`) and the
+  operators after it, in the order written, and `ActiveOps` records there while `IsUnwindTerminalOnly`. The rows are resolved like a joined row
+  (`NativeJoinScopeTranslator.TryGetRowScope`, `TryRewriteJoined`): the owner, then one scope for each source.
+  - After `{ $unwind: "$Items" }` the owner's `Items` is ONE element. A read of the collection off the owner (`o.Items.Count`) must decline
+    (`ReadsUnwoundCollection`); the pipeline would fail on the server, or read null. A new arm that translates an owner-scope expression must ask it.
+  - A join from the rows (`join p in products on i.ProductId equals p.Id`, or a navigation of a referenced element) is one more source
+    (`MongoUnwindSource.Join`, `TryTranslateJoinFromUnwoundRows`), not a `JoinInfo`: its `$lookup` reads its key from inside the unwound element, so the
+    lowerer emits it in its place among `UnwindOps` and leaves it out of the `$lookup`s before them. The fallback must not see that `$lookup`: the
+    driver runs the join itself, so the compile step gives the bridge the joined collection as a join source instead. `DriverLinq` still takes
+    `TranslateJoinCore`.
+  - The whole element can be any source, not only the last (`join p in products .. select i`): ask `WholeElementSource`, not `UnwindSource`.
+  - Whole-element `Distinct` is a no-op, because each row is an element of its own; not after a join, which can repeat a document.
+  - Refused: `GroupBy`, another `SelectMany` and set operations after it, a filter or sort on the members of an inner `Select`
+    (`SelectMany(o => o.Items.Select(..)).Where(..)`), and a whole entity beside other values.
 - **A construction or conditional over a join that can't be read back whole is built by the shaper**
   (`NativeJoinScopeProjectionBinder.TryStageClientMember`): one whose class map names a member differently (`Id` is `_id`), or any over a
   chain. Each value it reads, and a conditional's test, is projected as `_cr<N>`; `MongoSelectDefinition.AddJoinedClientMember` keeps the

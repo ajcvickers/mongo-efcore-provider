@@ -108,6 +108,13 @@ internal static class NativeSlotPopulator
             return;
         }
 
+        // The rows of a SelectMany. What follows runs over them (MongoSelectDefinition.UnwindOps), and reads the owner and the element of each.
+        if (mongoQ.Select.IsUnwindTerminalOnly && IsSevenSlotOperator(methodDefinition))
+        {
+            PopulateUnwoundRowSlot(mongoQ, methodDefinition, call);
+            return;
+        }
+
         // Post-group guard. After a GroupBy or projected Distinct a slot operator runs over the grouped result, but the arms below resolve members against
         // the entity: an aggregate alias shadowing an entity property ("Amount") would emit a pre-$group $match/$sort and silently return wrong data.
         // Grouped Select/OfType and reducer/aggregate arms aren't slot operators, so GroupBy(key).Select(aggregate) still goes native.
@@ -378,8 +385,11 @@ internal static class NativeSlotPopulator
         {
             // Might be nav-expansion of a single-level reference Include: record a candidate rather than marking non-native; TranslateSelect confirms it when the
             // trailing IncludeExpression matches. Unconfirmed candidates route to Fallback (default-deny), so a user join is unaffected (MongoSelectDefinition
-            // §Reference-Include candidate join).
-            mongoQ.Select.MarkSawCandidateReferenceIncludeJoin();
+            // §Reference-Include candidate join). A join from the rows of a SelectMany is one of their sources (TryTranslateJoinFromUnwoundRows).
+            if (mongoQ.Joins.Count > 0 || !mongoQ.Select.IsUnwindTerminalOnly)
+            {
+                mongoQ.Select.MarkSawCandidateReferenceIncludeJoin();
+            }
         }
         else if (call.IsVectorSearch())
         {
@@ -397,13 +407,57 @@ internal static class NativeSlotPopulator
         }
     }
 
+    private static void PopulateUnwoundRowSlot(MongoQueryExpression mongoQ, MethodInfo methodDefinition, MethodCallExpression call)
+    {
+        if (methodDefinition == QueryableMethods.Skip || methodDefinition == QueryableMethods.Take)
+        {
+            PopulatePagingSlot(
+                mongoQ, call, methodDefinition == QueryableMethods.Skip ? mongoQ.Select.AppendSkip : mongoQ.Select.AppendLimit);
+            return;
+        }
+
+        var lambda = call.Arguments[1].UnwrapLambdaFromQuote();
+        if (methodDefinition == QueryableMethods.Where)
+        {
+            if (TryTranslateJoinedPredicate(
+                    mongoQ, lambda.Parameters[0], lambda.Body, onlyAcrossDocuments: false, out var conjuncts, needsJoined: false))
+            {
+                conjuncts.ForEach(mongoQ.Select.AddPredicateConjunct);
+            }
+            else
+            {
+                mongoQ.Select.MarkNotNativelyRepresentable();
+            }
+
+            return;
+        }
+
+        if (!TryTranslateJoinedSortKey(mongoQ, lambda.Parameters[0], lambda.Body, out var key, needsJoined: false))
+        {
+            mongoQ.Select.MarkNotNativelyRepresentable();
+            return;
+        }
+
+        var ordering = new MongoOrdering(
+            key, methodDefinition == QueryableMethods.OrderBy || methodDefinition == QueryableMethods.ThenBy);
+        if (methodDefinition == QueryableMethods.OrderBy || methodDefinition == QueryableMethods.OrderByDescending)
+        {
+            mongoQ.Select.StartOrReplaceSort(ordering);
+        }
+        else
+        {
+            mongoQ.Select.AppendThenBy(ordering);
+        }
+    }
+
     /// <summary>
     /// Translates a <c>Where</c> body over any documents of a joined row, one <c>&amp;&amp;</c> operand at a time. Pure: every operand or none.
-    /// <paramref name="onlyAcrossDocuments"/> admits it only if an operand reads more than one document.
+    /// <paramref name="onlyAcrossDocuments"/> admits it only if an operand reads more than one document, <paramref name="needsJoined"/> only if one
+    /// reads a document other than the root.
     /// </summary>
     private static bool TryTranslateJoinedPredicate(
         MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, bool onlyAcrossDocuments,
-        [NotNullWhen(true)] out List<MongoExpression>? conjuncts)
+        [NotNullWhen(true)] out List<MongoExpression>? conjuncts, bool needsJoined = true)
     {
         conjuncts = null;
         var translated = new List<MongoExpression>();
@@ -411,7 +465,7 @@ internal static class NativeSlotPopulator
         var readsJoined = false;
         foreach (var node in body.FlattenAndAlso())
         {
-            if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, node, out var joined)
+            if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, node, out var joined, allowRowIndependent: !needsJoined)
                 || !joined.Translator.TryTranslate(joined.Body, out var conjunct))
             {
                 return false;
@@ -422,7 +476,7 @@ internal static class NativeSlotPopulator
             translated.Add(conjunct);
         }
 
-        if (!readsJoined || onlyAcrossDocuments && !readsAcross)
+        if (needsJoined && !readsJoined || onlyAcrossDocuments && !readsAcross)
         {
             return false;
         }
@@ -442,10 +496,11 @@ internal static class NativeSlotPopulator
 
     /// <summary>Translates a sort key over any documents of a joined row.</summary>
     private static bool TryTranslateJoinedSortKey(
-        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoExpression? key)
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoExpression? key,
+        bool needsJoined = true)
     {
         key = null;
-        if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined) || !joined.ReadsJoined)
+        if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined) || needsJoined && !joined.ReadsJoined)
         {
             return false;
         }

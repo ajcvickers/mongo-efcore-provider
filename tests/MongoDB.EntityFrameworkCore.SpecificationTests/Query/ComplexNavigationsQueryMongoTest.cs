@@ -887,19 +887,15 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
     }
 #endif
 
-#if EF8 || EF9 || (EF10 || EF11)
     public override async Task SelectMany_navigation_property_and_projection(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.TranslationFailedAsync(() => base.SelectMany_navigation_property_and_projection(async));
+        await base.SelectMany_navigation_property_and_projection(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "OneToMany_Optional_Inverse2Id", "as" : "_lookup_OneToMany_Optional1" } }, { "$unwind" : { "path" : "$_lookup_OneToMany_Optional1", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "_v" : "$_lookup_OneToMany_Optional1.Name", "_id" : 0 } }
+""");
     }
-#else
-    public override async Task SelectMany_navigation_property_and_projection(bool async)
-    {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.SelectMany_navigation_property_and_projection(async), "could not be translated");
-    }
-#endif
 
 #if EF8 || EF9 || (EF10 || EF11)
     public override async Task SelectMany_navigation_property_and_filter_before(bool async)
@@ -917,8 +913,8 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
     public override async Task SelectMany_navigation_property_and_filter_after(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.SelectMany_navigation_property_and_filter_after(async), "could not be translated");
+        // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.SelectMany_navigation_property_and_filter_after(async));
     }
 
     public override async Task SelectMany_nested_navigation_property_required(bool async)

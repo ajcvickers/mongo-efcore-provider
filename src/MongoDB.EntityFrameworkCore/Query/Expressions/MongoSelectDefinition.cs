@@ -20,6 +20,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
 
+using Microsoft.EntityFrameworkCore.Metadata;
+
 namespace MongoDB.EntityFrameworkCore.Query.Expressions;
 
 /// <summary>
@@ -101,6 +103,15 @@ internal sealed class MongoSelectDefinition
     /// <summary>Sort/page ops recorded after a degenerate/keyed <c>$group</c>; emitted after its flattening <c>$project</c>.</summary>
     public IReadOnlyList<MongoSelectOp> PostGroupOps => _postGroupOps;
 
+    // The unwinds of a SelectMany and the operators after them, in the order written.
+    private readonly List<MongoSelectOp> _unwindOps = [];
+
+    /// <summary>
+    /// The unwinds of a <c>SelectMany</c> (<see cref="MongoUnwindOp"/>) and the operators that run over the unwound rows; emitted after
+    /// <see cref="PipelineOps"/> and before the <c>$replaceRoot</c> or <c>$project</c> that shapes the result.
+    /// </summary>
+    public IReadOnlyList<MongoSelectOp> UnwindOps => _unwindOps;
+
     private bool _joinInnerAccessConfirmed;
 
     /// <summary>
@@ -159,6 +170,7 @@ internal sealed class MongoSelectDefinition
     /// <summary>
     /// The op list the merge methods currently target: <see cref="TrailingOps"/> after a set op;
     /// <see cref="PostGroupOps"/> once a projected Distinct's or keyed GroupBy's <c>$group</c> is finalized;
+    /// <see cref="UnwindOps"/> after a <c>SelectMany</c>;
     /// <see cref="PostJoinOps"/> once a join's Inner access (or reference-collection Count predicate) is confirmed;
     /// otherwise <see cref="PipelineOps"/>. A finalized grouping takes precedence over a confirmed join, because the
     /// lowerer emits the join's <c>$lookup</c>s and <see cref="PostJoinOps"/> before <c>$group</c>: a post-group op
@@ -173,6 +185,7 @@ internal sealed class MongoSelectDefinition
         => SetOperation != null ? _trailingOps
             : IsProjectedDistinctOutput ? _postGroupOps
             : IsKeyedGroupOutput ? _postGroupOps
+            : _unwindSources.Count > 0 ? _unwindOps
             : RecordsPastLookups ? _postJoinOps
             : _pipelineOps;
 
@@ -892,14 +905,15 @@ internal sealed class MongoSelectDefinition
     /// between rows, so <c>Distinct</c> (which would dedup by the projected test and branch reads) declines too.
     /// </summary>
     internal bool HasClientConditionalProjectionLeaf
-        => _clientConditionalMembers is { Count: > 0 } || _clientOperandMembers is { Count: > 0 } || _joinedClientMembers is { Count: > 0 };
+        => _clientConditionalMembers is { Count: > 0 } || _clientOperandMembers is { Count: > 0 }
+           || _joinedClientMembers?.Values.Any(reads => reads.Count > 0) == true;
 
     private Dictionary<string, IReadOnlyDictionary<Expression, string>>? _joinedClientMembers;
 
     /// <summary>
     /// Records that <paramref name="memberName"/>'s leaf over a join scope is constructed by the shaper
     /// (<c>o.Customer == null ? null : new Dto { Id = o.Customer.Id }</c>) from <paramref name="reads"/>: the nodes of that leaf that read the
-    /// row, by reference, each with the alias it is projected under.
+    /// row, by reference, each with the alias it is projected under. There are none if the leaf is the same for every row.
     /// </summary>
     internal void AddJoinedClientMember(string memberName, IReadOnlyDictionary<Expression, string> reads)
     {
@@ -1109,20 +1123,37 @@ internal sealed class MongoSelectDefinition
     private readonly List<MongoUnwindSource> _unwindSources = [];
 
     /// <summary>
-    /// The terminal SelectMany unwind sources: one for single-level, two for a nested reference SelectMany correlated off
-    /// the first's element (<see cref="NativeTranslation.NativeSelectManyBinder.TryBindNestedReferenceNavUnwind"/>).
+    /// What a SelectMany unwinds: one source for single-level, two for a nested reference SelectMany correlated off
+    /// the first's element (<see cref="NativeTranslation.NativeSelectManyBinder.TryBindNestedReferenceNavUnwind"/>), and one for each join from the rows.
     /// </summary>
     public IReadOnlyList<MongoUnwindSource> UnwindSources => _unwindSources;
 
-    internal void AddUnwindSource(MongoUnwindSource source) => _unwindSources.Add(source);
+    internal void AddUnwindSource(MongoUnwindSource source)
+    {
+        _unwindSources.Add(source);
+        _unwindOps.Add(new MongoUnwindOp(source));
+    }
 
-    /// <summary>The last (terminal) unwind source; what every single-source consumer needs.</summary>
+    /// <summary>The type of the rows that a <c>SelectMany</c> started from, if <c>OfType</c> narrowed them; otherwise that of the collection.</summary>
+    internal IEntityType? UnwoundRootType { get; set; }
+
+    /// <summary>
+    /// <see langword="true"/> while a <c>SelectMany</c> (and joins that start from it) is the only terminal. The rows are then the unwound ones, and
+    /// <see cref="UnwindOps"/> takes the operators that follow.
+    /// </summary>
+    internal bool IsUnwindTerminalOnly
+        => UnwindSources.Count > 0 && !IsGroupBy && !IsDistinct && !IsSetOp && Grouping == null;
+
+    /// <summary>The last unwind source; what every single-source consumer needs.</summary>
     internal MongoUnwindSource? UnwindSource => _unwindSources.Count > 0 ? _unwindSources[^1] : null;
+
+    /// <summary>The source whose element is the result (<see cref="MongoUnwindSource.WholeElement"/>): the last one, or an earlier one if joins follow it.</summary>
+    internal MongoUnwindSource? WholeElementSource => _unwindSources.Find(source => source.WholeElement);
 
     /// <summary>Exactly one reference unwind is the only terminal: the carve-out <c>TranslateSelectMany</c> checks before its <see cref="HasTerminalOperator"/> guard, letting a second SelectMany try nested-reference recognition.</summary>
     internal bool IsSingleReferenceUnwindTerminalOnly
-        => UnwindSources.Count == 1 && UnwindSources[0].Kind == MongoUnwindSourceKind.Reference
-           && !IsGroupBy && !IsDistinct && !IsSetOp && Grouping == null;
+        => IsUnwindTerminalOnly && Projection.Count == 0 && Cardinality == null
+           && UnwindSources is [{ Kind: MongoUnwindSourceKind.Reference, IsJoin: false, WholeElement: false }];
 
     private bool _isGroupByFallbackUnsafe;
 

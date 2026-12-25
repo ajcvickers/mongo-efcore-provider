@@ -44,7 +44,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
     protected override ShapedQueryExpression? TranslateLeftJoin(ShapedQueryExpression outer, ShapedQueryExpression inner,
         LambdaExpression outerKeySelector, LambdaExpression innerKeySelector, LambdaExpression resultSelector)
-        => TranslateJoinCore(outer, inner, outerKeySelector, innerKeySelector, resultSelector, isLeftOuter: true);
+        => TryTranslateJoinFromUnwoundRows(outer, inner, outerKeySelector, innerKeySelector, resultSelector, isLeftOuter: true)
+           ?? TranslateJoinCore(outer, inner, outerKeySelector, innerKeySelector, resultSelector, isLeftOuter: true);
 
 #if !EF8 && !EF9
     protected override ShapedQueryExpression? TranslateRightJoin(ShapedQueryExpression outer, ShapedQueryExpression inner,
@@ -60,7 +61,108 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
     protected override ShapedQueryExpression? TranslateJoin(ShapedQueryExpression outer, ShapedQueryExpression inner,
         LambdaExpression outerKeySelector, LambdaExpression innerKeySelector, LambdaExpression resultSelector)
-        => TranslateJoinCore(outer, inner, outerKeySelector, innerKeySelector, resultSelector, isLeftOuter: false);
+        => TryTranslateJoinFromUnwoundRows(outer, inner, outerKeySelector, innerKeySelector, resultSelector, isLeftOuter: false)
+           ?? TranslateJoinCore(outer, inner, outerKeySelector, innerKeySelector, resultSelector, isLeftOuter: false);
+
+    /// <summary>
+    /// A join from the rows of a <c>SelectMany</c> (<c>from o in owners from i in o.Items join p in products on i.ProductId equals p.Id</c>): one more
+    /// source of the rows (<see cref="MongoUnwindSource.Join"/>), whose <c>$lookup</c> runs after the <c>$unwind</c>s and reads its key from any
+    /// document of the row. <see langword="null"/>, with nothing changed, if it can't be one.
+    /// </summary>
+    private ShapedQueryExpression? TryTranslateJoinFromUnwoundRows(
+        ShapedQueryExpression outer, ShapedQueryExpression inner,
+        LambdaExpression outerKeySelector, LambdaExpression innerKeySelector, LambdaExpression resultSelector, bool isLeftOuter)
+    {
+        var query = (MongoQueryExpression)outer.QueryExpression;
+        var innerQuery = (MongoQueryExpression)inner.QueryExpression;
+        var select = query.Select;
+        if (((MongoQueryCompilationContext)QueryCompilationContext).QueryProvider == Infrastructure.MongoQueryProvider.DriverLinq
+            || select is not { IsUnwindTerminalOnly: true, HasUnsupportedOperator: false, Cardinality: null, Projection.Count: 0, WholeElementSource: null }
+            || query.Joins.Count > 0
+            || inner.ShaperExpression is not StructuralTypeShaperExpression { StructuralType: IEntityType innerType }
+            || !innerQuery.Select.IsBareCollectionScan && !innerQuery.Select.IsFilterOnlyCollectionScan
+            || !TryResolveUnwoundRowKeys(query, innerType, outerKeySelector, innerKeySelector, out var keys, out var missingSource))
+        {
+            return null;
+        }
+
+        var alias = query.GetUnusedLookupAlias($"_lookup_{innerType.ShortName()}");
+        var collectionType = innerQuery.CollectionExpression.EntityType;
+        var parentGuard = missingSource is null
+            ? null
+            : LookupParentGuard.Create(
+                missingSource.InnerScopePath, keys.Select(k => (k.OuterMayBeNull, k.Pair.ForeignField, k.InnerMayBeNull)).ToList());
+        var lookup = keys.Count == 1
+            ? new LookupExpression(
+                collectionType, collectionType.GetCollectionName(), keys[0].Pair.LocalField, keys[0].Pair.ForeignField, alias, forceUnwind: true)
+            {
+                PreserveNullAndEmptyArrays = isLeftOuter, ParentGuard = parentGuard
+            }
+            : new LookupExpression(
+                collectionType, collectionType.GetCollectionName(), keys.Select(k => k.Pair).ToList(), alias, forceUnwind: true)
+            {
+                PreserveNullAndEmptyArrays = isLeftOuter, ParentGuard = parentGuard
+            };
+
+        if (!innerQuery.Select.IsBareCollectionScan && !TryCarryInnerFilterOnLookup(innerQuery.Select, collectionType, lookup))
+        {
+            return null;
+        }
+
+        query.AddLookup(lookup);
+        select.AddUnwindSource(MongoUnwindSource.Join(innerType, lookup));
+        return BuildBareNavWrappedShaper(outer, query, resultSelector);
+    }
+
+    // The fields that a join from the rows of a SelectMany compares, the local ones from the root of the row. missingSource is the document that they
+    // are read from, if a left join can leave it out.
+    private static bool TryResolveUnwoundRowKeys(
+        MongoQueryExpression query, IEntityType innerType, LambdaExpression outerKeySelector, LambdaExpression innerKeySelector,
+        out List<(LookupKeyPair Pair, bool OuterMayBeNull, bool InnerMayBeNull)> keys, out MongoUnwindSource? missingSource)
+    {
+        keys = [];
+        missingSource = null;
+
+        if (!TryGetAnonymousJoinKeyMembers(outerKeySelector, innerKeySelector, out var outerMembers, out var innerNames))
+        {
+            if (!IsDirectKeyRead(innerKeySelector) || innerKeySelector.Body.TryGetSimplePropertyName() is not { } innerName)
+            {
+                return false;
+            }
+
+            (outerMembers, innerNames) = ([outerKeySelector.Body], [innerName]);
+        }
+
+        for (var i = 0; i < outerMembers.Count; i++)
+        {
+            if (innerType.FindProperty(innerNames[i]) is not { } innerProperty
+                || !NativeJoinScopeTranslator.TryRewriteJoined(query, outerKeySelector.Parameters[0], outerMembers[i], out var outerKey)
+                || !outerKey.Translator.TryTranslateField(outerKey.Body, out var field)
+                || !IsStoredEqualityFaithfulKeyPair(field.Property, innerProperty))
+            {
+                return false;
+            }
+
+            if (query.Select.UnwindSources.FirstOrDefault(
+                    s => s.MayBeMissing && field.ElementName.StartsWith(s.InnerScopePath + ".", StringComparison.Ordinal)) is { } source)
+            {
+                if (missingSource is not null && missingSource != source)
+                {
+                    return false;
+                }
+
+                missingSource = source;
+            }
+
+            var outerMayBeNull = field.Property.IsNullable || field.NullSafe;
+            keys.Add((
+                new LookupKeyPair(
+                    field.ElementName, LookupExpression.GetFieldPath(innerProperty), outerMayBeNull || innerProperty.IsNullable),
+                outerMayBeNull, innerProperty.IsNullable));
+        }
+
+        return true;
+    }
 
     // isLeftOuter carries the LINQ operator's join semantics to the emitted $lookup/$unwind: Join is inner, LeftJoin/
     // GroupJoin are left-outer. EF lowers a REQUIRED reference navigation to Queryable.Join, which drops principals with
@@ -236,12 +338,17 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             return true;
         }
 
+        return joinInfo.Lookup is { } lookup && TryCarryInnerFilterOnLookup(innerSelect, joinInfo.InnerEntityType, lookup);
+    }
+
+    private static bool TryCarryInnerFilterOnLookup(MongoSelectDefinition innerSelect, IEntityType innerEntityType, LookupExpression lookup)
+    {
         // A TPH-derived root is normally rewritten to OfType<TDerived>(root) by the preprocessor (DerivedEntityRootNarrower), so
         // the discriminator is part of the carried predicate. A derived collection type can only reach here un-narrowed (the
         // preprocessor skips a vector search), and a filter with no discriminator would join sibling-type documents: decline.
         if (!innerSelect.IsFilterOnlyCollectionScan
-            || joinInfo.InnerEntityType.BaseType is not null
-            || joinInfo.Lookup is not { CompositeKey: null, PipelineKind: LookupPipelineKind.None } lookup)
+            || innerEntityType.BaseType is not null
+            || lookup is not { CompositeKey: null, PipelineKind: LookupPipelineKind.None })
         {
             return false;
         }

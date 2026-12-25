@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace MongoDB.EntityFrameworkCore.Query.Expressions;
 
-/// <summary>Which kind of collection a terminal native SelectMany unwinds.</summary>
+/// <summary>Which kind of collection a native SelectMany unwinds.</summary>
 internal enum MongoUnwindSourceKind
 {
     /// <summary>An embedded array already on the root document.</summary>
@@ -28,7 +28,7 @@ internal enum MongoUnwindSourceKind
 }
 
 /// <summary>
-/// A terminal SelectMany's collection source. Construct via <see cref="Owned"/>/<see cref="Reference"/>, which
+/// What a SelectMany unwinds. Construct via <see cref="Owned"/>/<see cref="Reference"/>/<see cref="Join"/>, which
 /// enforce that <see cref="Lookup"/> is null for owned and non-null for reference sources.
 /// </summary>
 internal sealed class MongoUnwindSource
@@ -49,6 +49,10 @@ internal sealed class MongoUnwindSource
     public static MongoUnwindSource Reference(string innerScopePath, IEntityType innerEntityType, LookupExpression lookup)
         => new(MongoUnwindSourceKind.Reference, innerScopePath, innerEntityType, lookup);
 
+    /// <summary>A join from the unwound rows; <paramref name="lookup"/> reads its local field from them.</summary>
+    public static MongoUnwindSource Join(IEntityType innerEntityType, LookupExpression lookup)
+        => new(MongoUnwindSourceKind.Reference, lookup.As, innerEntityType, lookup) { IsJoin = true };
+
     public MongoUnwindSourceKind Kind { get; }
 
     /// <summary>The scope to unwind (element path or <c>$lookup</c> alias).</summary>
@@ -58,6 +62,21 @@ internal sealed class MongoUnwindSource
     public IEntityType InnerEntityType { get; }
 
     public LookupExpression? Lookup { get; }
+
+    /// <summary>
+    /// Whether the documents come from a join the user wrote (or one for a navigation of the element) and not from a collection of the row. Several rows
+    /// can then have the same one.
+    /// </summary>
+    public bool IsJoin { get; init; }
+
+    /// <summary>Whether a row is kept when nothing matches, so that the document can be missing from it.</summary>
+    public bool MayBeMissing => Lookup is { PreserveNullAndEmptyArrays: true };
+
+    /// <summary>
+    /// The navigation whose array the <c>$unwind</c> replaces with one of its elements. The array itself can't be read from a row any more.
+    /// </summary>
+    public string? UnwoundNavigationName
+        => Kind == MongoUnwindSourceKind.Owned ? InnerEntityType.FindOwnership()?.PrincipalToDependent?.Name : null;
 
     /// <summary>
     /// Set by <c>TranslateSelect</c> when the selector returns the whole inner element; the lowerer then appends a

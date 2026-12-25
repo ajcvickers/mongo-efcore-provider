@@ -647,11 +647,8 @@ public class NativeSelectManyBinderTests
     }
 
     [Fact]
-    public void TryBindTransparentIdentifierProjection_bare_computed_body_containing_a_count_returns_false()
+    public void TryBindTransparentIdentifierProjection_bare_computed_body_containing_a_count_returns_true()
     {
-        // Mirrors NativeProjectionBinder's tier-2 subtree rule: a `$size` anywhere under the body renders as a
-        // bare `$size` on the un-stripped driver fallback, a server error on a missing or null array.
-        // `ti.Inner.Notes.Count * 2` has an arithmetic top node, so only the subtree check declines it.
         var mongoQ = TestQuery();
         mongoQ.Select.AddUnwindSource(MongoUnwindSource.Owned("Items", ItemEntityType(mongoQ)));
 
@@ -659,26 +656,46 @@ public class NativeSelectManyBinderTests
         var count = Expression.Property(Expression.Property(inner, nameof(Item.Notes)), nameof(List<Note>.Count));
         var selector = Expression.Lambda(Expression.Multiply(count, Expression.Constant(2)), ti);
 
-        Assert.False(NativeSelectManyBinder.TryBindTransparentIdentifierProjection(mongoQ, selector, out var bareAlias));
-        Assert.Null(bareAlias);
-        Assert.Empty(mongoQ.Select.Projection);
+        Assert.True(NativeSelectManyBinder.TryBindTransparentIdentifierProjection(mongoQ, selector, out var bareAlias));
+        Assert.Equal("_v", bareAlias);
+        var binary = Assert.IsType<MongoBinaryExpression>(Assert.Single(mongoQ.Select.Projection).Expression);
+        Assert.Equal("Items.Notes", Assert.IsType<MongoSizeExpression>(binary.Left).FieldName);
     }
 
     [Fact]
-    public void TryBindTransparentIdentifierProjection_bare_member_access_body_still_returns_false()
+    public void TryBindTransparentIdentifierProjection_reading_the_unwound_array_returns_false()
     {
-        // Only an arithmetic bare body is admitted. A bare member access (`ti.Inner.Name`) is path-addressable,
-        // so its alias would have to be its own document path for a late fallback (tier 1), not `_v`. Without
-        // NativeProjectionBinder.IsArithmeticLeafShape's gate the member loop's first branch would bind it under `_v`.
+        // `ti.Outer.Items.Count`: the $unwind has put one element where the array was, and $size of a document is a server error.
+        var mongoQ = TestQuery();
+        mongoQ.Select.AddUnwindSource(MongoUnwindSource.Owned("Items", ItemEntityType(mongoQ)));
+
+        var (ti, outer, inner) = TiScopes();
+        var count = Expression.Property(Expression.Property(outer, nameof(Owner.Items)), nameof(List<Item>.Count));
+        Expression[] bodies = [count, Expression.Multiply(count, Expression.Constant(2)), Expression.GreaterThan(count, Expression.Constant(1))];
+
+        foreach (var body in bodies)
+        {
+            Assert.False(NativeSelectManyBinder.TryBindTransparentIdentifierProjection(
+                mongoQ, Expression.Lambda(body, ti), out var bareAlias));
+            Assert.Null(bareAlias);
+            Assert.Empty(mongoQ.Select.Projection);
+        }
+    }
+
+    [Fact]
+    public void TryBindTransparentIdentifierProjection_bare_member_access_body_takes_the_synthetic_alias()
+    {
         var mongoQ = TestQuery();
         mongoQ.Select.AddUnwindSource(MongoUnwindSource.Owned("Items", ItemEntityType(mongoQ)));
 
         var (ti, _, inner) = TiScopes();
         var selector = Expression.Lambda(Expression.Property(inner, nameof(Item.Name)), ti);
 
-        Assert.False(NativeSelectManyBinder.TryBindTransparentIdentifierProjection(mongoQ, selector, out var bareAlias));
-        Assert.Null(bareAlias);
-        Assert.Empty(mongoQ.Select.Projection);
+        Assert.True(NativeSelectManyBinder.TryBindTransparentIdentifierProjection(mongoQ, selector, out var bareAlias));
+        Assert.Equal("_v", bareAlias);
+        var projection = Assert.Single(mongoQ.Select.Projection);
+        Assert.Equal("_v", projection.Alias);
+        Assert.Equal("Items.Name", Assert.IsType<MongoFieldExpression>(projection.Expression).ElementName);
     }
 
     [Fact]

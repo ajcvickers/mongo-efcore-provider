@@ -183,9 +183,13 @@ internal static class NativeJoinScopeTranslator
     /// expression that reads one document (or the two of a single join). <see langword="false"/> if the row has a document that is not a level of
     /// the scope, or the expression reads the row in another way.
     /// </summary>
-    /// <remarks>The result is valid only after every <c>$lookup</c>, and only if <see cref="JoinedBody.ReadsJoined"/> does it need them.</remarks>
+    /// <remarks>
+    /// The result is valid only after every <c>$lookup</c>, and only if <see cref="JoinedBody.ReadsJoined"/> does it need them. An expression that
+    /// reads no document (a captured flag) is one only with <paramref name="allowRowIndependent"/>.
+    /// </remarks>
     public static bool TryRewriteJoined(
-        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out JoinedBody? joined)
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out JoinedBody? joined,
+        bool allowRowIndependent = false)
     {
         joined = null;
         if (!rootParam.Type.IsTransparentIdentifierType() || TryGetJoinedScopes(mongoQ) is not { } scopes)
@@ -195,7 +199,9 @@ internal static class NativeJoinScopeTranslator
 
         var visitor = new JoinedScopeVisitor(rootParam, scopes);
         var rewritten = visitor.Visit(body);
-        if (visitor.Read.Count == 0 || rewritten.ReferencesParameter(rootParam))
+        if (visitor.Read.Count == 0 && !allowRowIndependent
+            || rewritten.ReferencesParameter(rootParam)
+            || ReadsUnwoundCollection(mongoQ, rewritten, scopes[0].Parameter))
         {
             return false;
         }
@@ -205,12 +211,68 @@ internal static class NativeJoinScopeTranslator
         return true;
     }
 
-    /// <summary>The documents of a joined row, the root first, or <see langword="null"/> if a join is not a level of the scope or is not unwound.</summary>
+    /// <summary>
+    /// The documents of a row: of a join, or of a <c>SelectMany</c> and the joins that start from it. <see langword="null"/> if a join is not a level
+    /// of the scope or is not unwound.
+    /// </summary>
+    public static MongoJoinScope? TryGetRowScope(MongoQueryExpression mongoQ)
+    {
+        if (mongoQ.Select.UnwindSources is { Count: > 0 } sources)
+        {
+            return mongoQ.Joins.Count > 0
+                ? null
+                : new MongoJoinScope(
+                    mongoQ.Select.UnwoundRootType ?? mongoQ.CollectionExpression.EntityType,
+                    sources.Select(s => new MongoJoinScopeLevel(s.InnerEntityType, s.InnerScopePath, s.MayBeMissing)).ToList());
+        }
+
+        return mongoQ.Select.JoinScope is { } scope
+               && scope.Levels.Count == mongoQ.Joins.Count
+               && mongoQ.Joins.All(j => j.Lookup is { ForceUnwind: true })
+            ? scope
+            : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="expression"/> reads the array that the <c>$unwind</c> of a <c>SelectMany</c> has replaced with one of its elements:
+    /// <c>o.Items.Count</c> after <c>SelectMany(o =&gt; o.Items)</c>. The stage would find a document there, not the array.
+    /// </summary>
+    public static bool ReadsUnwoundCollection(MongoQueryExpression mongoQ, Expression expression, ParameterExpression root)
+    {
+        var names = mongoQ.Select.UnwindSources.Select(s => s.UnwoundNavigationName).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        if (names.Count == 0)
+        {
+            return false;
+        }
+
+        var finder = new NavigationReadFinder(root, names);
+        finder.Visit(expression);
+        return finder.Found;
+    }
+
+    private sealed class NavigationReadFinder(ParameterExpression root, HashSet<string> names) : ExpressionVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override Expression? Visit(Expression? node)
+        {
+            if (!Found
+                && node is not null
+                && node.TryGetMemberOrEFProperty(out var receiver, out var name)
+                && names.Contains(name)
+                && MemberOwnerType.StripCasts(receiver) == root)
+            {
+                Found = true;
+            }
+
+            return Found ? node : base.Visit(node);
+        }
+    }
+
+    /// <summary>The documents of a joined row (<see cref="TryGetRowScope"/>), the root first, each with the parameter that stands for it.</summary>
     public static MongoExpressionTranslator.JoinedScope[]? TryGetJoinedScopes(MongoQueryExpression mongoQ)
     {
-        if (mongoQ.Select.JoinScope is not { } scope
-            || scope.Levels.Count != mongoQ.Joins.Count
-            || mongoQ.Joins.Any(j => j.Lookup is not { ForceUnwind: true }))
+        if (TryGetRowScope(mongoQ) is not { } scope)
         {
             return null;
         }

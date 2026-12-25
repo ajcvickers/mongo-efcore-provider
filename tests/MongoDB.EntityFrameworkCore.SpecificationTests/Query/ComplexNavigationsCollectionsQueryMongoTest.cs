@@ -513,13 +513,13 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
     public override async Task Include_after_multiple_SelectMany_and_reference_navigation(bool async)
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Include_after_multiple_SelectMany_and_reference_navigation(async), "could not be translated");
+        await SpecFails.ThrowsAsync(() => base.Include_after_multiple_SelectMany_and_reference_navigation(async), "Projecting a whole entity");
     }
 
     public override async Task Include_after_SelectMany_and_multiple_reference_navigations(bool async)
     {
         // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Include_after_SelectMany_and_multiple_reference_navigations(async), "could not be translated");
+        await SpecFails.ThrowsAsync(() => base.Include_after_SelectMany_and_multiple_reference_navigations(async), "Projecting a whole entity");
     }
 
     public override async Task Include_collection(bool async)
