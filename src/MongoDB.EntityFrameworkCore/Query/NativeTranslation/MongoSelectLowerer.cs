@@ -589,7 +589,7 @@ internal sealed class MongoSelectLowerer
 
     // Whether a lookup that isn't a plain reference is emitted as a bare $lookup whose joined documents stay an array (no $unwind).
     private static bool IsArrayLookup(LookupExpression lookup)
-        => !(lookup.IsReference && !lookup.HasPipeline)
+        => !(lookup.IsReference && (!lookup.HasPipeline || lookup.IsNarrowedReference))
            && (lookup.IsNativeCollectionLookup
                // A renamed lookup must still be non-ForceUnwind and not DiscriminatorNarrowed, or a TPH-derived collection Include
                // target that collided with a join would render natively and leak sibling-subtype rows.
@@ -621,7 +621,7 @@ internal sealed class MongoSelectLowerer
                 continue;
             }
 
-            if (lookup.IsReference && !lookup.HasPipeline)
+            if (lookup.IsReference && (!lookup.HasPipeline || lookup.IsNarrowedReference))
             {
                 // $unwind follows the navigation's requiredness via PreserveNullAndEmptyArrays (inner for required, left-outer for
                 // optional); a fixed default would get one wrong. Broader than IsStreamableReference: also admits transitive hops

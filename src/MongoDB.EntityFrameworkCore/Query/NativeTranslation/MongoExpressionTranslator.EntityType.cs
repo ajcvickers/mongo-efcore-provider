@@ -64,7 +64,10 @@ internal sealed partial class MongoExpressionTranslator
 
         // A hierarchy needs a discriminator predicate, not a constant.
         if (ScopeEntityType.IsInHierarchy())
-            return TryTranslateHierarchyTypeTest(comparisonType, exact: true, negated: !isEqual, out result);
+        {
+            return TryGetHierarchyRow(SelfParam, out var rowType, out var pathPrefix)
+                   && TryTranslateHierarchyTypeTest(rowType, pathPrefix, comparisonType, exact: true, negated: !isEqual, out result);
+        }
 
         var matches = _scopeType.ClrType == comparisonType;
         result = new MongoConstantExpression(matches == isEqual, forSerialization: null);
