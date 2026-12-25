@@ -241,6 +241,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                 ((MongoQueryExpression)shapedQueryExpression.QueryExpression).Select.HasClientEvaluatedProjectionLeaf;
             var sourceHasClientConditionalLeaf =
                 ((MongoQueryExpression)shapedQueryExpression.QueryExpression).Select.HasClientConditionalProjectionLeaf;
+            var sourceIsEvaluatedOnClient =
+                ((MongoQueryExpression)shapedQueryExpression.QueryExpression).Select.EvaluatesProjectionOnClient;
             var sourceHasComplexValueLeaf =
                 ((MongoQueryExpression)shapedQueryExpression.QueryExpression).Select.HasComplexValueProjectionLeaf;
             switch (method.Name)
@@ -311,7 +313,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             // A projected whole complex value is its STORED subdocument/array (element order, unmapped elements), not the
             // CLR value, so an operator that reads projected values (Distinct, a set op, a later Where/OrderBy/Select)
             // would compare or read the wrong thing (HasComplexValueProjectionLeaf).
-            if ((sourceHasCaseMappingLeaf && !finishedByClient || sourceHasComplexValueLeaf) && !IsProjectedValueFreeOperator(methodDefinition)
+            if ((sourceHasCaseMappingLeaf && !finishedByClient || sourceHasComplexValueLeaf || sourceIsEvaluatedOnClient) && !IsProjectedValueFreeOperator(methodDefinition)
                 || translatedSelect.ClientDistinct && !finishedByClient)
             {
                 translatedSelect.MarkNotNativelyRepresentable();
@@ -931,12 +933,31 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             {
                 mongoQueryExpression.Select.MarkNotNativelyRepresentable();
             }
+            // A constructor argument with a change of case: the shaper has to apply that, and can read each argument from the whole document.
+            else if (CanEvaluateProjectionOnClient(mongoQueryExpression, selector)
+                     && HasBindableCaseMappingArgument(NativeProjectionBinder.NormalizeTupleFactory(selector), source.ShaperExpression))
+            {
+                mongoQueryExpression.Select.EvaluatesProjectionOnClient = true;
+            }
             // Native $project pushdown. Tuple.Create(a, b, ..) is a static call, not a construction: normalize it to
             // `new Tuple<..>(a, b, ..)` for the positional-ctor arm; the original selector is kept for the fallback.
             else if (!NativeProjectionBinder.TryPopulateNativeProjection(
                          mongoQueryExpression, nativeSelector = NativeProjectionBinder.NormalizeTupleFactory(selector)))
             {
-                mongoQueryExpression.Select.MarkNotNativelyRepresentable();
+                if (CanEvaluateProjectionOnClient(mongoQueryExpression, selector))
+                {
+                    mongoQueryExpression.Select.EvaluatesProjectionOnClient = true;
+                }
+                else if (CanEvaluateJoinedProjectionOnClient(mongoQueryExpression, selector)
+                         && NativeJoinScopeGate.TryAdmitSingleEligibleNativeJoinScope(mongoQueryExpression, out _))
+                {
+                    NativeJoinScopeProjectionBinder.ConfirmEntireChain(mongoQueryExpression, mongoQueryExpression.Select.JoinScope!);
+                    mongoQueryExpression.Select.EvaluatesProjectionOnClient = true;
+                }
+                else
+                {
+                    mongoQueryExpression.Select.MarkNotNativelyRepresentable();
+                }
             }
             // A positional-ctor DTO needs the index-based shaper (HasPositionalCtorProjectionShaper), unless it holds a client
             // case mapping the mixed reader can bind per argument (DeclinePositionalCtorCaseMappingForMemberBinding).
@@ -1022,6 +1043,24 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
 
         return source.UpdateShaperExpression(newShaper);
     }
+
+    // Whether the shaper can evaluate a selector that has no `$project` over the whole documents of the pipeline. The documents of a join are not
+    // those of the root entity, and those of an unwind hold one element.
+    private bool CanEvaluateProjectionOnClient(MongoQueryExpression mongoQueryExpression, LambdaExpression selector)
+        => mongoQueryExpression.AllowsComputedLeafBesideDocument
+           && mongoQueryExpression.Select is { Route: NativeRoute.WholeEntity, HasComputedLeafBesideDocument: false, EvaluatesProjectionOnClient: false } select
+           && select.JoinScope is null
+           && select.UnwindSource is null
+           && !mongoQueryExpression.IsJoinQuery;
+
+    // The same for the rows of a join, whose documents hold the joined ones.
+    private static bool CanEvaluateJoinedProjectionOnClient(MongoQueryExpression mongoQueryExpression, LambdaExpression selector)
+        => mongoQueryExpression.AllowsComputedLeafBesideDocument
+           && mongoQueryExpression.Select is
+           {
+               JoinScope: not null, UnwindSource: null, Projection.Count: 0, HasTerminalOperator: false, HasComputedLeafBesideDocument: false,
+               EvaluatesProjectionOnClient: false
+           };
 
     // Whether TranslateSelectCore bound a whole entity cast to another type.
     internal static bool IsCastEntityShaper(Expression shaperExpression)
@@ -1212,11 +1251,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     private static bool DeclinePositionalCtorCaseMappingForMemberBinding(
         MongoQueryExpression mongoQueryExpression, LambdaExpression selector, Expression sourceShaper)
     {
-        if (selector.Body is not NewExpression positionalNew
-            || positionalNew.Arguments.All(a => ReferenceEquals(NativeCaseMapping.PeelCaseMapping(a), a))
-            || MongoProjectionBindingExpressionVisitor.TryMatchConstructorArgumentMembers(
-                (NewExpression)ReplacingExpressionVisitor.Replace(selector.Parameters.Single(), sourceShaper, positionalNew),
-                memberInitBindingNames: null) is null)
+        if (!HasBindableCaseMappingArgument(selector, sourceShaper))
         {
             return false;
         }
@@ -1225,6 +1260,13 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         mongoQueryExpression.Select.MarkNotNativelyRepresentable();
         return true;
     }
+
+    private static bool HasBindableCaseMappingArgument(LambdaExpression selector, Expression sourceShaper)
+        => selector.Body is NewExpression { Members: null } positionalNew
+           && !positionalNew.Arguments.All(a => ReferenceEquals(NativeCaseMapping.PeelCaseMapping(a), a))
+           && MongoProjectionBindingExpressionVisitor.TryMatchConstructorArgumentMembers(
+               (NewExpression)ReplacingExpressionVisitor.Replace(selector.Parameters.Single(), sourceShaper, positionalNew),
+               memberInitBindingNames: null) is not null;
 
     /// <summary>
     /// Translates a <c>Select</c> body that doesn't reference its parameter to a bare constant or query parameter, which

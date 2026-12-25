@@ -394,6 +394,24 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                 allowWrappedEntityStreaming: true);
         }
 
+        // A selector the server can't evaluate as a whole: the pipeline returns whole documents, and the mixed reader evaluates the selector over them.
+        if (queryProvider != MongoQueryProvider.DriverLinq
+            && mongoQueryExpression.Select is { EvaluatesProjectionOnClient: true, Route: NativeRoute.WholeEntity }
+            && TryBuildNativeFactory(queryProvider, mongoQueryExpression) != null)
+        {
+            try
+            {
+                return CompileShapedQuery(shapedQueryExpression, mongoQueryExpression, rootEntityType,
+                    (bsonDoc, behavior) => new MongoMixedProjectionBindingRemovingExpressionVisitor(
+                        rootEntityType, mongoQueryExpression, bsonDoc, behavior, refusesUnresolvedLeaves: true),
+                    allowStreaming: false);
+            }
+            catch (NativeTranslationNotSupportedException) when (queryProvider != MongoQueryProvider.NativeOnly)
+            {
+                // The driver may translate the value that the reader can't find in a document.
+            }
+        }
+
         // Any other projected query runs through driver-LINQ push-down or the mixed client-side shaper, so it is
         // a coverage failure under NativeOnly.
         ThrowIfNativeOnlyForbidsFallback(queryProvider, "Query projects a non-entity result");

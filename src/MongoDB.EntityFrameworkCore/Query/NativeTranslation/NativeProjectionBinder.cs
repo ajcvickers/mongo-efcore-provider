@@ -407,7 +407,8 @@ internal static class NativeProjectionBinder
                 derivedAlias = documentPathAlias;
                 _bareProjectionTier = ProjectionAliasTier.DocumentPath;
             }
-            else if (TryDeriveSyntheticAlias(bareLeaf, _selector, _staged, out var syntheticAlias))
+            else if (TryDeriveSyntheticAlias(
+                         bareLeaf, _selector, _staged, _mongoQ.AllowsComputedLeafBesideDocument, out var syntheticAlias))
             {
                 derivedAlias = syntheticAlias;
                 _bareProjectionTier = ProjectionAliasTier.Synthetic;
@@ -2449,15 +2450,20 @@ internal static class NativeProjectionBinder
         MongoExpression leaf,
         LambdaExpression selector,
         PendingProjectionStaging staged,
+        bool runsNatively,
         [NotNullWhen(true)] out string? alias)
     {
         alias = null;
+
+        // Only the driver's pipeline fails on a missing array.
+        bool IsSafeSubtree(MongoExpression expression)
+            => IsArrayFreeComputedSubtree(expression) || (runsNatively && MongoAggregationExpressionRenderer.CanRender(expression));
 
         switch (leaf)
         {
             // Gate 1a: a size node as the top node whose un-stripped fallback cannot abort (IsFallbackSafeBareSizeLeaf).
             case MongoSizeExpression or MongoFilteredSizeExpression
-                when IsFallbackSafeBareSizeLeaf(leaf, selector, staged):
+                when runsNatively || IsFallbackSafeBareSizeLeaf(leaf, selector, staged):
                 break;
 
             // Gate 1a2: a comparison of a reference-collection size (a $lookup output, always an array, so the fallback's bare $size cannot abort) against a constant: `c.Orders.Count > 0`.
@@ -2480,19 +2486,19 @@ internal static class NativeProjectionBinder
                     or MongoBinaryOperator.BitAnd or MongoBinaryOperator.BitOr or MongoBinaryOperator.BitXor
                 }
                 or MongoUnaryExpression { Operator: MongoUnaryOperator.BitNot }
-                when IsArrayFreeComputedSubtree(leaf):
+                when IsSafeSubtree(leaf):
                 break;
 
             // Gate 1c: conditional/date-part (`x.Flag ? x.Posts.Count : 0` needs the same subtree check).
             case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression
-                when IsArrayFreeComputedSubtree(leaf):
+                when IsSafeSubtree(leaf):
                 break;
 
-            case MongoMathExpression when IsArrayFreeComputedSubtree(leaf):
+            case MongoMathExpression when IsSafeSubtree(leaf):
                 break;
 
             case MongoTrimExpression or MongoSubstringExpression or MongoReplaceExpression or MongoStringFirstOrLastExpression
-                when IsArrayFreeComputedSubtree(leaf):
+                when IsSafeSubtree(leaf):
                 break;
 
             // Gate 1c4: string predicates, Length/IndexOf, comparisons, logical and/or/not, rendered as operator documents; CanRender because a predicate node can hold shapes the aggregation dialect declines.
@@ -2500,7 +2506,7 @@ internal static class NativeProjectionBinder
                     or MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression or MongoInExpression
                 when (leaf is not (MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression or MongoInExpression)
                       || IsProjectablePredicate(leaf))
-                     && IsArrayFreeComputedSubtree(leaf) && MongoAggregationExpressionRenderer.CanRender(leaf):
+                     && IsSafeSubtree(leaf) && MongoAggregationExpressionRenderer.CanRender(leaf):
                 break;
 
             // Gate 1c5: an item, reduction, quantifier or slice of a stored array, each rendered as an operator document.
@@ -2508,7 +2514,7 @@ internal static class NativeProjectionBinder
                 break;
 
             // Gate 1d: coalesce (`??`, rendered as $ifNull); the subtree check covers the whole right-nested chain.
-            case MongoCoalesceExpression when IsArrayFreeComputedSubtree(leaf):
+            case MongoCoalesceExpression when IsSafeSubtree(leaf):
                 break;
 
             // Gate 1e: constant/parameter. No subtree, and RenderProject $literal-wraps it.

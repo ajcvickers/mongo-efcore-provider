@@ -47,6 +47,7 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
 
     private readonly bool _ownerKeyMayBeAbsent;
     private readonly bool _pushedDownSelectRetained;
+    private readonly bool _refusesUnresolvedLeaves;
 
     /// <param name="rootEntityType">The root entity type being materialized.</param>
     /// <param name="queryExpression">The query being materialized.</param>
@@ -57,12 +58,17 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
     /// result (<c>Distinct</c>, <c>Union</c>, ...). The driver then returns projected documents keyed by member name, which
     /// carry an owned-reference leaf's sub-document but not its owner's key.
     /// </param>
+    /// <param name="refusesUnresolvedLeaves">
+    /// <see langword="true"/> to throw <see cref="NativeTranslationNotSupportedException"/> for a value that can't be found in a whole document. Otherwise it is
+    /// read from an element with the name of the result member, which only projected documents have.
+    /// </param>
     public MongoMixedProjectionBindingRemovingExpressionVisitor(
         IEntityType rootEntityType,
         MongoQueryExpression queryExpression,
         ParameterExpression docParameter,
         QueryTrackingBehavior trackingBehavior,
-        bool pushedDownSelectRetained = false)
+        bool pushedDownSelectRetained = false,
+        bool refusesUnresolvedLeaves = false)
         : base(rootEntityType, queryExpression, docParameter, trackingBehavior)
     {
         _queryExpression = queryExpression;
@@ -73,6 +79,7 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
         // entity projected without its owner), but identity resolution would merge every row onto the placeholder.
         _ownerKeyMayBeAbsent = pushedDownSelectRetained && trackingBehavior == QueryTrackingBehavior.NoTracking;
         _pushedDownSelectRetained = pushedDownSelectRetained;
+        _refusesUnresolvedLeaves = refusesUnresolvedLeaves;
     }
 
     /// <inheritdoc />
@@ -410,6 +417,12 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                         fieldAccess.DocumentExpression ?? _docParameter,
                         fieldAccess.FieldName,
                         projectionBindingExpression.Type);
+                }
+
+                if (_refusesUnresolvedLeaves)
+                {
+                    throw new NativeTranslationNotSupportedException(
+                        $"The projected value '{sourceExpression?.Print()}' can't be read from a whole document.");
                 }
 
                 return CreateGetValueExpression(
