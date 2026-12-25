@@ -658,6 +658,9 @@ internal sealed class MongoSelectLowerer
                        or LookupPipelineKind.DiscriminatorNarrowed
                    && !lookup.ForceUnwind
                    && lookup.As == LookupExpression.GetLookupAlias(pipelinedNav))
+               // At an alias of its own when a join or a paged Include has the navigation's.
+               || (lookup is { IsProjectedCollection: true, ForceUnwind: false }
+                   && lookup.PipelineKind is LookupPipelineKind.None or LookupPipelineKind.NestedInclude or LookupPipelineKind.DiscriminatorNarrowed)
                || lookup.IsTransitiveCollectionLookup);
 
     private static void AppendLookupStages(

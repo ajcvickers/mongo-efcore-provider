@@ -1954,6 +1954,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             return structuralValue;
         }
 
+        if (foldedExpression is not null
+            && projectionBindingExpressionVisitor.TryBindJoinedCollection(mongoQueryExpression, foldedExpression, out var collection))
+        {
+            return collection.Type == foldedExpression.Type ? collection : Expression.Convert(collection, foldedExpression.Type);
+        }
+
         // Two kinds of Include wrapper can be rebound:
         //  * Collection: NavigationExpression is left as is; its $lookup is registered by MongoProjectionBindingExpressionVisitor
         //    via VisitIncludeExpression below.

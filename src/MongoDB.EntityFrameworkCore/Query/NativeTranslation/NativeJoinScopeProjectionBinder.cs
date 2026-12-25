@@ -77,7 +77,8 @@ internal static class NativeJoinScopeProjectionBinder
 
         var staged = new List<MongoProjection>();
         var clientMembers = new List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)>();
-        var readsOwnedObject = false;
+        var readsWithinDocument = false;
+        var rootCollections = new Dictionary<string, LookupExpression>();
 
         // Seeded with aliases already on the query (RebindInnerShaperToOuterQuery registered the inner entity under "_lookup_<Nav>"): AddToProjection would
         // uniquify a colliding user member and the shaper would read a renamed alias the $project never emitted, silently dropping a value. Decline.
@@ -145,15 +146,16 @@ internal static class NativeJoinScopeProjectionBinder
                 continue;
             }
 
-            // An owned object of a joined entity: the shaper reads it from the entity's document, whose key says whether there is an entity.
-            if (NativeJoinScopeTranslator.TryResolveOwnedReferenceLevel(scope, rootParam, leafBody, out var ownerLevel))
+            // An owned object or the collection of an entity of the row: the shaper reads it from the entity's document. For a joined entity, the
+            // document's key says whether there is an entity.
+            if (TryResolvePart(mongoQ, scope, rootParam, leafBody, out var part))
             {
-                if (!TryStageInnerLevel(ownerLevel, staged, seenAliases))
+                if (!TryStagePart(mongoQ, scope, part, staged, seenAliases, rootCollections))
                 {
                     return false;
                 }
 
-                readsOwnedObject = true;
+                readsWithinDocument = true;
                 continue;
             }
 
@@ -294,7 +296,7 @@ internal static class NativeJoinScopeProjectionBinder
             mongoQ.Select.AddProjection(projection);
         }
 
-        FlagStructuralValues(mongoQ, readsOwnedObject);
+        FlagStructuralValues(mongoQ, readsWithinDocument);
 
         foreach (var (clientMember, reads) in clientMembers)
         {
@@ -302,6 +304,7 @@ internal static class NativeJoinScopeProjectionBinder
         }
 
         ConfirmEntireChain(mongoQ, scope);
+        AddCollections(mongoQ, rootCollections);
         return true;
 
         bool TryStage(string alias, MongoExpression value)
@@ -319,9 +322,152 @@ internal static class NativeJoinScopeProjectionBinder
         }
     }
 
+    /// <summary>What the shaper reads from the document of an entity of the row: the entity's index in the scope (0 for the root), and what to read.</summary>
+    private readonly record struct DocumentPart(int Owner, INavigation? OwnedObject, LookupExpression? Collection);
+
     /// <summary>
-    /// A bare <c>Select</c> body that is a whole complex value of a document of the row, or an owned object of a joined entity
-    /// (<c>Select(o =&gt; o.Customer.Address)</c>); <see cref="TryBindProjection"/> does the same for one that is a member.
+    /// Matches an owned object (<c>o.Customer.Address</c>), of which <see cref="DocumentPart.OwnedObject"/> is the outermost navigation, or the
+    /// collection of an entity of the row. Pure.
+    /// </summary>
+    private static bool TryResolvePart(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, Expression body, out DocumentPart part)
+    {
+        if (NativeJoinScopeTranslator.TryResolveOwnedReference(mongoQ, scope, rootParam, body, out var owner, out var ownedObject))
+        {
+            part = new DocumentPart(owner, ownedObject, null);
+            return true;
+        }
+
+        var matched = TryResolveCollection(mongoQ, scope, rootParam, body, out owner, out var collection);
+        part = new DocumentPart(owner, null, collection);
+        return matched;
+    }
+
+    private static bool TryStagePart(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, DocumentPart part, List<MongoProjection> staged, HashSet<string> seenAliases,
+        Dictionary<string, LookupExpression> rootCollections)
+        => part switch
+        {
+            { Owner: > 0 } => TryStageInnerLevel(scope.Levels[part.Owner - 1], staged, seenAliases),
+            { Collection: { } collection } => TryStageRootCollection(mongoQ, collection, staged, seenAliases, rootCollections),
+            // With the root's key, which is the owned object's too.
+            { OwnedObject.TargetEntityType: { } type } => type.GetContainingElementName() is { } element
+                                                          && TryStageRootElement(element, type.ClrType, staged, seenAliases)
+                                                          && TryStageRootElement("_id", typeof(object), staged, seenAliases),
+            _ => false
+        };
+
+    /// <summary>
+    /// Matches the collection of an entity of the row (<c>o.Customer.Orders.ToList()</c>), which nav-expansion makes a query of its own that compares the
+    /// entity's key. <paramref name="owner"/> is the entity's index in the scope, 0 for the root. Pure.
+    /// </summary>
+    private static bool TryResolveCollection(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, Expression body,
+        out int owner, [NotNullWhen(true)] out LookupExpression? collection)
+    {
+        owner = -1;
+        collection = null;
+        if (!MongoProjectionBindingExpressionVisitor.TryMatchProjectedCollectionList(
+                body, allowNoSelector: true, out var source, out var selectorBody)
+            || !NativeCorrelationMatcher.TryMatchRootWhere(source, out var target, out var correlation))
+        {
+            return false;
+        }
+
+        var ownerReplacer = new ScopeEntityReplacingVisitor(mongoQ, scope, rootParam);
+        var predicate = ownerReplacer.Visit(correlation.Body);
+        if (ownerReplacer.Entity is not { } entity
+            || !NativeCorrelationMatcher.TryMatchCorrelatedCollection(
+                predicate, ownerReplacer.EntityType!, entity, target.EntityType, requireEmbedded: false, out var navigation))
+        {
+            return false;
+        }
+
+        owner = ownerReplacer.ScopeIndex;
+        collection = new LookupExpression(navigation);
+
+        // The binder registers the root's lookup before the shaper adds the lookups of what an element includes to it, which one that already has a
+        // pipeline can't take.
+        return owner > 0
+               || !collection.HasPipeline
+               || !MongoQueryableMethodTranslatingExpressionVisitor.HasNonEmbeddedThenInclude(selectorBody);
+    }
+
+    // An element of the root's document, under its own name. Two owned objects can be in one.
+    private static bool TryStageRootElement(string name, Type type, List<MongoProjection> staged, HashSet<string> seenAliases)
+    {
+        if (seenAliases.Add(name))
+        {
+            staged.Add(new MongoProjection(name, new MongoElementRefExpression(name, type)));
+            return true;
+        }
+
+        return staged.Exists(p => p.Alias == name && p.Expression is MongoElementRefExpression { ComplexValue: null } element && element.Path == name);
+    }
+
+    private static bool TryStageRootCollection(
+        MongoQueryExpression mongoQ, LookupExpression collection, List<MongoProjection> staged, HashSet<string> seenAliases,
+        Dictionary<string, LookupExpression> rootCollections)
+    {
+        mongoQ.PlaceProjectedCollection(collection, ownerPath: "");
+
+        // Selected twice, it is read twice from one array.
+        if (rootCollections.ContainsKey(collection.As))
+        {
+            return true;
+        }
+
+        // Another operator's lookup of the navigation is shared, unless its array isn't the whole collection.
+        if (!seenAliases.Add(collection.As)
+            || mongoQ.GetPendingLookups().Any(l => l.As == collection.As && l.PipelineKind != collection.PipelineKind))
+        {
+            return false;
+        }
+
+        rootCollections.Add(collection.As, collection);
+        staged.Add(new MongoProjection(
+            collection.As, new MongoElementRefExpression(collection.As, collection.TargetEntityType.ClrType)));
+        return true;
+    }
+
+    // Registered here, ahead of the shaper, so that a paged Include of the navigation gets an array of its own.
+    private static void AddCollections(MongoQueryExpression mongoQ, Dictionary<string, LookupExpression> collections)
+    {
+        foreach (var collection in collections.Values)
+        {
+            mongoQ.AddLookup(collection);
+            (collection.MergedInto ?? collection).IsProjectedCollection = true;
+        }
+    }
+
+    // Replaces the one entity of the row that an expression reads with a parameter; Entity is null if there is none, or more than one.
+    private sealed class ScopeEntityReplacingVisitor(MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam)
+        : System.Linq.Expressions.ExpressionVisitor
+    {
+        private bool _isAmbiguous;
+        private ParameterExpression? _entity;
+
+        public ParameterExpression? Entity => _isAmbiguous ? null : _entity;
+        public IEntityType? EntityType { get; private set; }
+        public int ScopeIndex { get; private set; } = -1;
+
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            if (!NativeJoinScopeTranslator.TryResolveBareScopeLeaf(scope, rootParam, node, out var index))
+            {
+                return base.VisitMember(node);
+            }
+
+            _isAmbiguous |= _entity is not null && index != ScopeIndex;
+            ScopeIndex = index;
+            EntityType = index == 0 ? mongoQ.CollectionExpression.EntityType : scope.Levels[index - 1].InnerEntityType;
+            return _entity ??= Expression.Parameter(node.Type);
+        }
+    }
+
+    /// <summary>
+    /// A bare <c>Select</c> body that is a whole complex value of a document of the row, an owned object of a joined entity
+    /// (<c>Select(o =&gt; o.Customer.Address)</c>) or the collection of an entity; <see cref="TryBindProjection"/> does the same for one that is a member.
     /// </summary>
     internal static bool TryBindStructuralValueProjection(MongoQueryExpression mongoQ, LambdaExpression selector, JoinInfo joinInfo)
     {
@@ -330,16 +476,22 @@ internal static class NativeJoinScopeProjectionBinder
             return false;
         }
 
+        var rootCollections = new Dictionary<string, LookupExpression>();
         if (TryTranslateComplexValue(mongoQ, selector.Parameters[0], selector.Body, out var complexValue))
         {
             mongoQ.Select.AddProjection(new MongoProjection(NativeProjectionBinder.SyntheticBareProjectionAlias, complexValue));
-            FlagStructuralValues(mongoQ, readsOwnedObject: false);
+            FlagStructuralValues(mongoQ, readsWithinDocument: false);
         }
-        else if (NativeJoinScopeTranslator.TryResolveOwnedReferenceLevel(scope, selector.Parameters[0], selector.Body, out var level))
+        else if (TryResolvePart(mongoQ, scope, selector.Parameters[0], selector.Body, out var part))
         {
-            mongoQ.Select.AddProjection(new MongoProjection(
-                level.InnerPrefix, new MongoElementRefExpression(level.InnerPrefix, level.InnerEntityType.ClrType)));
-            FlagStructuralValues(mongoQ, readsOwnedObject: true);
+            var staged = new List<MongoProjection>();
+            if (!TryStagePart(mongoQ, scope, part, staged, new HashSet<string>(StringComparer.OrdinalIgnoreCase), rootCollections))
+            {
+                return false;
+            }
+
+            staged.ForEach(mongoQ.Select.AddProjection);
+            FlagStructuralValues(mongoQ, readsWithinDocument: true);
         }
         else
         {
@@ -347,6 +499,7 @@ internal static class NativeJoinScopeProjectionBinder
         }
 
         ConfirmEntireChain(mongoQ, scope);
+        AddCollections(mongoQ, rootCollections);
         return true;
     }
 
@@ -362,14 +515,14 @@ internal static class NativeJoinScopeProjectionBinder
         => NativeJoinScopeTranslator.TryTranslateComplexValue(mongoQ, rootParam, UnwrapLifting(value), out result);
 
     // The operators that can follow are decided by these flags, as for a projection of the root's own values (NativeProjectionBinder.Commit).
-    private static void FlagStructuralValues(MongoQueryExpression mongoQ, bool readsOwnedObject)
+    private static void FlagStructuralValues(MongoQueryExpression mongoQ, bool readsWithinDocument)
     {
         if (mongoQ.Select.Projection.Any(p => p.Expression is MongoElementRefExpression { ComplexValue: not null }))
         {
             mongoQ.Select.HasComplexValueProjectionLeaf = true;
         }
 
-        if (readsOwnedObject)
+        if (readsWithinDocument)
         {
             mongoQ.Select.HasArrayProjectionLeaf = true;
         }
