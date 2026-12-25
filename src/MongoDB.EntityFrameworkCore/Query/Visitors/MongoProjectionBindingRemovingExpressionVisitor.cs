@@ -292,8 +292,8 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
 
                     // A native numeric-cast leaf holds the converted value under its alias; TryResolveFieldAccess would strip
                     // the Convert and read via the pre-cast property's serializer, so read the raw alias. Safe because the
-                    // emit side (AllFieldsDefaultSerialized) never admits a cast over a converted/non-default-representation
-                    // field. A nullable cast over a Local-kind DateTime still reads with that kind (CreateAliasRead).
+                    // emit side (AllFieldsDefaultSerialized) admits a cast over a converted/non-default-representation field
+                    // only for a number stored as a string, which the server has converted to the number. A nullable cast over a Local-kind DateTime still reads with that kind (CreateAliasRead).
                     if (projection.Expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } castLeaf)
                     {
                         // A relabel cast over a non-default-stored field projected the bare stored field
@@ -339,9 +339,8 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                         ThrowIfAliasedTypeMismatch(fieldAccess.Property, projectionBindingExpression.Type);
 
                         // Projection route: a bare stored scalar whose element is missing reads default(T), as the driver's
-                        // $project push-down did (D-F10). So does a projected Distinct's flattened key over a default-serialized
-                        // property with no missing marker (a bool: its composite `_id` omits a MISSING sub-key). A marked key,
-                        // incl. a value-converted one, is read by TryCreateThrowOnMalformedNullAliasRead above
+                        // $project push-down did (D-F10). So does a projected Distinct's flattened key of a reference type or a
+                        // bool (a composite `_id` omits a MISSING sub-key). Another marked key is read by TryCreateThrowOnMalformedNullAliasRead above
                         // (ClassifyMalformedFieldRead). Whole-entity routes stay strict.
                         // A dotted alias is a document path (a dotted scalar beside an owned array or document leaf takes its path as
                         // alias): both reads walk it segment by segment through the property's serializer. This one is for whole
@@ -357,7 +356,8 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
 
                         var valueExpression = (_queryExpression.Select.Route == NativeRoute.Projection
                                                || _queryExpression.Select is { Route: NativeRoute.GroupBy, IsDistinct: true, IsGroupBy: false }
-                                               && StoredSerialization.HasDefaultKeySerialization(fieldAccess.Property))
+                                               && (!fieldAccess.Property.ClrType.IsValueType
+                                                   || StoredSerialization.HasDefaultKeySerialization(fieldAccess.Property)))
                             && !ReadsUnprojectedDocuments
                             && fieldAccess.Property.ClrType.UnwrapNullableType() != typeof(BsonDocument)
                             && fieldAccess.Property.ClrType.UnwrapNullableType() != typeof(BsonArray)

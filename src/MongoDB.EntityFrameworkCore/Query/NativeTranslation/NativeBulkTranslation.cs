@@ -100,6 +100,13 @@ internal sealed class NativeBulkTranslation
             var fields = new Dictionary<string, MongoProjection>(StringComparer.Ordinal);
             foreach (var setter in selfReferencing)
             {
+                // The server computes the CLR value, which is not what a converted property stores ("9" for 9).
+                if (setter.Property is IProperty property && !StoredOrdering.PreservesClrValueForComputation(property))
+                {
+                    declined = $"the property '{setter.Property.Name}' is stored in another form than the value the server computes for it";
+                    return null;
+                }
+
                 var entityParameter = Expression.Parameter(entityType.ClrType, "e");
                 var body = MongoBulkPlanBuilder.RebindSetterValueParameters(setter.ValueExpression, entityParameter, setter.Property);
                 if (!new MongoExpressionTranslator(entityType, entityParameter).TryTranslateValue(body, out var value))

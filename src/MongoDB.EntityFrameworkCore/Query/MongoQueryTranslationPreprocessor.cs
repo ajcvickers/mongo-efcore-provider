@@ -21,7 +21,9 @@ using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
+using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Visitors;
 
 namespace MongoDB.EntityFrameworkCore.Query;
@@ -70,6 +72,9 @@ public class MongoQueryTranslationPreprocessor : QueryTranslationPreprocessor
         }
 
         query = base.Process(query);
+#if EF8 || EF9
+        query = new ComplexMemberIncludeRemover().Visit(query);
+#endif
         query = OwnedKeyRewritingVisitor.Rewrite(query, QueryCompilationContext);
         query = VectorSearchReplacer.ReplaceVectorSearchCalls(query, removed);
 
@@ -92,6 +97,34 @@ public class MongoQueryTranslationPreprocessor : QueryTranslationPreprocessor
                 ? Expression.Convert(typeAs.Operand, typeAs.Type)
                 : base.VisitUnary(node);
     }
+
+#if EF8 || EF9
+
+    /// <summary>
+    /// Rewrites <c>Include(b, b.Owned).Complex.Year</c> to <c>b.Complex.Year</c>.
+    /// </summary>
+    /// <remarks>
+    /// EF8 and EF9 include the owned navigations of an entity also where only a complex property is read from it. A complex value doesn't depend on
+    /// them, and the translators only recognize a member of the entity itself. Any other member keeps its includes: an unmapped one is read on the
+    /// client and may use the owned entity.
+    /// </remarks>
+    private sealed class ComplexMemberIncludeRemover : ExpressionVisitor
+    {
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            var entity = node.Expression;
+            while (entity is IncludeExpression { Navigation: INavigation navigation } include
+                   && navigation.IsEmbedded()
+                   && navigation.DeclaringEntityType.GetDerivedTypesInclusive().Any(t => t.FindComplexProperty(node.Member.Name) != null))
+            {
+                entity = include.EntityExpression;
+            }
+
+            return ReferenceEquals(entity, node.Expression) ? base.VisitMember(node) : node.Update(Visit(entity));
+        }
+    }
+
+#endif
 
     /// <summary>
     /// Rewrites the query root of a TPH-derived entity type, <c>Set&lt;Dog&gt;()</c>, to <c>Set&lt;Animal&gt;().OfType&lt;Dog&gt;()</c>.
