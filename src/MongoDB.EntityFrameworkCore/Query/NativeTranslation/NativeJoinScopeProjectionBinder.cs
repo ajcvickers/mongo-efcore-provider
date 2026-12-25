@@ -49,9 +49,8 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// or pipeline construction fails with a duplicate element name.
 /// </para>
 /// <para>
-/// <b>A whole-entity leaf requires every sibling to be whole-document-readable.</b> Both fallback legs (explicit DriverLinq, mid-compile
-/// <c>TryBuildNativeFactory</c> decline) strip the <c>Select</c> and shape whole documents; a field leaf is read by root-relative path, a computed
-/// leaf has no path, so mixing declines (<c>MongoShapedQueryCompilingExpressionVisitor.HasJoinScopeInnerEntityProjectionLeaf</c>).
+/// <b>A computed leaf beside a whole-entity leaf runs only natively</b> (<see cref="MongoSelectDefinition.HasComputedLeafBesideDocument"/>). The driver
+/// returns whole documents then; a field leaf is read from one by root-relative path, a computed leaf has no path.
 /// </para>
 /// </remarks>
 internal static class NativeJoinScopeProjectionBinder
@@ -283,13 +282,17 @@ internal static class NativeJoinScopeProjectionBinder
             }
         }
 
-        // A whole-entity leaf forces both fallback legs to shape whole documents, so every sibling must be readable from one: field leaves are read by
-        // root-relative path, a computed leaf is not ("Document element 'X' is missing but required"). Same rule as NativeProjectionBinder.IsWholeDocumentReadableLeaf.
-        if (staged.Exists(p => p.Expression is MongoElementRefExpression)
-            && staged.Exists(p => p.Expression is not (MongoElementRefExpression or MongoFieldExpression or MongoOuterFieldExpression)))
+        // Beside a whole document the driver returns whole rows, which a field can be read from by its path, but which have no computed value. Same rule
+        // as in NativeProjectionBinder.
+        var hasComputedLeafBesideDocument
+            = staged.Exists(p => p.Expression is MongoElementRefExpression)
+              && staged.Exists(p => p.Expression is not (MongoElementRefExpression or MongoFieldExpression or MongoOuterFieldExpression));
+        if (hasComputedLeafBesideDocument && mongoQ.IsDriverLinq)
         {
             return false;
         }
+
+        mongoQ.Select.HasComputedLeafBesideDocument = hasComputedLeafBesideDocument;
 
         foreach (var projection in staged)
         {

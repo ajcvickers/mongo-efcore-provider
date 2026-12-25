@@ -1360,7 +1360,10 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
 
     protected override ShapedQueryExpression CreateShapedQueryExpression(IEntityType entityType)
     {
-        var queryExpression = new MongoQueryExpression(entityType);
+        var queryExpression = new MongoQueryExpression(entityType)
+        {
+            IsDriverLinq = ((MongoQueryCompilationContext)QueryCompilationContext).QueryProvider == Infrastructure.MongoQueryProvider.DriverLinq
+        };
         return new ShapedQueryExpression(
             queryExpression,
             shaperExpression: new StructuralTypeShaperExpression(

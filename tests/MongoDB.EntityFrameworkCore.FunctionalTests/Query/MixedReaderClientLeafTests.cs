@@ -380,8 +380,10 @@ public class MixedReaderClientLeafTests(TemporaryDatabaseFixture database) : ICl
             using var db = CreateContext(collection, Enum.Parse<MongoQueryProvider>(mode));
             var exception = Assert.Throws<InvalidOperationException>(
                 () => query(db.Entities.AsNoTracking().Where(x => x.Label == label)).ToList());
-            Assert.Equal(
-                "The property 'Row.V' could not be found. Ensure that the property exists and has been included in the model.",
+            Assert.StartsWith(
+                mode == nameof(MongoQueryProvider.DriverLinq)
+                    ? "The property 'Row.V' could not be found."
+                    : "The query selects a computed value beside an entity, an owned object or a collection",
                 exception.Message);
         }
     }

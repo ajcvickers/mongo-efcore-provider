@@ -52,6 +52,12 @@ internal sealed partial class MongoQueryExpression : Expression
     public MongoSelectDefinition Select { get; } = new();
 
     /// <summary>
+    /// Whether the driver runs the query (<c>MongoQueryProvider.DriverLinq</c>). It returns whole documents for a projection with an entity, an owned
+    /// object or an array in it, and those have no value that the server computed.
+    /// </summary>
+    public bool IsDriverLinq { get; init; }
+
+    /// <summary>
     /// The <see cref="Expression"/> captured from the original EF-bound LINQ query.
     /// </summary>
     public Expression? CapturedExpression { get; set; }

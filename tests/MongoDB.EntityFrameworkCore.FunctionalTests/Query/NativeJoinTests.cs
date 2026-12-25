@@ -1774,31 +1774,20 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
     }
 #endif
 
-    // A computed leaf has no document path, so beside a whole-entity sibling (whole-document read) there is nothing to
-    // read. The emit side declines it (Route == Fallback), correct in every mode.
     [Fact]
-    public void Computed_leaf_beside_a_whole_entity_leaf_declines_and_still_reads_correctly()
+    public void Computed_leaf_beside_a_whole_entity_leaf()
     {
         var seed = SeedOwnersAndOrders();
-
-        using (var nativeOnly = CreateContext(seed, MongoQueryProvider.NativeOnly,
-                   nameof(Computed_leaf_beside_a_whole_entity_leaf_declines_and_still_reads_correctly) + "_nativeOnly"))
-        {
-            var declined = nativeOnly.Owners
-                .Join(nativeOnly.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
-                .Select(x => new { x.o, X = x.r.Total * 2 });
-            Assert.Throws<NativeTranslationNotSupportedException>(() => declined.ToList());
-        }
 
         var expected = seed.Owners
             .Join(seed.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
             .Select(x => new { x.o, X = x.r.Total * 2 }).OrderBy(x => x.X)
             .Select(x => (x.o.Name, x.X)).ToList();
 
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             using var db = CreateContext(seed, mode,
-                nameof(Computed_leaf_beside_a_whole_entity_leaf_declines_and_still_reads_correctly) + mode);
+                nameof(Computed_leaf_beside_a_whole_entity_leaf) + mode);
 
             Assert.Equal(expected, db.Owners
                 .Join(db.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })

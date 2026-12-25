@@ -176,7 +176,7 @@ Scope, joins, grouping:
   - An owned list (`o.Customer.Tags`, `o.Customer.Home.Notes`) is matched and read the same way, and is empty where there is nothing to hold it. An owned object or
     list of the ROOT (#287) is projected under its own element name, with `_id`: the shaper reads both from the row's document. So a member of the
     result that has the name of that element, but another value, declines (`TryStageRootElement`).
-  - Not yet: either kind inside a nested construction or beside a computed value.
+  - Not yet: either kind inside a nested construction.
 - **The collection of an entity of a joined row (#287)**, `new { k, Siblings = k.Parent.Kids.ToList() }`, reaches the binder as a query of its own that compares the
   entity's key. `NativeJoinScopeProjectionBinder.TryResolveCollection` matches it on the emit side and `TryBindJoinedCollection` on the shaper side; both use
   `TryMatchProjectedCollectionList`, and both get the alias from `MongoQueryExpression.PlaceProjectedCollection`.
@@ -189,6 +189,14 @@ Scope, joins, grouping:
     join scope passes `allowNoSelector`.
   - The `$lookup` creates the document of a joined entity that isn't there (see "A projected collection's `$lookup`" above), so a scalar beside it is null
     only because the shaper tests the document's key (`MongoMixedProjectionBindingRemovingExpressionVisitor.TryBindNativeFieldLeafAsDocumentPath`).
+- **A computed value beside an entity, an owned object or an array (#248)** is a leaf of the `$project` like any other, read by its alias. The driver returns whole
+  documents for such a projection, which don't have the value, so the binders accept it only if the query isn't `DriverLinq` (`MongoQueryExpression.IsDriverLinq`) and set
+  `MongoSelectDefinition.HasComputedLeafBesideDocument`. If the query then can't run natively, because of a later operator, it is refused
+  (`ThrowIfComputedLeafNeedsNativePipeline`): the shaper would read null.
+  - A null check of a joined entity tests the document's KEY in an aggregation expression (`MongoLookupNullCheckExpression`), because the `$lookup` of a collection
+    below it creates the document.
+  - Under `DriverLinq` the mixed reader computes what it can on the client, and throws for the `Length` of a string or a part of a date of a joined entity
+    (`ThrowIfComputedMember`). It returned null.
 - **What follows a `SelectMany` runs over the unwound rows (#284)**: `MongoSelectDefinition.UnwindOps` holds each unwind (`MongoUnwindOp`) and the
   operators after it, in the order written, and `ActiveOps` records there while `IsUnwindTerminalOnly`. The rows are resolved like a joined row
   (`NativeJoinScopeTranslator.TryGetRowScope`, `TryRewriteJoined`): the owner, then one scope for each source.

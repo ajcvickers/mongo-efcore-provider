@@ -832,6 +832,13 @@ internal sealed class MongoSelectDefinition
     internal bool HasArrayProjectionLeaf { get; set; }
 
     /// <summary>
+    /// <see langword="true"/> when <see cref="Projection"/> has a value that the server computes beside an entity, an owned object or an array. The shaper
+    /// reads it by its alias, which only the native pipeline returns, so a query that can't run natively after all is refused: the driver-LINQ
+    /// fallback would read null.
+    /// </summary>
+    internal bool HasComputedLeafBesideDocument { get; set; }
+
+    /// <summary>
     /// <see langword="true"/> when <see cref="Projection"/> has a string-to-char-sequence leaf
     /// (<c>e.City.AsEnumerable()</c>/<c>.ToList()</c>/<c>.ToArray()</c>): only the string field is pushed down and the
     /// shaper materializes it.
