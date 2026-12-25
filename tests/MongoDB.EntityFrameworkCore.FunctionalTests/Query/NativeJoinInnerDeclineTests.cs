@@ -32,8 +32,8 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 /// <para>
 /// Driver 3.10 mis-folded an uncorrelated inner's $sort/$skip/$limit into the correlated $lookup sub-pipeline
 /// (CSHARP-6017), returning silently wrong rows. The pinned driver (3.11+) rejects such shapes with
-/// <c>ExpressionNotSupportedException</c>, so no provider-side guard is needed. A bare or projection-only inner
-/// still translates; any inner with $match/$sort/$skip/$limit/$group is rejected (EF-X022 in
+/// <c>ExpressionNotSupportedException</c>, so no provider-side guard is needed. The native translator joins a bare,
+/// projected, filtered or sorted inner; one with paging, a <c>Distinct</c> or a grouping is refused (EF-X022 in
 /// docs/failing-spec-tests.md).
 /// </para>
 /// <para>
@@ -66,7 +66,7 @@ public class NativeJoinInnerDeclineTests(TemporaryDatabaseFixture database)
     public void Join_with_reshaped_unpaged_inner_still_runs_and_is_correct()
     {
         // Over-decline net: a projection-only inner still translates on driver 3.11, so no provider guard may
-        // decline it. The ordered sibling below is the rejected case.
+        // decline it.
         using var db = CreateContext(MongoQueryProvider.Native,
             nameof(Join_with_reshaped_unpaged_inner_still_runs_and_is_correct));
 

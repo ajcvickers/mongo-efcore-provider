@@ -1509,6 +1509,13 @@ Employees.{ "$sort" : { "_id" : -1, "City" : 1 } }, { "$project" : { "_id" : "$_
 
     public override async Task Reverse_in_join_outer(bool async)
     {
+        if (MongoSpecTestHelpers.IsDriverLinq)
+        {
+            // Fails: Reverse not supported by driver CSHARP-5836
+            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Reverse_in_join_outer(async));
+            return;
+        }
+
         await base.Reverse_in_join_outer(async);
 
         AssertMql(
@@ -1519,6 +1526,13 @@ Customers.{ "$sort" : { "City" : 1, "_id" : -1 } }, { "$lookup" : { "from" : "Or
 
     public override async Task Reverse_in_join_outer_with_take(bool async)
     {
+        if (MongoSpecTestHelpers.IsDriverLinq)
+        {
+            // Fails: Reverse not supported by driver CSHARP-5836
+            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Reverse_in_join_outer_with_take(async));
+            return;
+        }
+
         await base.Reverse_in_join_outer_with_take(async);
 
         AssertMql(

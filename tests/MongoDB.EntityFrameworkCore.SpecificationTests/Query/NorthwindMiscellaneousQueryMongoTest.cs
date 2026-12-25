@@ -4302,6 +4302,13 @@ Customers.{ "$sort" : { "_id" : -1 } }, { "$project" : { "City" : "$City", "_id"
 
     public override async Task Perform_identity_resolution_reuses_same_instances(bool async, bool useAsTracking)
     {
+        if (MongoSpecTestHelpers.IsDriverLinq)
+        {
+            // Fails: Cross-document navigation access issue EF-216
+            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Perform_identity_resolution_reuses_same_instances(async, useAsTracking));
+            return;
+        }
+
         await base.Perform_identity_resolution_reuses_same_instances(async, useAsTracking);
 
         AssertMql(

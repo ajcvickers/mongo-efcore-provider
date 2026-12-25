@@ -237,6 +237,13 @@ Customers.
 
     public override async Task Join_customers_orders_with_subquery_predicate(bool async)
     {
+        if (MongoSpecTestHelpers.IsDriverLinq)
+        {
+            // Fails: Join/GroupJoin inner sub-query (filtered/ordered) not supported EF-X022
+            await MongoSpecTestHelpers.AssertDriverLinqFailsAsync(() => base.Join_customers_orders_with_subquery_predicate(async));
+            return;
+        }
+
         await base.Join_customers_orders_with_subquery_predicate(async);
 
         AssertMql(
