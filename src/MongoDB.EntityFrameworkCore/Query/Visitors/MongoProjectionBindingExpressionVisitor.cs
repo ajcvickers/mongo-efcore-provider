@@ -878,7 +878,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                             }
                             else
                             {
-                                lookup.LocalField = $"_inner.{lookup.LocalField}";
+                                lookup.ReadLocalFieldThrough("_inner", QueryExpression.IsJoinedDocumentOptional("_inner"));
                                 lookup.As = $"_inner.{lookup.As}";
                             }
                         }
@@ -927,7 +927,7 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                             var intermediateLookup = intermediateMatches.Count == 1 ? intermediateMatches[0] : null;
                             if (intermediateLookup != null)
                             {
-                                lookup.LocalField = $"{intermediateLookup.As}.{lookup.LocalField}";
+                                lookup.ReadLocalFieldThrough(intermediateLookup.As, intermediateLookup.PreserveNullAndEmptyArrays);
                                 lookup.As = $"{intermediateLookup.As}.{lookup.As}";
                             }
                         }

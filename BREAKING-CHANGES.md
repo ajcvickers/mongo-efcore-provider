@@ -79,6 +79,34 @@ The previous result was missing data that is in the database, and could destroy 
 
 None are needed to read the data. If your application saved entities loaded this way, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
 
+### Following a reference that is not there no longer returns unrelated entities
+
+#### Old behavior
+
+This applies to a query that goes through an optional reference to a second navigation whose foreign key is optional and on the other side. For an entity without the first reference, the query returned every entity whose foreign key was `null` or missing, and repeated the row for each of them:
+
+```csharp
+// Order 2 has no customer. Cards 2 and 3 belong to no customer.
+db.Orders.Select(o => new { o.Id, o.Customer.Card }); // order 2 with card 2, and order 2 with card 3
+db.Orders.Include(o => o.Customer.Card);              // order 2 twice
+```
+
+A filter was tested against those unrelated entities, so `Where(o => o.Customer.Card.Number == "x")` could return order 2 because of a card that is not the customer's, and `== null` could leave it out. An explicit left join on the key of an entity that an earlier left join did not find did the same. A `ThenInclude` of a collection returned the right rows, but read the unrelated entities from the database.
+
+#### New behavior
+
+The row is returned once, and what follows the missing reference is `null`, also in a filter. `Count`, `Skip` and `Take` after the join count each row once.
+
+An explicit join on a property that is `null` in both entities still matches them. It only stops matching when the entity itself is missing.
+
+#### Why
+
+The previous results were wrong.
+
+#### Mitigations
+
+None are needed to read the data. Remove a `Distinct`, or any other workaround, that was only there to drop the repeated rows. If your application updated or deleted entities selected by such a filter, check that they were the right ones.
+
 ### A collection selected in a query that joins another entity is no longer empty
 
 #### Old behavior
