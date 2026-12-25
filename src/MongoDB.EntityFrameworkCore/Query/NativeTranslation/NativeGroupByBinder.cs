@@ -1670,6 +1670,10 @@ internal static class NativeGroupByBinder
             // A converted or represented field is fine: the $group compares the stored values, and the shaper and the operators after the Distinct read the
             // key part through its property. Those that can't honor the converter decline (AllFieldsDefaultSerialized, StoredOrdering).
 
+            // The flatten reads "_id.<alias>" without the property that the value has to be read through.
+            if (projection.Expression is MongoArrayItemExpression { IsReadThroughProperty: true })
+                return false;
+
             // A TimeOfDay leaf's milliseconds would be flattened back from "_id.<alias>" as a plain element reference, taken by the read side and every operator over the Distinct as a default-serialized TimeSpan.
             if (MongoDatePartExpression.IsTimeOfDay(projection.Expression))
                 return false;

@@ -211,6 +211,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
            // A client-evaluated leaf is never projected: the combine would dedup without it, and source1's shaper
            // would show source1's value on source2's rows.
            && !mongo.Select.HasClientEvaluatedProjectionLeaf
+           // Every combined row would be read through source1's property.
+           && !mongo.Select.Projection.Any(p => p.Expression is MongoArrayItemExpression { IsReadThroughProperty: true })
            && mongo.Select.SetOperation == null
            && !mongo.Select.IsSetOp
            && mongo.Select.Grouping == null
