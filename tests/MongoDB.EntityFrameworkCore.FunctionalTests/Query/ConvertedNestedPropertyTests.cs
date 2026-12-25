@@ -42,6 +42,7 @@ public class ConvertedNestedPropertyTests(TemporaryDatabaseFixture database) : I
         public Status? Maybe { get; set; }
         public int Year { get; set; }
         public int Scaled { get; set; }
+        public int Plain { get; set; }
     }
 
     public class Order
@@ -56,6 +57,11 @@ public class ConvertedNestedPropertyTests(TemporaryDatabaseFixture database) : I
         ["complex"] = q => q.Select(o => o.Complex.Status),
         ["complex nullable"] = q => q.Select(o => o.Complex.Maybe),
         ["complex number"] = q => q.Select(o => o.Complex.Year),
+        ["complex plain"] = q => q.Select(o => o.Complex.Plain),
+        ["complex plain wrapped"] = q => q.Select(o => new { o.Complex.Plain, o.Id }),
+        ["complex plain Where"] = q => q.Select(o => o.Complex.Plain).Where(p => p > 1),
+        ["complex beside owned"] = q => q.Select(o => new { C = o.Complex.Status, O = o.Owned.Status }),
+        ["complex whole"] = q => q.Select(o => o.Complex),
         ["complex scaled"] = q => q.Select(o => o.Complex.Scaled),
         ["owned"] = q => q.Select(o => o.Owned.Status),
         ["owned nullable"] = q => q.Select(o => o.Owned.Maybe),
@@ -146,8 +152,8 @@ public class ConvertedNestedPropertyTests(TemporaryDatabaseFixture database) : I
         => new()
         {
             Id = id,
-            Complex = new() { Status = status, Maybe = maybe, Year = year, Scaled = scaled },
-            Owned = new() { Status = status, Maybe = maybe, Year = year, Scaled = scaled }
+            Complex = new() { Status = status, Maybe = maybe, Year = year, Scaled = scaled, Plain = id },
+            Owned = new() { Status = status, Maybe = maybe, Year = year, Scaled = scaled, Plain = id }
         };
 
     [Theory, MemberData(nameof(Names))]

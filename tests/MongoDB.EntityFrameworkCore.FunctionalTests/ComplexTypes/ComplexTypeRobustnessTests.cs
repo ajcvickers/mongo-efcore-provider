@@ -781,16 +781,15 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         NativeModeAssert.NativeAndExpected(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.Depot.Spot.City == "B1").Select(s => s.Name)), ["b"]);
         NativeModeAssert.NativeAndExpected(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.Shipping.Code > 15).Select(s => s.Name)), ["b"]);
 
-        // EF8/EF9 wrap the root of an entity with an owned navigation in an auto-include, which the native complex-hop
-        // walk does not peel: projections of complex leaves/values DECLINE there (the fallback serves the right rows).
-        // EF10 has no such wrapper. Native gap, never rows.
+        // EF8/EF9 wrap the root of an entity with an owned navigation in an auto-include, which the preprocessor removes
+        // from a complex member (ComplexMemberIncludeRemover).
         PerMode(m => Query(collection, ConfigureShipper, m, q => q.OrderBy(s => s.Name)
                 .Select(s => new { B = s.Billing.City, S = s.Shipping.City, P = s.Previous.Code, D = s.Depot.Spot.City }).ToList()
                 .Select(x => $"{x.B}/{x.S}/{x.P}/{x.D}")),
-            ["B1/S1/100/D1", "S1/B1/200/B1"], OwnedIncludeNativeOnly, Serves, Serves);
+            ["B1/S1/100/D1", "S1/B1/200/B1"], Serves, Serves, Serves);
         PerMode(m => Query(collection, ConfigureShipper, m, q => q.OrderBy(s => s.Name)
                 .Select(s => new { s.Billing, s.Shipping }).ToList().Select(x => $"{x.Billing.City}:{x.Billing.Code}/{x.Shipping.City}:{x.Shipping.Code}")),
-            ["B1:1/S1:10", "S1:2/B1:20"], OwnedIncludeNativeOnly, OwnedIncludeWholeValueFallback, OwnedIncludeWholeValueFallback);
+            ["B1:1/S1:10", "S1:2/B1:20"], Serves, Serves, Serves);
 
         // Member-wise equality between two paths of the same CLR type with different element names: native compares
         // member by member through each path's own names (b's Shipping and Previous are both B1 but differ in Code;
@@ -811,17 +810,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         NativeModeAssert.NativeAndExpected(m => Query(collection, ConfigureShipper, m, q => q.Where(s => s.History.Any(h => h.Code == 8)).Select(s => s.Name)), ["a"]);
 #endif
     }
-
-#if EF8 || EF9
-    private static readonly Outcome OwnedIncludeNativeOnly = NotNative;
-    private static readonly Outcome OwnedIncludeWholeValueFallback = Throws<FormatException>(OwnedIncludeWholeValueFallbackMessage);
-#else
-    private static readonly Outcome OwnedIncludeNativeOnly = Serves;
-    private static readonly Outcome OwnedIncludeWholeValueFallback = Serves;
-#endif
-    // The fallback cannot read a whole complex value back (the complex serializer does not deserialize
-    // family): loud, never rows.
-    private const string OwnedIncludeWholeValueFallbackMessage = "property of class <>f__AnonymousType";
 
     [Fact]
     public void Same_clr_type_at_several_paths_updates_only_the_changed_path()
@@ -1732,15 +1720,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
     // fails loudly with this fragment). None returns default rows; the rest are native and right in every mode.
     private static readonly Dictionary<string, string?> DecliningAuditShapes = new()
     {
-#if EF8 || EF9
-        // EF8/EF9 only: the root is wrapped in the owned navigation's auto-include (see OwnedIncludeNativeOnly).
-        ["nullable_leaf"] = null,
-        ["nullable_coalesce"] = null,
-        ["nullable_lift"] = null,
-        ["widening_cast"] = null,
-        ["conditional_over_leaves"] = null,
-        ["struct_hop_whole"] = "FormatException: An error occurred while deserializing the Geo property",
-#endif
         ["efprop_unmapped_leaf"] = null,
         ["method_over_leaf"] = null,
         ["nullable_getvalueordefault"] = "GetValueOrDefault()) because unable to determine which serializer to use for the result."

@@ -601,6 +601,9 @@ Rendering (null/missing/dialect semantics):
   Elsewhere (`TryTranslateCastToStoredType`) it is a plain field reference: `Contains` (`$in`), arithmetic, projections, sort keys, aggregates and comparison with
   another cast or property. `<` and `>` with a value are refused, and so is everything here if the property also has a `BsonRepresentation`, or if its
   parent may be missing (`ValueScopeField`) and the cast isn't to a nullable type: a missing value sorts below every number.
+- **EF8 and EF9 include an entity's owned navigations also where only a complex property is read** (`Include(b, b.Owned).Complex.Year`).
+  `MongoQueryTranslationPreprocessor.ComplexMemberIncludeRemover` removes such an include; EF10 and EF11 don't add it. Without this, every projection of a complex member
+  or value of an entity with an owned navigation is refused natively.
 - **Two converted properties can be compared if they are stored alike** (`AreFieldsStoredAlike`: the same CLR type, representation and converter); `<` and `>`
   also need a stored form that is ordered like the values. `AllFieldsDefaultSerialized` accepts such a comparison, because its result is a bool, so it can
   be projected, sorted and grouped by. C# compares enums as numbers; `TryUnwrapEnumRelabel` takes that conversion off again.
