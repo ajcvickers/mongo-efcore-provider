@@ -35,6 +35,8 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
 {
     private static readonly string[] Names = ["Ann", "Cid"];
     private static readonly Customer Captured = new() { Id = 1 };
+    private static bool _yes = true;
+    private static bool _no = false;
 
     private static readonly Dictionary<string, (Func<Db, IEnumerable<object?>> Query, Func<List<Order>, IEnumerable<object?>> Expected)> Shapes = new()
     {
@@ -56,6 +58,21 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         ["Where_nested_calls_contains"] = Where(o => o.Where(x => x.Customer!.Name!.ToLower().Contains("n")), x => x.Customer?.Name?.ToLower().Contains("n") == true),
         ["Where_embedded_two_levels_null"] = Where(o => o.Where(x => x.Customer!.Region!.Office!.City == null), x => x.Customer?.Region?.Office?.City == null),
         ["Where_embedded_is_null"] = Where(o => o.Where(x => x.Customer!.Address == null), x => x.Customer?.Address == null),
+
+        // Beside a condition that reads no document
+        ["Where_flag_one_level"] = Where(o => o.Where(x => x.Customer!.Name == "Ann" && _yes), x => x.Customer?.Name == "Ann"),
+        ["Where_flag_first"] = Where(o => o.Where(x => _yes && x.Customer!.Name == "Ann"), x => x.Customer?.Name == "Ann"),
+        ["Where_flag_two_levels"] = Where(o => o.Where(x => x.Customer!.Region!.Name == "North" && _yes), x => x.Customer?.Region?.Name == "North"),
+        ["Where_flag_two_levels_not_equal"] = Where(o => o.Where(x => x.Customer!.Region!.Name != "North" && _yes), x => x.Customer?.Region?.Name != "North"),
+        ["Where_flag_two_levels_null"] = Where(o => o.Where(x => x.Customer!.Region!.Name == null && _yes), x => x.Customer?.Region?.Name == null),
+        ["Where_flag_embedded"] = Where(o => o.Where(x => x.Customer!.Address!.City == "Rome" && _yes), x => x.Customer?.Address?.City == "Rome"),
+        ["Where_flag_embedded_two_levels"] = Where(o => o.Where(x => x.Customer!.Region!.Office!.City == "Oslo" && _yes), x => x.Customer?.Region?.Office?.City == "Oslo"),
+        ["Where_flag_across"] = Where(o => o.Where(x => x.Customer!.Rank < x.Total && _yes), x => x.Customer?.Rank < x.Total),
+        ["Where_flag_root_embedded"] = Where(o => o.Where(x => x.Customer!.Rank < 5 && _yes && x.Ship!.City != "Rome"), x => x.Customer?.Rank < 5 && x.Ship?.City != "Rome"),
+        ["Where_flag_false"] = Where(o => o.Where(x => x.Customer!.Region!.Name != "North" && _no || x.Id == 1), x => x.Id == 1),
+        ["Where_flag_then_joined_filter"] = Where(o => o.Where(x => x.Ship!.City == null && _yes).Where(x => x.Customer!.Region!.Name == "North"), x => x.Ship?.City == null && x.Customer?.Region?.Name == "North"),
+        ["Where_flag_paged"] = (db => db.Orders.OrderBy(x => x.Id).Take(4).Where(x => x.Customer!.Region!.Name == "North" && _yes).OrderBy(x => x.Id).Select(x => (object)x.Id), o => o.Take(4).Where(x => x.Customer?.Region?.Name == "North").Select(x => (object)x.Id)),
+        ["Where_flag_joined"] = (db => db.Orders.Join(db.Orders, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Ship!.City == null && _yes && x.a.Ship!.City == null).Select(x => new { A = x.a.Id, B = x.b.Id }).AsEnumerable().Select(x => (object)$"{x.A}:{x.B}").Order(), o => o.Join(o, a => a.Total, b => b.Total, (a, b) => new { a, b }).Where(x => x.b.Ship?.City == null && x.a.Ship?.City == null).Select(x => (object)$"{x.a.Id}:{x.b.Id}").Order()),
 
         // Arrays in a joined document
         ["Where_owned_collection_Any"] = Where(o => o.Where(x => x.Customer!.Contacts.Any(c => c.City == "Rome")), x => x.Customer?.Contacts.Any(c => c.City == "Rome") == true),
@@ -293,6 +310,34 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         using var db = Setup(MongoQueryProvider.NativeOnly);
         var (query, expected) = Shapes[shape];
         Assert.Equal(expected(Objects()).Select(Show), query(db).ToList().Select(Show));
+    }
+
+    // From EF Core 9 on, a flag that is captured is evaluated and removed before the query is translated. The parameter of a compiled query is not.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_parameter_beside_a_joined_condition_of_a_compiled_query(bool flag)
+    {
+        using var db = Setup(MongoQueryProvider.NativeOnly);
+        var orders = Objects();
+
+        void Check(Func<Db, bool, IEnumerable<int>> query, Func<Order, bool> predicate)
+        {
+            var expected = orders.Where(predicate).Select(x => x.Id).Order().ToList();
+            Assert.NotEmpty(expected);
+            Assert.Equal(flag ? expected : [], query(db, flag).Order());
+        }
+
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Name == "Ann" && f).Select(x => x.Id)), x => x.Customer?.Name == "Ann");
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => f && x.Customer!.Name != "Ann").Select(x => x.Id)), x => x.Customer?.Name != "Ann");
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Region!.Name == "North" && f).Select(x => x.Id)), x => x.Customer?.Region?.Name == "North");
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Region!.Name != "North" && f).Select(x => x.Id)), x => x.Customer?.Region?.Name != "North");
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Region!.Name == null && f).Select(x => x.Id)), x => x.Customer?.Region?.Name == null);
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Address!.City == "Rome" && f).Select(x => x.Id)), x => x.Customer?.Address?.City == "Rome");
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Address!.City == null && f).Select(x => x.Id)), x => x.Customer?.Address?.City == null);
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Region!.Office!.City == "Oslo" && f).Select(x => x.Id)), x => x.Customer?.Region?.Office?.City == "Oslo");
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => x.Customer!.Rank < x.Total && f).Select(x => x.Id)), x => x.Customer?.Rank < x.Total);
+        Check(EF.CompileQuery((Db c, bool f) => c.Orders.Where(x => f).Where(x => x.Customer!.Region!.Name == "North").Select(x => x.Id)), x => x.Customer?.Region?.Name == "North");
     }
 
     // An operator over a value that the shaper builds, which may only turn up after the query was taken to be native: the right rows or a refusal.

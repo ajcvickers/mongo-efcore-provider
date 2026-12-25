@@ -319,7 +319,7 @@ internal static class NativeSlotPopulator
             {
                 RecordJoinedConjuncts(mongoQ, joinedConjuncts);
             }
-            // The same over the root alone (`x.o.Ship.Geo.Lat < 5`), which doesn't need the joined documents.
+            // The same over the root alone (`x.o.Ship.Geo.Lat < 5`), which doesn't need the joined documents: the arm above took every body that reads one.
             else if (TryTranslateJoinedPredicate(
                          mongoQ, predicate.Parameters[0], predicate.Body, onlyAcrossDocuments: false, out var rootConjuncts, needsJoined: false))
             {
@@ -459,7 +459,8 @@ internal static class NativeSlotPopulator
     /// <summary>
     /// Translates a <c>Where</c> body over any documents of a joined row, one <c>&amp;&amp;</c> operand at a time. Pure: every operand or none.
     /// <paramref name="onlyAcrossDocuments"/> admits it only if an operand reads more than one document, <paramref name="needsJoined"/> only if one
-    /// reads a document other than the root.
+    /// reads a document other than the root. An operand may read none (<c>&amp;&amp; flag</c>): refusing it here would leave the others to an arm that
+    /// reads a missing document differently, or takes them for conditions on the root.
     /// </summary>
     private static bool TryTranslateJoinedPredicate(
         MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, bool onlyAcrossDocuments,
@@ -471,7 +472,7 @@ internal static class NativeSlotPopulator
         var readsJoined = false;
         foreach (var node in body.FlattenAndAlso())
         {
-            if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, node, out var joined, allowRowIndependent: !needsJoined)
+            if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, node, out var joined, allowRowIndependent: true)
                 || !joined.Translator.TryTranslate(joined.Body, out var conjunct))
             {
                 return false;
@@ -715,6 +716,7 @@ internal static class NativeSlotPopulator
             mongoQ.Select.MarkJoinInnerAccessConfirmed();
             record(new MongoOrdering(joinedKey, ascending));
         }
+        // The same over the root alone. The arm above took every key that reads a joined document.
         else if (TryTranslateJoinedSortKey(mongoQ, keySelector.Parameters[0], keySelector.Body, out var rootKey, needsJoined: false))
         {
             record(new MongoOrdering(rootKey, ascending));
