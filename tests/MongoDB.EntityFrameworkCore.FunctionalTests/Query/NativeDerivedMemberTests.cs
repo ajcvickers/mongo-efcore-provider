@@ -275,11 +275,15 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
         }
     }
 
-    // `as` is null for an animal that is not a dog, which a comparison of the keys would ignore.
+    // The cast is null for an animal that is not a dog, which a comparison of the keys would ignore.
     [Fact]
     public void Comparing_a_cast_joined_entity_with_another_is_refused()
-        => Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
+    {
+        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
             z => z.Visits.Where(v => (v.Animal as Dog) == v.Guide).Select(v => v.Id), MongoQueryProvider.NativeOnly));
+        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
+            z => z.Visits.Where(v => (Dog)v.Animal! == v.Guide || v.Id == 99).Select(v => v.Id), MongoQueryProvider.NativeOnly));
+    }
 
     // An owned type's key is not stored with it, so it has no path to read.
     [Fact]
