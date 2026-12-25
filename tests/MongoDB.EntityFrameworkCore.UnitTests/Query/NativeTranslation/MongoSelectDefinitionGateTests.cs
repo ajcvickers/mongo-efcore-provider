@@ -52,12 +52,12 @@ public class MongoSelectDefinitionGateTests
     }
 
     [Fact]
-    public void IsFilterOnlyCollectionScan_is_false_when_any_other_op_is_recorded()
+    public void IsFilterOnlyCollectionScan_is_false_when_an_op_that_changes_the_rows_is_recorded()
     {
         var withSort = new MongoSelectDefinition();
         withSort.AddPredicateConjunct(Const(1));
         withSort.StartOrReplaceSort(Order(1, true));
-        Assert.False(withSort.IsFilterOnlyCollectionScan);
+        Assert.True(withSort.IsFilterOnlyCollectionScan); // A sort without paging doesn't change which documents a join matches.
 
         var withSkip = new MongoSelectDefinition();
         withSkip.AddPredicateConjunct(Const(1));
