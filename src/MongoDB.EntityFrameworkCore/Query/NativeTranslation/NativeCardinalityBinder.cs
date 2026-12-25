@@ -44,23 +44,21 @@ internal static class NativeCardinalityBinder
         if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer && !isPostSetOpReducer)
             return false;
 
-        // A reducer after a confirmed two-sided join must fall back: its $limit lands in PipelineOps, before the join's $lookup/$unwind, so First()
-        // would limit to the first outer row and drop it if it has no match (scalar aggregates are safe). Exempt: every join row-count-preserving
-        // (a left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows, so a $limit before it equals one after; or an
-        // operator that read the joined side came before, so the $limit lands after the join too (MongoSelectDefinition.PostJoinOps); or a set
-        // operation did, so it lands in TrailingOps.
-        if (select is { HasConfirmedJoinLookup: true, JoinInnerAccessConfirmed: false }
-            && !isPostSetOpReducer
-            && !mongoQ.AreAllJoinsRowCountPreserving())
-            return false;
+        // The $limit of a reducer after a confirmed two-sided join goes after the join: one in PipelineOps would be ahead of the $lookup/$unwind, so
+        // First() would limit to the first outer row and drop it if it has no match. It makes no difference if every join keeps the row count (a
+        // left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows. An operator that read the joined side has
+        // already moved what follows it past the join (MongoSelectDefinition.PostJoinOps).
+        var isAfterJoins = select is { HasConfirmedJoinLookup: true, RecordsPastLookups: false }
+                           && select.SetOperation is null && !isPostDistinctReducer
+                           && !mongoQ.AreAllJoinsRowCountPreserving();
 
         // No HasLimit guard: consecutive $limits narrow monotonically (Take(3).First() emits [$limit 3, $limit 1]).
 
-        // Last/LastOrDefault: with a prior sort, flip it and reuse the First path. Without one, mark MongoCardinality.UnorderedLastRow, rendered as
+        // Last/LastOrDefault: with a prior sort, flip it and reuse the First path. Without one, or if the sort is ahead of the joins, mark MongoCardinality.UnorderedLastRow, rendered as
         // $group{_id:null,_last:{$last:"$$ROOT"}} + $replaceRoot. That collapses the whole input so must run after any $lookup, and has no slot
         // beside a projected Distinct's PostGroupOps, so that combination declines.
         var isUnorderedLast = kind is MongoReducerKind.Last or MongoReducerKind.LastOrDefault
-            && !select.TryFlipTrailingSortDirection();
+            && (isAfterJoins || !select.TryFlipTrailingSortDirection());
 
         if (isUnorderedLast && select.Grouping != null)
             return false;
@@ -70,7 +68,11 @@ internal static class NativeCardinalityBinder
         if (!isUnorderedLast)
         {
             var limit = kind is MongoReducerKind.Single or MongoReducerKind.SingleOrDefault ? 2 : 1;
-            select.AppendLimit(new MongoConstantExpression(limit, forSerialization: null));
+            var count = new MongoConstantExpression(limit, forSerialization: null);
+            if (isAfterJoins)
+                select.AppendLimitAfterJoins(count);
+            else
+                select.AppendLimit(count);
         }
 
         // Cardinality and Grouping are normally exclusive; the exceptions are a post-Distinct reducer (see TryBindAggregate) and a grouped source1 of a
@@ -81,6 +83,10 @@ internal static class NativeCardinalityBinder
             select.Cardinality = cardinality;
         return true;
     }
+
+    /// <summary>Whether the operators recorded so far run before a <c>$lookup</c> and <c>$unwind</c> that can drop or multiply rows.</summary>
+    internal static bool IsSortAheadOfRowChangingJoins(MongoQueryExpression mongoQ)
+        => !mongoQ.Select.RecordsPastLookups && !mongoQ.AreAllJoinsRowCountPreserving();
 
     /// <summary>
     /// The single server-computed value a preceding bare scalar <c>Select</c> projected (<c>Select(o =&gt; o.OrderID * 2)</c>) when

@@ -511,6 +511,11 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
                 && dt.Name.StartsWith("TransparentIdentifier"))
             {
                 var visitedExpression = Visit(node.Expression!);
+                if (visitedExpression.Type is not { IsGenericType: true } type || type.GetGenericTypeDefinition() != typeof(LeftJoinResult<,>))
+                {
+                    return node.Update(visitedExpression); // of a join inside a subquery of the lambda, which is not rewritten here
+                }
+
                 var propertyName = node.Member.Name == "Outer" ? "_outer" : "_inner";
                 return Expression.Property(visitedExpression, propertyName);
             }

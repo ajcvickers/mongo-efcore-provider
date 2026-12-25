@@ -41,6 +41,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     private ShapedQueryExpression? TryTranslateSetOperation(
         ShapedQueryExpression source1, ShapedQueryExpression source2, MongoSetOperationKind kind)
     {
+        if (RefusesChosenEntity(source1.ShaperExpression, kind.ToString()) || RefusesChosenEntity(source2.ShaperExpression, kind.ToString()))
+            return null;
+
         var mongo1 = (MongoQueryExpression)source1.QueryExpression;
         var mongo2 = (MongoQueryExpression)source2.QueryExpression;
 
