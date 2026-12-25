@@ -67,6 +67,22 @@ public class JoinedNavigationExpressionTests(TemporaryDatabaseFixture database)
         ["Where_list_Count"] = Where(o => o.Where(x => x.Customer!.Codes.Count == 2), x => x.Customer?.Codes.Count == 2),
         ["OrderBy_list_Count"] = (db => db.Orders.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Codes.Count).ThenBy(x => x.Id).Select(x => (object)x.Id), o => o.Where(x => x.Customer != null).OrderBy(x => x.Customer!.Codes.Count).ThenBy(x => x.Id).Select(x => (object)x.Id)),
 
+        ["Where_list_index"] = Where(o => o.Where(x => x.Customer!.Codes[1] == "b"), x => x.Customer?.Codes.ElementAtOrDefault(1) == "b"),
+        ["Where_list_index_null"] = Where(o => o.Where(x => x.Customer!.Codes[1] == null), x => x.Customer?.Codes.ElementAtOrDefault(1) == null),
+        ["Where_list_index_two_levels"] = Where(o => o.Where(x => x.Customer!.Region!.Codes[1] == "n2" || x.Total == 9), x => x.Customer?.Region?.Codes.ElementAtOrDefault(1) == "n2" || x.Total == 9),
+        ["Where_list_first_across"] = Where(o => o.Where(x => x.Customer!.Codes.First() == x.Label), x => x.Customer?.Codes.FirstOrDefault() == x.Label),
+        ["Where_list_first_two_references"] = Where(o => o.Where(x => x.Customer!.Codes.First() == x.Other!.Codes.First()), x => x.Customer?.Codes.FirstOrDefault() == x.Other?.Codes.FirstOrDefault()),
+        ["Where_list_Skip_Contains"] = Where(o => o.Where(x => x.Customer!.Codes.Skip(1).Contains("b") || x.Total == 9), x => x.Customer?.Codes.Skip(1).Contains("b") == true || x.Total == 9),
+        ["Where_list_filtered_Count"] = Where(o => o.Where(x => x.Customer!.Codes.Count(c => c != "b") == 1 || x.Total == 9), x => x.Customer?.Codes.Count(c => c != "b") == 1 || x.Total == 9),
+        ["Where_list_Any_across"] = Where(o => o.Where(x => x.Customer!.Codes.Any(c => c == "b") && x.Customer.Rank < x.Total), x => x.Customer?.Codes.Any(c => c == "b") == true && x.Customer.Rank < x.Total),
+        ["Where_list_Contains_across"] = Where(o => o.Where(x => x.Customer!.Codes.Contains(x.Label!) || x.Total == 9), x => (x.Customer != null && x.Customer.Codes.Contains(x.Label!)) || x.Total == 9),
+        ["Where_owned_collection_index"] = Where(o => o.Where(x => x.Customer!.Contacts[0].City == "Rome" || x.Total == 9), x => x.Customer?.Contacts.FirstOrDefault()?.City == "Rome" || x.Total == 9),
+        ["Where_owned_collection_filtered_Count"] = Where(o => o.Where(x => x.Customer!.Contacts.Where(c => c.City != null).Count() == 1 || x.Total == 9), x => x.Customer?.Contacts.Count(c => c.City != null) == 1 || x.Total == 9),
+        ["Where_owned_collection_Select_Contains"] = Where(o => o.Where(x => x.Customer!.Contacts.Select(c => c.City).Contains(x.Customer.Address!.City)), x => x.Customer != null && x.Customer.Contacts.Select(c => c.City).Contains(x.Customer.Address?.City)),
+        ["OrderBy_list_first"] = (db => db.Orders.OrderBy(x => x.Customer!.Codes.First()).ThenBy(x => x.Id).Select(x => (object)x.Id), o => o.OrderBy(x => x.Customer?.Codes.FirstOrDefault(), StringComparer.Ordinal).ThenBy(x => x.Id).Select(x => (object)x.Id)),
+        ["Select_list_items"] = (db => db.Orders.OrderBy(x => x.Id).Select(x => new { x.Label, A = x.Customer!.Codes.FirstOrDefault(), B = x.Customer.Region!.Codes[1], C = x.Other!.Contacts[0].City }).AsEnumerable().Select(x => (object?)$"{x.Label}/{x.A}/{x.B}/{x.C}"), o => o.Select(x => (object?)$"{x.Label}/{x.Customer?.Codes.FirstOrDefault()}/{x.Customer?.Region?.Codes.ElementAtOrDefault(1)}/{x.Other?.Contacts.FirstOrDefault()?.City}")),
+        ["Select_list_items_after_joined_filter"] = (db => db.Orders.Where(x => x.Customer!.Rank < 5 || x.Customer.Region!.Size == 7).OrderBy(x => x.Id).Select(x => x.Customer!.Codes.Last()), o => o.Where(x => x.Customer?.Rank < 5 || x.Customer?.Region?.Size == 7).Select(x => (object?)x.Customer!.Codes.LastOrDefault())),
+
         // Paging ahead of the first operator that reads a joined document
         ["Take_then_where"] = (db => db.Orders.OrderBy(x => x.Id).Take(4).Where(x => x.Customer!.Rank < x.Total).OrderBy(x => x.Id).Select(x => (object)x.Id), o => o.Take(4).Where(x => x.Customer?.Rank < x.Total).Select(x => (object)x.Id)),
         ["Take_then_where_null"] = (db => db.Orders.OrderBy(x => x.Id).Take(5).Where(x => x.Customer!.Name == null).OrderBy(x => x.Id).Select(x => (object)x.Id), o => o.Take(5).Where(x => x.Customer?.Name == null).Select(x => (object)x.Id)),
