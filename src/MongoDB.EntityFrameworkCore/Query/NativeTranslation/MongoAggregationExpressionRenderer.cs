@@ -79,7 +79,7 @@ internal static partial class MongoAggregationExpressionRenderer
             MongoArrayExpression array => RenderArray(array, placeholders, elementVariable),
             MongoArrayItemExpression arrayItem => RenderArrayItem(arrayItem, placeholders, elementVariable),
             MongoArrayAggregateExpression aggregate
-                => new BsonDocument(aggregate.OperatorName, RenderArray(aggregate.Array, placeholders, elementVariable)),
+                => new BsonDocument(aggregate.OperatorName, RenderSoleOperand(aggregate.Array, placeholders, elementVariable)),
             MongoArrayAnyExpression any => RenderArrayAny(any, placeholders, elementVariable),
             MongoConstantExpression or MongoParameterExpression => MongoValueRenderer.RenderValue(node, placeholders),
             // $and short-circuits, so a following $toX never sees a non-number.
@@ -708,8 +708,8 @@ internal static partial class MongoAggregationExpressionRenderer
         return new BsonDocument(op, map);
     }
 
-    // Constant/parameter terms render as $regexMatch (RenderLiteralRegexAsExpr). Field-to-field terms mirror the
-    // driver's StartsWithContainsOrEndsWithMethodToAggregationExpressionTranslator.CreateAst, with no $ifNull guarding.
+    // Constant/parameter terms render as $regexMatch (RenderLiteralRegexAsExpr). Other terms mirror the driver's
+    // StartsWithContainsOrEndsWithMethodToAggregationExpressionTranslator.CreateAst; field-to-field has no null guarding, as there.
     private static BsonValue RenderRegexAsExpr(MongoRegexExpression regex, PlaceholderTable placeholders, string? elementVariable)
     {
         var field = Render(regex.Field, placeholders, elementVariable);
@@ -733,7 +733,7 @@ internal static partial class MongoAggregationExpressionRenderer
         var term = RenderOperand(regex.Term, placeholders, elementVariable);
 
         // $indexOfCP/$strLenCP have no case-insensitive option, so fold both operands through $toLower (ASCII-only;
-        // unreachable today, as the translator declines case-insensitive field-to-field). IsMatch has its own "options".
+        // unreachable today, as the translator declines a case-insensitive term that isn't a literal). IsMatch has its own "options".
         if (regex.CaseInsensitive && regex.Kind != MongoRegexKind.IsMatch)
         {
             field = new BsonDocument("$toLower", field);
@@ -757,7 +757,23 @@ internal static partial class MongoAggregationExpressionRenderer
             _ => throw new NativeTranslationNotSupportedException($"Unsupported {nameof(MongoRegexKind)} '{regex.Kind}'.")
         };
 
+        // A null term is a server error for all three, and a null field for $strLenCP. Null matches nothing.
+        if (regex.Kind != MongoRegexKind.IsMatch && regex is not { Field: MongoFieldExpression, Term: MongoFieldExpression })
+        {
+            var guarded = new BsonArray();
+            if (MayBeNull(regex.Term))
+                guarded.Add(NotNull(term));
+            if (regex.Kind == MongoRegexKind.EndsWith && MayBeNull(regex.Field))
+                guarded.Add(NotNull(field));
+
+            if (guarded.Count > 0)
+                test = new BsonDocument("$and", guarded.Add(test));
+        }
+
         return NotIf(regex.Negated, test);
+
+        static BsonDocument NotNull(BsonValue value)
+            => new("$ne", new BsonArray { IfNull(value.DeepClone(), BsonNull.Value), BsonNull.Value });
     }
 
     // Matches MongoQueryLanguageRenderer.RenderRegex's constant/parameter handling (including Like's "is"). A
