@@ -939,6 +939,18 @@ Shapers and projections:
   - **`Distinct` and the set operators have no order**, so nothing positional composes after them (`MongoArrayExpression.IsOrdered`); a sort restores one.
   - **A set operator compares stored forms**, an owned object whole, so both arrays must be stored alike (`AreStoredAlike`). A list from the query is
     serialized with the stored array's item serializer, so translate the stored side first.
+  - **A list from the query can also be the source (#215)**: `ints.Count(i => i > x.Rank)`, `new[] { 1, x.Rank }.Max()`, `ints[x.Rank]`
+    (`IsList`, `TranslateRootList`). Its items are serialized as their type's default, or as the stored array's items are when it is combined with
+    one (`ints.Union(x.Nums)`; the `listElement` argument). `list.Contains(x.Field)` keeps its `$in` arms, which an index can serve;
+    `TranslateListContains` takes only what they decline.
+  - **A literal array that is an operator's only operand is wrapped**: `{ $max: [[a, b]] }`, since the server reads `[a, b]` there as the list of
+    operands (`RenderSoleOperand`).
+  - **`StartsWith`/`EndsWith`/`Contains` with a term that is computed or read from an array** (`list.Any(p => x.Name.StartsWith(p))`) is
+    `$indexOfCP`, with a null on either side matching nothing. Field-to-field keeps the driver's form, which fails on the server for a null term.
+    Ignoring case declines: `$toLower` only folds ASCII.
+  - **`string.FirstOrDefault()` is a `char` that the server holds as a string**, but a `char` in an array is stored as a number (`IsCharAsString`). A
+    list item or `Contains` item of that kind declines. `Select(t => t.FirstOrDefault())` gives an array of strings (`CharAsString`), which can be
+    counted, projected and searched for a constant.
   - **A null list parameter is empty in a set operator, but equals no array.** An array expression itself is never null.
   - **`array == list` is `{ "Nums": { $eq: [..] } }`** for a stored array and a list of values, which an index can serve; anything else compares in `$expr`.
     Not for an empty list, which a missing array equals.

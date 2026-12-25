@@ -217,9 +217,9 @@ internal sealed partial class MongoExpressionTranslator
         return true;
     }
 
-    // Never a bare field or element ref (those resolve earlier), so the regex it feeds always renders via
-    // $expr/$regexMatch (see MongoQueryLanguageRenderer.IsQueryDialectRegex).
-    private MongoExpression? TryTranslateComputedRegexReceiver(Expression receiver)
+    // The receiver or term of a string test. A receiver is never a bare field or element ref (those resolve earlier), so the regex it feeds
+    // always renders via $expr/$regexMatch (see MongoQueryLanguageRenderer.IsQueryDialectRegex).
+    private MongoExpression? TryTranslateComputedString(Expression receiver)
         => TryTranslateValue(receiver, out var computed)
            && computed.Type == typeof(string)
            && MongoAggregationExpressionRenderer.CanRender(computed)
@@ -1033,7 +1033,7 @@ internal sealed partial class MongoExpressionTranslator
 
                     var valuesNode = TranslateInValues(collectionExpr, property);
                     if (valuesNode is null)
-                        return null;
+                        return TranslateListContains(collectionExpr, itemExpr);
 
                     var fieldExpr2 = ScopeField(property, fieldPath);
                     return new MongoInExpression(fieldExpr2, valuesNode, negated: false);
@@ -1064,14 +1064,11 @@ internal sealed partial class MongoExpressionTranslator
                         || needleNode is MongoDocumentConstructionExpression)
                     && MongoAggregationExpressionRenderer.CanRender(needleNode))
                 {
-                    var rawValuesNode = TranslateInValuesRaw(collectionExpr, needleNode.Type);
-                    if (rawValuesNode is null)
-                        return null;
-
-                    return new MongoComputedInExpression(needleNode, rawValuesNode, negated: false);
+                    if (TranslateInValuesRaw(collectionExpr, needleNode.Type) is { } rawValuesNode)
+                        return new MongoComputedInExpression(needleNode, rawValuesNode, negated: false);
                 }
 
-                return null;
+                return TranslateListContains(collectionExpr, itemExpr);
             }
 
             // IsNullOrEmpty/IsNullOrWhiteSpace translate as `s == null || s == ""` (`s.Trim() == ""` for whitespace) so the
@@ -1110,18 +1107,16 @@ internal sealed partial class MongoExpressionTranslator
 
                 if (TryResolveMember(Unwrap(receiver), out var receiverProperty, out var fieldPath, out receiverIsOuter))
                 {
-                    // Element-scope translators (innerPrefix null) decline an outer receiver: MongoRegexExpression
-                    // needs a MongoFieldExpression, which would render element-relative inside $filter/$map. The
-                    // SelectMany/join two-scope translators (non-null innerPrefix) already resolve it to the correct
-                    // root path, so it must stay translatable (e.g. x.Outer.Name.StartsWith(...) in a join Where).
-                    if (receiverIsOuter && _innerPrefix is null)
-                        return null;
-
                     if (!IsRegexSearchableString(receiverProperty))
                         return null;
 
+                    // In an element scope (innerPrefix null) an outer receiver is read from the document root
+                    // (`prefixes.Any(p => x.Name.StartsWith(p))`), so it renders only via $expr. The SelectMany/join two-scope
+                    // translators (non-null innerPrefix) resolve it to the correct root path as an ordinary field.
                     property = receiverProperty;
-                    fieldNode = ScopeField(receiverProperty, fieldPath!);
+                    fieldNode = receiverIsOuter && _innerPrefix is null
+                        ? OuterField(receiverProperty, fieldPath!, receiver)
+                        : ScopeField(receiverProperty, fieldPath!);
                 }
                 else if (TryResolveFlattenedAlias(Unwrap(receiver), out var aliasFieldRef)
                          && aliasFieldRef.Type == typeof(string))
@@ -1131,12 +1126,12 @@ internal sealed partial class MongoExpressionTranslator
                     // TryResolveFlattenedAlias.
                     fieldNode = aliasFieldRef;
                 }
-                else if (TryTranslateComputedRegexReceiver(Unwrap(receiver)) is { } computedReceiver)
+                else if (TryTranslateComputedString(Unwrap(receiver)) is { } computedReceiver)
                 {
                     // A computed string receiver (`(c.A + "").Contains("1")`, `(c.S ?? "z").StartsWith("a")`,
                     // `c.U.ToString().Contains("7")`). Aggregation dialect only: MongoQueryLanguageRenderer's
                     // IsQueryDialectRegex keeps it out of the { path: /re/ } form, so it renders via
-                    // $expr/$regexMatch. The field-to-field term arm below requires `property`, so it declines here.
+                    // $expr/$regexMatch.
                     fieldNode = computedReceiver;
                 }
                 else
@@ -1159,25 +1154,20 @@ internal sealed partial class MongoExpressionTranslator
 
                 if (termNode is null)
                 {
-                    // Field-to-field (`c.ContactName.StartsWith(c.ContactName)`, as EF's All_top_level_column
-                    // produces): a $regularExpression pattern must be a literal, so this renders only in the
-                    // aggregation dialect ($indexOfCP/$strLenCP). Cross-scope pairs aren't supported.
-                    if (property is null || receiverIsOuter
-                        || !TryResolveInnerStringField(Unwrap(termExpr), out var termField))
-                    {
-                        return null;
-                    }
-
-                    termNode = termField;
-
-                    // Case-insensitive field-to-field declines: RenderRegexAsExpr would fold via $toLower, which is
-                    // ASCII-only (leaves É, Б, Ω unchanged), and no $expr operator does Unicode case folding, so
-                    // non-ASCII OrdinalIgnoreCase would silently answer wrong. Constant/parameter terms are
-                    // unaffected; they use the regex "i" option.
+                    // Case-insensitive declines: RenderRegexAsExpr would fold via $toLower, which is ASCII-only (leaves É, Б, Ω
+                    // unchanged), and no $expr operator does Unicode case folding, so non-ASCII OrdinalIgnoreCase would
+                    // silently answer wrong. Constant/parameter terms are unaffected; they use the regex "i" option.
                     if (caseInsensitive)
-                    {
                         return null;
-                    }
+
+                    // Field-to-field (`c.ContactName.StartsWith(c.ContactName)`, as EF's All_top_level_column produces), or a
+                    // term computed from the row or from an array's element: a $regularExpression pattern must be a literal, so
+                    // this renders only in the aggregation dialect ($indexOfCP/$strLenCP).
+                    termNode = property is not null && !receiverIsOuter && TryResolveInnerStringField(Unwrap(termExpr), out var termField)
+                        ? termField
+                        : TryTranslateComputedString(Unwrap(termExpr));
+                    if (termNode is null)
+                        return null;
                 }
 
                 return new MongoRegexExpression(fieldNode, kind, termNode, negated: false, caseInsensitive);

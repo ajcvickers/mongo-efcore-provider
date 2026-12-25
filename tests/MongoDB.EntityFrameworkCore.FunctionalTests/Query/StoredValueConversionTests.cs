@@ -133,6 +133,52 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
         Assert.Equal([1, 2, 3], db.Entities.OrderBy(e => e.Group).ThenBy(e => e.Price).Select(e => e.Seq).ToList());
     }
 
+    // A list in the query that is searched for, compared with, or built from the stored numbers.
+    [Theory, MemberData(nameof(Storages))]
+    public void Lists(Storage s)
+    {
+        var db = CreateDb(s, nameof(Lists));
+        var rows = db.Entities.AsNoTracking().ToList();
+        var list = new List<int> { 9, 50, 100 };
+        var longs = new List<long> { 9, 50 };
+        var failures = new List<string>();
+
+        Check("list Contains", q => q.Where(e => list.Contains(e.Price)));
+        Check("list Contains nullable", q => q.Where(e => list.Contains(e.NPrice ?? 0)));
+        Check("list Contains computed", q => q.Where(e => list.Contains(e.Price + 40)));
+        Check("list Contains widened", q => q.Where(e => longs.Contains(e.Price)));
+        Check("list Union Contains", q => q.Where(e => list.Union(new[] { 10 }).Contains(e.Price)));
+        Check("list Where Contains", q => q.Where(e => list.Where(i => i > 9).Contains(e.Price)));
+        Check("inline Contains", q => q.Where(e => new[] { 1, e.Price }.Contains(9)));
+        Check("inline Contains a property", q => q.Where(e => new[] { e.Group * 100, e.Price }.Contains(e.Seq * 5)));
+        Check("inline of a plain property", q => q.Where(e => new[] { 10, e.Seq + 97 }.Contains(e.Price)));
+        Check("list Any >", q => q.Where(e => list.Any(i => i > e.Price)));
+        Check("list Any ==", q => q.Where(e => list.Any(i => i == e.Price)));
+        Check("list All", q => q.Where(e => list.All(i => i >= e.Price)));
+        Check("list Count", q => q.Where(e => list.Count(i => i > e.Price) == 2));
+        Check("inline Max", q => q.Where(e => new[] { 20, e.Price }.Max() == 20));
+        Check("inline Sum", q => q.Where(e => new[] { 1, e.Price }.Sum() == 11));
+
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+
+        void Check(string name, Func<IQueryable<Item>, IQueryable<Item>> query)
+        {
+            var expected = string.Join(",", query(rows.AsQueryable()).Select(e => e.Seq).Order());
+            string actual;
+            try
+            {
+                actual = string.Join(",", query(db.Entities).Select(e => e.Seq).ToList().Order());
+            }
+            catch (Exception exception)
+            {
+                actual = $"{exception.GetType().Name}: {exception.Message}";
+            }
+
+            if (actual != expected)
+                failures.Add($"{name}: expected {expected}, actual {actual}");
+        }
+    }
+
     [Theory, MemberData(nameof(Storages))]
     public void Equality_and_projection_still_work(Storage s)
     {

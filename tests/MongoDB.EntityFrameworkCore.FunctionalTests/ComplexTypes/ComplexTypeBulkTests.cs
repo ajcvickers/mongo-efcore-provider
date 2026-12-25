@@ -312,7 +312,7 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
         db.SaveChanges();
 
         var exception = Assert.Throws<InvalidOperationException>(() => db.Entities.ExecuteUpdate(s => s.SetProperty(r => r.Rep, r => r.Rank)));
-        Assert.Contains("'Rep' is stored in another form", exception.Message);
+        Assert.Contains("'Rep' is stored in another form", exception.FullMessage());
         Assert.Equal(1, db.Entities.AsNoTracking().Single().Rep);
     }
 

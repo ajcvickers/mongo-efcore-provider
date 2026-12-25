@@ -284,8 +284,11 @@ internal static class NativeCardinalityBinder
             && !select.IsFinalizedKeyedGroupOutput)
             return false;
 
-        // predicate is null for selector aggregates and bare Any()/Count(); SelfParam is then unused.
-        var translator = new MongoExpressionTranslator(mongoQ.CollectionExpression.EntityType, predicate?.Parameters[0]);
+        // A lambda inside a selector may read the row too: Sum(x => ints.Count(i => i > x.Rank)). After a grouping or set operation the parameter is
+        // not the entity.
+        var rowParameter = predicate?.Parameters[0]
+                           ?? (isPostGroupTerminalAggregate || isPostSetOpAggregate ? null : selector?.Parameters[0]);
+        var translator = new MongoExpressionTranslator(mongoQ.CollectionExpression.EntityType, rowParameter);
 
         // Post-group aggregates resolve against the preceding stage's flattened output, never the entity. After a projected Distinct the aliases are its
         // key-part names (DistinctAliasScope); after a keyed GroupBy.Select they are the Select's member names, which may shadow a key-part name with
