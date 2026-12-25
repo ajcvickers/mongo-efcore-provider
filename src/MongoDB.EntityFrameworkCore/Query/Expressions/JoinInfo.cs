@@ -68,6 +68,12 @@ internal sealed class JoinInfo(IEntityType innerEntityType, bool isLeftOuter)
     public bool IsNativelyEligible { get; set; }
 
     /// <summary>
+    /// Whether the join would be <see cref="IsNativelyEligible"/> but for its key, which a sibling of the type it is read from also stores, so a row of
+    /// that type finds a document too. Only an Include may use it: its fix-up skips the rows of other types.
+    /// </summary>
+    public bool IsEligibleForIncludeOnly { get; set; }
+
+    /// <summary>
     /// Whether this join is a left-outer join over a reference navigation, which neither drops nor multiplies rows.
     /// <see langword="false"/> when no <see cref="Lookup"/> was resolved (fail closed).
     /// </summary>

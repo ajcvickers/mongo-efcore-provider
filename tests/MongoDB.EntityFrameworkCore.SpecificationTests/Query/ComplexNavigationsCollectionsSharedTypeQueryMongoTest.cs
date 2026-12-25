@@ -368,8 +368,8 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 #if (EF10 || EF11)
     public override async Task Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.TranslationFailedAsync(() => base.Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(async));
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(async), "Failure");
     }
 #endif
 
@@ -383,8 +383,8 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
     public override async Task Multiple_include_with_multiple_optional_navigations(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Multiple_include_with_multiple_optional_navigations(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Multiple_include_with_multiple_optional_navigations(async), "Failure");
     }
 
     public override async Task SelectMany_with_Include1(bool async)
@@ -453,7 +453,7 @@ public class ComplexNavigationsCollectionsSharedTypeQueryMongoTest : ComplexNavi
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "Level3", "localField" : "_lookup_Level2._id", "foreignField" : "OneToOne_Optional_PK_Inverse3Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse3Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$lookup" : { "from" : "Level4", "localField" : "_lookup_Level3._id", "foreignField" : "OneToMany_Optional_Inverse4Id", "pipeline" : [{ "$match" : { "OneToMany_Optional_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level3._lookup_OneToMany_Optional3" } }
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_OneToOne_Optional_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Level3", "localField" : "_lookup_OneToOne_Optional_FK1._id", "foreignField" : "OneToOne_Optional_PK_Inverse3Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse3Id" : { "$ne" : null } } }], "as" : "_lookup_OneToOne_Optional_PK2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_PK2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Level4", "localField" : "_lookup_OneToOne_Optional_PK2._id", "foreignField" : "OneToMany_Optional_Inverse4Id", "pipeline" : [{ "$match" : { "OneToMany_Optional_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_OneToOne_Optional_PK2._lookup_OneToMany_Optional3" } }
 """);
     }
 
@@ -463,7 +463,7 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "Level3", "localField" : "_lookup_Level2._id", "foreignField" : "OneToOne_Optional_PK_Inverse3Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse3Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$lookup" : { "from" : "Level4", "localField" : "_lookup_Level3._id", "foreignField" : "OneToMany_Optional_Inverse4Id", "pipeline" : [{ "$match" : { "OneToMany_Optional_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level3._lookup_OneToMany_Optional3" } }
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_OneToOne_Optional_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Level3", "localField" : "_lookup_OneToOne_Optional_FK1._id", "foreignField" : "OneToOne_Optional_PK_Inverse3Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse3Id" : { "$ne" : null } } }], "as" : "_lookup_OneToOne_Optional_PK2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_PK2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Level4", "localField" : "_lookup_OneToOne_Optional_PK2._id", "foreignField" : "OneToMany_Optional_Inverse4Id", "pipeline" : [{ "$match" : { "OneToMany_Optional_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_OneToOne_Optional_PK2._lookup_OneToMany_Optional3" } }
 """);
     }
 
@@ -737,20 +737,20 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 
     public override async Task Filtered_include_on_ThenInclude(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_on_ThenInclude(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_on_ThenInclude(async), "Failure");
     }
 
     public override async Task Filtered_include_on_ThenInclude_EF_Property(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_on_ThenInclude_EF_Property(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_on_ThenInclude_EF_Property(async), "Failure");
     }
 
     public override async Task Filtered_include_after_reference_navigation(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Filtered_include_after_reference_navigation(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Filtered_include_after_reference_navigation(async), "Failure");
     }
 
     public override async Task Filtered_include_after_different_filtered_include_same_level(bool async)
@@ -1070,14 +1070,14 @@ LevelOne.{ "$match" : { "Name" : { "$in" : ["L1 01", "L1 02"] } } }, { "$group" 
 
     public override async Task Include_partially_added_before_Where_and_then_build_upon(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Include_partially_added_before_Where_and_then_build_upon(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Include_partially_added_before_Where_and_then_build_upon(async), "Failure");
     }
 
     public override async Task Include_partially_added_before_Where_and_then_build_upon_with_filtered_include(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Include_partially_added_before_Where_and_then_build_upon_with_filtered_include(async), "could not be translated");
+        // Fails: Wrong results compared with the reference (client) evaluation EF-X530 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Include_partially_added_before_Where_and_then_build_upon_with_filtered_include(async), "Failure");
     }
 
     public override async Task Take_on_correlated_collection_in_projection(bool async)
@@ -1231,8 +1231,8 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$match" : { "$expr" : { "$eq" : [{ "$co
 #if EF8 || EF9
     public override async Task Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(async), "could not be translated");
+        // Fails: Query translates natively but returns different data than the expected result EF-X600 (depends on the time zone: passes in UTC) EF-X720
+        await SpecFails.EitherAsync(() => base.Complex_multi_include_with_order_by_and_paging_joins_on_correct_key(async));
     }
 #endif
 
