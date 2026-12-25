@@ -48,8 +48,8 @@ internal sealed partial class MongoQueryLanguageRenderer
                 => CombineOr((BsonDocument)RenderNode(o.Left, placeholders), (BsonDocument)RenderNode(o.Right, placeholders)),
             MongoBinaryExpression comparison when IsQueryNativeComparison(comparison)
                 => RenderComparison(comparison, placeholders),
-            MongoBinaryExpression itemComparison when IsArrayItemComparison(itemComparison)
-                => RenderArrayItemComparison(itemComparison, placeholders),
+            MongoBinaryExpression itemComparison when IsArrayFieldComparison(itemComparison)
+                => RenderArrayFieldComparison(itemComparison, placeholders),
             MongoBinaryExpression sizeComparison
                 when TryRenderSizeComparison(sizeComparison) is { } arrayIndexForm => arrayIndexForm,
             MongoBinaryExpression stringComparison
@@ -210,7 +210,7 @@ internal sealed partial class MongoQueryLanguageRenderer
         // $not is the exact complement including missing/null, which is why the negator $not-wraps relational
         // operators instead of inverting them.
         if (unary.Operand is MongoBinaryExpression comparison
-            && (IsQueryNativeComparison(comparison) || IsArrayItemComparison(comparison)))
+            && (IsQueryNativeComparison(comparison) || IsArrayFieldComparison(comparison)))
         {
             // Every comparison renders as { field: { $op: value } } (Equal included, see Eq), so the operator
             // document is the $not body as it stands.
@@ -638,12 +638,12 @@ internal sealed partial class MongoQueryLanguageRenderer
             MongoBinaryExpression sizeComparison when TryRenderSizeComparison(sizeComparison) is not null
                 => true,
             MongoBinaryExpression comparison
-                => IsQueryNativeComparison(comparison) || IsArrayItemComparison(comparison) || HasPartitioningOperatorForm(comparison),
+                => IsQueryNativeComparison(comparison) || IsArrayFieldComparison(comparison) || HasPartitioningOperatorForm(comparison),
             // RenderUnary also renders other Not operands, but via $expr, so they must not be admitted (pinned by
             // MongoQueryLanguageRendererTests).
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not, Operand: MongoFieldExpression } => true,
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not, Operand: MongoBinaryExpression cmp }
-                => IsQueryNativeComparison(cmp) || IsArrayItemComparison(cmp) || HasPartitioningOperatorForm(cmp),
+                => IsQueryNativeComparison(cmp) || IsArrayFieldComparison(cmp) || HasPartitioningOperatorForm(cmp),
             MongoArrayAnyExpression any => IsQueryDialectArrayAny(any),
             // Computed from an array; only the two forms above have operators.
             MongoArrayExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoCurrentElementExpression => false,
