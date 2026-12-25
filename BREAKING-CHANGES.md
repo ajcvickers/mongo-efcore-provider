@@ -79,6 +79,34 @@ The previous result was missing data that is in the database, and could destroy 
 
 None are needed to read the data. If your application saved entities loaded this way, check their documents for owned data that was replaced by `null` or an empty array. It can only be restored from a backup.
 
+### Following a reference that is not there no longer returns unrelated entities
+
+#### Old behavior
+
+This applies to a query that goes through an optional reference to a second navigation whose foreign key is optional and on the other side. For an entity without the first reference, the query returned every entity whose foreign key was `null` or missing, and repeated the row for each of them:
+
+```csharp
+// Order 2 has no customer. Cards 2 and 3 belong to no customer.
+db.Orders.Select(o => new { o.Id, o.Customer.Card }); // order 2 with card 2, and order 2 with card 3
+db.Orders.Include(o => o.Customer.Card);              // order 2 twice
+```
+
+A filter was tested against those unrelated entities, so `Where(o => o.Customer.Card.Number == "x")` could return order 2 because of a card that is not the customer's, and `== null` could leave it out. An explicit left join on the key of an entity that an earlier left join did not find did the same. A `ThenInclude` of a collection returned the right rows, but read the unrelated entities from the database.
+
+#### New behavior
+
+The row is returned once, and what follows the missing reference is `null`, also in a filter. `Count`, `Skip` and `Take` after the join count each row once.
+
+An explicit join on a property that is `null` in both entities still matches them. It only stops matching when the entity itself is missing.
+
+#### Why
+
+The previous results were wrong.
+
+#### Mitigations
+
+None are needed to read the data. Remove a `Distinct`, or any other workaround, that was only there to drop the repeated rows. If your application updated or deleted entities selected by such a filter, check that they were the right ones.
+
 ### A collection selected in a query that joins another entity is no longer empty
 
 #### Old behavior
@@ -136,7 +164,7 @@ Filter by a property that is stored in the document, or load the entities and re
 
 ### An array element that does not exist is `null` in a query
 
-This applies to an index, `ElementAt`, `First`, `Last`, `Max`, `Min`, `Average`, `Contains(null)` and element predicates over a property that is an array in the document: a collection of simple values, or an owned collection. It applies to `MongoQueryProvider.Native`, the default, which now translates these queries itself. `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the old behavior.
+This applies to an index, `ElementAt`, `First`, `Last`, `Max`, `Min`, `Average`, `Contains(null)`, element predicates, `Where`, `Skip`, `Take`, sorting, `Reverse`, `Append`, `Prepend`, `Concat`, `Union`, `Intersect`, `Except`, `SequenceEqual` and comparisons of their results with a list, over a property that is an array in the document: a collection of simple values, or an owned collection. It applies to `MongoQueryProvider.Native`, the default, which now translates these queries itself. `UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the old behavior.
 
 #### Old behavior
 
@@ -148,6 +176,9 @@ These queries were run by the driver's LINQ provider. When the array was missing
 - `x.NullableNums.Contains(null)` and `x.NullableNums.Any(n => n == null)` were true for a document without the array.
 - `x.Nums[x.Rank]` counted from the end of the array if `Rank` was negative.
 - `x.Nums.FirstOrDefault() == 0`, `x.Nums.Skip(1).Contains(2)`, `x.Nums.Where(n => n > 1).Count() == 0` and others failed with a `MongoCommandException` if any document did not have the array.
+- `x.Nums.Concat(x.Arr).Count()`, `x.Nums.Union(x.Arr).Count()`, `x.Nums.Intersect(x.Arr).Any()`, `x.Nums.Append(9).Count()` and `x.Nums.TakeLast(1).Contains(3)` failed in the same way, also if a captured list in the query was `null`.
+- `x.Nums.Skip(1) == null` was true for a missing or `null` array. `x.Nums.SequenceEqual(emptyList)` and `x.Nums.Where(n => n > 1) == emptyList` were false for one.
+- Projecting a sequence computed from a missing or `null` array, for example `Select(x => x.Nums.Concat(x.Arr).ToList())` or `Select(x => x.Nums.OrderBy(n => n).ToList())`, returned `null`.
 - Projecting an element that does not exist as a non-nullable type, for example `Select(x => x.Nums[1])` or `Select(x => x.Nums.First())`, returned the default value of the type (`0`) if the array was empty or too short, and threw `FormatException` if the document did not have the array. `Max`, `Min` and `Average` threw `FormatException` in both cases.
 
 #### New behavior
@@ -157,6 +188,8 @@ A missing or `null` array is an empty array. An element that does not exist, and
 - `== value` and the relational operators are false, `!= value` is true, `== null` is true, and `!= null` is false. `string.Compare` and `CompareTo` order it before every string, as .NET does with `null`.
 - `FirstOrDefault`, `LastOrDefault` and `ElementAtOrDefault` return the default value of the element type.
 - A negative index is not an element of the array.
+- A sequence computed from an array is never `null`. If the array is missing or `null`, `x.Nums.Concat(x.Arr)` contains the elements of `x.Arr`, and `x.Nums.OrderBy(n => n)` is empty. A captured list that is `null` is an empty list in `Concat`, `Union`, `Intersect` and `Except`.
+- `x.Nums.SequenceEqual(emptyList)` is true for a missing or `null` array. Comparing the property itself has not changed: `x.Nums == emptyList` is false for one, and `x.Nums == null` is true.
 - `Contains(null)` is true only if the array contains a `null`.
 - Projecting such a value as a non-nullable type throws `InvalidOperationException` ("Nullable object must have a value."). Cast it to a nullable type, `Select(x => (int?)x.Nums[1])`, to get `null` instead.
 

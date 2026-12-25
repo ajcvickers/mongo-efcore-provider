@@ -546,32 +546,32 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
         }
     }
 
-    // Fallback tripwire: a parameterized string item still declines here (it may be null, so elsewhere it renders as
-    // $elemMatch, which the vectorSearch `filter` rejects), and driver-LINQ renders the same $expr-free `{ Tags: <value> }` form the filter accepts.
-
+    // Elsewhere an item that can be null renders as $elemMatch, which the vectorSearch `filter` rejects; here it is `{ Tags: <value> }`.
     [AtlasFact]
-    public void Parameterized_array_contains_pre_filter_still_falls_back_with_correct_rows()
+    public void Parameterized_array_contains_pre_filter()
     {
-        var wanted = "keep"; // captured local -> a query PARAMETER, not a ConstantExpression, once EF
-                              // parameterizes the closure before the native translator ever sees it.
-
-        using (var db = CreateContext(MongoQueryProvider.Native))
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.DriverLinq })
         {
-            var labels = db.Docs
-                .VectorSearch(e => e.Embedding, e => e.Tags.Contains(wanted), QueryVector, limit: 4)
-                .ToList()
-                .Select(e => e.Label);
+            using var db = CreateContext(mode);
 
-            // Same discriminating set as the literal-constant case: A, C, D in score order.
-            Assert.Equal(["A", "C", "D"], labels);
-        }
+            // The value is read on every execution.
+            foreach (var (wanted, expected, others) in new (string?, string[], string[])[]
+                     {
+                         ("keep", ["A", "C", "D"], ["B", "E"]), ("skip", ["B", "E"], ["A", "C", "D"]), (null, [], ["A", "B", "C", "D", "E"])
+                     })
+            {
+                var labels = db.Docs
+                    .VectorSearch(e => e.Embedding, e => e.Tags.Contains(wanted!), QueryVector, limit: 4)
+                    .ToList()
+                    .Select(e => e.Label);
+                Assert.Equal(expected, labels);
 
-        using (var db = CreateContext(MongoQueryProvider.NativeOnly))
-        {
-            Assert.Throws<NativeTranslationNotSupportedException>(
-                () => db.Docs
-                    .VectorSearch(e => e.Embedding, e => e.Tags.Contains(wanted), QueryVector, limit: 4)
-                    .ToList());
+                var otherLabels = db.Docs
+                    .VectorSearch(e => e.Embedding, e => !e.Tags.Contains(wanted!), QueryVector, limit: 5)
+                    .ToList()
+                    .Select(e => e.Label);
+                Assert.Equal(others, otherLabels.Order());
+            }
         }
     }
 

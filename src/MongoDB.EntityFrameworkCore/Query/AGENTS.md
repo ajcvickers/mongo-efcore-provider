@@ -104,13 +104,20 @@ Scope, joins, grouping:
   is declared by the block that assigns it, so a sibling member (`new { p, Kids = p.Kids.ToList() }`) reads from the row's document, not from the entity's
   variable. Don't lift the variables to the lambda to share them: a sibling evaluated before the entity would read null.
 - **A projected collection's `$lookup` goes in its owner's document** (`TryBindProjectedCollectionNavigation`): `_outer` or `_inner` when the driver joins
-  (`UsesDriverJoinFields`), else the root or `_lookup_<Nav>`. When the join matched nothing, `$lookup` creates the owner's document and fills the array with the
-  documents that have a null foreign key: the shaper reads a joined document with no key as no entity, and its arrays as empty (`GetJoinedBsonArray`).
+  (`UsesDriverJoinFields`), else the root or `_lookup_<Nav>`. When the join matched nothing, `$lookup` creates the owner's document to
+  hold the (empty) array: the shaper reads a joined document with no key as no entity, and its arrays as empty (`GetJoinedBsonArray`).
   A scalar of it, or of what it owns, is null if the type in the query can be null (`CreateGetScalarExpression`): reading it by the property's own type
   first makes it `0`. If the type can't be null, the placeholder throws. Which joined entity a scalar belongs to is resolved where the leaf is registered
   (`JoinedEntityResolver`), not later by entity type: the root, or two references, can be of the same type. The array is the navigation's whole array (`IsProjectedCollection`), so a paged Include never shares its alias; the native binder stamps the lookup it stages
   at commit (`PendingProjectionStaging.ProjectedCollections`), because the Include may be bound before the collection. A filtered Include throws instead (`AddLookup`).
   The whole root of a native projection is bound by its member, not by an index, so `RewriteCollectionIncludeForLookup` accepts both.
+- **A lookup read through a left-outer join must match nothing when that join did (#243).** Its local key is then missing, and `$lookup` matches a
+  missing local value to every document whose foreign key is null or missing: unrelated entities, and repeated rows. `LookupExpression.ParentGuard`
+  prevents it. A navigation's lookup gets one from `ReadLocalFieldThrough`, the only way to move its `LocalField` into a joined document (don't
+  prefix the property by hand), and a raw-key join from `BuildRawKeyJoinLookup`. Every form a lookup renders in honors it. It is `{ <foreign key>: { $ne: null } }`,
+  which can use the foreign key's index, unless the key can also be null in a joined document that is there (`join k on c.Region equals k.Region`). That still
+  matches null, so the guard then tests whether the joined document has an `_id`. There is no guard where the foreign field is never null, as from the dependent side.
+  The references inside an included collection (`NativeIncludeScopes`) prefix the key themselves: `ExcludesNullLocalKey` covers a missing one there.
 - **A reference of a collection's element is read from the element's document under its own alias**, never `_inner` (`GetCrossCollectionFieldName`), also when the driver joins.
 - **On the bridge a bare `Select(ti => ti.Inner)` over several joins leaves only `_v`.** `RepresentBareInnerJoinLeaf` moves it back to the field the shaper reads. Owned
   auto-includes are looked through; an Include of another document refuses the query, since the `$project` has dropped that document and the shaper would read every row as null.
@@ -557,6 +564,12 @@ Rendering (null/missing/dialect semantics):
   any clock.
 - **A value constructed in the query (`x.Id == new Key { V = 1 }`) uses the same `RuntimeEvaluator`** unless its type is in the core library:
   its constructor is user code. EF evaluates everything else that is closed, but leaves a `new` with only constants in the tree.
+- **What a compiled query computes from its parameters becomes a runtime parameter before translation** (`ParameterExpressionEvaluatingVisitor`, #293):
+  `o.Address.City`, `f.Names`, `p.HasValue`, `o.Name.ToLower()`. EF does this for an ordinary query but leaves it in a compiled one. Don't add
+  translations for such expressions.
+  - It is evaluated once per execution, and only if the parameter checks around it allow that (`o != null && x.Rank > 0 && x.Name == o.Name`, `ConditionsIn`).
+  - These stay in the query: what EF's evaluatable-expression filter keeps (the clock, random values, `EF.Functions`), `EF.*`, the driver's own methods
+    (`Mql`, `DateTime.Truncate`), and conversions to `object` or `Enum`, or of an enum operand, because translators look at the type below them.
 - **A user-defined cast of a converted property to the type it is stored as reads the stored value** (`(string)x.Code == "a"`,
   `CastToStoredTypeSerializer`), as in EF's relational providers; the value goes through the converter's provider-type serializer. It is taken on
   trust that the operator agrees with the converter, so a framework conversion (`x.Quantity == 5m`, int to decimal) must not take this path. Only `==`, `!=` and `Equals` with a value are translated (#260).
@@ -879,7 +892,7 @@ Shapers and projections:
     (`MongoCompositeKeyInExpression`), never an order-sensitive `_id: {$in: [docs]}`; a parameter list is built per
     execution (`CompositeKeyClauses`). An empty list emits one always-false clause (`$or: []`/`$nor: []` are server errors).
 - **Operators composed on an array field (#214)** live in `MongoExpressionTranslator.Arrays.cs`, over a primitive or an owned collection alike.
-  - **Nodes.** `MongoArrayExpression` is a stored array plus a list of `Where`/`Select`/`Skip`/`Take`/`Distinct` steps; `MongoArrayItemExpression`
+  - **Nodes.** `MongoArrayExpression` is a stored array, or a list from the query (`Values`), plus a list of steps (`MongoArrayOperation`); `MongoArrayItemExpression`
     is one item (index, `First`, `Last`), optionally a member path inside it; `MongoArrayAggregateExpression` is `$size`/`$max`/`$min`/`$sum`/`$avg`;
     `MongoArrayAnyExpression` is `Any`/`All`/`Contains`. `MongoCurrentElementExpression` is the element itself (`n` in `n => n > 1`), so an element
     translator over scalars has `ElementValueParam`/`ElementValue` set and resolves no member of the enclosing type.
@@ -891,7 +904,12 @@ Shapers and projections:
     `"$Addresses.City"` drops the elements that have no `City`, which shifts the rest. It is `$let` over the element.
   - **Values are serialized by the array's ITEM serializer** (`TranslateElementValue`), and relational operators, `Max` and `Min` need
     `IsServerOrdered`: a `Guid`, `TimeSpan` or `DateTimeOffset` does not sort as in .NET.
-  - **`Distinct` (`$setUnion`) has no order**, so nothing positional composes after it (`MongoArrayExpression.IsOrdered`).
+  - **`Distinct` and the set operators have no order**, so nothing positional composes after them (`MongoArrayExpression.IsOrdered`); a sort restores one.
+  - **A set operator compares stored forms**, an owned object whole, so both arrays must be stored alike (`AreStoredAlike`). A list from the query is
+    serialized with the stored array's item serializer, so translate the stored side first.
+  - **A null list parameter is empty in a set operator, but equals no array.** An array expression itself is never null.
+  - **`array == list` is `{ "Nums": { $eq: [..] } }`** for a stored array and a list of values, which an index can serve; anything else compares in `$expr`.
+    Not for an empty list, which a missing array equals.
   - **An array of an optional reference that isn't there is empty** (`o.Customer.Nums.Count(..)` is 0, `Any` is false), as a collection subquery is
     in relational providers, so `CreateValueProjection` (#244) leaves these nodes alone. An item of it is null, and a non-nullable read of that throws.
   - **A property with an empty element name is not stored** (`IsStored`): the translator declines the synthesized key of an owned element instead of reading
@@ -899,7 +917,8 @@ Shapers and projections:
     (`UnstoredOwnedKeyRefusal`, called by `ThrowIfDriverLinqMisreads`). A `Select` inside a projection reads materialized elements and is left alone.
   - **The projection side binds such a leaf whole** (`NativeProjectionBinder.ReadsArrayValue` and the matching arm of
     `MongoProjectionBindingExpressionVisitor.Visit`): the element lambda has no client form over the projected value.
-  - The vectorSearch pre-filter language has neither `$elemMatch` nor `$expr`, so `NativeVectorSearchBinder` declines a filter that reads an array value.
+  - The vectorSearch pre-filter language has neither `$elemMatch` nor `$expr`, so `NativeVectorSearchBinder` declines a filter that reads an array value,
+    and `IsVectorSearchFilter` keeps `Contains` of a value that can be null as `{ field: value }`.
 - **Spec scalar functions.**
   - Integer and enum `&`/`|`/`^`/`~` are `$bitAnd`/`$bitOr`/`$bitXor`/`$bitNot` (server 6.3+), in filters, sort and group keys and `Select` leaves
     (`MongoExpressionTranslator.Bitwise.cs`). An enum stored by its default serializer is its number, so the casts C# puts around the operands
