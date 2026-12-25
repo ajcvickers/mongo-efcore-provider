@@ -26,7 +26,7 @@ using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// Queries over converted properties whose element, or whose parent, isn't in the document, and values that no property can serialize.
+/// Queries over converted properties whose element, or whose parent, isn't in the document, and computed values.
 /// </summary>
 public class ConvertedPropertyMissingTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
@@ -81,23 +81,22 @@ public class ConvertedPropertyMissingTests(TemporaryDatabaseFixture database) : 
         Assert.Equal([false, true], db.Blogs.Select(b => b.Home!.Flag).Distinct().ToList().Order());
     }
 
-    // BsonValue.Create doesn't accept them, which would only show when the query is executed.
-    [Fact]
-    public void A_value_that_has_no_serializer_is_not_compared_with_a_computed_one()
+    // They are sent as their type is stored (#311).
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void A_Guid_or_TimeSpan_is_compared_with_a_computed_value(MongoQueryProvider mode)
     {
+        using var db = CreateSeeded("Computed" + mode, mode);
         var first = First;
         var duration = TimeSpan.FromHours(1);
-        using (var db = CreateSeeded("Unmapped", MongoQueryProvider.NativeOnly))
-        {
-            Assert.Throws<NativeTranslationNotSupportedException>(() => db.Blogs.Where(b => (b.Id > 0 ? b.First : b.Second) == first).ToList());
-            Assert.Throws<NativeTranslationNotSupportedException>(() => db.Blogs.Select(b => b.Id > 0 ? b.First : b.Second).Distinct().Contains(first));
-            Assert.Throws<NativeTranslationNotSupportedException>(() => db.Blogs.Select(b => b.Id > 0 ? b.First : b.Second).Distinct().Where(g => g == first).ToList());
-            Assert.Throws<NativeTranslationNotSupportedException>(() => db.Blogs.Select(b => b.Id > 0 ? b.Duration : b.Duration).Distinct().Contains(duration));
-        }
+        var missing = TimeSpan.FromHours(9);
 
-        using var fallback = CreateContext("Unmapped", MongoQueryProvider.Native);
-        Assert.Equal(3, fallback.Blogs.Where(b => (b.Id > 0 ? b.First : b.Second) == first).Select(b => b.Id).ToList().Count);
-        Assert.Equal([First], fallback.Blogs.Select(b => b.Id > 0 ? b.First : b.Second).Distinct().Where(g => g == first).ToList());
+        Assert.Equal([1, 2, 3], db.Blogs.Where(b => (b.Id > 0 ? b.First : b.Second) == first).Select(b => b.Id).ToList().Order());
+        Assert.True(db.Blogs.Select(b => b.Id > 0 ? b.First : b.Second).Distinct().Contains(first));
+        Assert.Equal([First], db.Blogs.Select(b => b.Id > 0 ? b.First : b.Second).Distinct().Where(g => g == first).ToList());
+        Assert.True(db.Blogs.Select(b => b.Id > 0 ? b.Duration : b.Duration).Distinct().Contains(duration));
+        Assert.False(db.Blogs.Select(b => b.Id > 0 ? b.Duration : b.Duration).Distinct().Contains(missing));
     }
 
 #if EF10 || EF11
