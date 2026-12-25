@@ -227,18 +227,16 @@ public class NativeJoinScopeNestedProjectionTests
     }
 
     [Fact]
-    public void Nested_leaf_alongside_whole_entity_sibling_leaf_declines()
+    public void Nested_leaf_alongside_whole_entity_sibling_leaf_goes_native()
     {
-        // `new { o, CustomerId = new { Id = r.OwnerId } }`: MongoDocumentConstructionExpression isn't on the
-        // whole-entity-forces-sibling-readability allow-list, so this declines.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId,
                 (o, r) => new { o, CustomerId = new { Id = r.OwnerId } }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(["o", "CustomerId"], mongoQ.Select.Projection.Select(p => p.Alias));
+        Assert.Single(mongoQ.Lookups);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 
     [Fact]
