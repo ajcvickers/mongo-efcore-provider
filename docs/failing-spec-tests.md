@@ -322,7 +322,7 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X859 | GroupBy over an owned collection: driver `ExpressionNotSupportedException` |
 | EF-X860 | **Resolved** (#214). Formerly: Nested aggregate over an owned collection inside a Select cannot be translated |
 | EF-X863 | Projection over an owned collection materializes different values than expected (strings differ) |
-| EF-X864 | Set operation over different owned collections fails in the server aggregate (`MongoCommandException`) |
+| EF-X864 | **Resolved** (#214). Formerly: Set operation over different owned collections fails in the server aggregate (`MongoCommandException`) |
 | EF-X865 | Equality between owned associates: driver `ExpressionNotSupportedException` |
 | EF-X866 | Owned associate comparison with inline/parameter value does not throw as expected |
 | EF-X867 | **Wrong results, not yet run in isolation (see the test pollution warning).** Associate/collection equality or Distinct returns the wrong number of rows (`NavigationsStructuralEquality.Two_nested_associates` 7 instead of 1, `Two_nested_collections` 1 instead of 2, `OwnedNavigationsCollection.Distinct_over_projected_filtered_nested_collection` 3 instead of 5) |

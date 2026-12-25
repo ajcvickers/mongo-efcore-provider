@@ -897,7 +897,7 @@ Shapers and projections:
     (`MongoCompositeKeyInExpression`), never an order-sensitive `_id: {$in: [docs]}`; a parameter list is built per
     execution (`CompositeKeyClauses`). An empty list emits one always-false clause (`$or: []`/`$nor: []` are server errors).
 - **Operators composed on an array field (#214)** live in `MongoExpressionTranslator.Arrays.cs`, over a primitive or an owned collection alike.
-  - **Nodes.** `MongoArrayExpression` is a stored array plus a list of `Where`/`Select`/`Skip`/`Take`/`Distinct` steps; `MongoArrayItemExpression`
+  - **Nodes.** `MongoArrayExpression` is a stored array, or a list from the query (`Values`), plus a list of steps (`MongoArrayOperation`); `MongoArrayItemExpression`
     is one item (index, `First`, `Last`), optionally a member path inside it; `MongoArrayAggregateExpression` is `$size`/`$max`/`$min`/`$sum`/`$avg`;
     `MongoArrayAnyExpression` is `Any`/`All`/`Contains`. `MongoCurrentElementExpression` is the element itself (`n` in `n => n > 1`), so an element
     translator over scalars has `ElementValueParam`/`ElementValue` set and resolves no member of the enclosing type.
@@ -909,7 +909,12 @@ Shapers and projections:
     `"$Addresses.City"` drops the elements that have no `City`, which shifts the rest. It is `$let` over the element.
   - **Values are serialized by the array's ITEM serializer** (`TranslateElementValue`), and relational operators, `Max` and `Min` need
     `IsServerOrdered`: a `Guid`, `TimeSpan` or `DateTimeOffset` does not sort as in .NET.
-  - **`Distinct` (`$setUnion`) has no order**, so nothing positional composes after it (`MongoArrayExpression.IsOrdered`).
+  - **`Distinct` and the set operators have no order**, so nothing positional composes after them (`MongoArrayExpression.IsOrdered`); a sort restores one.
+  - **A set operator compares stored forms**, an owned object whole, so both arrays must be stored alike (`AreStoredAlike`). A list from the query is
+    serialized with the stored array's item serializer, so translate the stored side first.
+  - **A null list parameter is empty in a set operator, but equals no array.** An array expression itself is never null.
+  - **`array == list` is `{ "Nums": { $eq: [..] } }`** for a stored array and a list of values, which an index can serve; anything else compares in `$expr`.
+    Not for an empty list, which a missing array equals.
   - **An array of an optional reference that isn't there is empty** (`o.Customer.Nums.Count(..)` is 0, `Any` is false), as a collection subquery is
     in relational providers, so `CreateValueProjection` (#244) leaves these nodes alone. An item of it is null, and a non-nullable read of that throws.
   - **A property with an empty element name is not stored** (`IsStored`): the translator declines the synthesized key of an owned element instead of reading
@@ -917,7 +922,8 @@ Shapers and projections:
     (`UnstoredOwnedKeyRefusal`, called by `ThrowIfDriverLinqMisreads`). A `Select` inside a projection reads materialized elements and is left alone.
   - **The projection side binds such a leaf whole** (`NativeProjectionBinder.ReadsArrayValue` and the matching arm of
     `MongoProjectionBindingExpressionVisitor.Visit`): the element lambda has no client form over the projected value.
-  - The vectorSearch pre-filter language has neither `$elemMatch` nor `$expr`, so `NativeVectorSearchBinder` declines a filter that reads an array value.
+  - The vectorSearch pre-filter language has neither `$elemMatch` nor `$expr`, so `NativeVectorSearchBinder` declines a filter that reads an array value,
+    and `IsVectorSearchFilter` keeps `Contains` of a value that can be null as `{ field: value }`.
 - **Spec scalar functions.**
   - Integer and enum `&`/`|`/`^`/`~` are `$bitAnd`/`$bitOr`/`$bitXor`/`$bitNot` (server 6.3+), in filters, sort and group keys and `Select` leaves
     (`MongoExpressionTranslator.Bitwise.cs`). An enum stored by its default serializer is its number, so the casts C# puts around the operands
