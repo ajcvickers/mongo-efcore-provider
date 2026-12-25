@@ -1324,7 +1324,9 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
     private bool TryCreateJoinScopeBareScalarRead(string alias, Type type, [NotNullWhen(true)] out Expression? read)
     {
         read = null;
-        if (_queryExpression.Select is not { Route: NativeRoute.Projection, JoinScope: not null } select
+        // The rows of a SelectMany have no JoinScope.
+        if (_queryExpression.Select is not { Route: NativeRoute.Projection } select
+            || select is { JoinScope: null, UnwindSources.Count: 0 }
             || ReadsUnprojectedDocuments)
         {
             return false;

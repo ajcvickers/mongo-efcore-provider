@@ -1508,60 +1508,32 @@ Employees.{ "$sort" : { "_id" : -1, "City" : 1 } }, { "$project" : { "_id" : "$_
 
     public override async Task Reverse_in_join_outer(bool async)
     {
-        // Fails: Reverse not supported by driver CSHARP-5836
-        await AssertTranslationFailed(() =>
-            base.Reverse_in_join_outer(async));
+        await base.Reverse_in_join_outer(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-Customers.
+        AssertMql(
+            """
+Customers.{ "$sort" : { "City" : 1, "_id" : -1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "CustomerID" : "$_id", "OrderID" : "$_lookup_Orders._id", "_id" : 0 } }
 """);
-        }
     }
 
     public override async Task Reverse_in_join_outer_with_take(bool async)
     {
-        // Fails: Reverse not supported by driver CSHARP-5836
-        await AssertTranslationFailed(() =>
-            base.Reverse_in_join_outer_with_take(async));
+        await base.Reverse_in_join_outer_with_take(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-Customers.
+        AssertMql(
+            """
+Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 20 }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "CustomerID" : "$_id", "OrderID" : "$_lookup_Orders._id", "_id" : 0 } }
 """);
-        }
     }
 
     public override async Task Reverse_in_join_inner(bool async)
     {
-        // Fails: Reverse not supported CSHARP-5836. All EF versions reach the driver identically, so they
-        // share this partial capture.
-        await AssertTranslationFailed(() =>
-            base.Reverse_in_join_inner(async));
+        await base.Reverse_in_join_inner(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-Customers.
+        AssertMql(
+            """
+Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "CustomerID" : "$_id", "OrderID" : "$_lookup_Orders._id", "_id" : 0 } }
 """);
-        }
     }
 
     public override async Task Reverse_in_join_inner_with_skip(bool async)

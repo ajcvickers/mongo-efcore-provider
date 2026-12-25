@@ -134,8 +134,15 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     }
 
     [Fact]
+    public void Filter_and_order_after_a_join_by_complex_leaves_of_the_outer_side()
+        => Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+                .Where(x => x.o.Ship.Geo.Lat < 5).OrderByDescending(x => x.o.Ship.Geo.Lat).ThenBy(x => x.o.Ship.City)
+                .Select(x => new { x.o.Rank, x.c.Name }).ToList().Select(x => $"{x.Rank}|{x.Name}")]),
+            "5|Bob", "2|Ann", "1|Ann");
+
+    [Fact]
     public void Paging_after_a_join_ordered_by_complex_leaves()
-        => Declines(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+        => Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
                 .OrderBy(x => x.c.Billing.Geo.Lat).ThenBy(x => x.o.Ship.Geo.Lat).Skip(1).Take(2)
                 .Select(x => new { x.o.Rank, x.c.Name }).ToList().Select(x => $"{x.Rank}|{x.Name}")]),
             "2|Ann", "5|Bob");

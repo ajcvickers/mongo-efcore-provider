@@ -1383,14 +1383,15 @@ internal static partial class MongoAggregationExpressionRenderer
     /// route reads through that property like a root bare leaf (D-F10): a MISSING element (a document
     /// omitting the field; an unmatched optional reference is null instead, see <c>MongoProjection.ThrowsWhenUnmatched</c>)
     /// reads <c>default</c> as driver-LINQ did; an explicit null throws,
-    /// except a <c>bool</c> (<see cref="DriverReadsNullAsDefault"/>). The single predicate behind
+    /// except a <c>bool</c> (<see cref="DriverReadsNullAsDefault"/>). A property of any type that isn't stored as its type's default BSON is always
+    /// read through the property, which has the converter. The single predicate behind
     /// <c>MongoProjectionBindingRemovingExpressionVisitor.TryCreateJoinScopeBareScalarRead</c>.
     /// </summary>
     internal static bool ReadsJoinScopeBareScalarThroughProperty(Type readType, MongoExpression node)
-        => readType.IsValueType
-           && Nullable.GetUnderlyingType(readType) is null
-           && node is MongoFieldExpression field
-           && field.Property.ClrType == readType;
+        => node is MongoFieldExpression field
+           && (readType.IsValueType && Nullable.GetUnderlyingType(readType) is null && field.Property.ClrType == readType
+               || !StoredSerialization.HasDefaultKeySerialization(field.Property)
+               && field.Property.ClrType.UnwrapNullableType() == readType.UnwrapNullableType());
 
     /// <summary>
     /// <paramref name="classified"/> (for a projected Distinct key of type <paramref name="classifiedType"/>) when

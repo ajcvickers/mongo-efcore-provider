@@ -81,17 +81,100 @@ public class NativeJoinInnerDeclineTests(TemporaryDatabaseFixture database)
         Assert.Equal(["FR:EU", "UK:EU", "UK:EU", "US:NA", "US:NA"], rows);
     }
 
-    [Fact]
-    public void Join_with_ordered_inner_is_rejected_by_the_driver()
+    // The order of an inner without paging doesn't change which rows are joined. As in the relational providers, it isn't the order of the result.
+    [Theory]
+    [InlineData("Projected")]
+    [InlineData("Several matches")]
+    [InlineData("Several matches, whole entity")]
+    [InlineData("Then by")]
+    [InlineData("Reversed")]
+    [InlineData("Filtered, then sorted")]
+    [InlineData("Sorted, then filtered")]
+    [InlineData("Composite key")]
+    [InlineData("Paged outer")]
+    [InlineData("Sorted and paged after the join")]
+    [InlineData("Second join")]
+    [InlineData("Count")]
+    [InlineData("Group join")]
+    [InlineData("Group join, filtered")]
+    public void Join_with_a_sorted_inner_joins_the_same_rows(string shape)
     {
-        // Boundary pin: adding OrderBy to the inner makes 3.11 reject the expression rather than mis-fold it
-        // into the correlated $lookup (EF-X022 in the spec suite).
-        using var db = CreateContext(MongoQueryProvider.Native, nameof(Join_with_ordered_inner_is_rejected_by_the_driver));
+        using var db = CreateContext(MongoQueryProvider.NativeOnly, nameof(Join_with_a_sorted_inner_joins_the_same_rows));
 
-        Assert.Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => db.Orders
-            .Join(db.Regions.OrderBy(r => r.Country).Select(r => new { r.Country, r.Continent }),
-                o => o.Country, r => r.Country, (o, r) => new { o.Country, r.Continent })
-            .ToArray());
+        var expected = SortedInner(db.Orders.AsNoTracking().ToList().AsQueryable(), db.Regions.AsNoTracking().ToList().AsQueryable(), shape);
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, SortedInner(db.Orders, db.Regions, shape));
+    }
+
+    private static List<string> SortedInner(IQueryable<Order> orders, IQueryable<Region> regions, string shape)
+    {
+        var rows = shape switch
+        {
+            "Projected" => orders
+                .Join(regions.OrderBy(r => r.Continent).Select(r => new { r.Country, r.Continent }), o => o.Country, r => r.Country,
+                    (o, r) => new { o.Amount, r.Continent }).AsEnumerable().Select(x => x.Amount + ":" + x.Continent),
+            "Several matches" => regions
+                .Join(orders.OrderByDescending(o => o.Amount), r => r.Country, o => o.Country, (r, o) => new { r.Continent, o.Amount })
+                .AsEnumerable().Select(x => x.Continent + ":" + x.Amount),
+            "Several matches, whole entity" => regions
+                .Join(orders.OrderByDescending(o => o.Amount), r => r.Country, o => o.Country, (r, o) => o)
+                .AsEnumerable().Select(o => o.Country + ":" + o.Amount),
+            "Then by" => regions
+                .Join(orders.OrderBy(o => o.Year).ThenByDescending(o => o.Amount), r => r.Country, o => o.Country,
+                    (r, o) => new { r.Continent, o.Amount }).AsEnumerable().Select(x => x.Continent + ":" + x.Amount),
+            "Reversed" => regions
+                .Join(orders.OrderBy(o => o.Amount).Reverse(), r => r.Country, o => o.Country, (r, o) => new { r.Continent, o.Amount })
+                .AsEnumerable().Select(x => x.Continent + ":" + x.Amount),
+            "Filtered, then sorted" => regions
+                .Join(orders.Where(o => o.Amount > 50).OrderBy(o => o.Amount), r => r.Country, o => o.Country,
+                    (r, o) => new { r.Continent, o.Amount }).AsEnumerable().Select(x => x.Continent + ":" + x.Amount),
+            "Sorted, then filtered" => regions
+                .Join(orders.Where(o => o.Year == 2020).OrderBy(o => o.Amount).Where(o => o.Amount > 25), r => r.Country, o => o.Country,
+                    (r, o) => new { r.Continent, o.Amount }).AsEnumerable().Select(x => x.Continent + ":" + x.Amount),
+            "Composite key" => orders
+                .Join(orders.OrderBy(o => o.Amount), a => new { a.Country, a.Year }, b => new { b.Country, b.Year },
+                    (a, b) => new { A = a.Amount, B = b.Amount }).AsEnumerable().Select(x => x.A + ":" + x.B),
+            "Paged outer" => regions.OrderByDescending(r => r.Country).Take(2)
+                .Join(orders.OrderBy(o => o.Amount), r => r.Country, o => o.Country, (r, o) => new { r.Continent, o.Amount })
+                .AsEnumerable().Select(x => x.Continent + ":" + x.Amount),
+            "Sorted and paged after the join" => regions
+                .Join(orders.OrderBy(o => o.Amount), r => r.Country, o => o.Country, (r, o) => new { r.Continent, o.Amount })
+                .OrderByDescending(x => x.Amount).Take(2).AsEnumerable().Select(x => x.Continent + ":" + x.Amount),
+            "Second join" => orders
+                .Join(regions.OrderBy(r => r.Continent), o => o.Country, r => r.Country, (o, r) => new { o, r })
+                .Join(orders.OrderBy(o => o.Amount), x => x.r.Country, b => b.Country, (x, b) => new { A = x.o.Amount, B = b.Amount })
+                .AsEnumerable().Select(x => x.A + ":" + x.B),
+            "Count" => [regions.Join(orders.OrderBy(o => o.Amount), r => r.Country, o => o.Country, (r, o) => new { r, o }).Count() + ""],
+            "Group join" => (from r in regions
+                             join o in orders.OrderBy(o => o.Amount) on r.Continent equals o.Country into matches
+                             from o in matches.DefaultIfEmpty()
+                             select new { r.Country, Missing = o == null }).AsEnumerable().Select(x => x.Country + ":" + x.Missing),
+            "Group join, filtered" => (from r in regions
+                                       join o in orders.Where(o => o.Amount > 60).OrderBy(o => o.Amount) on r.Country equals o.Country into matches
+                                       from o in matches.DefaultIfEmpty()
+                                       select new { r.Country, Missing = o == null }).AsEnumerable().Select(x => x.Country + ":" + x.Missing),
+            _ => throw new ArgumentOutOfRangeException(nameof(shape))
+        };
+
+        return rows.Order().ToList();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Join_with_a_paged_inner_is_still_refused(bool filterAfterwards)
+    {
+        using var db = CreateContext(MongoQueryProvider.NativeOnly, nameof(Join_with_a_paged_inner_is_still_refused));
+
+        var inner = db.Orders.OrderBy(o => o.Amount).Take(2);
+        if (filterAfterwards)
+        {
+            inner = inner.Where(o => o.Year == 2020).OrderBy(o => o.Year);
+        }
+
+        Assert.Throws<NativeTranslationNotSupportedException>(() => db.Regions
+            .Join(inner, r => r.Country, o => o.Country, (r, o) => new { r.Continent, o.Amount }).ToList());
     }
 
     [Fact]

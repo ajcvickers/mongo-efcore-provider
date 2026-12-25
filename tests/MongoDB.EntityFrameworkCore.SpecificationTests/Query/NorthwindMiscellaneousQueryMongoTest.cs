@@ -4302,11 +4302,16 @@ Customers.{ "$sort" : { "_id" : -1 } }, { "$project" : { "City" : "$City", "_id"
 
     public override async Task Perform_identity_resolution_reuses_same_instances(bool async, bool useAsTracking)
     {
-        // Fails: Cross-document navigation access issue EF-216
-        await AssertTranslationFailed(() => base.Perform_identity_resolution_reuses_same_instances(async, useAsTracking));
+        await base.Perform_identity_resolution_reuses_same_instances(async, useAsTracking);
 
         AssertMql(
-        );
+            """
+Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "_v" : "$_lookup_Orders._id", "_id" : 0 } }
+""",
+            //
+            """
+Orders.{ "$match" : { "_id" : { "$in" : [10643, 10692, 10702, 10835, 10952, 11011] } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$set" : { "_lookup_Customer" : { "$arrayElemAt" : ["$_lookup_Customer", 0] } } }
+""");
     }
 
     public override async Task Context_based_client_method(bool async)
@@ -4378,21 +4383,12 @@ Customers.{ "$match" : { "City" : { "$eq" : "London" } } }, { "$sort" : { "City"
 
     public override async Task OrderBy_Join(bool async)
     {
-        // Fails: Join/GroupJoin inner sub-query (filtered/ordered) not supported EF-X022
-        await AssertTranslationFailed(() =>
-            base.OrderBy_Join(async));
+        await base.OrderBy_Join(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-                """
-                Customers.
-                """);
-        }
+        AssertMql(
+            """
+Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "CustomerID" : "$_id", "OrderID" : "$_lookup_Orders._id", "_id" : 0 } }
+""");
     }
 
     public override async Task Where_Property_shadow_closure(bool async)

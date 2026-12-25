@@ -80,7 +80,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             || select is not { IsUnwindTerminalOnly: true, HasUnsupportedOperator: false, Cardinality: null, Projection.Count: 0, WholeElementSource: null }
             || query.Joins.Count > 0
             || inner.ShaperExpression is not StructuralTypeShaperExpression { StructuralType: IEntityType innerType }
-            || !innerQuery.Select.IsBareCollectionScan && !innerQuery.Select.IsFilterOnlyCollectionScan
+            || innerQuery.Select is { IsBareCollectionScan: false, IsOrderOnlyCollectionScan: false, IsFilterOnlyCollectionScan: false }
             || !TryResolveUnwoundRowKeys(query, innerType, outerKeySelector, innerKeySelector, out var keys, out var missingSource))
         {
             return null;
@@ -104,7 +104,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
                 PreserveNullAndEmptyArrays = isLeftOuter, ParentGuard = parentGuard
             };
 
-        if (!innerQuery.Select.IsBareCollectionScan && !TryCarryInnerFilterOnLookup(innerQuery.Select, collectionType, lookup))
+        if (innerQuery.Select.IsFilterOnlyCollectionScan && !TryCarryInnerFilterOnLookup(innerQuery.Select, collectionType, lookup))
         {
             return null;
         }
@@ -202,25 +202,16 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         var reboundInnerShaper = RebindInnerShaperToOuterQuery(
             inner.ShaperExpression, innerQueryExpression, outerQueryExpression, outerKeySelector, innerKeySelector, joinInfo);
 
-        // A Count or Any before the join looked up the same collection, whole. The join's $lookup would be collapsed into that one (AddLookup),
-        // and the count would then read the one document the $unwind leaves.
-        if (outerQueryExpression.Select.ReferenceCollectionCountPredicateConfirmed
-            && outerQueryExpression.GetPendingLookups().Any(lookup => lookup.As == joinInfo.Alias && lookup != joinInfo.Lookup))
-        {
-            outerQueryExpression.Select.MarkNotNativelyRepresentable();
-        }
-
         // Paging already in PostJoinOps (a Where/OrderBy reaching an earlier join's Inner side flipped ActiveOps) lowers
         // after EVERY $lookup/$unwind, including this join's. Unless this join provably neither drops nor multiplies rows, that
         // would page its joined rows instead of the rows the op was written over, so this join gets a place of its own among
         // those ops, and so does every join after it, which may read this one's document. Checked once Navigation/Lookup are
         // resolved, so it covers every consuming Select arm. Fails closed: no Lookup is not row-count-preserving.
-        // Paging recorded after an earlier join, but still ahead of every $lookup, is moved between the two joins first. Not if there also is
-        // paging from before any join: that has to stay ahead, and the two can't be told apart.
-        if (outerQueryExpression.Select is { HasPagingDeferredPastAChainJoin: true, HasPagingRecordedBeforeAnyJoin: false } pagedSelect
-            && !outerQueryExpression.AreAllJoinsRowCountPreserving())
+        // Paging recorded after an earlier join, but still ahead of every $lookup, is moved between the two joins first. Paging from before any join
+        // stays ahead of them.
+        if (outerQueryExpression.Select.HasPagingDeferredPastAChainJoin && !outerQueryExpression.AreAllJoinsRowCountPreserving())
         {
-            pagedSelect.MovePagingPastRecordedJoins();
+            outerQueryExpression.Select.MovePagingPastRecordedJoins();
         }
 
         if (outerQueryExpression.Select.HasPlacedJoin
@@ -256,8 +247,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         // is a bare collection scan; record that here, the only point the inner's select is in hand. An inner whose filter this
         // join's own lookup carries is not recorded: that lookup is an explicit join (an Include level carrying a predicate is
         // declined separately via LookupExpression.HasInnerPredicate).
-        var innerIsBare = innerQueryExpression.Select.IsBareCollectionScan
-                          || innerQueryExpression.Select.IsOrderOnlyCollectionScan && MatchesAtMostOne(joinInfo, innerKeySelector);
+        var innerIsBare = innerQueryExpression.Select.IsBareCollectionScan || innerQueryExpression.Select.IsOrderOnlyCollectionScan;
         if (!innerIsBare && !innerFilterCarried)
         {
             outerQueryExpression.Select.MarkSawNonBareJoinInner();
@@ -299,21 +289,6 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
                     j.Alias, j.IsLeftOuter))
                 .ToList());
 
-    // Whether a row joins at most one document: through a reference navigation, or on the inner's key or one-to-one foreign key.
-    private static bool MatchesAtMostOne(JoinInfo joinInfo, LambdaExpression innerKeySelector)
-    {
-        if (joinInfo.Navigation is { } navigation)
-        {
-            return !navigation.IsCollection;
-        }
-
-        return IsDirectKeyRead(innerKeySelector)
-               && innerKeySelector.Body.TryGetSimplePropertyName() is { } name
-               && joinInfo.InnerEntityType.FindProperty(name) is { } property
-               && (property.GetContainingKeys().Any(key => key.Properties.Count == 1)
-                   || property.GetContainingForeignKeys().Any(foreignKey => foreignKey is { IsUnique: true, Properties.Count: 1 }));
-    }
-
     /// <summary>
     /// Moves a filter-only join inner's predicates onto <paramref name="joinInfo"/>'s own <c>$lookup</c>
     /// (<see cref="LookupExpression.InnerPredicate"/>), evaluated inside the lookup sub-pipeline relative to the joined document.
@@ -327,7 +302,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     {
         // A reference to a derived type (`Visit.Dog`): its own lookup already narrows to that type, which is all the inner filters on.
         if (joinInfo.Lookup is { IsNarrowedReference: true } narrowed
-            && innerSelect is { IsFilterOnlyCollectionScan: true, PipelineOps: [MongoMatchOp typeTest] }
+            && innerSelect.IsFilterOnlyCollectionScan
+            && innerSelect.PipelineOps.OfType<MongoMatchOp>().ToList() is [var typeTest]
             && MongoDiscriminatorPredicate.IsOfTypeTest(narrowed.TargetEntityType, typeTest.Predicate))
         {
             return true;
@@ -349,7 +325,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         }
 
         MongoExpression? predicate = null;
-        foreach (var op in innerSelect.PipelineOps.Cast<MongoMatchOp>())
+        foreach (var op in innerSelect.PipelineOps.OfType<MongoMatchOp>())
         {
             predicate = predicate is null
                 ? op.Predicate
@@ -1146,14 +1122,17 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
 
     /// <summary>
     /// Disambiguates a join's <c>_lookup_&lt;Navigation&gt;</c> alias against registered joins: two joins can resolve the same
-    /// navigation (a LINQ cross product), so each needs its own output field; the first keeps the unsuffixed name.
+    /// navigation (a LINQ cross product), so each needs its own output field; the first keeps the unsuffixed name. So does a <c>Count</c> or
+    /// <c>Any</c> before the join, which looked up the same collection whole.
     /// </summary>
     private static string UniquifyLookupAlias(
         string baseAlias, MongoQueryExpression queryExpression, JoinInfo joinInfo)
     {
         var alias = baseAlias;
         var suffix = 0;
-        while (queryExpression.Joins.Any(j => !ReferenceEquals(j, joinInfo) && j.Alias == alias))
+        while (queryExpression.Joins.Any(j => !ReferenceEquals(j, joinInfo) && j.Alias == alias)
+               || queryExpression.Select.ReferenceCollectionCountPredicateConfirmed
+               && queryExpression.GetPendingLookups().Any(lookup => lookup.As == alias))
         {
             alias = $"{baseAlias}_{++suffix}";
         }

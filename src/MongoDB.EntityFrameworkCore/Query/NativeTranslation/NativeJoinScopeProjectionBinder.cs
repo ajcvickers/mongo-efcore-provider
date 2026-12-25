@@ -193,7 +193,8 @@ internal static class NativeJoinScopeProjectionBinder
                 continue;
             }
 
-            // A nested wrapped leaf (`CustomerId = new { Id = o.Customer!.CustomerID }`), one level, depth-1 scope only; any unrecognized member declines. Separate from
+            // A nested wrapped leaf (`CustomerId = new { Id = o.Customer!.CustomerID }`), one level, depth-1 scope only, all of it fields of the joined document. The
+            // shaper constructs one with any other member from separate reads. Separate from
             // NativeProjectionBinder.TryGetDocumentConstructionLeaf, though it builds the same node.
             if (scope.Levels.Count == 1
                 && leafBody.TryGetProjectionMembers(out var nestedMembers))
@@ -204,8 +205,7 @@ internal static class NativeJoinScopeProjectionBinder
 
                 foreach (var (nestedMemberName, nestedValue) in nestedMembers)
                 {
-                    // Must be a MongoFieldExpression: ReadDocumentConstructionMemberTyped hard-casts to it, so a computed or outer-sourced member would be an
-                    // InvalidCastException at compile time in Native mode. Unlike TryGetDocumentConstructionLeaf, dotted ElementNames are fine (the Inner side lives under
+                    // Must be a MongoFieldExpression: ReadDocumentConstructionMemberTyped hard-casts to it. Unlike TryGetDocumentConstructionLeaf, dotted ElementNames are fine (the Inner side lives under
                     // "_lookup_<Nav>" and both read legs split the path) and no HasDefaultKeySerialization check is needed: the join-scope translator declines
                     // value-converted members and reads are property-aware (NativeJoinScopeNestedProjectionTests.Nested_projection_with_value_converted_member_falls_back).
                     if (!NativeJoinScopeTranslator.TryTranslateValue(scope, rootParam, nestedValue, out var nestedLeaf)
@@ -220,7 +220,8 @@ internal static class NativeJoinScopeProjectionBinder
                 }
 
                 if (declined
-                    || !TryStage(alias, new MongoDocumentConstructionExpression(leafBody, translatedNestedMembers)))
+                        ? !TryStageClientMember(mongoQ, scope, rootParam, alias, leafBody, staged, seenAliases, clientMembers)
+                        : !TryStage(alias, new MongoDocumentConstructionExpression(leafBody, translatedNestedMembers)))
                 {
                     return false;
                 }
@@ -566,7 +567,7 @@ internal static class NativeJoinScopeProjectionBinder
                 when !underOperator && LevelsRead(scope, field).SingleOrDefault() is { } level && level.InnerPrefix != presentPrefix:
                 // A stored null reads false for a bool (MongoAggregationExpressionRenderer.DriverReadsNullAsDefault), so it must not look unmatched.
                 return NullWithoutKey(
-                    MongoAggregationExpressionRenderer.DriverReadsNullAsDefault(field.Type)
+                    MongoAggregationExpressionRenderer.DriverReadsNullAsDefault(field.Type) && StoredSerialization.HasDefaultKeySerialization(field.Property)
                         ? new MongoCoalesceExpression(field, new MongoConstantExpression(false, forSerialization: null))
                         : field,
                     level);
@@ -734,16 +735,32 @@ internal static class NativeJoinScopeProjectionBinder
 
     /// <summary>
     /// Translates a projected value over any documents of a joined row (<c>o.Label + o.Customer.Region.Name</c>). Not a construction: its members
-    /// have to be fields for the shaper to read them.
+    /// have to be fields for the shaper to read them. A member that isn't stored as its type's default BSON is only translated on its own; the shaper
+    /// reads it through its property (<see cref="MongoAggregationExpressionRenderer.ReadsJoinScopeBareScalarThroughProperty"/>).
     /// </summary>
     internal static bool TryTranslateJoinedValue(
         MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoExpression? value)
     {
         value = null;
-        return NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined)
-               && joined.TryTranslateValue(out value)
-               && value is not MongoDocumentConstructionExpression
-               && MongoAggregationExpressionRenderer.CanRender(value);
+        if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined))
+        {
+            return false;
+        }
+
+        if (joined.TryTranslateValue(out value))
+        {
+            return value is not MongoDocumentConstructionExpression && MongoAggregationExpressionRenderer.CanRender(value);
+        }
+
+        if (!joined.Translator.TryTranslateField(joined.Body, out var field)
+            || StoredSerialization.HasDefaultKeySerialization(field.Property)
+            || field.Property.ClrType.UnwrapNullableType() != body.Type.UnwrapNullableType())
+        {
+            return false;
+        }
+
+        value = new MongoFieldExpression(field.Property, field.ElementName);
+        return true;
     }
 
     /// <summary>

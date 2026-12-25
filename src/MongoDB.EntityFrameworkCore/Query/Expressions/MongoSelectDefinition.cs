@@ -88,11 +88,21 @@ internal sealed class MongoSelectDefinition
     /// paging op read only the outer document and stay ahead of the <c>$lookup</c>, which keeps their order: they can then use an
     /// index, and the server stops joining once the page is full instead of joining every row.
     /// </summary>
-    internal void DeferPipelineOpsPastConfirmedJoin()
+    /// <param name="keepPagingBeforeJoins">Whether the paging that was recorded before any join stays where it is, with what it follows.</param>
+    internal void DeferPipelineOpsPastConfirmedJoin(bool keepPagingBeforeJoins)
+        => _postLookupPagingOps.AddRange(TakePagingAndWhatFollows(keepPagingBeforeJoins ? _pagingBeforeJoinsEnd : 0));
+
+    private List<MongoSelectOp> TakePagingAndWhatFollows(int start)
     {
-        var kept = _pipelineOps.TakeWhile(op => op is MongoMatchOp or MongoSortOp).Count();
-        _postLookupPagingOps.AddRange(_pipelineOps.Skip(kept));
-        _pipelineOps.RemoveRange(kept, _pipelineOps.Count - kept);
+        var index = _pipelineOps.FindIndex(start, op => op is not (MongoMatchOp or MongoSortOp));
+        if (index < 0)
+        {
+            return [];
+        }
+
+        var taken = _pipelineOps.GetRange(index, _pipelineOps.Count - index);
+        _pipelineOps.RemoveRange(index, taken.Count);
+        return taken;
     }
 
     // Sort/page ops composed after a projected Distinct (not a genuine GroupBy), whose keys resolved against the
@@ -277,13 +287,12 @@ internal sealed class MongoSelectDefinition
 
     /// <summary>
     /// Moves the recorded paging, and whatever follows it, to run after the joins recorded so far, so that a join recorded next can be placed after it
-    /// (<see cref="AppendJoin"/>). As in <see cref="DeferPipelineOpsPastConfirmedJoin"/>, the filters and sorts ahead of the paging stay ahead of the joins.
+    /// (<see cref="AppendJoin"/>), or ahead of the operators that already run after them. As in <see cref="DeferPipelineOpsPastConfirmedJoin"/>, the filters
+    /// and sorts ahead of the paging stay ahead of the joins, and so does the paging that was recorded before any join.
     /// </summary>
     internal void MovePagingPastRecordedJoins()
     {
-        var kept = _pipelineOps.FindIndex(op => op is not (MongoMatchOp or MongoSortOp));
-        _postJoinOps.InsertRange(0, _pipelineOps.Skip(kept));
-        _pipelineOps.RemoveRange(kept, _pipelineOps.Count - kept);
+        _postJoinOps.InsertRange(0, TakePagingAndWhatFollows(_pagingBeforeJoinsEnd));
         MarkJoinInnerAccessConfirmed();
     }
 
@@ -1056,11 +1065,19 @@ internal sealed class MongoSelectDefinition
     /// <see langword="true"/> once a <c>Skip</c>/<c>Take</c> was recorded while no join existed, i.e. it genuinely pages
     /// the outer sequence (<c>Customers.Take(1).GroupJoin(...)</c>) rather than being hoisted forward by EF Core.
     /// Deferring it past the join would change which rows it keeps, so <c>TryAdmitSingleEligibleNativeJoinScope</c> keeps it
-    /// ahead of the <c>$lookup</c> when a join may multiply rows (or declines if <see cref="HasPagingRecordedAfterAJoin"/> is also set).
+    /// ahead of the <c>$lookup</c> when a join may multiply rows.
     /// </summary>
     internal bool HasPagingRecordedBeforeAnyJoin => _hasPagingRecordedBeforeAnyJoin;
 
-    internal void MarkPagingRecordedBeforeAnyJoin() => _hasPagingRecordedBeforeAnyJoin = true;
+    // Where the paging that was recorded before any join ends in _pipelineOps. Paging after it pages joined rows.
+    private int _pagingBeforeJoinsEnd;
+
+    /// <summary>Called once the <c>Skip</c>/<c>Take</c> has been recorded.</summary>
+    internal void MarkPagingRecordedBeforeAnyJoin()
+    {
+        _hasPagingRecordedBeforeAnyJoin = true;
+        _pagingBeforeJoinsEnd = _pipelineOps.FindLastIndex(op => op is MongoSkipOp or MongoLimitOp) + 1;
+    }
 
     private bool _hasBareJoinInnerEntityLeaf;
 
@@ -1090,14 +1107,16 @@ internal sealed class MongoSelectDefinition
 
     /// <summary>
     /// <see langword="true"/> once a <c>Skip</c>/<c>Take</c> was recorded while a join already existed (EF-hoisted
-    /// <c>Join(...).Take(n)</c>, which pages the JOINED rows). With <see cref="HasPagingRecordedBeforeAnyJoin"/> also set,
-    /// paging belongs on BOTH sides of the <c>$lookup</c>, which neither keeping nor deferring it can represent, so
-    /// <c>TryAdmitSingleEligibleNativeJoinScope</c> declines.
+    /// <c>Join(...).Take(n)</c>, which pages the JOINED rows).
     /// </summary>
     internal bool HasPagingRecordedAfterAJoin => _hasPagingRecordedAfterAJoin;
 
-    /// <summary>Paging exists and was recorded after a join, so it would have to be deferred past the <c>$lookup</c> chain; chain-scope arms decline on this.</summary>
-    internal bool HasPagingDeferredPastAChainJoin => HasPaging && HasPagingRecordedAfterAJoin;
+    /// <summary>
+    /// Paging was recorded after a join and is still in <see cref="PipelineOps"/>, so it would have to be deferred past the <c>$lookup</c> chain;
+    /// chain-scope arms decline on this. Paging from before any join doesn't count.
+    /// </summary>
+    internal bool HasPagingDeferredPastAChainJoin
+        => HasPagingRecordedAfterAJoin && _pipelineOps.FindIndex(_pagingBeforeJoinsEnd, op => op is MongoSkipOp or MongoLimitOp) >= 0;
 
     /// <summary>Records a <c>Skip</c>/<c>Take</c> seen while <paramref name="joinCount"/> (at least one) joins existed.</summary>
     internal void MarkPagingRecordedAfterAJoin(int joinCount)
@@ -1246,18 +1265,19 @@ internal sealed class MongoSelectDefinition
         => _pipelineOps.Count == 0 && HasNothingBeyondPipelineOps;
 
     /// <summary>
-    /// Whether the only thing recorded is <see cref="MongoMatchOp"/>s. A join inner of this shape can carry its filter in
-    /// the <c>$lookup</c> sub-pipeline (<see cref="LookupExpression.InnerPredicate"/>); any other op (ordering, paging,
-    /// dedup, projection) changes which rows the inner contributes and can't. Shares
+    /// Whether the only things recorded are <see cref="MongoMatchOp"/>s, at least one, and orderings. A join inner of this shape can carry
+    /// its filter in the <c>$lookup</c> sub-pipeline (<see cref="LookupExpression.InnerPredicate"/>); any other op (paging,
+    /// dedup, projection) changes which rows the inner contributes and can't. The orderings don't (<see cref="IsOrderOnlyCollectionScan"/>). Shares
     /// <see cref="HasNothingBeyondPipelineOps"/> with <see cref="IsBareCollectionScan"/> so the two can't drift; the gate must call this, never restate it.
     /// </summary>
     internal bool IsFilterOnlyCollectionScan
-        => _pipelineOps.Count > 0
-           && _pipelineOps.All(op => op is MongoMatchOp)
+        => _pipelineOps.Any(op => op is MongoMatchOp)
+           && _pipelineOps.All(op => op is MongoMatchOp or MongoSortOp)
            && HasNothingBeyondPipelineOps;
 
     /// <summary>
-    /// Whether the only thing recorded is an ordering, which makes no difference to a join that matches at most one of these documents.
+    /// Whether the only thing recorded is an ordering. Without paging it doesn't change which documents a join matches, and as in the relational
+    /// providers it isn't the order of the joined rows, so a join ignores it.
     /// </summary>
     internal bool IsOrderOnlyCollectionScan
         => _pipelineOps.Count > 0
