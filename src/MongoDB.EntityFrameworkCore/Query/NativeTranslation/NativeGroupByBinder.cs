@@ -1668,6 +1668,10 @@ internal static class NativeGroupByBinder
                 && !IsBareValueConvertedDistinctKey(select, field))
                 return false;
 
+            // The flatten reads "_id.<alias>" without the property that the value has to be read through.
+            if (projection.Expression is MongoArrayItemExpression { IsReadThroughProperty: true })
+                return false;
+
             // A TimeOfDay leaf's milliseconds would be flattened back from "_id.<alias>" as a plain element reference, taken by the read side and every operator over the Distinct as a default-serialized TimeSpan.
             if (MongoDatePartExpression.IsTimeOfDay(projection.Expression))
                 return false;

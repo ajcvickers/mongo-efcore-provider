@@ -590,7 +590,8 @@ internal sealed partial class MongoExpressionTranslator
         while (current.TryGetMemberOrEFProperty(out var inner, out var name))
         {
             hopNames.Add(name);
-            current = inner;
+            // EF.Property takes an object, so a complex value that is a struct is boxed.
+            current = NativeProjectionBinder.UnwrapContainerElementBoxing(inner);
         }
 
         IEntityType? derivedType = null;

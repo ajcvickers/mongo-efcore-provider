@@ -1743,9 +1743,6 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         ["conditional_over_leaves"] = null,
         ["struct_hop_whole"] = "FormatException: An error occurred while deserializing the Geo property",
 #endif
-        ["efprop_struct_receiver"] = null,
-        ["efprop_nested_struct"] = null,
-        ["bare_efprop_nested_struct"] = null,
         ["efprop_unmapped_leaf"] = null,
         ["method_over_leaf"] = null,
         ["nullable_getvalueordefault"] = "GetValueOrDefault()) because unable to determine which serializer to use for the result."

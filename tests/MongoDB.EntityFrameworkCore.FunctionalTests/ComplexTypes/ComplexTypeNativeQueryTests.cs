@@ -731,19 +731,6 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
             ["count_lat_lt"] = (q => new[] { q.Count(c => c.Address!.Location.Lat < 2).ToString() }, ["1"]),
         };
 
-    [Fact]
-    public void Optional_parent_EF_Property_leaf_over_a_member_hop_declines_cleanly()
-    {
-        // `EF.Property<double>(c.Address!.Location, "Lat")` has no native field resolution (the member-hop receiver under
-        // EF.Property is not a chain TryResolveOwnedFieldPath accepts); it declines and the fallback reads default for the
-        // missing/null parent. It is deliberately kept declining (the decline is clean and the fallback right, and the
-        // member spelling `c.Address!.Location.Lat` is native); widening the emit-side resolver is a follow-up.
-        var collection = SeedOptional(nameof(Optional_parent_EF_Property_leaf_over_a_member_hop_declines_cleanly));
-        Assert.Equal(["A:1", "D:3", "Missing:0", "Null:0"], NativeModeAssert.DeclinesCleanly(m => Optional(collection, m,
-            q => q.OrderBy(c => c.Name).Select(c => new { c.Name, Lat = EF.Property<double>(c.Address!.Location, "Lat") }).ToList()
-                .Select(x => x.Name + ":" + x.Lat))));
-    }
-
     public static TheoryData<string> OptionalParentShapeNames => [.. OptionalParentShapes.Keys];
 
     [Theory]
@@ -773,7 +760,9 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
             ["named"] = q => q.OrderBy(c => c.Name).Select(c => new { c.Name, c.Address!.Location.Lat }),
             ["distinct"] = q => q.Select(c => (object)c.Address!.Location.Lat).Distinct(),
             ["efprop"] = q => q.OrderBy(c => c.Name)
-                .Select(c => new { EF.Property<ComplexAddress>(c, "Address").Location.Lat })
+                .Select(c => new { EF.Property<ComplexAddress>(c, "Address").Location.Lat }),
+            ["efprop_boxed_struct"] = q => q.OrderBy(c => c.Name)
+                .Select(c => new { Lat = EF.Property<double>(c.Address!.Location, "Lat") })
         };
 
         foreach (var (shape, query) in shapes)
