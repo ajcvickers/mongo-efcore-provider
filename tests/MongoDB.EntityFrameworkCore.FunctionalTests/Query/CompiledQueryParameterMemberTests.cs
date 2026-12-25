@@ -19,8 +19,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
+using MongoDB.Driver;
+using MongoDB.Driver.Linq;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
@@ -38,6 +41,9 @@ public class CompiledQueryParameterMemberTests(TemporaryDatabaseFixture database
     private static readonly DateTime Day = new(2020, 5, 6, 0, 0, 0, DateTimeKind.Utc);
 
     public enum Level { Low, High }
+
+    [Flags]
+    public enum Marks { None = 0, New = 1, Old = 2 }
 
     public class Address
     {
@@ -57,6 +63,7 @@ public class CompiledQueryParameterMemberTests(TemporaryDatabaseFixture database
         public string Name { get; set; } = null!;
         public int? Rank { get; set; }
         public Level Level { get; set; }
+        public Marks Marks { get; set; }
         public Address Address { get; set; } = null!;
         public Card? Card { get; set; }
         public List<string> Tags { get; set; } = [];
@@ -88,13 +95,13 @@ public class CompiledQueryParameterMemberTests(TemporaryDatabaseFixture database
             });
     }
 
-    private ShopContext Seed([CallerMemberName] string name = "")
+    private ShopContext Seed([CallerMemberName] string name = "", MongoQueryProvider mode = MongoQueryProvider.NativeOnly)
     {
         var db = new ShopContext(
             new DbContextOptionsBuilder<ShopContext>()
                 .UseMongoDB(
                     database.Client, database.MongoDatabase.DatabaseNamespace.DatabaseName,
-                    o => o.UseQueryProvider(MongoQueryProvider.NativeOnly))
+                    o => o.UseQueryProvider(mode))
                 .ReplaceService<IModelCacheKeyFactory, IgnoreCacheKeyFactory>()
                 .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning))
                 .Options,
@@ -103,10 +110,13 @@ public class CompiledQueryParameterMemberTests(TemporaryDatabaseFixture database
         db.AddRange(
             new Customer
             {
-                Name = "ann", Rank = 1, Level = Level.Low, Tags = ["x"], Card = new Card { Tag = "t-ann" },
+                Name = "ann", Rank = 1, Level = Level.Low, Marks = Marks.New | Marks.Old, Tags = ["x"], Card = new Card { Tag = "t-ann" },
                 Address = new Address { City = "Paris", Zip = 1, Since = Day }
             },
-            new Customer { Name = "bob", Level = Level.High, Tags = ["y"], Address = new Address { Zip = 2, Since = Day.AddYears(1) } });
+            new Customer
+            {
+                Name = "bob", Level = Level.High, Marks = Marks.New, Tags = ["y"], Address = new Address { Zip = 2, Since = Day.AddYears(1) }
+            });
         db.SaveChanges();
         db.ChangeTracker.Clear();
         return db;
@@ -238,6 +248,16 @@ public class CompiledQueryParameterMemberTests(TemporaryDatabaseFixture database
             db, (ShopContext c, Filter f) => c.Customers.Where(x => new[] { f.Name, "eve" }.Contains(x.Name)).Select(x => x.Name),
             (new Filter { Name = "ann" }, "ann"), (new Filter { Name = "bob" }, "bob"));
         AssertRows(
+            db, (ShopContext c, Filter f) => c.Customers.Where(x => new List<string?> { f.Name, "eve" }.Contains(x.Name)).Select(x => x.Name),
+            (new Filter { Name = "ann" }, "ann"), (new Filter { Name = "bob" }, "bob"));
+
+        // A construction in one branch of the projection.
+        var branch = EF.CompileQuery(
+            (ShopContext c, Filter f) => c.Customers.OrderBy(x => x.Name).Select(x => x.Rank == 1 ? new Labeled(f.Name!) : null));
+        Assert.Equal(["p", null], branch(db, new Filter { Name = "p" }).ToList().Select(l => l?.Label));
+        Assert.Equal(["q", null], branch(db, new Filter { Name = "q" }).ToList().Select(l => l?.Label));
+
+        AssertRows(
             db,
             (ShopContext c, Filter f) => c.Customers
                 .Where(x => new { x.Name, x.Address.Zip } == new { Name = f.Name!, Zip = f.Count }).Select(x => x.Name),
@@ -324,6 +344,75 @@ public class CompiledQueryParameterMemberTests(TemporaryDatabaseFixture database
     }
 
     [Fact]
+    public void Null_check_guards_the_rest_of_a_chain_of_conditions()
+    {
+        // `a && b && c` is `(a && b) && c`: the check is only part of the left side, which reads the row too.
+        using var db = Seed();
+        AssertRows(
+            db, (ShopContext c, Customer? o) => c.Customers.Where(x => o != null && x.Rank > 0 && x.Name == o.Name).Select(x => x.Name),
+            (Like("ann"), "ann"), (Like("bob"), ""), (null, ""));
+        AssertRows(
+            db, (ShopContext c, Customer? o) => c.Customers.Where(x => x.Rank > 0 && o != null && x.Name == o.Name).Select(x => x.Name),
+            (Like("ann"), "ann"), (null, ""));
+        AssertRows(
+            db, (ShopContext c, Customer? o) => c.Customers.Where(x => x.Rank > 0 || o == null || x.Name == o.Name).Select(x => x.Name),
+            (Like("eve"), "ann"), (Like("bob"), "ann,bob"), (null, "ann,bob"));
+        AssertRows(
+            db,
+            (ShopContext c, Customer? o) => c.Customers
+                .Where(x => o != null && x.Rank > 0 && o.Address != null && x.Address.City == o.Address.City).Select(x => x.Name),
+            (Like(), "ann"), (WithoutAddress(), ""), (null, ""));
+        AssertRows(
+            db, (ShopContext c, Customer? o) => c.Customers.Where(x => (o != null && x.Rank > 0) ? x.Name == o.Name : x.Rank == null).Select(x => x.Name),
+            (Like("ann"), "ann,bob"), (null, "bob"));
+        AssertRows(
+            db, (ShopContext c, Filter f) => c.Customers.Where(x => x.Name == (f.Name ?? f.Address!.City)).Select(x => x.Name),
+            (new Filter { Name = "ann" }, "ann"), (new Filter { Address = new Address { City = "bob" } }, "bob"));
+    }
+
+    [Fact]
+    public void Negated_null_check_guards_the_rest_of_the_condition()
+    {
+        // In the default mode, because the native translator refuses to negate a condition that contains a boolean parameter.
+        using var db = Seed(mode: MongoQueryProvider.Native);
+        AssertRows(
+            db, (ShopContext c, Customer? o) => c.Customers.Where(x => !(o == null || x.Rank > 0) && x.Name == o!.Name).Select(x => x.Name),
+            (Like("bob"), "bob"), (null, ""));
+    }
+
+    [Fact]
+    public void Method_that_only_the_server_can_run_is_not_called()
+    {
+        // EF.Functions and the driver's own methods throw when they are called. These two have no native translation, and must be refused for
+        // that reason.
+        using var db = Seed();
+        var like = EF.CompileQuery((ShopContext c, Filter f) => c.Customers.Where(x => EF.Functions.Like(f.Name!, "a%")));
+        Assert.Throws<NativeTranslationNotSupportedException>(() => like(db, new Filter { Name = "ann" }).ToList());
+
+        var truncated = EF.CompileQuery(
+            (ShopContext c, DateTime d) => c.Customers.Where(x => x.Address.Since > d.Truncate(DateTimeUnit.Year)));
+        Assert.Throws<NativeTranslationNotSupportedException>(() => truncated(db, Day).ToList());
+    }
+
+    [Fact]
+    public void Converted_member()
+    {
+        using var db = Seed();
+        AssertRows(db, (ShopContext c, Customer o) => c.Customers.Where(x => object.Equals(x.Rank, o.Rank)).Select(x => x.Name),
+            (Like(rank: 1), "ann"), (Like(rank: null), "bob"));
+        AssertRows(db, (ShopContext c, Customer o) => c.Customers.Where(x => x.Name.Equals((object)o.Name)).Select(x => x.Name),
+            (Like("bob"), "bob"));
+        AssertRows(db, (ShopContext c, Customer o) => c.Customers.Where(x => x.Marks.HasFlag(o.Marks)).Select(x => x.Name),
+            (new Customer { Name = "", Marks = Marks.Old }, "ann"), (new Customer { Name = "", Marks = Marks.New }, "ann,bob"));
+        AssertRows(db, (ShopContext c, Customer o) => c.Customers.Where(x => x.Marks == o.Marks).Select(x => x.Name),
+            (new Customer { Name = "", Marks = Marks.New }, "bob"));
+        AssertRows(db, (ShopContext c, Customer o) => c.Customers.Where(x => x.Rank == (int)o.Level).Select(x => x.Name),
+            (new Customer { Name = "", Level = Level.High }, "ann"), (new Customer { Name = "", Level = Level.Low }, ""));
+        AssertRows(db, (ShopContext c, Customer o) => c.Customers.OrderBy(x => x.Name).Take((int)o.Marks).Select(x => x.Name),
+            (new Customer { Name = "", Marks = Marks.New }, "ann"), (new Customer { Name = "", Marks = Marks.New | Marks.Old }, "ann,bob"));
+    }
+
+    [Fact]
     public void Member_of_null_throws()
     {
         using var db = Seed();
@@ -351,6 +440,21 @@ public class CompiledQueryParameterMemberTests(TemporaryDatabaseFixture database
         Assert.Equal("ann", (await compiled(db, Like())).Name);
         Assert.Equal("bob", (await compiled(db, Like(address: new Address { Zip = 2 }))).Name);
     }
+
+#if EF9
+    // From EF10 on, ExecuteUpdate takes a delegate, which a compiled query can't contain.
+    [Fact]
+    public void Bulk_update()
+    {
+        using var db = Seed();
+        var compiled = EF.CompileQuery(
+            (ShopContext c, Filter f) => c.Customers.Where(x => x.Name == f.Name).ExecuteUpdate(s => s.SetProperty(x => x.Name, f.Name + "!")));
+
+        Assert.Equal(1, compiled(db, new Filter { Name = "ann" }));
+        Assert.Equal(1, compiled(db, new Filter { Name = "bob" }));
+        Assert.Equal(["ann!", "bob!"], db.Customers.Select(x => x.Name).ToList().Order());
+    }
+#endif
 
 #if !EF8
     [Fact]

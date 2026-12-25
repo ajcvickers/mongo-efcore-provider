@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -35,9 +36,9 @@ namespace MongoDB.EntityFrameworkCore.Query.Visitors;
 /// EF Core does this itself for an ordinary query, where it knows the values before it compiles the query. In a compiled query
 /// (<c>EF.CompileQuery</c>) it only knows the parameter, and leaves everything the query computes from it in the tree.
 /// <para>
-/// As in C#, the right side of <c>||</c> and <c>&amp;&amp;</c> and the branches of a conditional are only evaluated when they are
-/// needed, if the left side or the test depends on parameters only: <c>c.Address == null || x.City == c.Address.City</c> does not
-/// throw for a customer without an address. Without such a check it throws, as the ordinary query does.
+/// A value behind a check of a parameter is only evaluated if the check allows it, as in C#: <c>c.Address == null || x.City == c.Address.City</c>
+/// does not throw for a customer without an address. Without such a check it throws, as the ordinary query does. A check of the row
+/// (<c>x.IsActive &amp;&amp; x.City == c.Address.City</c>) can't prevent that, because the value is evaluated before there are rows.
 /// </para>
 /// </remarks>
 internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
@@ -51,6 +52,9 @@ internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
 
     // Whether the node being visited is what a lambda returns, as opposed to a value used to compute that.
     private bool _isResult;
+
+    // Whether the node being visited is an operand of a binary operator.
+    private bool _isOperand;
 
     private ParameterExpressionEvaluatingVisitor(QueryCompilationContext queryCompilationContext, HashSet<Expression> evaluatable)
     {
@@ -79,7 +83,8 @@ internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
         if (_evaluatable.Contains(node) && !IsTranslatedByParts(node))
             return CreateParameter(node);
 
-        var isResult = _isResult;
+        var (isResult, isOperand) = (_isResult, _isOperand);
+        _isOperand = node is BinaryExpression;
         _isResult = node is LambdaExpression
                     || (isResult && node is NewExpression or MemberInitExpression or ConditionalExpression
                         or { NodeType: ExpressionType.Convert });
@@ -89,7 +94,7 @@ internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
         }
         finally
         {
-            _isResult = isResult;
+            (_isResult, _isOperand) = (isResult, isOperand);
         }
     }
 
@@ -105,32 +110,52 @@ internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
     /// <inheritdoc />
     protected override Expression VisitBinary(BinaryExpression node)
     {
-        if (node.NodeType is not (ExpressionType.OrElse or ExpressionType.AndAlso)
-            || node.Type != typeof(bool)
-            || !DependsOnParametersOnly(node.Left))
+        var conditions = node.NodeType switch
         {
-            return base.VisitBinary(node);
-        }
+            ExpressionType.AndAlso => ConditionsIn(node.Left, value: true),
+            ExpressionType.OrElse => ConditionsIn(node.Left, value: false),
+            ExpressionType.Coalesce when DependsOnParametersOnly(node.Left)
+                => [Expression.Equal(node.Left, Expression.Constant(null, node.Left.Type))],
+            _ => []
+        };
 
-        return node.Update(
-            Visit(node.Left),
-            node.Conversion,
-            VisitWhen(node.NodeType == ExpressionType.AndAlso ? node.Left : Expression.Not(node.Left), node.Right));
+        return node.Update(Visit(node.Left), node.Conversion, VisitWhen(conditions, node.Right));
     }
 
     /// <inheritdoc />
     protected override Expression VisitConditional(ConditionalExpression node)
-        => DependsOnParametersOnly(node.Test)
-            ? node.Update(
-                Visit(node.Test),
-                VisitWhen(node.Test, node.IfTrue),
-                VisitWhen(Expression.Not(node.Test), node.IfFalse))
-            : base.VisitConditional(node);
+        => node.Update(
+            Visit(node.Test),
+            VisitWhen(ConditionsIn(node.Test, value: true), node.IfTrue),
+            VisitWhen(ConditionsIn(node.Test, value: false), node.IfFalse));
 
-    private Expression VisitWhen(Expression condition, Expression node)
+    /// <summary>
+    /// What <paramref name="test"/> having the given <paramref name="value"/> says about the parameters, in evaluation order. For
+    /// <c>c != null &amp;&amp; x.IsActive</c> to be true, <c>c != null</c> has to be. For it to be false, nothing has to be.
+    /// </summary>
+    private IEnumerable<Expression> ConditionsIn(Expression test, bool value)
+    {
+        if (test.Type != typeof(bool))
+            return [];
+
+        if (DependsOnParametersOnly(test))
+            return [value ? test : Expression.Not(test)];
+
+        return test switch
+        {
+            UnaryExpression { NodeType: ExpressionType.Not } not => ConditionsIn(not.Operand, !value),
+            BinaryExpression { NodeType: ExpressionType.AndAlso } both when value
+                => ConditionsIn(both.Left, value).Concat(ConditionsIn(both.Right, value)),
+            BinaryExpression { NodeType: ExpressionType.OrElse } either when !value
+                => ConditionsIn(either.Left, value).Concat(ConditionsIn(either.Right, value)),
+            _ => []
+        };
+    }
+
+    private Expression VisitWhen(IEnumerable<Expression> conditions, Expression node)
     {
         var enclosing = _condition;
-        _condition = enclosing is null ? condition : Expression.AndAlso(enclosing, condition);
+        _condition = conditions.Aggregate(enclosing, (all, next) => all is null ? next : Expression.AndAlso(all, next));
         try
         {
             return Visit(node);
@@ -141,12 +166,20 @@ internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
         }
     }
 
-    // The items of a list are compared one by one, and each can be a parameter. An object that a lambda returns is a projection or a key:
-    // its shape is part of the query, and only the values in it are evaluated.
+    // The items of an inline array are compared one by one, and each can be a parameter. An object that a lambda returns is a projection or
+    // a key: its shape is part of the query, and only the values in it are evaluated.
     private bool IsTranslatedByParts(Expression node)
-        => node is LambdaExpression or NewArrayExpression or ListInitExpression or NewExpression { Members: not null }
-               or { NodeType: ExpressionType.Quote }
-           || (_isResult && node is NewExpression or MemberInitExpression && node.Type.Assembly != typeof(object).Assembly);
+        => node is LambdaExpression or NewArrayExpression or NewExpression { Members: not null }
+           || IsPreservedConversion(node)
+           || (_isResult && node is NewExpression or MemberInitExpression or ListInitExpression
+               && node.Type.Assembly != typeof(object).Assembly);
+
+    // C# adds these conversions to call Equals(object) and HasFlag(Enum), and to compare or combine enums. The translators look at the type
+    // below them. Elsewhere a converted enum is just a number, as in Take((int)o.Size).
+    private bool IsPreservedConversion(Expression node)
+        => node is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked, Method: null } convert
+           && (convert.Type == typeof(object) || convert.Type == typeof(Enum) || convert.Type == typeof(ValueType)
+               || (_isOperand && convert.Operand.Type.UnwrapNullableType().IsEnum));
 
     // A bare query parameter is not in the set, because there is nothing to evaluate.
     private bool DependsOnParametersOnly(Expression node)
@@ -326,6 +359,7 @@ internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
         // A lambda that is not passed to a method belongs to the query, such as the property in a setter of ExecuteUpdate, which EF Core
         // writes as `new Tuple<Delegate, object>(x => x.Name, value)`.
         // The filter keeps what has no single value for the whole query, or belongs to the server: the clock, random values, EF.Functions.
+        // The methods of the driver (Mql, DateTime.Truncate) can only run on the server too.
         private bool CanEvaluate(Expression node)
             => filter.IsEvaluatableExpression(node, model)
                && node.NodeType != ExpressionType.Quote
@@ -333,6 +367,6 @@ internal sealed class ParameterExpressionEvaluatingVisitor : ExpressionVisitor
                && node.Type != typeof(void)
                && !node.Type.IsByRefLike
                && !typeof(IQueryable).IsAssignableFrom(node.Type)
-               && !(node is MethodCallExpression { Method.DeclaringType: { } type } && (type == typeof(EF) || type == typeof(Mql)));
+               && !(node is MethodCallExpression { Method.DeclaringType: { } type } && (type == typeof(EF) || type.Assembly == typeof(Mql).Assembly));
     }
 }
