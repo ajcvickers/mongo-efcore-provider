@@ -5319,7 +5319,12 @@ Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }
 
     public override async Task Subquery_with_navigation_inside_inline_collection(bool async)
     {
-        await AssertNoMultiCollectionQuerySupport(() => base.Subquery_with_navigation_inside_inline_collection(async));
+        await base.Subquery_with_navigation_inside_inline_collection(async);
+
+        AssertMql(
+            """
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "pipeline" : [{ "$count" : "n" }], "as" : "_lookup_Orders" } }, { "$match" : { "$expr" : { "$gt" : [{ "$sum" : [[100, { "$ifNull" : [{ "$arrayElemAt" : ["$_lookup_Orders.n", 0] }, 0] }]] }, 101] } } }
+""");
     }
 
     public override async Task Parameter_collection_Contains_with_projection_and_ordering(bool async)

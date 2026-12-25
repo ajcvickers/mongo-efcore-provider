@@ -24,6 +24,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Serializers;
@@ -63,6 +64,10 @@ internal sealed partial class MongoExpressionTranslator
             node = nullable;
         }
 
+        // args[0], where args is a captured list, is a value of its own.
+        if (IsSimpleValue(node))
+            return null;
+
         if (node is ParameterExpression parameter)
             return ReferenceEquals(parameter, ElementValueParam) ? ElementValue : null;
 
@@ -83,8 +88,9 @@ internal sealed partial class MongoExpressionTranslator
         if (leaf is not MethodCallExpression
             || leaf.Type.TryGetEnumerableElementType() is not { } elementType
             || !(leaf.Type.IsArray || BsonSerializerFactory.IsSupportedCollectionType(leaf.Type))
+            || IsList(leaf)
             || !TryTranslateArray(leaf, out var translated)
-            || !translated.Element.IsDefaultSerialized
+            || !(translated.Element.IsDefaultSerialized || ReferenceEquals(translated.Element.Serializer, CharAsString))
             || translated.Element.ClrType != elementType
             || NativeDateTimeKindReadBack.ReferencesKindSensitiveProperty(translated)
             || !MongoAggregationExpressionRenderer.CanRender(translated))
@@ -327,9 +333,21 @@ internal sealed partial class MongoExpressionTranslator
             return null;
         }
 
-        if (!TryTranslateArray(collection, out var array))
+        // A list has forms of its own, which an index can serve; see TranslateListContains for what they don't take.
+        if (IsList(collection))
             return TranslateValuesContainArrayValue(collection, item);
 
+        return TryTranslateArray(collection, out var array) ? TranslateArrayContains(array, item) : null;
+    }
+
+    /// <summary>
+    /// <c>list.Contains(item)</c> for a list that holds values of the row (<c>new[] { 1, x.Rank }.Contains(x.Level)</c>), or a computed item.
+    /// </summary>
+    private MongoExpression? TranslateListContains(Expression collection, Expression item)
+        => IsList(collection) && TryTranslateArray(collection, out var array) ? TranslateArrayContains(array, item) : null;
+
+    private MongoExpression? TranslateArrayContains(MongoArrayExpression array, Expression item)
+    {
         if (array.Element.StructuralType is { } documentType)
         {
             // A stored collection itself has an index-usable form.
@@ -352,7 +370,8 @@ internal sealed partial class MongoExpressionTranslator
             value = array.Element.IsDefaultSerialized ? TranslateOperand(item) : null;
             if (value is null
                 || value.Type.UnwrapNullableType() != array.Element.ClrType.UnwrapNullableType()
-                || !AllFieldsDefaultSerialized(value))
+                || !AllFieldsDefaultSerialized(value)
+                || IsCharAsString(value))
             {
                 return null;
             }
@@ -446,6 +465,10 @@ internal sealed partial class MongoExpressionTranslator
 
     private MongoBinaryExpression? TranslateArrayEquality(Expression left, Expression right, MongoBinaryOperator op)
     {
+        // The stored array goes first: a list is serialized as its elements are, and only that order has an index-usable form.
+        if (IsList(left) && (!IsList(right) || IsSimpleValue(left)))
+            (left, right) = (right, left);
+
         if (!TryTranslateArray(left, out var array))
         {
             (left, right) = (right, left);
@@ -485,21 +508,79 @@ internal sealed partial class MongoExpressionTranslator
             or nameof(Enumerable.Prepend) or nameof(Enumerable.Reverse) or nameof(Enumerable.TakeLast) or nameof(Enumerable.SkipLast);
 
     /// <summary>
-    /// An array-valued expression: a stored array, possibly inside an item of another one, under any number of LINQ operators
-    /// (<see cref="IsArrayOperator"/>).
+    /// An array-valued expression: a stored array, possibly inside an item of another one, or a list from the query, under any number of LINQ
+    /// operators (<see cref="IsArrayOperator"/>).
     /// </summary>
-    private bool TryTranslateArray(Expression node, [NotNullWhen(true)] out MongoArrayExpression? array)
+    /// <param name="node">The expression.</param>
+    /// <param name="array">The translated array.</param>
+    /// <param name="listElement">
+    /// How to serialize the elements of a list that <paramref name="node"/> starts with, if it is combined with a stored array.
+    /// </param>
+    private bool TryTranslateArray(
+        Expression node, [NotNullWhen(true)] out MongoArrayExpression? array, MongoArrayElementInfo? listElement = null)
     {
         node = UnwrapSequence(node);
 
         if (node is MethodCallExpression call && IsSequenceOperator(call) && IsArrayOperator(call.Method.Name))
         {
-            array = TryTranslateArray(call.Arguments[0], out var source) ? TranslateArrayOperator(call, source) : null;
+            // ints.Union(x.Nums): the list is serialized as the stored array's elements are.
+            if (listElement is null
+                && IsSetOperator(call)
+                && StartsWithList(call.Arguments[0])
+                && !StartsWithList(call.Arguments[1])
+                && TryTranslateArray(call.Arguments[1], out var second))
+            {
+                listElement = second.Element;
+            }
+
+            array = TryTranslateArray(call.Arguments[0], out var source, listElement) ? TranslateArrayOperator(call, source) : null;
             return array is not null;
         }
 
-        array = TranslateStoredArray(node);
+        array = IsList(node) ? TranslateRootList(node, listElement) : TranslateStoredArray(node);
         return array is not null;
+    }
+
+    private static bool IsSetOperator(MethodCallExpression call)
+        => call.Arguments.Count == 2
+           && call.Method.Name is nameof(Enumerable.Concat) or nameof(Enumerable.Union) or nameof(Enumerable.Intersect) or nameof(Enumerable.Except);
+
+    private static bool StartsWithList(Expression node)
+    {
+        node = UnwrapSequence(node);
+        while (node is MethodCallExpression call && IsSequenceOperator(call) && IsArrayOperator(call.Method.Name))
+            node = UnwrapSequence(call.Arguments[0]);
+
+        return IsList(node);
+    }
+
+    // A captured list, or one written in the query, whose elements are scalars.
+    private static bool IsList(Expression node)
+    {
+        node = UnwrapSequence(node);
+        return node.Type != typeof(string)
+               && node.Type.TryGetEnumerableElementType() is { } elementType
+               && IsListScalar(elementType)
+               && (node is ConstantExpression or NewArrayExpression { NodeType: ExpressionType.NewArrayInit } or ListInitExpression
+                   || NativeQueryParameter.TryGetQueryParameterName(node, out _));
+    }
+
+    private static bool IsListScalar(Type type)
+        => IsComputedScalar(type)
+           || type.UnwrapNullableType() is var scalar
+           && (scalar == typeof(Guid) || scalar == typeof(ObjectId) || scalar == typeof(DateOnly) || scalar == typeof(TimeOnly)
+               || scalar == typeof(TimeSpan) || scalar == typeof(DateTimeOffset));
+
+    private MongoArrayExpression? TranslateRootList(Expression node, MongoArrayElementInfo? listElement)
+    {
+        var elementType = node.Type.TryGetEnumerableElementType()!;
+        return TranslateList(
+            node,
+            listElement is { Serializer: not null } && listElement.ClrType == elementType
+                ? listElement
+                : new MongoArrayElementInfo(
+                    elementType, BsonSerializerFactory.CreateTypeSerializer(elementType), Property: null, StructuralType: null,
+                    IsDefaultSerialized: true));
     }
 
     private MongoArrayExpression? TranslateArrayOperator(MethodCallExpression call, MongoArrayExpression source)
@@ -600,7 +681,7 @@ internal sealed partial class MongoExpressionTranslator
     // The other operand of a set operator or comparison, whose elements must be stored as `element` is: a list from the query, or another array.
     private MongoArrayExpression? TranslateOtherArray(Expression node, MongoArrayElementInfo element)
         => TranslateList(node, element)
-           ?? (TryTranslateArray(node, out var array) && AreStoredAlike(element, array.Element) ? array : null);
+           ?? (TryTranslateArray(node, out var array, element) && AreStoredAlike(element, array.Element) ? array : null);
 
     private static bool AreStoredAlike(MongoArrayElementInfo first, MongoArrayElementInfo second)
     {
@@ -720,10 +801,24 @@ internal sealed partial class MongoExpressionTranslator
                && TranslateOperand(item) is { } computed
                && computed.Type.UnwrapNullableType() == element.ClrType.UnwrapNullableType()
                && AllFieldsDefaultSerialized(computed)
+               && !IsCharAsString(computed)
                && !NativeDateTimeKindReadBack.ReferencesKindSensitiveProperty(computed)
             ? computed
             : null;
     }
+
+    private static readonly CharSerializer CharAsString = new(BsonType.String);
+
+    // The first or last character of a string is a one-character string on the server, but a char in an array is stored as a number.
+    private static bool IsCharAsString(MongoExpression value)
+        => value switch
+        {
+            MongoStringFirstOrLastExpression => true,
+            MongoConvertExpression convert => IsCharAsString(convert.Operand),
+            MongoConditionalExpression conditional => IsCharAsString(conditional.IfTrue) || IsCharAsString(conditional.IfFalse),
+            MongoCoalesceExpression coalesce => IsCharAsString(coalesce.Left) || IsCharAsString(coalesce.Right),
+            _ => false
+        };
 
     private MongoArrayExpression? TranslateStoredArray(Expression node)
     {
@@ -794,8 +889,17 @@ internal sealed partial class MongoExpressionTranslator
                     ? null
                     : source.Map(new MongoFieldExpression(field.Property, field.ElementName), ForProperty(field.Property, selector.Body.Type));
 
+            // Select(t => t.FirstOrDefault()): an array of one-character strings.
+            case MongoStringFirstOrLastExpression character
+                when AllFieldsDefaultSerialized(character) && MongoAggregationExpressionRenderer.CanRender(character)
+                                                           && selector.Body.Type == typeof(char):
+                return source.Map(
+                    character,
+                    new MongoArrayElementInfo(typeof(char), CharAsString, Property: null, StructuralType: null, IsDefaultSerialized: false));
+
             // Computed, so it is read as its type's default BSON. A date computed from a Local-kind property would need that property.
             case var computed when AllFieldsDefaultSerialized(computed)
+                                   && !IsCharAsString(computed)
                                    && !NativeDateTimeKindReadBack.ReferencesKindSensitiveProperty(computed)
                                    && MongoAggregationExpressionRenderer.CanRender(computed)
                                    && IsComputedScalar(selector.Body.Type):
