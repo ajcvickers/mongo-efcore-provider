@@ -221,6 +221,19 @@ public class UnstoredOwnedKeyTests(TemporaryDatabaseFixture database) : IClassFi
         Assert.Contains("of the owned type 'Place'", exception.Message);
     }
 
+    [Fact]
+    public void Key_of_an_owned_reference_beside_an_element()
+    {
+        using var db = Seed(nameof(Key_of_an_owned_reference_beside_an_element), MongoQueryProvider.NativeOnly);
+
+        Assert.Equal([1], db.Entities.SelectMany(o => o.Stops, (o, s) => new { o, s })
+            .Where(x => EF.Property<int>(x.s, "OrderId") == 1 && EF.Property<int>(x.s, "Id") == 2)
+            .Select(x => EF.Property<int>(x.o.Origin!, "OrderId")).ToList());
+        Assert.Equal(["Bern"], db.Entities.SelectMany(o => o.Stops, (o, s) => new { o, s })
+            .Where(x => EF.Property<int>(x.s, "Id") == 2 && EF.Property<int>(x.o.Origin!, "OrderId") == 1)
+            .Select(x => x.s.City).ToList());
+    }
+
     private SingleEntityDbContext<Order> Seed(string name, MongoQueryProvider mode = MongoQueryProvider.Native)
     {
         var collection = _collection = database.NewCollection<Order>(TemporaryDatabaseFixtureBase.CreateCollectionName(name));
