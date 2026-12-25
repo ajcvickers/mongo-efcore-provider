@@ -99,7 +99,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
             && ((ProjectionShapesMatch(mongo1.Select.Projection, mongo2.Select.Projection)
                  && OperandSerializationsMatch(mongo1.Select, mongo2.Select))
                 // Aligned bare scalars already require default serialization on both sides (ReadsOnlyDefaultSerializedFields).
-                || (alignBareScalarAliases = CanAlignBareScalarAliases(source1, mongo1, source2, mongo2))))
+                || (alignBareScalarAliases = CanAlignBareScalarAliases(source1, mongo1, source2, mongo2)))
+            && TryStoreCharsAlike(mongo1.Select, mongo2.Select))
         {
             if (rebindConstantLeaf)
             {
@@ -413,6 +414,51 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
         }
 
         return true;
+    }
+
+    // A character of a string is text, and any other char a number, so the combine would never find them equal. A constant or captured character
+    // beside one is sent as text too; a stored char can't be, so that declines. Changes the operands only when it returns true.
+    private static bool TryStoreCharsAlike(MongoSelectDefinition select1, MongoSelectDefinition select2)
+    {
+        List<(MongoSelectDefinition Select, int Index, MongoExpression Expression)>? replacements = null;
+        for (var index1 = 0; index1 < select1.Projection.Count; index1++)
+        {
+            // Bare scalars are paired whatever their aliases are.
+            var index2 = select2.Projection.Count == 1 && select1.Projection.Count == 1
+                ? 0
+                : select2.Projection.ToList().FindIndex(p => p.Alias == select1.Projection[index1].Alias);
+            if (index2 < 0)
+                continue;
+
+            var value1 = KeyValue(select1, select1.Projection[index1].Expression);
+            var value2 = KeyValue(select2, select2.Projection[index2].Expression);
+            if (MongoExpressionTranslator.MixesCharForms(value1) || MongoExpressionTranslator.MixesCharForms(value2))
+                return false;
+
+            var isText1 = MongoExpressionTranslator.IsCharAsString(value1);
+            if (isText1 == MongoExpressionTranslator.IsCharAsString(value2))
+                continue;
+
+            var (select, index, other) = isText1 ? (select2, index2, value2) : (select1, index1, value1);
+            if (!ReferenceEquals(other, select.Projection[index].Expression) || MongoExpressionTranslator.AsCharString(other) is not { } text)
+                return false;
+
+            (replacements ??= []).Add((select, index, text));
+        }
+
+        foreach (var (select, index, text) in replacements ?? [])
+            select.ReplaceProjectionExpression(index, text);
+
+        return true;
+
+        // The value that a projected Distinct or GroupBy operand reads back from its key.
+        static MongoExpression KeyValue(MongoSelectDefinition select, MongoExpression value)
+            => value is MongoElementRefExpression { Path: var path } && select.Grouping is { } grouping
+               && (path == "_id" && grouping.Key.Count == 1
+                   ? grouping.Key[0]
+                   : grouping.Key.FirstOrDefault(k => k.Name != null && path == "_id." + k.Name)) is { FieldRef: { } key }
+                ? key
+                : value;
     }
 
     // Both sides default-serialized (a computed value, null here, has no property and so no converter); or the same property;

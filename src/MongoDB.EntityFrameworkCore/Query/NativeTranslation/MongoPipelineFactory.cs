@@ -1076,10 +1076,9 @@ internal sealed class MongoPipelineFactory
             return new BsonRegularExpression(pattern, regexOptions);
         }
 
-        // Property-less primitive (e.g. Skip/Take count): serialize via BsonValue.Create. A char has no BSON form;
-        // it only reaches here as a string-operator operand (TranslateCharAsString), so it is a one-char string.
+        // No property (a Skip/Take count, a branch of ?:): only the value's type to go on. The char operand of a string operator has a serializer.
         if (serializer is null)
-            return rawValue is char c ? new BsonString(c.ToString()) : BsonValue.Create(rawValue);
+            return MongoValueRenderer.SerializeByType(rawValue);
 
         // Parameterized $in/$nin collection: serialize each element with the element serializer.
         if (isArray)
