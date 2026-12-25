@@ -55,6 +55,11 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
         public int Trees { get; set; }
     }
 
+    public class Badge
+    {
+        public string Code { get; set; } = "";
+    }
+
     public class Room
     {
         public string Name { get; set; } = "";
@@ -75,6 +80,7 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
         public Place Place { get; set; } = new();
         public Spot Desk { get; set; }
         public Home? Home { get; set; }
+        public Badge Badge { get; set; } = new();
         public int? RegionId { get; set; }
         public Region? Region { get; set; }
 #if !EF8 && !EF9
@@ -121,6 +127,8 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
                     h.OwnsOne(x => x.Garden);
                     h.OwnsMany(x => x.Rooms);
                 });
+                b.OwnsOne(c => c.Badge);
+                b.Navigation(c => c.Badge).IsRequired();
                 b.HasOne(c => c.Region).WithMany().HasForeignKey(c => c.RegionId);
 #if !EF8 && !EF9
                 b.ComplexProperty(c => c.Spare, p => p.ComplexProperty(s => s.Spot));
@@ -153,13 +161,13 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
         [
             new()
             {
-                Id = 1, Name = "ann", Place = At("Bergen", 1), Desk = new Spot { X = 5, Y = 6 }, RegionId = 1,
+                Id = 1, Name = "ann", Badge = new Badge { Code = "A1" }, Place = At("Bergen", 1), Desk = new Spot { X = 5, Y = 6 }, RegionId = 1,
                 Home = new Home { Street = "Main", Garden = new Garden { Trees = 3 }, Rooms = [new() { Name = "hall" }, new() { Name = "attic" }] }
             },
-            new() { Id = 2, Name = "bob", Place = At("Turin", 2), Desk = new Spot { X = 7, Y = 8 } },
+            new() { Id = 2, Name = "bob", Badge = new Badge { Code = "B2" }, Place = At("Turin", 2), Desk = new Spot { X = 7, Y = 8 } },
             new()
             {
-                Id = 3, Name = "cat", Place = At("Milan", 3), Desk = new Spot { X = 9, Y = 9 }, RegionId = 2, Home = new Home { Street = "Side" }
+                Id = 3, Name = "cat", Badge = new Badge { Code = "C3" }, Place = At("Milan", 3), Desk = new Spot { X = 9, Y = 9 }, RegionId = 2, Home = new Home { Street = "Side" }
             }
         ];
 #if !EF8 && !EF9
@@ -301,6 +309,13 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
         ["Owned"] = new(
             db => db.Orders.OrderBy(o => o.Id).Select(o => o.Customer!.Home).AsEnumerable().Select(Show),
             (os, _) => os.Select(o => Show(o.Customer?.Home))),
+        ["Owned_required"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => o.Customer!.Badge).AsEnumerable().Select(b => b?.Code ?? "none"),
+            (os, _) => os.Select(o => o.Customer?.Badge.Code ?? "none")),
+        ["Owned_required_beside_values"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Label, o.Customer!.Badge, Other = o.Backup!.Badge }).AsEnumerable()
+                .Select(x => x.Label + x.Badge?.Code + "/" + x.Other?.Code),
+            (os, _) => os.Select(o => o.Label + o.Customer?.Badge.Code + "/" + o.Backup?.Badge.Code)),
         ["Owned_beside_values"] = new(
             db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Label, o.Customer!.Name, o.Customer.Home }).AsEnumerable()
                 .Select(x => x.Label + x.Name + Show(x.Home)),
