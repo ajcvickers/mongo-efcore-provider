@@ -546,8 +546,8 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
         }
     }
 
-    // Fallback tripwire: a parameterized Contains item still declines (the array-contains arm requires a
-    // ConstantExpression item), and driver-LINQ renders the same $expr-free `{ Tags: <value> }` form the filter accepts.
+    // Fallback tripwire: a parameterized string item still declines here (it may be null, so elsewhere it renders as
+    // $elemMatch, which the vectorSearch `filter` rejects), and driver-LINQ renders the same $expr-free `{ Tags: <value> }` form the filter accepts.
 
     [AtlasFact]
     public void Parameterized_array_contains_pre_filter_still_falls_back_with_correct_rows()
@@ -573,6 +573,16 @@ public class NativeVectorSearchTests(AtlasTemporaryDatabaseFixture database)
                     .VectorSearch(e => e.Embedding, e => e.Tags.Contains(wanted), QueryVector, limit: 4)
                     .ToList());
         }
+    }
+
+    // `Tags.0` is not an indexed filter path, so a pre-filter over an item of the array is declined rather than sent to the server.
+    [AtlasFact]
+    public void Array_item_pre_filter_is_declined()
+    {
+        using var db = CreateContext(MongoQueryProvider.NativeOnly);
+
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => db.Docs.VectorSearch(e => e.Embedding, e => e.Tags[0] == "keep", QueryVector, limit: 4).ToList());
     }
 
     // An unsupported computed pre-filter (string transform) needs $expr, which the vectorSearch `filter` rejects

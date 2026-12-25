@@ -478,11 +478,12 @@ public class NativeCorrelatedReducerLeafTests
 
     /// <summary>
     /// Owned collections are handled elsewhere: nav-expansion leaves an <c>EF.Property(...).AsQueryable()</c>
-    /// with no <see cref="EntityQueryRootExpression"/> or FK correlation.
+    /// with no <see cref="EntityQueryRootExpression"/> or FK correlation. The member is read from the stored array
+    /// (<see cref="MongoArrayItemExpression"/>), not from a lookup.
     /// </summary>
     [Fact]
     public void Owned_collection_navigation_declines()
-        => AssertDeclined(q => q.Select(a => new { a.Id, M = a.Tags.FirstOrDefault()!.Label }));
+        => AssertReducerDeclined(q => q.Select(a => new { a.Id, M = a.Tags.FirstOrDefault()!.Label }));
 
     /// <summary>
     /// A TPH-derived target declines at the recognizer's metadata gate, before the <see cref="LookupExpression"/>
@@ -829,10 +830,10 @@ public class NativeCorrelatedReducerLeafTests
             a.Id, M = a.IdentificationMethods.FirstOrDefault()!.Detail.Ordinal
         }));
 
-    /// <summary>An owned collection reduced to a non-nullable value-type member still declines.</summary>
+    /// <summary>An owned collection reduced to a non-nullable value-type member is read from the stored array too.</summary>
     [Fact]
     public void Nullable_widened_owned_collection_navigation_declines()
-        => AssertDeclined(q => q.Select(a => new { a.Id, M = a.Tags.FirstOrDefault()!.Weight }));
+        => AssertReducerDeclined(q => q.Select(a => new { a.Id, M = a.Tags.FirstOrDefault()!.Weight }));
 
     /// <summary>A TPH-derived target still declines for the widened shape.</summary>
     [Fact]

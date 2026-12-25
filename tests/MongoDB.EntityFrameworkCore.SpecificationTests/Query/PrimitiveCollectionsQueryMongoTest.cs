@@ -1036,7 +1036,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : { "$eq" : 10 } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : null } }
+PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : { "$elemMatch" : { "$eq" : null } } } }
 """);
     }
 #endif
@@ -1049,7 +1049,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : null } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Strings" : null } }
+PrimitiveCollectionsEntity.{ "$match" : { "Strings" : { "$elemMatch" : { "$eq" : null } } } }
 """);
     }
 #endif
@@ -1062,7 +1062,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Strings" : null } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "NullableStrings" : null } }
+PrimitiveCollectionsEntity.{ "$match" : { "NullableStrings" : { "$elemMatch" : { "$eq" : null } } } }
 """);
     }
 #endif
@@ -1146,7 +1146,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : { "$exists" : true }, "Ints
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$map" : { "input" : "$Ints", "as" : "i", "in" : { "$cond" : { "if" : { "$gt" : ["$$i", 1] }, "then" : 1, "else" : 0 } } } } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } } }, 2] } } }
 """);
     }
 #endif
@@ -1158,7 +1158,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$ma
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } } }, 2] } } }
 """);
     }
 #endif
@@ -1170,7 +1170,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$f
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -1182,7 +1182,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Strings.1" : "10" } }
+PrimitiveCollectionsEntity.{ "$match" : { "Strings.1" : { "$eq" : "10" } } }
 """);
     }
 #endif
@@ -1194,7 +1194,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Strings.1" : "10" } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "DateTimes.1" : { "$date" : "2020-01-10T12:30:00Z" } } }
+PrimitiveCollectionsEntity.{ "$match" : { "DateTimes.1" : { "$eq" : { "$date" : "2020-01-10T12:30:00Z" } } } }
 """);
     }
 #endif
@@ -1206,7 +1206,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "DateTimes.1" : { "$date" : "2020-01-1
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -1214,8 +1214,12 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : 10 } }
 #if (EF10 || EF11)
     public override async Task Nullable_reference_column_collection_index_equals_nullable_column()
     {
-        // Fails: Wrong result: collection index compared with nullable column EF-X505
-        await SpecFails.ThrowsAsync(() => base.Nullable_reference_column_collection_index_equals_nullable_column(), "Values differ");
+        await base.Nullable_reference_column_collection_index_equals_nullable_column();
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : ["$NullableStrings", 2] }, null] }, { "$ifNull" : ["$NullableString", null] }] } } }
+""");
     }
 #endif
 
@@ -1226,7 +1230,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$and" : [{ "Strings" : { "$ne" : null } }, { "Strings" : { "$not" : { "$size" : 0 } } }, { "$expr" : { "$eq" : [{ "$arrayElemAt" : ["$Strings", 1] }, "$NullableString"] } }] } }
+PrimitiveCollectionsEntity.{ "$match" : { "$and" : [{ "Strings.0" : { "$exists" : true } }, { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : ["$Strings", 1] }, null] }, { "$ifNull" : ["$NullableString", null] }] } }] } }
 """);
     }
 #endif
@@ -1306,7 +1310,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -1318,7 +1322,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : 1 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : { "$eq" : 1 } } }
 """);
     }
 #endif
@@ -1330,7 +1334,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : 1 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$size" : "$Ints" }, 0] }, "then" : 0, "else" : { "$arrayElemAt" : ["$Ints", 0] } } }, 1] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : ["$Ints", 0] }, { "$literal" : 0 }] }, 1] } } }
 """);
     }
 #endif
@@ -1358,7 +1362,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : ["$Ints", 1, 2147483647] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$ifNull" : ["$Ints", []] }, 1, 2147483647] } }, 2] } } }
 """);
     }
 #endif
@@ -1370,7 +1374,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : ["$Ints", 2] }] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11 }, { "$slice" : [{ "$ifNull" : ["$Ints", []] }, 2] }] } } }
 """);
     }
 #endif
@@ -1382,7 +1386,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : ["$Ints", 1, 2] }] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11 }, { "$slice" : [{ "$slice" : [{ "$ifNull" : ["$Ints", []] }, 1, 2147483647] }, 2] }] } } }
 """);
     }
 #endif
@@ -1394,7 +1398,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 1, 2147483647] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 1, 2147483647] } }, 3] } } }
 """);
     }
 #endif
@@ -1406,7 +1410,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 2] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 2] } }, 2] } } }
 """);
     }
 #endif
@@ -1418,7 +1422,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 1, 2] } }, 1] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$slice" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 1, 2147483647] }, 2] } }, 1] } } }
 """);
     }
 #endif
@@ -1430,7 +1434,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11 }, { "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }] } } }
 """);
     }
 #endif
@@ -1454,7 +1458,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 0] }, 11] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 0] }, null] }, 11] } } }
 """);
     }
 #endif
@@ -1478,7 +1482,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : { "$exists" : true } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : "$Ints" } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$ifNull" : ["$Ints", []] }] } }, 3] } } }
 """);
     }
 #endif
@@ -1772,8 +1776,12 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" 
 #if (EF10 || EF11)
     public override async Task Project_collection_of_datetimes_filtered()
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_collection_of_datetimes_filtered(), "could not be translated");
+        await base.Project_collection_of_datetimes_filtered();
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$filter" : { "input" : { "$ifNull" : ["$DateTimes", []] }, "as" : "e", "cond" : { "$ne" : [{ "$dayOfMonth" : "$$e" }, 1] } } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -1784,7 +1792,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : ["$NullableInts", 20] }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : [{ "$ifNull" : ["$NullableInts", []] }, 20] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -1804,7 +1812,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : ["$NullableInts", 2, 2147483647] }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : [{ "$ifNull" : ["$NullableInts", []] }, 2, 2147483647] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -1816,7 +1824,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$setUnion" : "$Ints" }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$setUnion" : [{ "$ifNull" : ["$Ints", []] }] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -1837,7 +1845,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$Ints", "_id" : 0 } }, { "$limit" : 1 }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$ifNull" : ["$Ints", []] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -1845,8 +1853,12 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 #if (EF10 || EF11)
     public override async Task Project_empty_collection_of_nullables_and_collection_only_containing_nulls()
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_empty_collection_of_nullables_and_collection_only_containing_nulls(), "could not be translated");
+        await base.Project_empty_collection_of_nullables_and_collection_only_containing_nulls();
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Empty" : { "$filter" : { "input" : { "$ifNull" : ["$NullableInts", []] }, "as" : "e", "cond" : false } }, "OnlyNull" : { "$filter" : { "input" : { "$ifNull" : ["$NullableInts", []] }, "as" : "e", "cond" : { "$eq" : ["$$e", null] } } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -1865,7 +1877,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "_id" : { "$lt" : 4 } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "Indexer" : { "$arrayElemAt" : ["$Ints", 0] }, "EnumerableElementAt" : { "$arrayElemAt" : ["$DateTimes", 0] }, "QueryableElementAt" : { "$arrayElemAt" : ["$Strings", 1] }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$match" : { "_id" : { "$lt" : 4 } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "Indexer" : { "$ifNull" : [{ "$arrayElemAt" : ["$Ints", 0] }, null] }, "EnumerableElementAt" : { "$ifNull" : [{ "$arrayElemAt" : ["$DateTimes", 0] }, null] }, "QueryableElementAt" : { "$ifNull" : [{ "$arrayElemAt" : ["$Strings", 1] }, null] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -2593,7 +2605,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : { "$eq" : 10 } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : null } }
+PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : { "$elemMatch" : { "$eq" : null } } } }
 """);
     }
 #endif
@@ -2605,7 +2617,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "NullableInts" : null } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Strings" : null } }
+PrimitiveCollectionsEntity.{ "$match" : { "Strings" : { "$elemMatch" : { "$eq" : null } } } }
 """);
     }
 #endif
@@ -2617,7 +2629,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Strings" : null } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "NullableStrings" : null } }
+PrimitiveCollectionsEntity.{ "$match" : { "NullableStrings" : { "$elemMatch" : { "$eq" : null } } } }
 """);
     }
 #endif
@@ -2689,7 +2701,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : { "$exists" : true }, "Ints
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$map" : { "input" : "$Ints", "as" : "i", "in" : { "$cond" : { "if" : { "$gt" : ["$$i", 1] }, "then" : 1, "else" : 0 } } } } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } } }, 2] } } }
 """);
     }
 #endif
@@ -2701,7 +2713,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$ma
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } } }, 2] } } }
 """);
     }
 #endif
@@ -2713,7 +2725,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$f
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -2725,7 +2737,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Strings.1" : "10" } }
+PrimitiveCollectionsEntity.{ "$match" : { "Strings.1" : { "$eq" : "10" } } }
 """);
     }
 #endif
@@ -2737,7 +2749,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Strings.1" : "10" } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "DateTimes.1" : { "$date" : "2020-01-10T12:30:00Z" } } }
+PrimitiveCollectionsEntity.{ "$match" : { "DateTimes.1" : { "$eq" : { "$date" : "2020-01-10T12:30:00Z" } } } }
 """);
     }
 #endif
@@ -2749,7 +2761,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "DateTimes.1" : { "$date" : "2020-01-1
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -2757,8 +2769,12 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : 10 } }
 #if EF8 || EF9
     public override async Task Nullable_reference_column_collection_index_equals_nullable_column(bool async)
     {
-        // Fails: Wrong result: collection index compared with nullable column EF-X505
-        await SpecFails.ThrowsAsync(() => base.Nullable_reference_column_collection_index_equals_nullable_column(async), "Values differ");
+        await base.Nullable_reference_column_collection_index_equals_nullable_column(async);
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : ["$NullableStrings", 2] }, null] }, { "$ifNull" : ["$NullableString", null] }] } } }
+""");
     }
 #endif
 
@@ -2769,7 +2785,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.999" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$and" : [{ "Strings" : { "$ne" : null } }, { "Strings" : { "$not" : { "$size" : 0 } } }, { "$expr" : { "$eq" : [{ "$arrayElemAt" : ["$Strings", 1] }, "$NullableString"] } }] } }
+PrimitiveCollectionsEntity.{ "$match" : { "$and" : [{ "Strings.0" : { "$exists" : true } }, { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : ["$Strings", 1] }, null] }, { "$ifNull" : ["$NullableString", null] }] } }] } }
 """);
     }
 #endif
@@ -2837,7 +2853,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : { "$eq" : 10 } } }
 """);
     }
 #endif
@@ -2849,7 +2865,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.1" : 10 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : 1 } }
+PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : { "$eq" : 1 } } }
 """);
     }
 #endif
@@ -2861,7 +2877,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : 1 } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$size" : "$Ints" }, 0] }, "then" : 0, "else" : { "$arrayElemAt" : ["$Ints", 0] } } }, 1] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : ["$Ints", 0] }, { "$literal" : 0 }] }, 1] } } }
 """);
     }
 #endif
@@ -2889,7 +2905,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : ["$Ints", 1, 2147483647] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$ifNull" : ["$Ints", []] }, 1, 2147483647] } }, 2] } } }
 """);
     }
 #endif
@@ -2901,7 +2917,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : ["$Ints", 2] }] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11 }, { "$slice" : [{ "$ifNull" : ["$Ints", []] }, 2] }] } } }
 """);
     }
 #endif
@@ -2913,7 +2929,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : ["$Ints", 1, 2] }] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11 }, { "$slice" : [{ "$slice" : [{ "$ifNull" : ["$Ints", []] }, 1, 2147483647] }, 2] }] } } }
 """);
     }
 #endif
@@ -2925,7 +2941,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$slice" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 1, 2147483647] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 1, 2147483647] } }, 3] } } }
 """);
     }
 #endif
@@ -2937,7 +2953,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 2] } }, 2] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 2] } }, 2] } } }
 """);
     }
 #endif
@@ -2949,7 +2965,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 1, 2] } }, 1] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$slice" : [{ "$slice" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 1, 2147483647] }, 2] } }, 1] } } }
 """);
     }
 #endif
@@ -2961,7 +2977,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [11, { "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$in" : [{ "$literal" : 11 }, { "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }] } } }
 """);
     }
 #endif
@@ -2985,7 +3001,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$filter" : { "input" : "$Ints", "as" : "i", "cond" : { "$gt" : ["$$i", 1] } } }, 0] }, 11] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$arrayElemAt" : [{ "$filter" : { "input" : { "$ifNull" : ["$Ints", []] }, "as" : "e", "cond" : { "$gt" : ["$$e", 1] } } }, 0] }, null] }, 11] } } }
 """);
     }
 #endif
@@ -3009,7 +3025,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "Ints.0" : { "$exists" : true } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : "$Ints" } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$ifNull" : ["$Ints", []] }] } }, 3] } } }
 """);
     }
 #endif
@@ -3300,8 +3316,12 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" 
 #if EF8 || EF9
     public override async Task Project_collection_of_datetimes_filtered(bool async)
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_collection_of_datetimes_filtered(async), "could not be translated");
+        await base.Project_collection_of_datetimes_filtered(async);
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$filter" : { "input" : { "$ifNull" : ["$DateTimes", []] }, "as" : "e", "cond" : { "$ne" : [{ "$dayOfMonth" : "$$e" }, 1] } } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -3312,7 +3332,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Ints" 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : ["$NullableInts", 20] }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : [{ "$ifNull" : ["$NullableInts", []] }, 20] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -3332,7 +3352,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : ["$NullableInts", 2, 2147483647] }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$slice" : [{ "$ifNull" : ["$NullableInts", []] }, 2, 2147483647] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -3344,7 +3364,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$setUnion" : "$Ints" }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : { "$setUnion" : [{ "$ifNull" : ["$Ints", []] }] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -3365,7 +3385,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : "$Ints", "_id" : 0 } }, { "$limit" : 1 }
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$ifNull" : ["$Ints", []] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -3373,8 +3393,12 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 #if EF8 || EF9
     public override async Task Project_empty_collection_of_nullables_and_collection_only_containing_nulls(bool async)
     {
-        // Fails: Primitive-collection projection/SelectMany/Union/Concat/ordering not translated EF-X500
-        await SpecFails.ThrowsAsync(() => base.Project_empty_collection_of_nullables_and_collection_only_containing_nulls(async), "could not be translated");
+        await base.Project_empty_collection_of_nullables_and_collection_only_containing_nulls(async);
+
+        AssertMql(
+            """
+PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "Empty" : { "$filter" : { "input" : { "$ifNull" : ["$NullableInts", []] }, "as" : "e", "cond" : false } }, "OnlyNull" : { "$filter" : { "input" : { "$ifNull" : ["$NullableInts", []] }, "as" : "e", "cond" : { "$eq" : ["$$e", null] } } }, "_id" : 0 } }
+""");
     }
 #endif
 
@@ -3393,7 +3417,7 @@ PrimitiveCollectionsEntity.{ "$sort" : { "_id" : 1 } }, { "$project" : { "_v" : 
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "_id" : { "$lt" : 4 } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "Indexer" : { "$arrayElemAt" : ["$Ints", 0] }, "EnumerableElementAt" : { "$arrayElemAt" : ["$DateTimes", 0] }, "QueryableElementAt" : { "$arrayElemAt" : ["$Strings", 1] }, "_id" : 0 } }
+PrimitiveCollectionsEntity.{ "$match" : { "_id" : { "$lt" : 4 } } }, { "$sort" : { "_id" : 1 } }, { "$project" : { "Indexer" : { "$ifNull" : [{ "$arrayElemAt" : ["$Ints", 0] }, null] }, "EnumerableElementAt" : { "$ifNull" : [{ "$arrayElemAt" : ["$DateTimes", 0] }, null] }, "QueryableElementAt" : { "$ifNull" : [{ "$arrayElemAt" : ["$Strings", 1] }, null] }, "_id" : 0 } }
 """);
     }
 #endif

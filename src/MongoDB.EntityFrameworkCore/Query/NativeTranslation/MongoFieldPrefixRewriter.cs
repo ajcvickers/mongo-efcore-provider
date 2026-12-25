@@ -83,6 +83,11 @@ internal static class MongoFieldPrefixRewriter
             // Array path only; the element expression is relative to the $map variable.
             MongoMappedArrayReduceExpression m => new MongoMappedArrayReduceExpression(
                 m.OperatorName, prefix + "." + m.ArrayPath, m.ElementExpression, m.Type, m.ResultExpression),
+            MongoArrayExpression a => RewriteArray(a, prefix),
+            MongoArrayItemExpression ai => RewriteArrayItem(ai, prefix),
+            MongoArrayAggregateExpression aa => new MongoArrayAggregateExpression(aa.OperatorName, RewriteArray(aa.Array, prefix), aa.Type),
+            // The predicate is relative to the array's element.
+            MongoArrayAnyExpression any => any.With(RewriteArray(any.Array, prefix), any.Item is null ? null : Rewrite(any.Item, prefix)),
             MongoConvertExpression c => new MongoConvertExpression(Rewrite(c.Operand, prefix), c.Type),
             MongoNumericTypeBracketExpression b => new MongoNumericTypeBracketExpression(
                 (MongoFieldExpression)Rewrite(b.Field, prefix)),
@@ -128,4 +133,21 @@ internal static class MongoFieldPrefixRewriter
             _ => throw new NativeTranslationNotSupportedException(
                 $"Cannot prefix-rewrite MongoExpression node '{expr.GetType().Name}'.")
         };
+
+    private static MongoArrayExpression RewriteArray(MongoArrayExpression array, string prefix)
+        => array.Operation switch
+        {
+            MongoArrayOperation.Path => array.IsOuter ? array : MongoArrayExpression.ForPath(prefix + "." + array.Path, isOuter: false, array.Element),
+            MongoArrayOperation.ItemMember => MongoArrayExpression.ForItemMember(RewriteArrayItem(array.Item!, prefix), array.Element),
+            // The predicate or selector is relative to the array's element.
+            MongoArrayOperation.Filter or MongoArrayOperation.Map or MongoArrayOperation.Distinct
+                => array.WithSource(RewriteArray(array.Source!, prefix), array.Argument),
+            MongoArrayOperation.Skip or MongoArrayOperation.Take
+                => array.WithSource(RewriteArray(array.Source!, prefix), Rewrite(array.Argument!, prefix)),
+            _ => throw new NativeTranslationNotSupportedException($"Cannot prefix-rewrite the array operation '{array.Operation}'.")
+        };
+
+    private static MongoArrayItemExpression RewriteArrayItem(MongoArrayItemExpression item, string prefix)
+        => new(
+            RewriteArray(item.Array, prefix), item.Index is null ? null : Rewrite(item.Index, prefix), item.Value, item.MemberPath, item.DefaultValue);
 }
