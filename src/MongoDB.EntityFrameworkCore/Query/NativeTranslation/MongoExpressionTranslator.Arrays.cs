@@ -19,9 +19,12 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Serializers;
 
@@ -65,7 +68,7 @@ internal sealed partial class MongoExpressionTranslator
 
         var value = TranslateArrayItem(node)
                     ?? (node is MethodCallExpression call
-                        ? TranslateArrayAggregate(call) ?? TranslateArrayQuantifier(call) ?? TranslateArrayContains(call)
+                        ? TranslateArrayAggregate(call) ?? TranslateArrayQuantifier(call) ?? TranslateArrayContains(call) ?? TranslateSequenceEqual(call)
                         : null);
         return value is not null && MongoAggregationExpressionRenderer.CanRender(value) ? value : null;
     }
@@ -147,7 +150,8 @@ internal sealed partial class MongoExpressionTranslator
         item = null;
         if (!TryMatchItem(node, out var source, out var position, out var fromEnd, out var predicate, out var orDefault)
             || !TryTranslateArray(source, out var sourceArray)
-            || (predicate is null ? sourceArray : TranslateFilter(sourceArray, predicate)) is not { IsOrdered: true } array)
+            || (predicate is null ? sourceArray : TranslateFilter(sourceArray, predicate)) is not { IsOrdered: true } array
+            || IsArray(array.Element))
         {
             return false;
         }
@@ -326,8 +330,16 @@ internal sealed partial class MongoExpressionTranslator
         if (!TryTranslateArray(collection, out var array))
             return TranslateValuesContainArrayValue(collection, item);
 
-        if (array.Element.StructuralType is not null)
-            return null;
+        if (array.Element.StructuralType is { } documentType)
+        {
+            // A stored collection itself has an index-usable form.
+            return array.Operation != MongoArrayOperation.Path
+                   && TranslateDocumentEquality(documentType, item) is { } equality
+                   && MongoArrayAnyExpression.Any(array, equality) is var containsDocument
+                   && MongoAggregationExpressionRenderer.CanRender(containsDocument)
+                ? containsDocument
+                : null;
+        }
 
         MongoExpression? value;
         var unwrapped = Unwrap(item);
@@ -351,6 +363,21 @@ internal sealed partial class MongoExpressionTranslator
 
         var result = MongoArrayAnyExpression.Contains(array, value);
         return MongoAggregationExpressionRenderer.CanRender(result) ? result : null;
+    }
+
+    // Whether the current element, a document, equals a captured or constructed value: member by member, as in a stored collection's Contains.
+    private static MongoExpression? TranslateDocumentEquality(ITypeBase documentType, Expression value)
+    {
+        if (documentType is IEntityType)
+        {
+            var element = Expression.Parameter(documentType.ClrType, "__e");
+            return new MongoExpressionTranslator(documentType) { ElementParam = element, ReadsMissingAsNull = true }
+                .TryTranslateOwnedEntityEquality(element, value, isNotEqual: false, out var equality)
+                ? equality
+                : null;
+        }
+
+        return new MongoExpressionTranslator(documentType).TranslateComplexElementEquality(documentType, value);
     }
 
     // Queryable.Contains, which TryMatchContainsMethod leaves out.
@@ -395,16 +422,77 @@ internal sealed partial class MongoExpressionTranslator
         return new MongoComputedInExpression(needle, values, negated: false);
     }
 
+    private MongoExpression? TranslateSequenceEqual(MethodCallExpression call)
+        => call.Method.Name == nameof(Enumerable.SequenceEqual) && IsSequenceOperator(call) && call.Arguments.Count == 2
+            ? TranslateArrayEquality(UnwrapSequence(call.Arguments[0]), UnwrapSequence(call.Arguments[1]), MongoBinaryOperator.Equal)
+            : null;
+
     /// <summary>
-    /// An array-valued expression: a stored array, possibly inside an item of another one, under any number of <c>Where</c>, <c>Select</c>,
-    /// <c>Skip</c>, <c>Take</c> and <c>Distinct</c> calls.
+    /// <c>array == list</c> and <c>!=</c>, where either side is computed (<c>x.Nums.Skip(1) == ints</c>, <c>x.Nums == new[] { a, b }</c>): the same
+    /// elements in the same order. Returns <see langword="true"/> when it owns the comparison, with a <see langword="null"/>
+    /// <paramref name="result"/> to decline it.
+    /// </summary>
+    private bool TryTranslateArrayComparison(Expression left, Expression right, ExpressionType nodeType, out MongoBinaryExpression? result)
+    {
+        result = null;
+        left = UnwrapSequence(left);
+        right = UnwrapSequence(right);
+        if (nodeType is not (ExpressionType.Equal or ExpressionType.NotEqual) || !(IsComputedArray(left) || IsComputedArray(right)))
+            return false;
+
+        result = TranslateArrayEquality(left, right, MapComparisonOperator(nodeType)!.Value);
+        return true;
+    }
+
+    private MongoBinaryExpression? TranslateArrayEquality(Expression left, Expression right, MongoBinaryOperator op)
+    {
+        if (!TryTranslateArray(left, out var array))
+        {
+            (left, right) = (right, left);
+            if (!TryTranslateArray(left, out array))
+                return null;
+        }
+
+        // Compared as the stored form of the elements, which for a document would include the order of its fields.
+        if (!array.IsOrdered || !array.Element.IsDefaultSerialized)
+            return null;
+
+        // A captured list may be null, which no array equals.
+        MongoExpression? other = right is ConstantExpression { Value: null } ? new MongoConstantExpression(null, forSerialization: null)
+            : NativeQueryParameter.TryGetQueryParameterName(right, out var name)
+            ? right.Type.TryGetEnumerableElementType() == array.Element.ClrType
+                ? new MongoParameterExpression(
+                    name, forSerialization: null, valueType: right.Type, explicitSerializer: BsonSerializerFactory.CreateTypeSerializer(right.Type))
+                : null
+            : TranslateOtherArray(right, array.Element) is { IsOrdered: true } otherArray ? otherArray : null;
+        return other is not null
+               && new MongoBinaryExpression(op, array, other) is var comparison
+               && MongoAggregationExpressionRenderer.CanRender(comparison)
+            ? comparison
+            : null;
+    }
+
+    private static bool IsComputedArray(Expression node)
+        => node is MethodCallExpression call
+            ? IsSequenceOperator(call) && IsArrayOperator(call.Method.Name)
+            : node is NewArrayExpression { NodeType: ExpressionType.NewArrayInit } or ListInitExpression && !IsSimpleValue(node);
+
+    private static bool IsArrayOperator(string methodName)
+        => methodName is nameof(Enumerable.Where) or nameof(Enumerable.Select) or nameof(Enumerable.Skip) or nameof(Enumerable.Take)
+            or nameof(Enumerable.Distinct) or nameof(Enumerable.OrderBy) or nameof(Enumerable.OrderByDescending) or nameof(Enumerable.ThenBy)
+            or nameof(Enumerable.ThenByDescending) or nameof(Enumerable.Order) or nameof(Enumerable.OrderDescending) or nameof(Enumerable.Concat)
+            or nameof(Enumerable.Union) or nameof(Enumerable.Intersect) or nameof(Enumerable.Except) or nameof(Enumerable.Append)
+            or nameof(Enumerable.Prepend) or nameof(Enumerable.Reverse) or nameof(Enumerable.TakeLast) or nameof(Enumerable.SkipLast);
+
+    /// <summary>
+    /// An array-valued expression: a stored array, possibly inside an item of another one, under any number of LINQ operators
+    /// (<see cref="IsArrayOperator"/>).
     /// </summary>
     private bool TryTranslateArray(Expression node, [NotNullWhen(true)] out MongoArrayExpression? array)
     {
         node = UnwrapSequence(node);
 
-        if (node is MethodCallExpression call && IsSequenceOperator(call) && call.Method.Name is nameof(Enumerable.Where)
-                or nameof(Enumerable.Select) or nameof(Enumerable.Skip) or nameof(Enumerable.Take) or nameof(Enumerable.Distinct))
+        if (node is MethodCallExpression call && IsSequenceOperator(call) && IsArrayOperator(call.Method.Name))
         {
             array = TryTranslateArray(call.Arguments[0], out var source) ? TranslateArrayOperator(call, source) : null;
             return array is not null;
@@ -418,9 +506,48 @@ internal sealed partial class MongoExpressionTranslator
     {
         switch (call.Method.Name)
         {
-            // The server's set operators compare whole documents, element order included.
-            case nameof(Enumerable.Distinct) when call.Arguments.Count == 1 && source.Element.IsDefaultSerialized:
+            // The set operators compare stored forms, a document whole: all of its fields, in their stored order.
+            case nameof(Enumerable.Distinct) when call.Arguments.Count == 1:
                 return source.Distinct();
+
+            case nameof(Enumerable.Reverse) when call.Arguments.Count == 1:
+                return source.Reverse();
+
+            case nameof(Enumerable.Append) or nameof(Enumerable.Prepend) when source.Element.Serializer is not null:
+                if (TranslateListItem(call.Arguments[1], source.Element) is not { } added)
+                    return null;
+
+                var addedArray = MongoArrayExpression.ForItems([added], source.Element);
+                return call.Method.Name == nameof(Enumerable.Append)
+                    ? source.Combine(MongoArrayOperation.Concat, addedArray)
+                    : addedArray.Combine(MongoArrayOperation.Concat, source);
+
+            case nameof(Enumerable.Concat) when call.Arguments.Count == 2:
+                return TranslateOtherArray(call.Arguments[1], source.Element) is { } appended
+                    ? source.Combine(MongoArrayOperation.Concat, appended)
+                    : null;
+
+            case nameof(Enumerable.Union) or nameof(Enumerable.Intersect) or nameof(Enumerable.Except)
+                when call.Arguments.Count == 2:
+                return TranslateOtherArray(call.Arguments[1], source.Element) is { } second
+                    ? source.Combine(
+                        call.Method.Name switch
+                        {
+                            nameof(Enumerable.Union) => MongoArrayOperation.Union,
+                            nameof(Enumerable.Intersect) => MongoArrayOperation.Intersect,
+                            _ => MongoArrayOperation.Except
+                        },
+                        second)
+                    : null;
+
+            case nameof(Enumerable.OrderBy) or nameof(Enumerable.OrderByDescending) or nameof(Enumerable.Order) or nameof(Enumerable.OrderDescending):
+                return TranslateSortKey(call, source.Element) is { } key ? source.Sort(key) : null;
+
+            // Elements that are equal by a key are still equal by it, so sorting by it again changes nothing; $sortArray rejects the repeated name.
+            case nameof(Enumerable.ThenBy) or nameof(Enumerable.ThenByDescending) when source.Operation == MongoArrayOperation.Sort:
+                return TranslateSortKey(call, source.Element) is { } nextKey
+                    ? source.SortKeys!.Any(k => k.Path == nextKey.Path) ? source : source.ThenSort(nextKey)
+                    : null;
 
             case nameof(Enumerable.Where) when TryGetElementLambda(call.Arguments[1], out var predicate):
                 return TranslateFilter(source, predicate);
@@ -432,9 +559,170 @@ internal sealed partial class MongoExpressionTranslator
                 when source.IsOrdered && call.Arguments[1].Type == typeof(int) && TranslatePosition(call.Arguments[1]) is { } count:
                 return call.Method.Name == nameof(Enumerable.Skip) ? source.Skip(count) : source.Take(count);
 
+            case nameof(Enumerable.SkipLast) or nameof(Enumerable.TakeLast)
+                when source.IsOrdered && call.Arguments[1].Type == typeof(int) && TranslatePosition(call.Arguments[1]) is { } lastCount:
+                var reversed = source.Reverse();
+                return (call.Method.Name == nameof(Enumerable.SkipLast) ? reversed.Skip(lastCount) : reversed.Take(lastCount)).Reverse();
+
             default:
                 return null;
         }
+    }
+
+    // An array selected from each document: Select(a => a.Codes).
+    private static bool IsArray(MongoArrayElementInfo element)
+        => element is { Serializer: null, StructuralType: null };
+
+    // $sortArray takes the path of a stored member, not an expression.
+    private MongoArraySortKey? TranslateSortKey(MethodCallExpression call, MongoArrayElementInfo element)
+    {
+        var descending = call.Method.Name.EndsWith("Descending", StringComparison.Ordinal);
+        if (call.Arguments.Count == 1)
+            return IsServerOrdered(element, allowString: true) ? new MongoArraySortKey(Path: null, descending) : null;
+
+        if (call.Arguments.Count != 2
+            || !TryGetElementLambda(call.Arguments[1], out var keySelector)
+            || CreateElementTranslator(element, keySelector) is not { } translator)
+        {
+            return null;
+        }
+
+        return translator.TranslateOperand(keySelector.Body) switch
+        {
+            MongoCurrentElementExpression when IsServerOrdered(element, allowString: true) => new MongoArraySortKey(Path: null, descending),
+            MongoFieldExpression field when element.StructuralType is not null
+                                            && IsServerOrdered(ForProperty(field.Property, field.Property.ClrType), allowString: true)
+                => new MongoArraySortKey(field.ElementName, descending),
+            _ => null
+        };
+    }
+
+    // The other operand of a set operator or comparison, whose elements must be stored as `element` is: a list from the query, or another array.
+    private MongoArrayExpression? TranslateOtherArray(Expression node, MongoArrayElementInfo element)
+        => TranslateList(node, element)
+           ?? (TryTranslateArray(node, out var array) && AreStoredAlike(element, array.Element) ? array : null);
+
+    private static bool AreStoredAlike(MongoArrayElementInfo first, MongoArrayElementInfo second)
+    {
+        if (first.StructuralType is { } firstType)
+            return second.StructuralType is { } secondType && AreStoredAlike(firstType, secondType);
+
+        if (IsArray(first) || first.ClrType != second.ClrType)
+            return false;
+
+        return (first.Property, second.Property) switch
+        {
+            ({ } firstProperty, { } secondProperty) => AreStoredAlike(firstProperty, secondProperty),
+            _ => first.IsDefaultSerialized && second.IsDefaultSerialized && !IsKindSensitive(first) && !IsKindSensitive(second)
+        };
+
+        static bool IsKindSensitive(MongoArrayElementInfo element)
+            => element.Property is { } property && NativeDateTimeKindReadBack.IsKindSensitive(property);
+    }
+
+    // The combined values are read back as the first array's are, which for a date includes its property's DateTimeKind.
+    private static bool AreStoredAlike(IProperty first, IProperty second)
+        => first.GetDateTimeKind() == second.GetDateTimeKind() && StoredSerialization.StoredAlike(first, second);
+
+    // Two owned collections of one CLR type have an entity type each, which may be mapped differently.
+    private static bool AreStoredAlike(ITypeBase first, ITypeBase second)
+    {
+        if (ReferenceEquals(first, second))
+            return true;
+
+        return first is IEntityType firstEntity && second is IEntityType secondEntity
+               && first.ClrType == second.ClrType
+               && !firstEntity.GetDerivedTypes().Any() && !secondEntity.GetDerivedTypes().Any()
+               && !first.GetComplexProperties().Any() && !second.GetComplexProperties().Any()
+               && HaveSame(
+                   first.GetProperties().Where(IsStored), second.GetProperties().Where(IsStored),
+                   (p1, p2) => p1.ClrType == p2.ClrType && p1.GetElementName() == p2.GetElementName() && AreStoredAlike(p1, p2))
+               && HaveSame(
+                   firstEntity.GetNavigations().Where(n => n.IsEmbedded()), secondEntity.GetNavigations().Where(n => n.IsEmbedded()),
+                   (n1, n2) => n1.IsCollection == n2.IsCollection
+                               && n1.TargetEntityType.GetContainingElementName() == n2.TargetEntityType.GetContainingElementName()
+                               && AreStoredAlike(n1.TargetEntityType, n2.TargetEntityType));
+
+        static bool HaveSame<T>(IEnumerable<T> firstMembers, IEnumerable<T> secondMembers, Func<T, T, bool> alike)
+            where T : IReadOnlyPropertyBase
+        {
+            var others = secondMembers.ToDictionary(m => m.Name);
+            var count = 0;
+            foreach (var member in firstMembers)
+            {
+                if (!others.TryGetValue(member.Name, out var other) || !alike(member, other))
+                    return false;
+
+                count++;
+            }
+
+            return count == others.Count;
+        }
+    }
+
+    // A captured list, or one written in the query, whose elements are serialized as `element` is.
+    private MongoArrayExpression? TranslateList(Expression node, MongoArrayElementInfo element)
+    {
+        node = UnwrapSequence(node);
+        if (element.Serializer is null || node.Type.TryGetEnumerableElementType() != element.ClrType)
+            return null;
+
+        if (NativeQueryParameter.TryGetQueryParameterName(node, out var name))
+        {
+            return MongoArrayExpression.ForParameter(
+                new MongoParameterExpression(name, forSerialization: null, valueType: node.Type, explicitSerializer: element.Serializer), element);
+        }
+
+        var written = node switch
+        {
+            NewArrayExpression { NodeType: ExpressionType.NewArrayInit } newArray => newArray.Expressions,
+            ListInitExpression { NewExpression.Arguments.Count: 0 } newList
+                when newList.Type == typeof(List<>).MakeGenericType(element.ClrType) && newList.Initializers.All(i => i.Arguments.Count == 1)
+                => newList.Initializers.Select(i => i.Arguments[0]),
+            _ => null
+        };
+
+        var items = new List<MongoExpression>();
+        if (written is not null)
+        {
+            foreach (var expression in written)
+            {
+                if (TranslateListItem(expression, element) is not { } item)
+                    return null;
+
+                items.Add(item);
+            }
+        }
+        else
+        {
+            if (!TryEvaluateClosedValue(node, out var closed) || closed is not IEnumerable values)
+                return null;
+
+            foreach (var value in values)
+            {
+                if (SerializeElement(element, value) is not { } serialized)
+                    return null;
+
+                items.Add(new MongoConstantExpression(serialized, forSerialization: null));
+            }
+        }
+
+        return MongoArrayExpression.ForItems(items, element);
+    }
+
+    private MongoExpression? TranslateListItem(Expression item, MongoArrayElementInfo element)
+    {
+        var unwrapped = Unwrap(item);
+        if (IsSimpleValue(unwrapped))
+            return HasNonIdentityConvert(item, element.ClrType) ? null : TranslateElementValue(unwrapped, element);
+
+        return element.IsDefaultSerialized
+               && TranslateOperand(item) is { } computed
+               && computed.Type.UnwrapNullableType() == element.ClrType.UnwrapNullableType()
+               && AllFieldsDefaultSerialized(computed)
+               && !NativeDateTimeKindReadBack.ReferencesKindSensitiveProperty(computed)
+            ? computed
+            : null;
     }
 
     private MongoArrayExpression? TranslateStoredArray(Expression node)
@@ -486,6 +774,14 @@ internal sealed partial class MongoExpressionTranslator
     {
         if (CreateElementTranslator(source.Element, selector) is not { } translator)
             return null;
+
+        // Select(a => a.Codes): an array of arrays, which can be counted and compared whole. EF wraps an owned collection.
+        var body = selector.Body is MaterializeCollectionNavigationExpression navigation ? navigation.Subquery : selector.Body;
+        if (source.Element.StructuralType is not null && translator.TryTranslateArray(body, out var inner))
+        {
+            return source.Map(
+                inner, new MongoArrayElementInfo(selector.Body.Type, Serializer: null, Property: null, StructuralType: null, IsDefaultSerialized: false));
+        }
 
         switch (translator.TranslateOperand(selector.Body, allowNumericWidening: true))
         {
@@ -540,14 +836,15 @@ internal sealed partial class MongoExpressionTranslator
         var scopeType = element.StructuralType ?? _scopeType;
         var elementParam = element.StructuralType is null ? lambda.Parameters[0] : null;
         var elementValue = element.StructuralType is null ? new MongoCurrentElementExpression(element) : null;
+        var ownedElementParam = element.StructuralType is IEntityType ? lambda.Parameters[0] : null;
         return outerParam is null
             ? new MongoExpressionTranslator(scopeType)
             {
-                ReadsMissingAsNull = true, ElementValueParam = elementParam, ElementValue = elementValue
+                ReadsMissingAsNull = true, ElementParam = ownedElementParam, ElementValueParam = elementParam, ElementValue = elementValue
             }
             : new MongoExpressionTranslator(scopeType, outerParam, outerEntityType!, innerPrefix: null)
             {
-                ReadsMissingAsNull = true, ElementValueParam = elementParam, ElementValue = elementValue
+                ReadsMissingAsNull = true, ElementParam = ownedElementParam, ElementValueParam = elementParam, ElementValue = elementValue
             };
     }
 

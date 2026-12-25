@@ -352,6 +352,7 @@ internal static class NativeDateTimeKindReadBack
     private static bool ReadsKindSensitiveArrayElement(MongoExpression value)
         => value switch
         {
+            MongoArrayExpression array => array.Element.Property is { } property && IsKindSensitive(property),
             MongoArrayItemExpression item => item.Value.Property is { } property && IsKindSensitive(property),
             MongoArrayAggregateExpression { ReturnsElement: true } aggregate
                 => aggregate.Array.Element.Property is { } property && IsKindSensitive(property),

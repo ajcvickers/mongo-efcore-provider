@@ -29,7 +29,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 /// <summary>
 /// LINQ operators composed on an array field (#214): an index, <c>ElementAt</c>, <c>First</c>, <c>Last</c>, <c>Skip</c>,
 /// <c>Take</c>, <c>Where</c>, <c>Any(pred)</c>, <c>All(pred)</c>, <c>Count(pred)</c>, <c>Contains</c>, <c>Max</c>, <c>Min</c>,
-/// <c>Sum</c> and <c>Average</c>, over a primitive collection and an owned collection.
+/// <c>Sum</c>, <c>Average</c>, sorting, the set operators and comparison with a list, over a primitive collection and an owned collection.
 /// </summary>
 /// <remarks>
 /// The rule for an element that does not exist (an index past the end, <c>First()</c> or <c>Max()</c> of an empty array), where LINQ
@@ -100,6 +100,13 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
 
     private static readonly int CapturedIndex = 1;
     private static readonly int CapturedBig = 70000;
+    private static readonly string CapturedDollar = "$Str";
+    private static readonly string[] CapturedDollars = ["$Str", "a"];
+    private static readonly int[] CapturedInts = [2, 3];
+    private static readonly Guid[] CapturedGuids = [G1];
+    private static readonly TimeSpan[] CapturedSpans = [TimeSpan.FromHours(1)];
+    private static readonly short[] CapturedShorts = [7, -1];
+    private static readonly Address CapturedAddress = new() { City = "Rome", Zip = 10, Codes = [6] };
 
     // name, the query, and what it means in memory
     private static readonly Dictionary<string, (Expression<Func<Row, bool>> Query, Func<Row, bool> Oracle)> Predicates = new()
@@ -263,6 +270,89 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
         ["owned_select_max"] = (x => x.Addresses.Max(a => a.Zip) == 20, x => MaxOf(x.Addresses.Select(a => a.Zip)) == 20),
         ["owned_select_sum"] = (x => x.Addresses.Sum(a => a.Zip) == 30, x => x.Addresses.Sum(a => a.Zip) == 30),
 
+        // Sorting. A key is a member stored as itself, or the element.
+        ["orderby_elementat"] = (x => x.Nums.OrderBy(n => n).ElementAt(0) == 1, x => At(x.Nums.OrderBy(n => n), 0) == 1),
+        ["orderbydescending_elementat"] = (x => x.Nums.OrderByDescending(n => n).ElementAt(0) == 3, x => At(x.Nums.OrderByDescending(n => n), 0) == 3),
+        ["orderby_skip_first"] = (x => x.Nums.OrderBy(n => n).Skip(1).First() == 3, x => At(x.Nums.OrderBy(n => n).Skip(1), 0) == 3),
+        ["orderby_nulls_first"] = (x => x.NNums.OrderBy(n => n).First() == null, x => !x.NNums.Any() || x.NNums.OrderBy(n => n).First() == null),
+        ["orderbydescending_last"] = (x => x.NNums.OrderByDescending(n => n).Last() == null, x => !x.NNums.Any() || x.NNums.OrderByDescending(n => n).Last() == null),
+        ["where_orderby_take_contains"] = (x => x.Nums.Where(n => n > 1).OrderBy(n => n).Take(1).Contains(2), x => x.Nums.Where(n => n > 1).OrderBy(n => n).Take(1).Contains(2)),
+        ["distinct_orderby_elementat"] = (x => x.Nums.Distinct().OrderBy(n => n).ElementAt(1) == 3, x => At(x.Nums.Distinct().OrderBy(n => n), 1) == 3),
+        ["orderby_string"] = (x => x.Tags.OrderByDescending(t => t).First() == "cc", x => RefAt(x.Tags.OrderByDescending(t => t, StringComparer.Ordinal), 0) == "cc"),
+        ["owned_orderby_first"] = (x => x.Addresses.OrderByDescending(a => a.Zip).First().City == "Oslo", x => RefAt(x.Addresses.OrderByDescending(a => a.Zip), 0)?.City == "Oslo"),
+        ["owned_orderby_thenby"] = (x => x.Addresses.OrderBy(a => a.City).ThenByDescending(a => a.Zip).ElementAt(0).Zip == 15, x => RefAt(x.Addresses.OrderBy(a => a.City, StringComparer.Ordinal).ThenByDescending(a => a.Zip), 0)?.Zip == 15),
+        ["orderby_thenby_scalar"] = (x => x.Nums.OrderByDescending(n => n).ThenBy(n => n).First() == 3, x => At(x.Nums.OrderByDescending(n => n), 0) == 3),
+        ["owned_orderby_thenby_same_key"] = (x => x.Addresses.OrderBy(a => a.Zip).ThenByDescending(a => a.Zip).First().City == "Oslo", x => RefAt(x.Addresses.OrderBy(a => a.Zip), 0)?.City == "Oslo"),
+        ["owned_orderby_thenby_repeated_key"] = (x => x.Addresses.OrderByDescending(a => a.Zip).ThenBy(a => a.City).ThenBy(a => a.Zip).First().City == "Oslo", x => RefAt(x.Addresses.OrderByDescending(a => a.Zip).ThenBy(a => a.City, StringComparer.Ordinal), 0)?.City == "Oslo"),
+        ["owned_orderby_missing_key"] = (x => x.Addresses.OrderBy(a => a.City).First().City == null, x => RefAt(x.Addresses.OrderBy(a => a.City, StringComparer.Ordinal), 0)?.City == null),
+        ["owned_orderby_select_skip_first"] = (x => x.Addresses.OrderBy(a => a.Zip).Select(a => a.City).Skip(1).First() == "Oslo", x => RefAt(x.Addresses.OrderBy(a => a.Zip).Select(a => a.City), 1) == "Oslo"),
+
+        // Set operators, against another array, a list from the query and a captured list
+        ["concat_count"] = (x => x.Nums.Concat(x.Arr).Count() == 5, x => x.Nums.Concat(x.Arr).Count() == 5),
+        ["concat_elementat"] = (x => x.Nums.Concat(x.Arr).ElementAt(3) == 1, x => At(x.Nums.Concat(x.Arr), 3) == 1),
+        ["concat_inline_last"] = (x => x.Nums.Concat(new[] { 4, 5 }).Skip(1).First() == 5, x => At(x.Nums.Concat(new[] { 4, 5 }), 1) == 5),
+        ["concat_captured_contains"] = (x => x.Nums.Take(1).Concat(CapturedInts).Contains(2), x => x.Nums.Take(1).Concat(CapturedInts).Contains(2)),
+        ["union_count"] = (x => x.Nums.Union(x.Arr).Count() == 2, x => x.Nums.Union(x.Arr).Count() == 2),
+        ["union_inline_count"] = (x => x.Nums.Union(new[] { 1, 4 }).Count() == 3, x => x.Nums.Union(new[] { 1, 4 }).Count() == 3),
+        ["union_captured_count"] = (x => x.Nums.Skip(1).Union(CapturedInts).Count() == 2, x => x.Nums.Skip(1).Union(CapturedInts).Count() == 2),
+        ["union_null_element"] = (x => x.NNums.Union(new int?[] { null, 1 }).Count() == 2, x => x.NNums.Union(new int?[] { null, 1 }).Count() == 2),
+        ["intersect_count"] = (x => x.Nums.Intersect(x.Arr).Count() == 2, x => x.Nums.Intersect(x.Arr).Count() == 2),
+        ["intersect_inline_any"] = (x => x.Nums.Intersect(new[] { 2, 8 }).Any(), x => x.Nums.Intersect(new[] { 2, 8 }).Any()),
+        ["except_count"] = (x => x.Nums.Except(new[] { 1 }).Count() == 1, x => x.Nums.Except(new[] { 1 }).Count() == 1),
+        ["except_captured_any"] = (x => x.Nums.Except(CapturedInts).Any(), x => x.Nums.Except(CapturedInts).Any()),
+        ["union_string_dollar"] = (x => x.Tags.Union(new[] { "$Str", "a" }).Count() == 2, x => x.Tags.Union(new[] { "$Str", "a" }).Count() == 2),
+        ["union_captured_dollar"] = (x => x.Tags.Union(CapturedDollars).Count() == 2, x => x.Tags.Union(CapturedDollars).Count() == 2),
+        ["concat_captured_dollar_element"] = (x => x.Tags.Concat(new[] { CapturedDollar }).Contains("$Str"), x => true),
+        ["append_captured_dollar"] = (x => x.Tags.Append(CapturedDollar).Contains("$Str"), x => true),
+        ["intersect_guid"] = (x => x.Guids.Intersect(CapturedGuids).Any(), x => x.Guids.Intersect(CapturedGuids).Any()),
+        ["intersect_enum"] = (x => x.Colors.Intersect(new[] { Color.Green }).Any(), x => x.Colors.Intersect(new[] { Color.Green }).Any()),
+        ["intersect_timespan"] = (x => x.Spans.Intersect(CapturedSpans).Any(), x => x.Spans.Intersect(CapturedSpans).Any()),
+        ["intersect_short"] = (x => x.Shorts.Intersect(CapturedShorts).Any(), x => x.Shorts.Intersect(CapturedShorts).Any()),
+        ["concat_owned_select"] = (x => x.Nums.Concat(x.Addresses.Select(a => a.Zip)).Max() == 20, x => MaxOf(x.Nums.Concat(x.Addresses.Select(a => a.Zip))) == 20),
+        ["owned_concat_count"] = (x => x.Addresses.Where(a => a.Zip > 5).Concat(x.Addresses.Where(a => a.City == "Oslo")).Count() == 2, x => x.Addresses.Where(a => a.Zip > 5).Concat(x.Addresses.Where(a => a.City == "Oslo")).Count() == 2),
+        ["owned_concat_any"] = (x => x.Addresses.Skip(1).Concat(x.Addresses.Take(1)).Any(a => a.City == "Rome"), x => x.Addresses.Skip(1).Concat(x.Addresses.Take(1)).Any(a => a.City == "Rome")),
+        ["owned_distinct_count"] = (x => x.Addresses.Distinct().Count() == 3, x => x.Addresses.Select(a => (a.City, a.Zip)).Distinct().Count() == 3),
+        ["owned_distinct_count_pred"] = (x => x.Addresses.Distinct().Count(a => a.City == "Rome") == 1, x => x.Addresses.Select(a => (a.City, a.Zip)).Distinct().Count(a => a.City == "Rome") == 1),
+        ["owned_select_array_distinct"] = (x => x.Addresses.Select(a => a.Codes).Distinct().Count() == 2, x => x.Addresses.Select(a => string.Join(",", a.Codes)).Distinct().Count() == 2),
+
+        // An array compared with a list: the same elements in the same order
+        ["equals_inline"] = (x => x.Nums == new List<int> { 1, 2, 3 }, x => x.Nums.SequenceEqual([1, 2, 3])),
+        ["equals_captured_elements"] = (x => x.Arr == new[] { CapturedIndex, 3 }, x => x.Arr.SequenceEqual([1, 3])),
+        ["not_equals_captured_elements"] = (x => x.Arr != new[] { CapturedIndex, 3 }, x => !x.Arr.SequenceEqual([1, 3])),
+        ["equals_captured_strings"] = (x => x.Tags == new[] { CapturedDollar, "$b" }, x => x.Tags.SequenceEqual(["$Str", "$b"])),
+        ["where_equals_inline"] = (x => x.Nums.Where(n => n != 2) == new[] { 1, 3 }, x => x.Nums.Where(n => n != 2).SequenceEqual([1, 3])),
+        ["where_not_equals_inline"] = (x => x.Nums.Where(n => n != 2) != new[] { 1, 3 }, x => !x.Nums.Where(n => n != 2).SequenceEqual([1, 3])),
+        ["equals_mirrored"] = (x => new[] { 2, 3 } == x.Nums.Skip(1), x => x.Nums.Skip(1).SequenceEqual([2, 3])),
+        ["concat_equals_captured"] = (x => x.Nums.Take(1).Concat(CapturedInts) == new[] { 1, 2, 3 }, x => x.Nums.Take(1).Concat(CapturedInts).SequenceEqual([1, 2, 3])),
+        ["skip_equals_array"] = (x => x.Nums.Skip(0) == x.Arr, x => x.Nums.SequenceEqual(x.Arr)),
+        ["orderby_equals_inline"] = (x => x.Nums.OrderBy(n => n).Take(9) == new[] { 1, 3, 3 }, x => x.Nums.OrderBy(n => n).SequenceEqual([1, 3, 3])),
+        ["where_equals_dollar"] = (x => x.Tags.Where(t => t != "$b") == new[] { "$Str" }, x => x.Tags.Where(t => t != "$b").SequenceEqual(["$Str"])),
+
+        ["where_equals_captured_dollar"] = (x => x.Tags.Where(t => t != "$b") == new[] { CapturedDollar }, x => x.Tags.Where(t => t != "$b").SequenceEqual(["$Str"])),
+        ["where_sequenceequal_captured_dollars"] = (x => x.Tags.Where(t => t != "$b").SequenceEqual(CapturedDollars), x => x.Tags.Where(t => t != "$b").SequenceEqual(CapturedDollars)),
+        ["sequenceequal_inline"] = (x => x.Nums.SequenceEqual(new[] { 1, 2, 3 }), x => x.Nums.SequenceEqual([1, 2, 3])),
+        ["sequenceequal_array"] = (x => x.Nums.SequenceEqual(x.Arr), x => x.Nums.SequenceEqual(x.Arr)),
+        ["sequenceequal_array_inline"] = (x => x.Arr.SequenceEqual(new[] { 1, 3 }), x => x.Arr.SequenceEqual([1, 3])),
+        ["sequenceequal_empty"] = (x => x.Nums.SequenceEqual(new List<int>()), x => x.Nums.Count == 0),
+        ["skip_equals_null"] = (x => x.Nums.Skip(1) == null, x => false),
+
+        // Adding elements, and counting from the end
+        ["append_count"] = (x => x.Nums.Append(9).Count() == 4, x => x.Nums.Append(9).Count() == 4),
+        ["append_column"] = (x => x.Nums.Append(x.Idx).Contains(2), x => x.Nums.Append(x.Idx).Contains(2)),
+        ["prepend_elementat"] = (x => x.Nums.Prepend(9).ElementAt(1) == 1, x => At(x.Nums.Prepend(9), 1) == 1),
+        ["append_dollar"] = (x => x.Tags.Append("$Str").Contains("$Str"), x => true),
+        ["concat_inline_column"] = (x => x.Nums.Concat(new[] { x.Idx, 100 }).Contains(2), x => x.Nums.Concat(new[] { x.Idx, 100 }).Contains(2)),
+        ["concat_inline_missing_column"] = (x => x.NNums.Concat(new[] { x.NIdx }).Count(n => n == null) == 1, x => x.NNums.Concat([x.NIdx]).Count(n => n == null) == 1),
+        ["reverse_elementat"] = (x => x.Nums.AsEnumerable().Reverse().ElementAt(1) == 2, x => At(x.Nums.AsEnumerable().Reverse(), 1) == 2),
+        ["takelast_contains"] = (x => x.Nums.TakeLast(2).Contains(1), x => x.Nums.TakeLast(2).Contains(1)),
+        ["takelast_first"] = (x => x.Nums.TakeLast(2).First() == 2, x => At(x.Nums.TakeLast(2), 0) == 2),
+        ["takelast_none"] = (x => x.Nums.TakeLast(0).Any(), x => false),
+        ["skiplast_contains"] = (x => x.Nums.SkipLast(1).Contains(3), x => x.Nums.SkipLast(1).Contains(3)),
+        ["skiplast_all"] = (x => x.Nums.SkipLast(9).Any(), x => false),
+
+        // An owned value in a composed collection: every stored member is compared
+        ["owned_where_contains"] = (x => x.Addresses.Where(a => a.Zip > 5).Contains(CapturedAddress), x => x.Addresses.Any(a => a is { City: "Rome", Zip: 10, Floor: null } && a.Codes.SequenceEqual([6]))),
+
         // Bitwise operators and HasFlag
         ["bits_index_eq"] = (x => (x.Nums[1] & 2) == 2, x => (At(x.Nums, 1) & 2) == 2),
         ["bits_index_eq_0"] = (x => (x.Nums[1] & 1) == 0, x => (At(x.Nums, 1) & 1) == 0),
@@ -294,6 +384,11 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
     [MemberData(nameof(PredicateNames))]
     public void Filter_matches_in_memory(string name)
     {
+        if (!database.TestServer.SupportsSortArray && name.Contains("orderby"))
+        {
+            return;
+        }
+
         var (query, oracle) = Predicates[name];
         var (collection, rows) = Seed();
         using var db = Create(collection);
@@ -338,7 +433,37 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
         Twice(p => x => x.Nums.Take(p).Any(), p => x => x.Nums.Take(p).Any(), 1, -3);
         Twice(p => x => x.Nums.Skip(1).Contains(p), p => x => x.Nums.Skip(1).Contains(p), 3, 1);
         Twice(p => x => x.Nums.Max() == p, p => x => MaxOf(x.Nums) == p, 3, 10);
+        Twice(p => x => x.Nums.TakeLast(p).Contains(1), p => x => x.Nums.TakeLast(p).Contains(1), 2, 3);
+        Twice(p => x => x.Arr == new[] { p, 3 }, p => x => x.Arr.SequenceEqual([p, 3]), 1, 2);
+        Twice(p => x => !(x.Arr == new[] { p, 3 }), p => x => !x.Arr.SequenceEqual([p, 3]), 1, 2);
+        Twice(p => x => x.Nums.Union(new[] { p, 100 }).Count() == 3, p => x => x.Nums.Union(new[] { p, 100 }).Count() == 3, 1, 5);
+        Twice(p => x => x.Addresses.Any(a => a.Codes == new List<int> { p }), p => x => x.Addresses.Any(a => a.Codes.SequenceEqual([p])), 6, 5);
         Twice(p => x => x.Addresses[p].City == "Oslo", p => x => RefAt(x.Addresses, p)?.City == "Oslo", 0, 1);
+    }
+
+    // A set operator reads a null list as an empty one, as Contains does; no array equals it. The list is a new one each time.
+    [Fact]
+    public void A_list_parameter_is_read_on_every_execution_and_may_be_null()
+    {
+        var (collection, rows) = Seed();
+        using var db = Create(collection);
+
+        void Twice(Func<List<int>?, Expression<Func<Row, bool>>> query, Func<List<int>?, Func<Row, bool>> oracle, List<int> first, List<int>? second)
+            => NativeModeAssert.TwiceWithDifferentValues(
+                v => db.Entities.Where(query((List<int>?)v)).OrderBy(x => x.Name).Select(x => x.Name).ToList(),
+                first, rows.Where(oracle(first)).Select(x => x.Name).ToList(),
+                second, rows.Where(oracle(second)).Select(x => x.Name).ToList());
+
+        foreach (var second in new List<int>?[] { [1, 3], [], null })
+        {
+            Twice(p => x => x.Nums.Concat(p!).Count() == 3, p => x => x.Nums.Concat(p ?? []).Count() == 3, [4, 5], second);
+            Twice(p => x => x.Nums.Union(p!).Count() == 3, p => x => x.Nums.Union(p ?? []).Count() == 3, [4, 5], second);
+            Twice(p => x => x.Nums.Intersect(p!).Any(), p => x => x.Nums.Intersect(p ?? []).Any(), [2], second);
+            Twice(p => x => x.Nums.Except(p!).Any(), p => x => x.Nums.Except(p ?? []).Any(), [7, 8, 9, 10], second);
+            Twice(p => x => x.Nums.Skip(1) == p, p => x => p != null && x.Nums.Skip(1).SequenceEqual(p), [2, 3], second);
+            Twice(p => x => x.Nums.Skip(1) != p, p => x => p == null || !x.Nums.Skip(1).SequenceEqual(p), [2, 3], second);
+            Twice(p => x => x.Nums.SequenceEqual(p!), p => x => p != null && x.Nums.SequenceEqual(p), [1, 2, 3], second);
+        }
     }
 
     [Fact]
@@ -431,6 +556,28 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
             rows.Select(x => x.Name + string.Join(",", x.Tags.Where(t => t != "b"))),
             entities.OrderBy(x => x.Name).Select(x => new { x.Name, Tags = x.Tags.Where(t => t != "b").ToList() }).ToList()
                 .Select(x => x.Name + string.Join(",", x.Tags))),
+        ["orderby_list"] = Projects(x => x.Nums.OrderByDescending(n => n).ToList(), x => x.Nums.OrderByDescending(n => n).ToList()),
+        ["orderby_firstordefault"] = Projects(
+            x => x.Nums.OrderByDescending(n => n).FirstOrDefault(), x => x.Nums.OrderByDescending(n => n).FirstOrDefault()),
+        ["owned_orderby_select_firstordefault"] = Projects(
+            x => x.Addresses.OrderByDescending(a => a.Zip).Select(a => a.City).FirstOrDefault(),
+            x => x.Addresses.OrderByDescending(a => a.Zip).Select(a => a.City).FirstOrDefault()),
+        ["concat_list"] = Projects(x => x.Nums.Concat(x.Arr).ToList(), x => x.Nums.Concat(x.Arr).ToList()),
+        ["concat_captured_array"] = Projects(x => x.Nums.Concat(CapturedInts).ToArray(), x => x.Nums.Concat(CapturedInts).ToArray()),
+        ["reverse_list"] = Projects(x => x.Nums.AsEnumerable().Reverse().ToList(), x => x.Nums.AsEnumerable().Reverse().ToList()),
+        ["except_list"] = (entities, rows) => Assert.Equal(
+            rows.Select(x => string.Join(",", x.Nums.Except(CapturedInts).Order())),
+            entities.OrderBy(x => x.Name).Select(x => x.Nums.Except(CapturedInts).ToList()).ToList().Select(x => string.Join(",", x.Order()))),
+        ["sequenceequal"] = Projects(x => x.Nums.SequenceEqual(x.Arr), x => x.Nums.SequenceEqual(x.Arr)),
+        ["not_equals_inline"] = Projects(x => x.Nums.Skip(1) != new[] { 2, 3 }, x => !x.Nums.Skip(1).SequenceEqual([2, 3])),
+        ["set_operators_anonymous"] = (entities, rows) => Assert.Equal(
+            rows.Select(x => (x.Name, string.Join(",", x.Nums.Concat(x.Arr)), x.Nums.Union(x.Arr).Count(), x.Nums.SequenceEqual(x.Arr))),
+            entities.OrderBy(x => x.Name)
+                .Select(x => new { x.Name, All = x.Nums.Concat(x.Arr).ToList(), Count = x.Nums.Union(x.Arr).Count(), Same = x.Nums.SequenceEqual(x.Arr) })
+                .ToList().Select(x => (x.Name, string.Join(",", x.All), x.Count, x.Same))),
+        ["orderby_sorted_item"] = (entities, rows) => Assert.Equal(
+            rows.OrderBy(x => At(x.Nums.OrderByDescending(n => n), 0)).ThenBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Name),
+            entities.OrderBy(x => x.Nums.OrderByDescending(n => n).First()).ThenBy(x => x.Name).Select(x => x.Name).ToList()),
         // No ToList(): the value is read back as a sequence.
         ["where_sequence"] = Projects(x => x.Nums.Where(n => n > 1), x => x.Nums.Where(n => n > 1)),
         ["owned_member_sequence_anonymous"] = (entities, rows) => Assert.Equal(
@@ -445,6 +592,11 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
     [MemberData(nameof(ProjectionNames))]
     public void Projection_matches_in_memory(string name)
     {
+        if (!database.TestServer.SupportsSortArray && name.Contains("orderby"))
+        {
+            return;
+        }
+
         var (collection, rows) = Seed();
         using var db = Create(collection);
         Projections[name](db.Entities, rows);
@@ -526,6 +678,17 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
         Same(
             rows.Join(rows, o => o.Name, i => i.Name, (o, i) => new { o, i }).Where(x => x.i.Nums.Skip(1).Count() == 2).Select(x => x.o.Name),
             db.Entities.Join(db.Entities, o => o.Name, i => i.Name, (o, i) => new { o, i }).Where(x => x.i.Nums.Skip(1).Count() == 2).Select(x => x.o.Name));
+        if (database.TestServer.SupportsSortArray)
+        {
+            Same(
+                rows.Join(rows, o => o.Name, i => i.Name, (o, i) => new { o, i })
+                    .Where(x => x.i.Nums.Union(x.i.Arr).OrderByDescending(n => n).Concat(new[] { x.i.Idx }).Skip(1).SequenceEqual([2, 1, 2]))
+                    .Select(x => x.o.Name),
+                db.Entities.Join(db.Entities, o => o.Name, i => i.Name, (o, i) => new { o, i })
+                    .Where(x => x.i.Nums.Union(x.i.Arr).OrderByDescending(n => n).Concat(new[] { x.i.Idx }).Skip(1).SequenceEqual(new[] { 2, 1, 2 }))
+                    .Select(x => x.o.Name));
+        }
+
         Same(
             rows.SelectMany(x => x.Addresses.Where(a => a.Codes.Any(c => c > 5))).Select(a => a.City!),
             db.Entities.SelectMany(x => x.Addresses.Where(a => a.Codes.Any(c => c > 5)), (x, a) => new { x.Name, a.City }).AsEnumerable().Select(x => x.City!));
@@ -539,6 +702,128 @@ public class NativeArrayOperatorTests(TemporaryDatabaseFixture database) : IClas
             Assert.Throws<InvalidOperationException>(
                 () => db.Entities.SelectMany(x => x.Addresses.Where(a => a.Codes.Count(c => c < a.Zip) == 1), (x, a) => new { x.Name, a.City })
                     .ToList()).Message);
+    }
+
+    // A position in a sequence without an order could be any element, so these are refused rather than answered at random.
+    [Fact]
+    public void A_position_after_a_set_operator_is_refused()
+    {
+        var (collection, _) = Seed();
+        using var db = Create(collection);
+
+        foreach (var predicate in new Expression<Func<Row, bool>>[]
+                 {
+                     x => x.Nums.Distinct().First() == 1,
+                     x => x.Nums.Union(x.Arr).Skip(1).Any(),
+                     x => x.Nums.Intersect(x.Arr).ElementAt(0) == 1,
+                     x => x.Nums.Except(CapturedInts) == new[] { 1 }
+                 })
+        {
+            Assert.ThrowsAny<Exception>(() => db.Entities.Where(predicate).ToList());
+        }
+    }
+
+    public class Outer
+    {
+        public string Id { get; set; } = "";
+        public List<Middle> Middles { get; set; } = [];
+    }
+
+    public class Middle
+    {
+        public List<Item> Items { get; set; } = [];
+    }
+
+    // An array of owned arrays: a missing or null one is an empty one, and arrays with equal items are equal.
+    [Fact]
+    public void Distinct_over_nested_owned_collections()
+    {
+        var collection = database.NewCollection<Outer>();
+        BsonDocument Middle(params int[] colors)
+            => new("Items", new BsonArray(colors.Select(c => new BsonDocument { { "Color", c }, { "When", new BsonDateTime(0) } })));
+        collection.Insert(
+            new BsonDocument { { "_id", "same" }, { "Middles", new BsonArray { Middle(1, 2), Middle(1, 2) } } },
+            new BsonDocument { { "_id", "order" }, { "Middles", new BsonArray { Middle(1, 2), Middle(2, 1) } } },
+            new BsonDocument
+            {
+                { "_id", "empty" }, { "Middles", new BsonArray { Middle(), new BsonDocument(), new BsonDocument("Items", BsonNull.Value) } }
+            },
+            new BsonDocument("_id", "missing"));
+        using var db = SingleEntityDbContext.Create(
+            collection, optionsBuilderAction: b => new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly));
+
+        List<string> Ids(int count)
+            => db.Entities.Where(x => x.Middles.Select(m => m.Items).Distinct().Count() == count).OrderBy(x => x.Id).Select(x => x.Id).ToList();
+
+        Assert.Equal(["missing"], Ids(0));
+        Assert.Equal(["empty", "same"], Ids(1));
+        Assert.Equal(["order"], Ids(2));
+    }
+
+    public class StoredRow
+    {
+        public ObjectId Id { get; set; }
+        public string Name { get; set; } = "";
+        public List<Item> First { get; set; } = [];
+        public List<Item> Second { get; set; } = [];
+    }
+
+    public class Item
+    {
+        public Color Color { get; set; }
+        public DateTime When { get; set; }
+    }
+
+    // The server combines stored values, so both arrays must hold a value in the same form.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Set_operators_need_both_arrays_stored_alike(bool alike)
+    {
+        var collection = database.NewCollection<StoredRow>(TemporaryDatabaseFixtureBase.CreateCollectionName("Stored") + alike);
+        var when = new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        List<StoredRow> rows =
+        [
+            new StoredRow
+            {
+                Name = "a", First = [new Item { Color = Color.Red, When = when }, new Item { Color = Color.Blue, When = when }],
+                Second = [new Item { Color = Color.Red, When = when }]
+            },
+            new StoredRow { Name = "b", First = [new Item { Color = Color.Green, When = when }] },
+            new StoredRow { Name = "c" }
+        ];
+
+        void Model(ModelBuilder mb)
+            => mb.Entity<StoredRow>(b =>
+            {
+                b.OwnsMany(x => x.First, o => o.Property(i => i.Color).HasConversion<string>());
+                b.OwnsMany(
+                    x => x.Second, o =>
+                    {
+                        if (alike)
+                            o.Property(i => i.Color).HasConversion<string>();
+                    });
+            });
+
+        collection.Seed(Model, rows);
+        using var db = SingleEntityDbContext.Create(
+            collection, Model, optionsBuilderAction: b => new MongoDbContextOptionsBuilder(b).UseQueryProvider(MongoQueryProvider.NativeOnly));
+
+        foreach (var (query, oracle) in new (Expression<Func<StoredRow, bool>>, Func<StoredRow, bool>)[]
+                 {
+                     (x => x.First.Concat(x.Second).Count() == 3, x => x.First.Count + x.Second.Count == 3),
+                     (x => x.First.Union(x.Second).Count() == 2, x => x.First.Concat(x.Second).Select(i => i.Color).Distinct().Count() == 2),
+                     (x => x.First.Select(i => i.Color).Intersect(x.Second.Select(i => i.Color)).Any(),
+                         x => x.First.Select(i => i.Color).Intersect(x.Second.Select(i => i.Color)).Any())
+                 })
+        {
+            if (alike)
+                Assert.Equal(rows.Where(oracle).Select(x => x.Name), db.Entities.Where(query).OrderBy(x => x.Name).Select(x => x.Name).ToList());
+            else
+                Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(query).ToList());
+        }
+
+        Assert.Equal(["a"], db.Entities.Where(x => x.First.Select(i => i.Color).Distinct().Count() == 2).Select(x => x.Name).ToList());
     }
 
     // The key EF gives an element of an owned collection is its position, which isn't stored, so there is no field to compare.

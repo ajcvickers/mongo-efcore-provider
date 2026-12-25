@@ -980,11 +980,16 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$let" : 
 
     public override async Task Json_collection_OrderByDescending_Skip_ElementAt(bool async)
     {
+        if (!TestServer.SupportsSortArray)
+        {
+            return;
+        }
+
         await base.Json_collection_OrderByDescending_Skip_ElementAt(async);
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$map" : { "input" : { "$slice" : [{ "$sortArray" : { "input" : "$OwnedReferenceRoot.OwnedCollectionBranch", "sortBy" : { "Date" : -1 } } }, 1, 2147483647] }, "as" : "o", "in" : "$$o.OwnedReferenceLeaf.SomethingSomething" } }, 0] }, "e1_r_c1_r"] } } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$ifNull" : [{ "$let" : { "vars" : { "item" : { "$arrayElemAt" : [{ "$slice" : [{ "$sortArray" : { "input" : { "$ifNull" : ["$OwnedReferenceRoot.OwnedCollectionBranch", []] }, "sortBy" : { "Date" : -1 } } }, 1, 2147483647] }, 0] } }, "in" : "$$item.OwnedReferenceLeaf.SomethingSomething" } }, null] }, { "$literal" : "e1_r_c1_r" }] } } }
 """);
     }
 
@@ -994,7 +999,7 @@ JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$arrayElemAt" : [{ "$ma
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$sum" : { "$map" : { "input" : { "$setUnion" : "$OwnedReferenceRoot.OwnedCollectionBranch" }, "as" : "e", "in" : { "$cond" : { "if" : { "$eq" : ["$$e.OwnedReferenceLeaf.SomethingSomething", "e1_r_c2_r"] }, "then" : 1, "else" : 0 } } } } }, 1] } } }
+JsonEntitiesBasic.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$setUnion" : [{ "$ifNull" : ["$OwnedReferenceRoot.OwnedCollectionBranch", []] }] }, "as" : "e", "cond" : { "$eq" : [{ "$ifNull" : ["$$e.OwnedReferenceLeaf.SomethingSomething", null] }, { "$literal" : "e1_r_c2_r" }] } } } }, 1] } } }
 """);
     }
 
@@ -1758,6 +1763,9 @@ JsonEntitiesBasic.{ "$project" : { "Id" : "$_id", "x" : "$$ROOT", "_id" : 0 } }
 #endif
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);
+
+    private TestServer TestServer
+        => ((MongoTestStore)Fixture.TestStore).TestServer;
 
     public class JsonQueryMongoFixture : JsonQueryFixtureBase
     {
