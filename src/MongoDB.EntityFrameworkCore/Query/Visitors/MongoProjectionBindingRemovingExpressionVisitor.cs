@@ -292,8 +292,8 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
 
                     // A native numeric-cast leaf holds the converted value under its alias; TryResolveFieldAccess would strip
                     // the Convert and read via the pre-cast property's serializer, so read the raw alias. Safe because the
-                    // emit side (AllFieldsDefaultSerialized) never admits a cast over a converted/non-default-representation
-                    // field. A nullable cast over a Local-kind DateTime still reads with that kind (CreateAliasRead).
+                    // emit side (AllFieldsDefaultSerialized) admits a cast over a converted/non-default-representation field
+                    // only for a number stored as a string, which the server has converted to the number. A nullable cast over a Local-kind DateTime still reads with that kind (CreateAliasRead).
                     if (projection.Expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } castLeaf)
                     {
                         // A relabel cast over a non-default-stored field projected the bare stored field

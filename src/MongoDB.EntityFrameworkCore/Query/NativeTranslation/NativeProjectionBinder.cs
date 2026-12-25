@@ -1580,7 +1580,7 @@ internal static class NativeProjectionBinder
             return true;
         }
 
-        // Casts over value-converted/non-default-represented fields never get here (TryTranslateValue's AllFieldsDefaultSerialized guard rejects them); the read side's raw-alias Convert bypass
+        // Casts over value-converted/non-default-represented fields never get here (TryTranslateValue's AllFieldsDefaultSerialized guard rejects them), except over a number stored as a string, which the server converts to the number first; the read side's raw-alias Convert bypass
         // (MongoProjectionBindingRemovingExpressionVisitor) depends on that, so relaxing the guard breaks it silently (NativeCastTests.Cast_over_a_value_converted_property_declines_instead_of_reading_the_raw_stored_value).
         // A widening cast (`(long)x.I`) translates to a bare MongoFieldExpression so it is detected from the original leafExpression; MongoDB operates on the raw numeric value regardless of CLR width.
         //
