@@ -34,6 +34,7 @@ public class ThenIncludeInProjectionTests(TemporaryDatabaseFixture database) : I
     [InlineData("Reference, reference, collection")]
     [InlineData("Reference, reference and collection")]
     [InlineData("Beside the included entity")]
+    [InlineData("Beside the included entity twice, references and collection")]
     [InlineData("Beside a joined value")]
     [InlineData("Joined outer entity")]
     [InlineData("Joined inner entity")]
@@ -65,6 +66,8 @@ public class ThenIncludeInProjectionTests(TemporaryDatabaseFixture database) : I
             "Reference, collection" => orders.Include(o => o.Customer!.Notes),
             "Reference, reference, collection" => orders.Include(o => o.Customer!.Region!.Offices),
             "Reference, reference and collection" => orders.Include(o => o.Customer!.Region).Include(o => o.Customer!.Notes),
+            "Beside the included entity twice, references and collection"
+                => orders.Include(o => o.Customer!.Region!.Country).Include(o => o.Customer!.Agent).Include(o => o.Customer!.Notes),
             "Reference below an owned object" => orders.Include(o => o.Customer!.Home!.Country),
             "Reference below an owned object of the root" => orders.Include(o => o.Place!.Country),
             "Reference below an owned object of the root, reference" => orders.Include(o => o.Place!.Country).Include(o => o.Customer),
@@ -75,7 +78,11 @@ public class ThenIncludeInProjectionTests(TemporaryDatabaseFixture database) : I
         return (shape switch
         {
             "Beside the included entity" => included.OrderBy(o => o.Id).Select(o => new { o, o.Customer }).AsEnumerable()
-                .Select(x => Show(x.o, shape) + "|" + x.Customer?.Name),
+                .Select(x => Show(x.o, shape) + "|" + Show(new Order { Customer = x.Customer }, shape)),
+            // Each is an instance of its own, and has to be loaded as completely as the others.
+            "Beside the included entity twice, references and collection"
+                => included.OrderBy(o => o.Id).Select(o => new { First = o.Customer, o, Second = o.Customer }).AsEnumerable()
+                    .Select(x => Show(x.o, shape) + "|" + Show(new Order { Customer = x.First }, shape) + "|" + Show(new Order { Customer = x.Second }, shape)),
             "Beside a joined value" => included.OrderBy(o => o.Id).Select(o => new { o, Name = o.Customer == null ? null : o.Customer.Name }).AsEnumerable()
                 .Select(x => Show(x.o, shape) + "|" + x.Name),
             "Joined outer entity" => included.Join(customers, o => o.CustomerId, c => (int?)c.Id, (o, c) => new { o, c.Name }).OrderBy(x => x.o.Id)
@@ -103,6 +110,8 @@ public class ThenIncludeInProjectionTests(TemporaryDatabaseFixture database) : I
             "Reference, collection" => $"{order.Id} {customer?.Name ?? "-"} {Ids(customer?.Notes.Select(n => n.Id))}",
             "Reference, reference, collection" => $"{order.Id} {customer?.Name ?? "-"} {region?.Name ?? "-"} {Ids(region?.Offices.Select(n => n.Id))}",
             "Reference, reference and collection" => $"{order.Id} {customer?.Name ?? "-"} {region?.Name ?? "-"} {Ids(customer?.Notes.Select(n => n.Id))}",
+            "Beside the included entity twice, references and collection"
+                => Show(order, "Reference, reference, reference") + Show(order, "Reference, two references") + Show(order, "Reference, collection"),
             "Reference below an owned object" => $"{order.Id} {customer?.Name ?? "-"} {customer?.Home?.City ?? "-"} {customer?.Home?.Country?.Name ?? "-"}",
             "Reference below an owned object of the root" => $"{order.Id} {order.Place?.City ?? "-"} {order.Place?.Country?.Name ?? "-"}",
             "Reference below an owned object of the root, reference" => Show(order, "Reference") + Show(order, "Reference below an owned object of the root"),

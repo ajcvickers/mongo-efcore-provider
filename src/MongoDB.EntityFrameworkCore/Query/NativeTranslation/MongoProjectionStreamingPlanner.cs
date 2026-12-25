@@ -146,7 +146,7 @@ internal static class MongoProjectionStreamingPlanner
     }
 
     /// <summary>An Include between two slots (<see cref="MongoStreamedIncludeExpression"/>), done by the row reader once both are read.</summary>
-    private sealed record StreamedInclude(string EntityAlias, string RelatedAlias, Microsoft.EntityFrameworkCore.Metadata.INavigation Navigation, bool SetLoaded);
+    private sealed record StreamedInclude(int EntitySlot, int RelatedSlot, Microsoft.EntityFrameworkCore.Metadata.INavigation Navigation, bool SetLoaded);
 
     private static bool IsEntitySerializer(IBsonSerializer serializer)
         => serializer.GetType().IsGenericType && serializer.GetType().GetGenericTypeDefinition() == typeof(MongoEntityLeafSerializer<>);
@@ -223,9 +223,10 @@ internal static class MongoProjectionStreamingPlanner
                 return entity;
             }
 
-            if (FindStreamedAlias(include.Entity) is { } entityAlias && FindStreamedAlias(include.Related) is { } relatedAlias)
+            // By slot, not by alias: an untracked projection that has an entity twice reads its document into two slots.
+            if (FindStreamedSlot(include.Entity) is { } entitySlot && FindStreamedSlot(include.Related) is { } relatedSlot)
             {
-                Includes.Add(new StreamedInclude(entityAlias, relatedAlias, include.Navigation, include.SetLoaded));
+                Includes.Add(new StreamedInclude(entitySlot, relatedSlot, include.Navigation, include.SetLoaded));
             }
             else
             {
@@ -235,8 +236,8 @@ internal static class MongoProjectionStreamingPlanner
             return node;
         }
 
-        // The alias of the streamed value a (binding-removed) expression reads: the taken-over read, possibly converted, or the entity an Include is on.
-        private static string? FindStreamedAlias(Expression expression)
+        // The slot of the streamed value a (binding-removed) expression reads: the taken-over read, possibly converted, or the entity an Include is on.
+        private int? FindStreamedSlot(Expression expression)
         {
             while (true)
             {
@@ -248,8 +249,12 @@ internal static class MongoProjectionStreamingPlanner
                     case MongoStreamedIncludeExpression nested:
                         expression = nested.Entity;
                         continue;
-                    case MethodCallExpression { Method.Name: StreamedValueName, Arguments: [_, ConstantExpression { Value: string alias }, ..] }:
-                        return alias;
+                    case MethodCallExpression
+                    {
+                        Method.Name: StreamedValueName,
+                        Arguments: [_, ConstantExpression { Value: string alias }, ConstantExpression { Value: IBsonSerializer serializer }, ..]
+                    }:
+                        return slots.FindIndex(s => s.Alias == alias && s.Serializer.Equals(serializer)) is >= 0 and var index ? index : null;
                     default:
                         return null;
                 }
@@ -626,8 +631,8 @@ internal static class MongoProjectionStreamingPlanner
         // The Includes between slots, while the row's tracking is still deferred: a tracked row is wired when it is replayed (MongoIncludeFixups).
         foreach (var include in includes)
         {
-            var entityIndex = slots.FindIndex(s => s.Alias == include.EntityAlias);
-            var relatedIndex = slots.FindIndex(s => s.Alias == include.RelatedAlias);
+            var entityIndex = include.EntitySlot;
+            var relatedIndex = include.RelatedSlot;
             Expression related = values[relatedIndex];
             if (include.Navigation.IsCollection)
             {
