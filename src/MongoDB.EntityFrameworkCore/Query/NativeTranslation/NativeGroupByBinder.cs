@@ -1739,8 +1739,7 @@ internal static class NativeGroupByBinder
     private static bool IsRequiredReferenceTypedFieldKey(MongoExpression keyExpression)
         => keyExpression is MongoFieldExpression { Property: { IsNullable: false } property }
            && !property.ClrType.IsValueType
-           && !property.IsPrimaryKey()
-           && StoredSerialization.HasDefaultKeySerialization(property);
+           && !property.IsPrimaryKey();
 
     /// <summary>
     /// Resolves an <c>OrderBy</c>/<c>ThenBy</c> key after a projected <c>Distinct()</c> against the Distinct's key part aliases, not the entity:

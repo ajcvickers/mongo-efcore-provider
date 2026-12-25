@@ -1752,6 +1752,10 @@ internal sealed partial class MongoExpressionTranslator
         if (IsMiscomparedArrayValue(leftOperand, nodeType) || IsMiscomparedArrayValue(rightOperand, nodeType))
             return null;
 
+        // A value that is compared with a computed one has no property to serialize it.
+        if (IsUnmappedValue(leftOperand, leftUnwrapped.Type) || IsUnmappedValue(rightOperand, rightUnwrapped.Type))
+            return null;
+
         // Put a size node on the Left (mirroring the operator): the query renderer's array-index form only
         // recognizes that orientation. Other $expr comparisons keep their order.
         if (rightOperand is MongoSizeExpression
@@ -1937,6 +1941,13 @@ internal sealed partial class MongoExpressionTranslator
         return true;
     }
 
+    // A Guid, a TimeSpan or another value type that BsonValue.Create doesn't accept: it would only throw when the query is executed.
+    private static bool IsUnmappedValue(MongoExpression operand, Type type)
+        => operand is MongoConstantExpression { Value: not null, ForSerialization: null }
+               or MongoParameterExpression { ForSerialization: null, ExplicitSerializer: null, ArrayElementIndex: null }
+           && type.UnwrapNullableType().IsValueType
+           && !NativeSlotPopulator.TryProbeBareValueRenders(operand, type);
+
     // Two fields whose properties store equal values as the same BSON. For an ordered comparison the stored values must also be ordered like the values.
     private static bool AreFieldsStoredAlike(MongoExpression left, MongoExpression right, ExpressionType nodeType)
         => FieldProperty(left) is { } leftProperty
@@ -2059,7 +2070,9 @@ internal sealed partial class MongoExpressionTranslator
 
         if (node is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
         {
-            if (TryTranslateCastToStoredType(unary, out _, out _) is { } storedValue)
+            // Under an optional parent that isn't there, `(int)x.Optional.Id` would sort below every number or read as 0.
+            if (TryTranslateCastToStoredType(unary, out var castProperty, out var castPath) is { } storedValue
+                && (storedValue.NullSafe || !ValueScopeField(castProperty!, castPath!, Unwrap(unary)).NullSafe))
                 return storedValue;
 
             var fromType = unary.Operand.Type.UnwrapNullableType();

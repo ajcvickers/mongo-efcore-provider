@@ -589,7 +589,8 @@ Rendering (null/missing/dialect semantics):
   `CastToStoredTypeSerializer`), as in EF's relational providers; the value goes through the converter's provider-type serializer. It is taken on
   trust that the operator agrees with the converter, so a framework conversion (`x.Quantity == 5m`, int to decimal) must not take this path.
   Elsewhere (`TryTranslateCastToStoredType`) it is a plain field reference: `Contains` (`$in`), arithmetic, projections, sort keys, aggregates and comparison with
-  another cast or property. `<` and `>` on it, and sorting by it if the property also has a `BsonRepresentation`, are refused.
+  another cast or property. `<` and `>` with a value are refused, and so is everything here if the property also has a `BsonRepresentation`, or if its
+  parent may be missing (`ValueScopeField`) and the cast isn't to a nullable type: a missing value sorts below every number.
 - **Two converted properties can be compared if they are stored alike** (`AreFieldsStoredAlike`: the same CLR type, representation and converter); `<` and `>`
   also need a stored form that is ordered like the values. `AllFieldsDefaultSerialized` accepts such a comparison, because its result is a bool, so it can
   be projected, sorted and grouped by. C# compares enums as numbers; `TryUnwrapEnumRelabel` takes that conversion off again.
