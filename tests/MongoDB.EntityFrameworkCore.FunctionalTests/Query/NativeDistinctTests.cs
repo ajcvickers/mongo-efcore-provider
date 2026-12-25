@@ -720,22 +720,20 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     [Fact]
-    public void One_member_anonymous_value_converted_Distinct_declines_cleanly()
+    public void One_member_anonymous_value_converted_Distinct_goes_native()
     {
-        // Scope pin: only a bare projection is admitted (IsBareValueConvertedDistinctKey). A wrapper's member-level
-        // post-Distinct consumers haven't been audited for converters, so it stays on the fallback.
-        var result = NativeModeAssert.DeclinesCleanly(ConvertedRunner(
-            nameof(One_member_anonymous_value_converted_Distinct_declines_cleanly),
+        var result = NativeModeAssert.NativeAndParity(ConvertedRunner(
+            nameof(One_member_anonymous_value_converted_Distinct_goes_native),
             q => q.Select(o => new { o.Status }).Distinct().ToList().Select(r => r.Status).OrderBy(v => v).ToList()));
 
         Assert.Equal([OrderStatus.New, OrderStatus.Shipped, OrderStatus.Cancelled], result);
     }
 
     [Fact]
-    public void Bare_scalar_bson_represented_Distinct_declines_cleanly()
+    public void Bare_scalar_bson_represented_Distinct_goes_native()
     {
-        var result = NativeModeAssert.DeclinesCleanly(ConvertedRunner(
-            nameof(Bare_scalar_bson_represented_Distinct_declines_cleanly),
+        var result = NativeModeAssert.NativeAndParity(ConvertedRunner(
+            nameof(Bare_scalar_bson_represented_Distinct_goes_native),
             q => q.Select(o => o.Status).Distinct().Where(v => v != OrderStatus.New).ToList().OrderBy(v => v).ToList(),
             mb => mb.Entity<ConvertedOrder>().Property(o => o.Status).HasBsonRepresentation(BsonType.String)));
 
@@ -743,16 +741,15 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     [Fact]
-    public void Bare_scalar_value_converted_Distinct_then_Contains_declines_cleanly()
+    public void Bare_scalar_value_converted_Distinct_then_Contains_compares_the_stored_value()
     {
-        // Contains(item) over the converted key stays on the fallback (no native Contains-over-Distinct for a
-        // non-default-serialized key). NB: the driver-LINQ fallback answers false here although Shipped is present
-        // (it compares the stored "Shipped" against the unconverted enum), so only parity is pinned, not the value.
-        var result = NativeModeAssert.DeclinesCleanly(ConvertedRunner(
-            nameof(Bare_scalar_value_converted_Distinct_then_Contains_declines_cleanly),
-            q => new List<bool> { q.Select(o => o.Status).Distinct().Contains(OrderStatus.Shipped) }));
+        // The driver compares the stored "Shipped" with the unconverted enum, and answers false.
+        var run = ConvertedRunner(
+            nameof(Bare_scalar_value_converted_Distinct_then_Contains_compares_the_stored_value),
+            q => new List<bool> { q.Select(o => o.Status).Distinct().Contains(OrderStatus.Shipped) });
 
-        Assert.Single(result);
+        Assert.Equal([true], run(MongoQueryProvider.NativeOnly));
+        Assert.Equal([true], run(MongoQueryProvider.Native));
     }
 
     [Fact]
@@ -1414,13 +1411,10 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
     }
 
     [Fact]
-    public void Distinct_bson_represented_projection_key_falls_back()
+    public void Distinct_bson_represented_projection_key_goes_native()
     {
-        // A non-default BsonRepresentation key (enum as string) can't be read back through a generic CLR serializer
-        // by the flattening $project, so it must not go native (shared HasDefaultKeySerialization guard; see
-        // NativeGroupByTests.GroupBy_bson_represented_key_falls_back).
         var collectionName = TemporaryDatabaseFixtureBase.CreateCollectionName(
-            nameof(Distinct_bson_represented_projection_key_falls_back)) + Guid.NewGuid().ToString("N")[..8];
+            nameof(Distinct_bson_represented_projection_key_goes_native)) + Guid.NewGuid().ToString("N")[..8];
         var collection = database.OpenCollection<Order>(collectionName);
         Action<ModelBuilder> configure = mb =>
             mb.Entity<Order>().Property(o => o.Status).HasBsonRepresentation(BsonType.String);
@@ -1431,19 +1425,11 @@ public class NativeDistinctTests(TemporaryDatabaseFixture database) : IClassFixt
             seedDb.SaveChanges();
         }
 
-        using (var nativeDb = Make(collection, MongoQueryProvider.Native, configure))
-        {
-            var result = nativeDb.Entities.Select(o => new { o.Status }).Distinct()
-                .AsEnumerable().OrderBy(r => r.Status).ToList();
-
-            Assert.Equal(
-                new[] { OrderStatus.New, OrderStatus.Shipped },
-                result.Select(r => r.Status).ToArray());
-        }
-
         using var nativeOnlyDb = Make(collection, MongoQueryProvider.NativeOnly, configure);
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
-            nativeOnlyDb.Entities.Select(o => new { o.Status }).Distinct().ToList());
+        var result = nativeOnlyDb.Entities.Select(o => new { o.Status }).Distinct()
+            .AsEnumerable().OrderBy(r => r.Status).ToList();
+
+        Assert.Equal([OrderStatus.New, OrderStatus.Shipped], result.Select(r => r.Status));
     }
 
     [Fact]
