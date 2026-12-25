@@ -560,6 +560,12 @@ Rendering (null/missing/dialect semantics):
   any clock.
 - **A value constructed in the query (`x.Id == new Key { V = 1 }`) uses the same `RuntimeEvaluator`** unless its type is in the core library:
   its constructor is user code. EF evaluates everything else that is closed, but leaves a `new` with only constants in the tree.
+- **What a compiled query computes from its parameters becomes a runtime parameter before translation** (`ParameterExpressionEvaluatingVisitor`, #293):
+  `o.Address.City`, `f.Names`, `p.HasValue`, `o.Name.ToLower()`. EF does this for an ordinary query but leaves it in a compiled one. Don't add
+  translations for such expressions.
+  - It is evaluated once per execution, and only if the parameter checks around it allow that (`o != null && x.Rank > 0 && x.Name == o.Name`, `ConditionsIn`).
+  - These stay in the query: what EF's evaluatable-expression filter keeps (the clock, random values, `EF.Functions`), `EF.*`, the driver's own methods
+    (`Mql`, `DateTime.Truncate`), and conversions to `object` or `Enum`, or of an enum operand, because translators look at the type below them.
 - **A user-defined cast of a converted property to the type it is stored as reads the stored value** (`(string)x.Code == "a"`,
   `CastToStoredTypeSerializer`), as in EF's relational providers; the value goes through the converter's provider-type serializer. It is taken on
   trust that the operator agrees with the converter, so a framework conversion (`x.Quantity == 5m`, int to decimal) must not take this path. Only `==`, `!=` and `Equals` with a value are translated (#260).
