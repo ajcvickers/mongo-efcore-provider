@@ -97,30 +97,11 @@ internal static class NativeJoinScopeProjectionBinder
             // A whole-entity leaf naming any scope: root (index 0) or a level's Inner side (1..N), resolved by parameter identity and member-name chain, never CLR
             // type. Root stages $$ROOT under its own alias; Inner under the level's fixed InnerPrefix (see "Alias space").
             //
-            // An Include/ThenInclude target arrives wrapped in IncludeExpression; unwrap to the outermost EntityExpression (a nested ThenInclude is left for the
-            // shaper). A reference Include is admitted only when its target is a whole-entity Inner leaf of this scope (its $lookup already is the Include's);
+            // An Include/ThenInclude target arrives wrapped in IncludeExpression; unwrap to the outermost EntityExpression. A reference Include is admitted only
+            // when its target is a whole-entity Inner leaf of this scope (its $lookup already is the Include's), which can have Includes of its own;
             // anything else declines, symmetric with BindResultMember.
-            var unwrappedLeafBody = leafBody;
-            var includesResolvableInLeaf = true;
             var referenceIncludeLevels = new List<MongoJoinScopeLevel>();
-            while (unwrappedLeafBody is IncludeExpression include)
-            {
-                // A collection or embedded (owned) Include needs nothing staged beyond the whole document.
-                if (include.Navigation is not { IsCollection: true }
-                    && !(include.Navigation is INavigation ownedNavigation && ownedNavigation.IsEmbedded()))
-                {
-                    if (TryResolveReferenceIncludeLevel(mongoQ, scope, rootParam, include, out var referenceLevel))
-                    {
-                        referenceIncludeLevels.Add(referenceLevel);
-                    }
-                    else
-                    {
-                        includesResolvableInLeaf = false;
-                    }
-                }
-
-                unwrappedLeafBody = include.EntityExpression;
-            }
+            var includesResolvableInLeaf = TryUnwrapIncludes(mongoQ, scope, rootParam, leafBody, referenceIncludeLevels, out var unwrappedLeafBody);
 
             if (includesResolvableInLeaf && MongoTransparentScopeResolver.TryResolveScopeDepth(
                     unwrappedLeafBody, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops,
@@ -655,19 +636,54 @@ internal static class NativeJoinScopeProjectionBinder
     }
 
     /// <summary>
-    /// Resolves a reference <see cref="IncludeExpression"/> wrapping a whole-entity join-scope leaf to the level whose <c>$lookup</c> backs it
+    /// Removes the Includes around <paramref name="body"/>, and adds the level of each reference that they or a <c>ThenInclude</c> below them load to
+    /// <paramref name="levels"/>. A collection or an embedded (owned) object needs nothing beyond the document that it is in, but a reference of the
+    /// owned object does.
+    /// </summary>
+    private static bool TryUnwrapIncludes(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, Expression body, List<MongoJoinScopeLevel> levels,
+        out Expression entity)
+    {
+        var resolved = true;
+        entity = body;
+        while (entity is IncludeExpression include)
+        {
+            if (include.Navigation is not { IsCollection: true })
+            {
+                resolved &= TryUnwrapIncludes(mongoQ, scope, rootParam, include.NavigationExpression, levels, out var target);
+                if (include.Navigation is not INavigation navigation || !navigation.IsEmbedded())
+                {
+                    if (TryResolveReferenceIncludeLevel(mongoQ, scope, rootParam, include, target, out var level))
+                    {
+                        levels.Add(level);
+                    }
+                    else
+                    {
+                        resolved = false;
+                    }
+                }
+            }
+
+            entity = include.EntityExpression;
+        }
+
+        return resolved;
+    }
+
+    /// <summary>
+    /// Resolves the target of a reference <see cref="IncludeExpression"/> to the level whose <c>$lookup</c> backs it
     /// (nav-expansion sets <see cref="IncludeExpression.NavigationExpression"/> to the join's <c>ti.Inner</c>). Admitted only for a non-embedded
-    /// reference whose NavigationExpression is exactly a whole-entity Inner leaf of a level joined on that navigation; a nested ThenInclude declines.
+    /// reference whose <paramref name="target"/> is exactly a whole-entity Inner leaf of a level joined on that navigation.
     /// </summary>
     private static bool TryResolveReferenceIncludeLevel(
-        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, IncludeExpression include,
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, IncludeExpression include, Expression target,
         [NotNullWhen(true)] out MongoJoinScopeLevel? level)
     {
         level = null;
         if (include.Navigation is not INavigation { IsCollection: false } navigation
             || navigation.IsEmbedded()
             || !MongoTransparentScopeResolver.TryResolveScopeDepth(
-                include.NavigationExpression, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops,
+                target, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops,
                 sourceCount: scope.Levels.Count, out var targetScopeIndex)
             || targetScopeIndex == 0
             || mongoQ.Joins[targetScopeIndex - 1].Navigation != navigation)

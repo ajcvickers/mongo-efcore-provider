@@ -2039,24 +2039,18 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
     [Theory]
     [InlineData("ReferenceThenReference")]
     [InlineData("ReferenceThenCollection")]
-    public void Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data(string shape)
+    public void Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_goes_native(string shape)
     {
-        // A ThenInclude off the reference Include's target isn't admitted (TryResolveReferenceIncludeLevel requires a
-        // join-scope Inner leaf): declines under NativeOnly; Native falls back and must fully populate the chain.
         var seed = SeedOwnersOrdersAndLines();
         using var nativeOnly = CreateContext(seed, MongoQueryProvider.NativeOnly,
-            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data) + shape + "_nativeOnly");
-        Assert.Throws<NativeTranslationNotSupportedException>(() => RunReferenceIncludeShape(nativeOnly, shape));
-
-        using var native = CreateContext(seed, MongoQueryProvider.Native,
-            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data) + shape + "_native");
+            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_goes_native) + shape + "_nativeOnly");
         using var driverLinq = CreateContext(seed, MongoQueryProvider.DriverLinq,
-            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data) + shape + "_driverLinq");
+            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_goes_native) + shape + "_driverLinq");
 
         var expected = ExpectedReferenceIncludeShape(seed, shape);
         Assert.NotEmpty(expected);
 
-        Assert.Equal(expected, RunReferenceIncludeShape(native, shape));
+        Assert.Equal(expected, RunReferenceIncludeShape(nativeOnly, shape));
         Assert.Equal(expected, RunReferenceIncludeShape(driverLinq, shape));
     }
 

@@ -1954,50 +1954,20 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             return structuralValue;
         }
 
-        var includeWrappers = new List<IncludeExpression>();
-        var unwrappedFoldedExpression = foldedExpression;
         // Two kinds of Include wrapper can be rebound:
         //  * Collection: NavigationExpression is left as is; its $lookup is registered by MongoProjectionBindingExpressionVisitor
         //    via VisitIncludeExpression below.
         //  * Reference (Set<Order>().Include(o => o.Customer).Select(o => new { o, o.CustomerID }), lowered to a LeftJoin): its
-        //    target is the join's Inner side, so its NavigationExpression is rebound by index like the leaf.
-        //    NativeJoinScopeProjectionBinder.TryResolveReferenceIncludeLevel admits only that shape and has staged the Inner
-        //    document into the $project.
-        // Anything else (a nested ThenInclude) falls through to BindProjectionByAlias, which fails loudly rather than yielding
+        //    target is the join's Inner side, so its NavigationExpression is rebound by index like the leaf, and so are the Includes
+        //    around it (a ThenInclude). NativeJoinScopeProjectionBinder.TryUnwrapIncludes admits only that shape and has staged the
+        //    Inner documents into the $project.
+        // Anything else falls through to BindProjectionByAlias, which fails loudly rather than yielding
         // silent nulls. Every wrapper is checked before anything is rebound, since AddToProjection mutates.
-        var allIncludesRebindable = true;
-        while (unwrappedFoldedExpression is IncludeExpression includeToUnwrap)
+        if (foldedExpression is not null && AreIncludesRebindable(foldedExpression))
         {
-            includeWrappers.Add(includeToUnwrap);
-            if (includeToUnwrap.Navigation is not { IsCollection: true } && !IsEmbeddedNavigation(includeToUnwrap.Navigation)
-                && !IsRebindableEntityShaper(includeToUnwrap.NavigationExpression))
-            {
-                allIncludesRebindable = false;
-            }
-
-            unwrappedFoldedExpression = includeToUnwrap.EntityExpression;
-        }
-
-        if (allIncludesRebindable && IsRebindableEntityShaper(unwrappedFoldedExpression))
-        {
-            var rebound = RebindEntityShaper(
-                mongoQueryExpression, (StructuralTypeShaperExpression)unwrappedFoldedExpression!, alias);
-
-            if (includeWrappers.Count == 0)
-            {
-                return rebound;
-            }
-
-            for (var i = includeWrappers.Count - 1; i >= 0; i--)
-            {
-                var navigationExpression = includeWrappers[i].Navigation is { IsCollection: true } || IsEmbeddedNavigation(includeWrappers[i].Navigation)
-                    ? includeWrappers[i].NavigationExpression
-                    : RebindEntityShaper(
-                        mongoQueryExpression, (StructuralTypeShaperExpression)includeWrappers[i].NavigationExpression, alias: null);
-                rebound = includeWrappers[i].Update(rebound, navigationExpression);
-            }
-
-            return projectionBindingExpressionVisitor.VisitIncludeExpression(mongoQueryExpression, (IncludeExpression)rebound);
+            return RebindIncludes(foldedExpression, alias) is var rebound && rebound is IncludeExpression reboundInclude
+                ? projectionBindingExpressionVisitor.VisitIncludeExpression(mongoQueryExpression, reboundInclude)
+                : rebound;
         }
 
         // A construction whose members are all whole-entity shapers (`o1 = new { o2 }`): the binder staged each level whole and
@@ -2020,6 +1990,25 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         return TryBindDocumentConstruction(mongoQueryExpression, alias, valueExpression, out var boundConstruction)
             ? boundConstruction
             : BindProjectionByAlias(mongoQueryExpression, alias, valueExpression);
+
+        // An owned object is read from the document of its owner, so only the references that are included below it are rebound.
+        static bool AreIncludesRebindable(Expression expression, bool isOwned = false)
+            => expression is IncludeExpression include
+                ? AreIncludesRebindable(include.EntityExpression, isOwned)
+                  && (include.Navigation is { IsCollection: true }
+                      || AreIncludesRebindable(include.NavigationExpression, IsEmbeddedNavigation(include.Navigation)))
+                : isOwned || IsRebindableEntityShaper(expression);
+
+        Expression RebindIncludes(Expression expression, string? entityAlias, bool isOwned = false)
+            => expression is IncludeExpression include
+                ? include.Update(
+                    RebindIncludes(include.EntityExpression, entityAlias, isOwned),
+                    include.Navigation is { IsCollection: true }
+                        ? include.NavigationExpression
+                        : RebindIncludes(include.NavigationExpression, null, IsEmbeddedNavigation(include.Navigation)))
+                : isOwned
+                    ? expression
+                    : RebindEntityShaper(mongoQueryExpression, (StructuralTypeShaperExpression)expression, entityAlias);
     }
 
     // The read side of what NativeJoinScopeProjectionBinder stages for a whole complex value and for an owned object of a joined entity.
