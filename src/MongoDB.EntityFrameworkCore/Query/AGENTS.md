@@ -146,9 +146,20 @@ Scope, joins, grouping:
     navigation which the referenced type's own query filter also reads (nav-expansion reuses the join inside the reference's subquery).
   - The element shaper includes the element's owned navigations (see above), and `BsonDocumentInjectingExpressionVisitor`
     must visit them, or an absent owned reference of an element is materialized rather than read as null.
+- **An expression over several documents of a joined row** (`o.Label == o.Customer.Region.Name`, `||`, sort keys, aggregates, projected
+  values; #217) goes through `NativeJoinScopeTranslator.TryRewriteJoined`, which gives each joined document its own parameter, and
+  `MongoExpressionTranslator`'s joined scopes (`MongoExpressionTranslator.JoinedScopes.cs`). A parameter with no scope declines, never resolves
+  by type. Every path the translator builds must go through the scope (`JoinPath`, `JoinedScope.Prefix`): an unprefixed one reads
+  the root's field of that name, without an error. A document that may be missing (a left-outer level, or one read through it) makes its
+  fields `NullSafe`, which is what gives the comparisons their null guards. An entity is compared by key, and `== null` tests its document. The
+  single-scope arms run first and keep their pipelines; this is what they decline. What it projects goes through `CreateValueProjection` (#244, below).
+- **A construction or conditional over a join that can't be read back whole is built by the shaper**
+  (`NativeJoinScopeProjectionBinder.TryStageClientMember`): one whose class map names a member differently (`Id` is `_id`), or any over a
+  chain. Each value it reads, and a conditional's test, is projected as `_cr<N>`; `MongoSelectDefinition.AddJoinedClientMember` keeps the
+  rest for `JoinedClientMemberBinder`, which also turns a query parameter into a read of the query context. Fallback pipelines have no
+  `_cr<N>`, so the mixed shaper throws for one instead of reading null.
 - **Bare join-scope leaves.** A bare scalar leaf over a chain re-roots onto the ONE scope its hop chain names
-  (`TryTranslateSingleScope`), never by CLR type; it declines when paging, ordering or a deferred paging snapshot exists
-  (the lowerer places a chain's paging after every `$lookup`). A bare INNER entity leaf (`HasBareJoinInnerEntityLeaf`)
+  (`TryTranslateSingleScope`), never by CLR type; paging is left to the join gate. A bare INNER entity leaf (`HasBareJoinInnerEntityLeaf`), of a chain too,
   is not the whole-entity streaming shape (that rewriter is typed by the root entity); it is read as a projection leaf instead,
   the inner document under its join level's prefix (`StreamedCollectionSubstituter.TryStreamJoinInner`, which also serves the inner
   entity beside other projected values). A reference Include on the inner entity keeps the DOM (see below). A construction whose members are ALL whole-entity
@@ -230,8 +241,8 @@ Scope, joins, grouping:
     (dangling data is the accepted divergence). Paging written AFTER the join applies to joined rows.
     Deferring moves the first paging op and what follows it; the filters and sorts ahead of it stay before the `$lookup`
     (`DeferPipelineOpsPastConfirmedJoin`), so they can use an index and the server stops joining once the page is full.
-  - **A collection Include's `$lookup` follows paging that waited for another join** (`MongoSelectLowerer.LookupsToRunAfterPaging`):
-    `OrderBy(o => o.Customer.City).Take(2)` with `Include(o => o.OrderDetails)` joins the details of 2 rows, not of all. Only a root-level array
+  - **A collection Include's `$lookup`, or an optional reference's by `_id`, follows paging that waited for another join** (`MongoSelectLowerer.LookupsToRunAfterPaging`):
+    `OrderBy(o => o.Customer.City).Take(2)` with `Include(o => o.OrderDetails)` joins the details of 2 rows, not of all. Only a root-level
     lookup that no held-back op and no other lookup may read moves. `MayRead` answers yes for a node it has no arm for, which keeps the old order;
     give a new node an arm only if you can name every path it reads.
 - **Aggregates and quantifiers over a referenced (cross-document) collection** (`c.Orders.Any/All/Count(pred)`,
@@ -457,8 +468,12 @@ Scope, joins, grouping:
   (`StructuralPath.TryResolveSelectorLeaf`). On the bridge, join-result complex hops read through the complex
   serializer, and the mixed reader's `_outer` redirect applies to every hop's source (`ResolveWholeDocumentSource`).
 - **Paging vs. joins.** EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector; recorded ops are
-  deferred until after the join unless the join is a left-outer reference navigation (reducers there decline). Paging
-  both before and after a join declines; paging *between* joins declines (`HasPagingRecordedBetweenJoins`). Deferring
+  deferred until after the join unless the join is a left-outer reference navigation (reducers there decline, unless an operator
+  read the joined side first, which puts their `$limit` after the join). Paging both before and after a join declines. Paging ahead
+  of the first operator that reads a joined document stays ahead of the `$lookup`s if it pages outer rows or no join changes the row count. Paging *between* joins:
+  a later join that can drop or repeat rows is recorded among `PostJoinOps` (`MongoJoinOp`, `AppendJoin`), as is every join after it, and the
+  lowerer emits its `$lookup` there; `MovePagingPastRecordedJoins` first moves paging that was recorded ahead of the earlier joins. Not after a
+  Distinct, and a collection Include over such a chain declines. Deferring
   paging past a non-1:1 join in a GroupBy silently changes group counts, so that declines.
 - **GroupBy over a join scope** needs a `TransparentIdentifier` key parameter and is confirmed only at the binder's
   commit point. Key parts/accumulators/conditions that may read an unmatched left-outer side decline unless every
@@ -611,9 +626,9 @@ Rendering (null/missing/dialect semantics):
   (`MongoProjection.ThrowsWhenUnmatched`) while MISSING still reads `default`. `Expression` stays the bare leaf, by which everything classifies and
   resolves it; only what renders the value uses `MongoProjection.ServerExpression` (`$project`, a projected `Distinct`'s key). A new consumer that
   renders a projection must too, or the null never arrives. A terminal `Min`/`Max` over such a leaf skips the null, as SQL does, and throws if nothing
-  else is left (`NativeAggregateReadBack.SkipsUnmatched`). The driver-LINQ push-down still answers `default`, so the shapes that
-  fall back do too: a converter, an owned member, a bare `c ? 0 : o.Customer.Rank`, `Min(o => o.Customer.Rank)`. Binding one natively (#217) must
-  go through `CreateValueProjection`, or skip the null.
+  else is left (`NativeAggregateReadBack.SkipsUnmatched`). So does `Min(o => o.Customer.Rank)` itself (`MongoCardinality.SkipsUnmatched`).
+  The driver-LINQ push-down still answers `default`, so a shape that falls back (a converter) does too. Binding another one natively must go through
+  `CreateValueProjection`, or skip the null.
 - **A null parameter for a non-nullable property serializes as BSON null** (`BsonValueSerializer.SerializeNullAware`), so
   `x.Rank == p` with `int? p = null` matches null/missing rows, as driver-LINQ did.
 - **`StructuralPath` is the single walker of mixed owned/complex hop chains for the native translator's member-chain and

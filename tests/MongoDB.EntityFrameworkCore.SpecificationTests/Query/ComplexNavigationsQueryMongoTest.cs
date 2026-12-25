@@ -48,7 +48,7 @@ public class ComplexNavigationsQueryMongoTest : ComplexNavigationsQueryTestBase<
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_inner._id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2._id" : { "$eq" : 0 } } }
 """);
     }
 #endif
@@ -125,7 +125,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelTwo.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_outer.Level1_Required_Id", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_inner._id" : 1 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse2", 0] } } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2._id" : { "$eq" : 1 } } }
 """);
     }
 
@@ -499,8 +499,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
     public override async Task Where_nav_prop_reference_optional1_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Where_nav_prop_reference_optional1_via_DefaultIfEmpty(async), "could not be translated");
+        await base.Where_nav_prop_reference_optional1_via_DefaultIfEmpty(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$or" : [{ "_lookup_Level2.Name" : { "$eq" : "L2 05" } }, { "_lookup_Level2_1.Name" : { "$eq" : "L2 07" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+""");
     }
 
 #if (EF10 || EF11)
@@ -517,8 +521,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
     public override async Task Where_nav_prop_reference_optional2_via_DefaultIfEmpty(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Where_nav_prop_reference_optional2_via_DefaultIfEmpty(async), "could not be translated");
+        await base.Where_nav_prop_reference_optional2_via_DefaultIfEmpty(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$or" : [{ "_lookup_Level2.Name" : { "$eq" : "L2 05" } }, { "_lookup_Level2_1.Name" : { "$ne" : "L2 42" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+""");
     }
 
 #if (EF10 || EF11)
@@ -670,7 +678,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$match" : { "$or" : [{ "_lookup_Level3.Name" : "L3 05" }, { "_lookup_Level2.Name" : { "$ne" : "L2 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$or" : [{ "_lookup_Level3.Name" : { "$eq" : "L3 05" } }, { "_lookup_Level2.Name" : { "$ne" : "L2 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 #endif
@@ -682,7 +690,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2_1" : { "$ifNull" : ["$_lookup_Level2_1", null] } } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2_1._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$match" : { "$or" : [{ "_lookup_Level2_1.Name" : { "$ne" : "L2 05" } }, { "_lookup_Level3.Name" : "L3 05" }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2_1._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$or" : [{ "_lookup_Level2.Name" : { "$ne" : "L2 05" } }, { "_lookup_Level3.Name" : { "$eq" : "L3 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 #endif
@@ -694,15 +702,19 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse3", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse3" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse3", null] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$match" : { "$or" : [{ "_lookup_OneToOne_Optional_FK_Inverse3.Name" : { "$ne" : "L2 05" } }, { "_lookup_OneToOne_Optional_FK_Inverse2.Name" : "L1 05" }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse3.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse3", 0] } } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse3" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse3", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$match" : { "$or" : [{ "_lookup_OneToOne_Optional_FK_Inverse3.Name" : { "$ne" : "L2 05" } }, { "_lookup_OneToOne_Optional_FK_Inverse2.Name" : { "$eq" : "L1 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 #endif
 
     public override async Task Complex_navigations_with_predicate_projected_into_anonymous_type(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Complex_navigations_with_predicate_projected_into_anonymous_type(async), "could not be translated");
+        await base.Complex_navigations_with_predicate_projected_into_anonymous_type(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3_1" } }, { "$unwind" : { "path" : "$_lookup_Level3_1", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$and" : [{ "$expr" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level3._id", null] }, { "$ifNull" : ["$_lookup_Level3_1._id", null] }] } }, { "_lookup_Level3_1._id" : { "$ne" : 7 } }] } }, { "$project" : { "Name" : "$Name", "Id" : "$_lookup_Level3_1._id", "_id" : 0 } }
+""");
     }
 
 #if (EF10 || EF11)
@@ -712,7 +724,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_
 
         AssertMql(
             """
-LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse3", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$match" : { "$and" : [{ "$expr" : { "$ne" : ["$_lookup_OneToOne_Required_FK_Inverse2", "$_lookup_OneToOne_Optional_FK_Inverse2"] } }, { "_lookup_OneToOne_Optional_FK_Inverse2._id" : { "$ne" : 7 } }] } }, { "$project" : { "Name" : "$Name", "_id" : "$_lookup_OneToOne_Optional_FK_Inverse2._id" } }
+LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse3.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse3", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$match" : { "$and" : [{ "$expr" : { "$ne" : ["$_lookup_OneToOne_Required_FK_Inverse2._id", { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2._id", null] }] } }, { "_lookup_OneToOne_Optional_FK_Inverse2._id" : { "$ne" : 7 } }] } }, { "$project" : { "Name" : "$Name", "Id" : "$_lookup_OneToOne_Optional_FK_Inverse2._id", "_id" : 0 } }
 """);
     }
 #endif
@@ -724,7 +736,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "_id" : "$_v._outer._id", "Name" : "$_v._outer.Name", "Inner" : { "$cond" : { "if" : { "$ne" : ["$_v._inner", null] }, "then" : { "_id" : "$_v._inner._id", "Name" : "$_v._inner.Name" }, "else" : null } } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : "$_lookup_Level2._id", "_cr2" : "$_lookup_Level2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -760,7 +772,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_v._inner.Level1_Required_Id" } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -768,8 +780,12 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 #if (EF10 || EF11)
     public override async Task Result_operator_nav_prop_reference_optional_Min(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Result_operator_nav_prop_reference_optional_Min(async), "Failure");
+        await base.Result_operator_nav_prop_reference_optional_Min(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$min" : "$_lookup_Level2.Level1_Required_Id" } } }
+""");
     }
 #endif
 
@@ -780,7 +796,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : "$_v._inner.Level1_Required_Id" } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$max" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -792,7 +808,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_v._inner.Level1_Required_Id" } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -804,7 +820,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_v._inner.Level1_Required_Id" } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -828,7 +844,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$sum" : { "$cond" : { "if" : { "$eq" : ["$_v._inner", null] }, "then" : 0, "else" : "$_v._inner.Level1_Required_Id" } } } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$sum" : { "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : 0 }, "else" : { "$ifNull" : ["$_lookup_Level2.Level1_Required_Id", null] } } } } } }
 """);
     }
 #endif
@@ -1020,7 +1036,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse3", "preserveNullAndEmptyArrays" : false } }, { "$sort" : { "_lookup_OneToOne_Required_FK_Inverse3._id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "_v" : "$_lookup_OneToOne_Required_FK_Inverse2.Name", "_id" : 0 } }
+LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse3.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse3", 0] } } }, { "$sort" : { "_lookup_OneToOne_Required_FK_Inverse3._id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse2", 0] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Required_FK_Inverse2.Name", "_id" : 0 } }
 """);
     }
 #else
@@ -1048,7 +1064,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$sort" : { "_lookup_Level2._id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$project" : { "_v" : "$_lookup_Level3.Name", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2._id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Level3.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -1069,7 +1085,7 @@ LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Required_Id
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_OneToOne_Required_FK_Inverse2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : false } }, { "$sort" : { "_lookup_OneToOne_Required_FK_Inverse2._id" : 1 } }, { "$limit" : 3 }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_OneToOne_Required_FK_Inverse2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : false } }, { "$sort" : { "_lookup_OneToOne_Required_FK_Inverse2._id" : 1 } }, { "$limit" : 3 }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 
@@ -1079,7 +1095,7 @@ LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Required_Id
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_OneToOne_Required_FK_Inverse2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : false } }, { "$sort" : { "_lookup_OneToOne_Required_FK_Inverse2._id" : 1 } }, { "$limit" : 3 }, { "$project" : { "_v" : "$_lookup_OneToOne_Required_FK_Inverse2.Name", "_id" : 0 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_OneToOne_Required_FK_Inverse2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : false } }, { "$sort" : { "_lookup_OneToOne_Required_FK_Inverse2._id" : 1 } }, { "$limit" : 3 }, { "$project" : { "_v" : "$_lookup_OneToOne_Required_FK_Inverse2.Name", "_id" : 0 } }
 """);
     }
 
@@ -1405,8 +1421,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if (EF10 || EF11)
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(bool async)
     {
-        // Fails: Skip/Take/Distinct between two cross-collection joins (Include/ThenInclude) not supported EF-X535
-        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async));
+        await base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Level2_1.Name", "_id" : 0 } }
+""");
     }
 #endif
 
@@ -1424,7 +1444,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -1436,7 +1456,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -1601,7 +1621,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "OneToMany_Required_Inverse3Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToMany_Required_Inverse3", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToMany_Required_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "$or" : [{ "_lookup_OneToOne_Required_FK_Inverse2.Name" : "L1 10" }, { "_lookup_OneToOne_Required_FK_Inverse2.Name" : "L1 01" }] } }, { "$sort" : { "Level2_Required_Id" : 1 } }, { "$skip" : 0 }, { "$limit" : 10 }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
+LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "OneToMany_Required_Inverse3Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse3" } }, { "$match" : { "_lookup_OneToMany_Required_Inverse3.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToMany_Required_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToMany_Required_Inverse3", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToMany_Required_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse2", 0] } } }, { "$match" : { "$or" : [{ "_lookup_OneToOne_Required_FK_Inverse2.Name" : { "$eq" : "L1 10" } }, { "_lookup_OneToOne_Required_FK_Inverse2.Name" : { "$eq" : "L1 01" } }] } }, { "$sort" : { "Level2_Required_Id" : 1 } }, { "$skip" : 0 }, { "$limit" : 10 }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 
@@ -1626,7 +1646,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "OneToMany_Requir
 
         AssertMql(
             """
-LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_lookup_Level2._id", "foreignField" : "Level1_Optional_Id", "pipeline" : [{ "$match" : { "Level1_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2_1" : { "$ifNull" : ["$_lookup_Level2_1", null] } } }, { "$project" : { "_v" : "$_lookup_Level2_1.Name", "_id" : 0 } }
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_lookup_Level2._id", "foreignField" : "Level1_Optional_Id", "pipeline" : [{ "$match" : { "Level1_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Level2_1.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -1637,7 +1657,7 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "loca
 
         AssertMql(
             """
-LevelTwo.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_outer.OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "Outer" : "$_outer", "Inner" : "$_inner", "_id" : 0 } }, { "$match" : { "Inner.Name" : { "$ne" : "L1 07" }, "Inner" : { "$ne" : null } } }, { "$project" : { "_v" : "$Outer._id", "_id" : 0 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse2" } }, { "$match" : { "_lookup_OneToMany_Required_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToMany_Required_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToMany_Required_Inverse2", 0] } } }, { "$match" : { "_lookup_OneToMany_Required_Inverse2.Name" : { "$ne" : "L1 07" } } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 
@@ -1671,7 +1691,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "OneToMany_Option
 
         AssertMql(
             """
-LevelTwo.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_outer.OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "Outer" : "$_outer", "Inner" : "$_inner", "_id" : 0 } }, { "$match" : { "$expr" : { "$eq" : ["$Inner", "$Inner"] } } }, { "$project" : { "_v" : "$Outer.Name", "_id" : 0 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse2" } }, { "$match" : { "_lookup_OneToMany_Required_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToMany_Required_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToMany_Required_Inverse2", 0] } } }, { "$match" : { } }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 
@@ -1682,7 +1702,7 @@ LevelTwo.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToOne_Optional_PK_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_PK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_PK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_PK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_PK_Inverse2", null] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToMany_Required_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "$expr" : { "$eq" : ["$_lookup_OneToMany_Required_Inverse2", "$_lookup_OneToOne_Optional_PK_Inverse2"] } } }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToOne_Optional_PK_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_PK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_PK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_PK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse2" } }, { "$match" : { "_lookup_OneToMany_Required_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToMany_Required_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToMany_Required_Inverse2", 0] } } }, { "$match" : { "$expr" : { "$eq" : ["$_lookup_OneToMany_Required_Inverse2._id", { "$ifNull" : ["$_lookup_OneToOne_Optional_PK_Inverse2._id", null] }] } } }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -2176,7 +2196,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$lookup" : { "from" : "LevelFour", "localField" : "_lookup_Level3._id", "foreignField" : "OneToOne_Optional_PK_Inverse4Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level4" } }, { "$unwind" : { "path" : "$_lookup_Level4", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level4" : { "$ifNull" : ["$_lookup_Level4", null] } } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : ["$_lookup_Level2", null] }, "then" : null, "else" : { "$cond" : { "if" : { "$eq" : ["$_lookup_Level3", null] }, "then" : null, "else" : "$_lookup_Level4.Name" } } } }, "L4 01"] } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelFour", "localField" : "_lookup_Level3._id", "foreignField" : "OneToOne_Optional_PK_Inverse4Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level4" } }, { "$unwind" : { "path" : "$_lookup_Level4", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level3", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$ifNull" : ["$_lookup_Level4.Name", null] } } } } }, { "$literal" : "L4 01" }] } } }
 """);
     }
 #endif
@@ -2217,7 +2237,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_v" } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$project" : { "_id" : "$_id" } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_id" } } }
 """);
     }
 
@@ -2234,7 +2254,7 @@ LevelOne.{ "$project" : { "_v" : "$_id", "_id" : 0 } }, { "$group" : { "_id" : n
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "$expr" : { "$eq" : [{ "$add" : ["$_outer._id", 7] }, "$_inner._id"] } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$eq" : [{ "$add" : ["$_id", 7] }, { "$ifNull" : ["$_lookup_Level2._id", null] }] } } }
 """);
     }
 #endif
@@ -2258,7 +2278,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$match" : { "_lookup_Level2" : null } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2._id" : { "$eq" : null } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 #endif
@@ -2270,7 +2290,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$match" : { "_lookup_Level2" : null } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2._id" : { "$eq" : null } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 #endif
@@ -2342,7 +2362,7 @@ LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$sort" : { "_v._inner.Name" : 1, "_v._outer._id" : 1 } }, { "$project" : { "_id" : "$_v._outer._id", "Name" : "$_v._outer.Name", "Level2" : { "$cond" : { "if" : { "$eq" : ["$_v._inner", null] }, "then" : null, "else" : { "_id" : "$_v._inner._id", "Name" : "$_v._inner.Name" } } } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2.Name" : 1, "_id" : 1 } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : "$_lookup_Level2._id", "else" : { "$literal" : null } } }, "_cr2" : "$_lookup_Level2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -2354,7 +2374,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$eq" : ["$_lookup_Level2", null] }, "then" : null, "else" : "$_lookup_Level3.Name" } }, "L"] } } }, { "$project" : { "_id" : "$_id", "Name" : "$Name", "Level2" : { "$cond" : { "if" : { "$eq" : ["$_lookup_Level2", null] }, "then" : null, "else" : { "_id" : "$_lookup_Level2._id", "Name" : "$_lookup_Level2.Name", "Level3" : { "$cond" : { "if" : { "$eq" : ["$_lookup_Level3", null] }, "then" : null, "else" : { "_id" : "$_lookup_Level3._id", "Name" : "$_lookup_Level3.Name" } } } } } } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$ifNull" : ["$_lookup_Level3.Name", null] } } }, { "$literal" : "L" }] } } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : "$_lookup_Level2._id", "else" : { "$literal" : null } } }, "_cr2" : "$_lookup_Level2.Name", "_cr3" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level3", null] }, null] }, "_cr4" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level3._id", null] }, null] }, "then" : "$_lookup_Level3._id", "else" : { "$literal" : null } } }, "_cr5" : "$_lookup_Level3.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -2372,7 +2392,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_id", "foreignField" : "Level2_Optional_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$project" : { "_id" : "$_id", "Name" : "$_lookup_Level3.Name", "Level2" : { "$cond" : { "if" : { "$eq" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] }, "then" : null, "else" : { "_id" : 0, "Name" : null } } } } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_id", "foreignField" : "Level2_Optional_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "Id" : "$_id", "Name" : "$_lookup_Level3.Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] }, null] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -2690,7 +2710,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Optional_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Optional_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToMany_Optional_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToMany_Optional_Inverse2" : { "$ifNull" : ["$_lookup_OneToMany_Optional_Inverse2", null] } } }, { "$match" : { "$or" : [{ "_lookup_OneToMany_Optional_Inverse2" : { "$ne" : null }, "_lookup_OneToMany_Optional_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }, { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ne" : null }, "_lookup_OneToOne_Optional_FK_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }] } }, { "$count" : "_v" }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Optional_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Optional_Inverse2" } }, { "$set" : { "_lookup_OneToMany_Optional_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToMany_Optional_Inverse2", 0] } } }, { "$match" : { "$or" : [{ "_lookup_OneToMany_Optional_Inverse2" : { "$ne" : null }, "_lookup_OneToMany_Optional_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }, { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ne" : null }, "_lookup_OneToOne_Optional_FK_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }] } }, { "$count" : "v" }
 """);
     }
 #endif
@@ -2742,7 +2762,7 @@ LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_inner._id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2._id" : { "$eq" : 0 } } }
 """);
     }
 #endif
@@ -3206,7 +3226,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$match" : { "$or" : [{ "_lookup_Level3.Name" : "L3 05" }, { "_lookup_Level2.Name" : { "$ne" : "L2 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Required_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$or" : [{ "_lookup_Level3.Name" : { "$eq" : "L3 05" } }, { "_lookup_Level2.Name" : { "$ne" : "L2 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 #endif
@@ -3218,7 +3238,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2_1" : { "$ifNull" : ["$_lookup_Level2_1", null] } } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2_1._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$match" : { "$or" : [{ "_lookup_Level2_1.Name" : { "$ne" : "L2 05" } }, { "_lookup_Level3.Name" : "L3 05" }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2_1._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$or" : [{ "_lookup_Level2.Name" : { "$ne" : "L2 05" } }, { "_lookup_Level3.Name" : { "$eq" : "L3 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 #endif
@@ -3230,7 +3250,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse3", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse3" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse3", null] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$match" : { "$or" : [{ "_lookup_OneToOne_Optional_FK_Inverse3.Name" : { "$ne" : "L2 05" } }, { "_lookup_OneToOne_Optional_FK_Inverse2.Name" : "L1 05" }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse3.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse3", 0] } } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse3" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse3", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$match" : { "$or" : [{ "_lookup_OneToOne_Optional_FK_Inverse3.Name" : { "$ne" : "L2 05" } }, { "_lookup_OneToOne_Optional_FK_Inverse2.Name" : { "$eq" : "L1 05" } }] } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 #endif
@@ -3242,7 +3262,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_
 
         AssertMql(
             """
-LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse3", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$match" : { "$and" : [{ "$expr" : { "$ne" : ["$_lookup_OneToOne_Required_FK_Inverse2", "$_lookup_OneToOne_Optional_FK_Inverse2"] } }, { "_lookup_OneToOne_Optional_FK_Inverse2._id" : { "$ne" : 7 } }] } }, { "$project" : { "Name" : "$Name", "_id" : "$_lookup_OneToOne_Optional_FK_Inverse2._id" } }
+LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse3" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse3.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse3" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse3", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Required_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Required_FK_Inverse2" } }, { "$match" : { "_lookup_OneToOne_Required_FK_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToOne_Required_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Required_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_OneToOne_Required_FK_Inverse3.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$match" : { "$and" : [{ "$expr" : { "$ne" : ["$_lookup_OneToOne_Required_FK_Inverse2._id", { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2._id", null] }] } }, { "_lookup_OneToOne_Optional_FK_Inverse2._id" : { "$ne" : 7 } }] } }, { "$project" : { "Name" : "$Name", "Id" : "$_lookup_OneToOne_Optional_FK_Inverse2._id", "_id" : 0 } }
 """);
     }
 #endif
@@ -3254,7 +3274,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "Level2_Required_
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "_id" : "$_v._outer._id", "Name" : "$_v._outer.Name", "Inner" : { "$cond" : { "if" : { "$ne" : ["$_v._inner", null] }, "then" : { "_id" : "$_v._inner._id", "Name" : "$_v._inner.Name" }, "else" : null } } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : "$_lookup_Level2._id", "_cr2" : "$_lookup_Level2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -3290,7 +3310,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$sum" : "$_v._inner.Level1_Required_Id" } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$sum" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -3298,8 +3318,12 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 #if EF8 || EF9
     public override async Task Result_operator_nav_prop_reference_optional_Min(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Result_operator_nav_prop_reference_optional_Min(async));
+        await base.Result_operator_nav_prop_reference_optional_Min(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$min" : "$_lookup_Level2.Level1_Required_Id" } } }
+""");
     }
 #endif
 
@@ -3310,7 +3334,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_max" : { "$max" : { "_v" : "$_v._inner.Level1_Required_Id" } } } }, { "$replaceRoot" : { "newRoot" : "$_max" } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$max" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -3322,7 +3346,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_v._inner.Level1_Required_Id" } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -3334,7 +3358,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$avg" : "$_v._inner.Level1_Required_Id" } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$avg" : "$_lookup_Level2.Level1_Required_Id" } } }
 """);
     }
 #endif
@@ -3358,7 +3382,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$group" : { "_id" : null, "_v" : { "$sum" : { "$cond" : { "if" : { "$eq" : ["$_v._inner", null] }, "then" : 0, "else" : "$_v._inner.Level1_Required_Id" } } } } }, { "$project" : { "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$group" : { "_id" : null, "v" : { "$sum" : { "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : 0 }, "else" : { "$ifNull" : ["$_lookup_Level2.Level1_Required_Id", null] } } } } } }
 """);
     }
 #endif
@@ -3394,7 +3418,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$sort" : { "_lookup_Level2._id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$project" : { "_v" : "$_lookup_Level3.Name", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2._id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Level3.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -3498,8 +3522,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if EF8 || EF9
     public override async Task GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async), "could not be translated");
+        await base.GroupJoin_on_a_subquery_containing_another_GroupJoin_projecting_outer(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Level2_1.Name", "_id" : 0 } }
+""");
     }
 #endif
 
@@ -3517,7 +3545,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -3529,7 +3557,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelOne", "localField" : "_lookup_Level2.Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$project" : { "_v" : "$_lookup_OneToOne_Optional_FK_Inverse2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -3637,7 +3665,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_lookup_Level2._id", "foreignField" : "Level1_Optional_Id", "pipeline" : [{ "$match" : { "Level1_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2_1" : { "$ifNull" : ["$_lookup_Level2_1", null] } } }, { "$project" : { "_v" : "$_lookup_Level2_1.Name", "_id" : 0 } }
+LevelOne.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$limit" : 2 }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_lookup_Level2._id", "foreignField" : "Level1_Optional_Id", "pipeline" : [{ "$match" : { "Level1_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level2_1" } }, { "$unwind" : { "path" : "$_lookup_Level2_1", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_v" : "$_lookup_Level2_1.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -3673,7 +3701,7 @@ LevelThree.{ "$lookup" : { "from" : "LevelTwo", "localField" : "OneToMany_Option
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToOne_Optional_PK_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_PK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_PK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_PK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_PK_Inverse2", null] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToMany_Required_Inverse2", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "$expr" : { "$eq" : ["$_lookup_OneToMany_Required_Inverse2", "$_lookup_OneToOne_Optional_PK_Inverse2"] } } }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "OneToOne_Optional_PK_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_PK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_PK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_PK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Required_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Required_Inverse2" } }, { "$match" : { "_lookup_OneToMany_Required_Inverse2.0" : { "$exists" : true } } }, { "$set" : { "_lookup_OneToMany_Required_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToMany_Required_Inverse2", 0] } } }, { "$match" : { "$expr" : { "$eq" : ["$_lookup_OneToMany_Required_Inverse2._id", { "$ifNull" : ["$_lookup_OneToOne_Optional_PK_Inverse2._id", null] }] } } }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -3981,7 +4009,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$lookup" : { "from" : "LevelFour", "localField" : "_lookup_Level3._id", "foreignField" : "OneToOne_Optional_PK_Inverse4Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level4" } }, { "$unwind" : { "path" : "$_lookup_Level4", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level4" : { "$ifNull" : ["$_lookup_Level4", null] } } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : ["$_lookup_Level2", null] }, "then" : null, "else" : { "$cond" : { "if" : { "$eq" : ["$_lookup_Level3", null] }, "then" : null, "else" : "$_lookup_Level4.Name" } } } }, "L4 01"] } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelFour", "localField" : "_lookup_Level3._id", "foreignField" : "OneToOne_Optional_PK_Inverse4Id", "pipeline" : [{ "$match" : { "OneToOne_Optional_PK_Inverse4Id" : { "$ne" : null } } }], "as" : "_lookup_Level4" } }, { "$unwind" : { "path" : "$_lookup_Level4", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level3", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$ifNull" : ["$_lookup_Level4.Name", null] } } } } }, { "$literal" : "L4 01" }] } } }
 """);
     }
 #endif
@@ -4025,7 +4053,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "$expr" : { "$eq" : [{ "$add" : ["$_outer._id", 7] }, "$_inner._id"] } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$eq" : [{ "$add" : ["$_id", 7] }, { "$ifNull" : ["$_lookup_Level2._id", null] }] } } }
 """);
     }
 #endif
@@ -4037,7 +4065,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$match" : { "_lookup_Level2" : null } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2._id" : { "$eq" : null } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 #endif
@@ -4049,7 +4077,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$match" : { "_lookup_Level2" : null } }, { "$limit" : 1 }, { "$project" : { "_id" : 0, "_v" : null } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2._id" : { "$eq" : null } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 #endif
@@ -4061,7 +4089,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_outer._id", "foreignField" : "Level1_Optional_Id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$sort" : { "_v._inner.Name" : 1, "_v._outer._id" : 1 } }, { "$project" : { "_id" : "$_v._outer._id", "Name" : "$_v._outer.Name", "Level2" : { "$cond" : { "if" : { "$eq" : ["$_v._inner", null] }, "then" : null, "else" : { "_id" : "$_v._inner._id", "Name" : "$_v._inner.Name" } } } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2.Name" : 1, "_id" : 1 } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : "$_lookup_Level2._id", "else" : { "$literal" : null } } }, "_cr2" : "$_lookup_Level2.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -4073,7 +4101,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level2" : { "$ifNull" : ["$_lookup_Level2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$eq" : ["$_lookup_Level2", null] }, "then" : null, "else" : "$_lookup_Level3.Name" } }, "L"] } } }, { "$project" : { "_id" : "$_id", "Name" : "$Name", "Level2" : { "$cond" : { "if" : { "$eq" : ["$_lookup_Level2", null] }, "then" : null, "else" : { "_id" : "$_lookup_Level2._id", "Name" : "$_lookup_Level2.Name", "Level3" : { "$cond" : { "if" : { "$eq" : ["$_lookup_Level3", null] }, "then" : null, "else" : { "_id" : "$_lookup_Level3._id", "Name" : "$_lookup_Level3.Name" } } } } } } } }
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_lookup_Level2._id", "foreignField" : "Level2_Optional_Id", "pipeline" : [{ "$match" : { "Level2_Optional_Id" : { "$ne" : null } } }], "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "then" : { "$literal" : null }, "else" : { "$ifNull" : ["$_lookup_Level3.Name", null] } } }, { "$literal" : "L" }] } } }, { "$project" : { "Id" : "$_id", "Name" : "$Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level2", null] }, null] }, "_cr1" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level2._id", null] }, null] }, "then" : "$_lookup_Level2._id", "else" : { "$literal" : null } } }, "_cr2" : "$_lookup_Level2.Name", "_cr3" : { "$eq" : [{ "$ifNull" : ["$_lookup_Level3", null] }, null] }, "_cr4" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Level3._id", null] }, null] }, "then" : "$_lookup_Level3._id", "else" : { "$literal" : null } } }, "_cr5" : "$_lookup_Level3.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -4085,7 +4113,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_id", "foreignField" : "Level2_Optional_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Level3" : { "$ifNull" : ["$_lookup_Level3", null] } } }, { "$project" : { "_id" : "$_id", "Name" : "$_lookup_Level3.Name", "Level2" : { "$cond" : { "if" : { "$eq" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] }, "then" : null, "else" : { "_id" : 0, "Name" : null } } } } }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelThree", "localField" : "_id", "foreignField" : "Level2_Optional_Id", "as" : "_lookup_Level3" } }, { "$unwind" : { "path" : "$_lookup_Level3", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "Id" : "$_id", "Name" : "$_lookup_Level3.Name", "_cr0" : { "$eq" : [{ "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] }, null] }, "_id" : 0 } }
 """);
     }
 #endif
@@ -4133,7 +4161,7 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 
         AssertMql(
             """
-LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ifNull" : ["$_lookup_OneToOne_Optional_FK_Inverse2", null] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Optional_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Optional_Inverse2" } }, { "$unwind" : { "path" : "$_lookup_OneToMany_Optional_Inverse2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_OneToMany_Optional_Inverse2" : { "$ifNull" : ["$_lookup_OneToMany_Optional_Inverse2", null] } } }, { "$match" : { "$or" : [{ "_lookup_OneToMany_Optional_Inverse2" : { "$ne" : null }, "_lookup_OneToMany_Optional_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }, { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ne" : null }, "_lookup_OneToOne_Optional_FK_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }] } }, { "$count" : "_v" }
+LevelTwo.{ "$lookup" : { "from" : "LevelOne", "localField" : "Level1_Optional_Id", "foreignField" : "_id", "as" : "_lookup_OneToOne_Optional_FK_Inverse2" } }, { "$set" : { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToOne_Optional_FK_Inverse2", 0] } } }, { "$lookup" : { "from" : "LevelOne", "localField" : "OneToMany_Optional_Inverse2Id", "foreignField" : "_id", "as" : "_lookup_OneToMany_Optional_Inverse2" } }, { "$set" : { "_lookup_OneToMany_Optional_Inverse2" : { "$arrayElemAt" : ["$_lookup_OneToMany_Optional_Inverse2", 0] } } }, { "$match" : { "$or" : [{ "_lookup_OneToMany_Optional_Inverse2" : { "$ne" : null }, "_lookup_OneToMany_Optional_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }, { "_lookup_OneToOne_Optional_FK_Inverse2" : { "$ne" : null }, "_lookup_OneToOne_Optional_FK_Inverse2.Name" : { "$regularExpression" : { "pattern" : "L1\\ 01", "options" : "s" } } }] } }, { "$count" : "v" }
 """);
     }
 #endif

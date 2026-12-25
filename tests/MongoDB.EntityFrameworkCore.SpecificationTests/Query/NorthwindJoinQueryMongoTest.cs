@@ -323,14 +323,12 @@ Customers.
 
     public override async Task Join_same_collection_multiple(bool async)
     {
-        // Fails: two navigation-less same-target-type joins chained off root, both plain inner Join;
-        // StripJoinForLookup declines the shape (bare key-equality hop has no navigation for the strip
-        // to key on) and the entity-shaped result can't fall back to driver-native rendering the way a
-        // scalar projection can (see GuardAgainstUnstrippableMultiJoin) - EF-X024
-        await AssertTranslationFailed(() => base.Join_same_collection_multiple(async));
+        await base.Join_same_collection_multiple(async);
 
         AssertMql(
-        );
+            """
+Customers.{ "$lookup" : { "from" : "Customers", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_Customer_1" } }, { "$match" : { "_lookup_Customer_1.0" : { "$exists" : true } } }, { "$set" : { "_lookup_Customer_1" : { "$arrayElemAt" : ["$_lookup_Customer_1", 0] } } }, { "$lookup" : { "from" : "Customers", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$match" : { "_lookup_Customer.0" : { "$exists" : true } } }, { "$set" : { "_lookup_Customer" : { "$arrayElemAt" : ["$_lookup_Customer", 0] } } }, { "$project" : { "_lookup_Customer_1" : "$_lookup_Customer_1", "_id" : 0 } }
+""");
     }
 
     public override async Task Join_same_collection_force_alias_uniquefication(bool async)
@@ -514,16 +512,12 @@ Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField
 
     public override async Task Join_GroupJoin_DefaultIfEmpty_Where(bool async)
     {
-        // Fails: Where over a flattened multi-join chain is not translated EF-X024.
-        // This shape has two INDEPENDENT joins onto the same target type (Orders), each with its own
-        // forced-unwind $lookup (EF-375). The composed Where can't be reattached to one of them
-        // unambiguously - both lookups resolve the same navigation with no chaining/prefix relationship
-        // to disambiguate by (see EF-369's TransparentIdentifierToLookupFieldRewriter.ResolveLookup,
-        // designed for self-referencing CHAINS, not independent siblings) - so the strip declines and,
-        // since native rendering can't represent two forced-unwind lookups either, translation is
-        // rejected rather than risk falling back to a native pipeline that would silently double-nest.
-        await AssertTranslationFailed(() => base.Join_GroupJoin_DefaultIfEmpty_Where(async));
-        AssertMql();
+        await base.Join_GroupJoin_DefaultIfEmpty_Where(async);
+
+        AssertMql(
+            """
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders_1" } }, { "$unwind" : { "path" : "$_lookup_Orders_1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$match" : { "_lookup_Orders_1" : { "$ne" : null }, "_lookup_Orders_1.CustomerID" : { "$eq" : "ALFKI" } } }, { "$project" : { "_lookup_Orders_1" : "$_lookup_Orders_1", "_id" : 0 } }
+""");
     }
 
     public override async Task GroupJoin_DefaultIfEmpty_Project(bool async)

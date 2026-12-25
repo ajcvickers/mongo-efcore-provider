@@ -42,7 +42,8 @@ internal sealed class MongoCardinality
         Type resultType,
         bool presenceOnly,
         object? presentValue,
-        bool unorderedLastRow = false)
+        bool unorderedLastRow = false,
+        bool skipsUnmatched = false)
     {
         Reducer = reducer;
         Aggregate = aggregate;
@@ -53,6 +54,7 @@ internal sealed class MongoCardinality
         PresenceOnly = presenceOnly;
         PresentValue = presentValue;
         UnorderedLastRow = unorderedLastRow;
+        SkipsUnmatched = skipsUnmatched;
     }
 
     /// <summary>Reducer kind for entity reducers; null for scalar aggregates.</summary>
@@ -86,6 +88,12 @@ internal sealed class MongoCardinality
     /// </summary>
     public bool UnorderedLastRow { get; }
 
+    /// <summary>
+    /// <see langword="true"/> for a <c>Min</c>/<c>Max</c> whose <see cref="Selector"/> is null for a reference that isn't there, and skips it
+    /// (<c>NativeAggregateReadBack.SkipsUnmatched</c>).
+    /// </summary>
+    public bool SkipsUnmatched { get; }
+
     /// <summary>Builds the IR for an entity-reducer terminal operator (First/FirstOrDefault/Single/SingleOrDefault).</summary>
     public static MongoCardinality ForReducer(MongoReducerKind kind, Type resultType, bool unorderedLastRow = false)
         => new(kind, null, null, default, null, resultType, presenceOnly: false, presentValue: null, unorderedLastRow);
@@ -98,6 +106,7 @@ internal sealed class MongoCardinality
         object? emptyValue,
         Type resultType,
         bool presenceOnly,
-        object? presentValue)
-        => new(null, op, selector, emptyBehavior, emptyValue, resultType, presenceOnly, presentValue);
+        object? presentValue,
+        bool skipsUnmatched = false)
+        => new(null, op, selector, emptyBehavior, emptyValue, resultType, presenceOnly, presentValue, skipsUnmatched: skipsUnmatched);
 }

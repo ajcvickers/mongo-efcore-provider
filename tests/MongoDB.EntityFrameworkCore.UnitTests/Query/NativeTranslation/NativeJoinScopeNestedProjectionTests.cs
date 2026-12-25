@@ -211,18 +211,17 @@ public class NativeJoinScopeNestedProjectionTests
     }
 
     [Fact]
-    public void Chained_join_scope_declines_nested_leaf()
+    public void Chained_join_scope_stages_the_members_of_a_nested_leaf()
     {
-        // A two-level join chain: the nested arm is depth-1-only, so this hits the ordinary arm's
-        // `Levels.Count > 1` decline.
+        // A two-level join chain: the nested arm is depth-1-only, so the shaper builds the value from its projected members.
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { Nested = new { Value = l.Sku } }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
         Assert.Equal(2, mongoQ.Select.JoinScope!.Levels.Count);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal("_cr0", Assert.Single(mongoQ.Select.Projection).Alias);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 
     [Fact]

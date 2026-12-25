@@ -73,6 +73,8 @@ internal static class MongoExpressionNegator
             MongoArrayAnyExpression e => e.Negate(),
             // Null-or-missing vs present partition every document, in both dialects.
             MongoElementNullCheckExpression e => e.Negate(),
+            // As above, for the document a join puts at an alias.
+            MongoLookupNullCheckExpression e => new MongoLookupNullCheckExpression(e.LookupAlias, !e.IsNotNull),
             // Null vs present partition every element (aggregation element scopes only).
             MongoCurrentElementNullCheckExpression e => e.Negate(),
             _ => null

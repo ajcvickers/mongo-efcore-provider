@@ -49,3 +49,9 @@ internal sealed record MongoLimitOp(MongoExpression Count) : MongoSelectOp;
 /// the result entity. The dedup first unsets it, so an outer row matched by several inner rows comes back once.
 /// </param>
 internal sealed record MongoDistinctOp(string? KeepOnlyField = null, string? ExcludeField = null) : MongoSelectOp;
+
+/// <summary>
+/// The <c>$lookup</c> and <c>$unwind</c> of a join that has to run after the ops before it, because they page the rows and the join can drop
+/// or multiply them. Only in <see cref="MongoSelectDefinition.PostJoinOps"/>.
+/// </summary>
+internal sealed record MongoJoinOp(JoinInfo Join) : MongoSelectOp;

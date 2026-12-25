@@ -566,9 +566,62 @@ public class MongoSelectLowererTests
             forceUnwind: false));
         query.Select.AppendLimit(new MongoConstantExpression(2, null));
 
-        var stages = new MongoSelectLowerer().Lower(query);
+        var stages = new MongoSelectLowerer().Lower(query).ToList();
 
-        Assert.IsType<MongoLimitStage>(stages[^1]);
+        Assert.True(
+            stages.FindIndex(s => s is MongoLookupStage l && l.Lookup == collection) < stages.FindIndex(s => s is MongoLimitStage));
+    }
+
+    // Only a lookup that keeps the row count can wait: left-outer, and by `_id`, of which there is one.
+    [Theory]
+    [InlineData("_id", true, true)]
+    [InlineData("_id", false, false)]
+    [InlineData("OtherId", true, false)]
+    public void A_reference_lookup_runs_after_the_post_join_paging_only_if_it_keeps_the_row_count(
+        string foreignField, bool leftOuter, bool expectedAfter)
+    {
+        var (query, _, _) = TestIncludeWithPostJoinOps();
+        var other = new LookupExpression(
+            query.CollectionExpression.EntityType, "Others", localField: "OtherId", foreignField, alias: "_lookup_Other", forceUnwind: true)
+        {
+            PreserveNullAndEmptyArrays = leftOuter
+        };
+        query.AddLookup(other);
+        query.Select.StartOrReplaceSort(new MongoOrdering(new MongoElementRefExpression("_lookup_Owner.Name", typeof(string)), Ascending: true));
+        query.Select.AppendLimit(new MongoConstantExpression(2, null));
+
+        var stages = new MongoSelectLowerer().Lower(query).ToList();
+
+        Assert.Equal(
+            expectedAfter,
+            stages.FindIndex(s => s is MongoLookupStage l && l.Lookup == other) > stages.FindIndex(s => s is MongoLimitStage));
+    }
+
+    [Fact]
+    public void A_placed_join_runs_between_the_ops_around_it_and_a_lookup_that_reads_it_runs_last()
+    {
+        var (query, reference, collection) = TestIncludeWithPostJoinOps();
+        var entityType = query.CollectionExpression.EntityType;
+        var placed = new LookupExpression(
+            entityType, "Others", localField: "OtherId", foreignField: "Key", alias: "_lookup_Other", forceUnwind: true);
+        var reader = new LookupExpression(
+            entityType, "Thirds", localField: "_lookup_Other.ThirdId", foreignField: "_id", alias: "_lookup_Third", forceUnwind: true);
+        query.AddLookup(placed);
+        query.AddLookup(reader);
+        query.Select.AppendLimit(new MongoConstantExpression(3, null));
+        query.Select.AppendJoin(new JoinInfo(entityType, isLeftOuter: true) { Lookup = placed });
+        query.Select.AppendSkip(new MongoConstantExpression(1, null));
+
+        Assert.True(query.Select.HasPlacedJoin);
+        var stages = new MongoSelectLowerer().Lower(query).Where(s => s is not MongoUnwindStage);
+
+        Assert.Collection(stages,
+            s => Assert.Same(reference, Assert.IsType<MongoLookupStage>(s).Lookup),
+            s => Assert.Same(collection, Assert.IsType<MongoLookupStage>(s).Lookup),
+            s => Assert.IsType<MongoLimitStage>(s),
+            s => Assert.Same(placed, Assert.IsType<MongoLookupStage>(s).Lookup),
+            s => Assert.IsType<MongoSkipStage>(s),
+            s => Assert.Same(reader, Assert.IsType<MongoLookupStage>(s).Lookup));
     }
 
     [Fact]

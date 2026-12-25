@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 using MongoDB.EntityFrameworkCore.Query.Visitors;
 using MongoDB.EntityFrameworkCore.UnitTests.TestUtilities;
 
@@ -411,33 +412,40 @@ public class JoinScopeWhereSlotPopulationTests
             Assert.IsType<MongoBinaryExpression>(matchOp.Predicate).Operator);
     }
 
-    /// <summary>A single comparison spanning two scopes (root vs. second level) has no single-scope translation: decline.</summary>
+    /// <summary>A single comparison spanning two scopes (root vs. second level).</summary>
     [Fact]
-    public void Where_comparing_two_scopes_of_chained_join_declines()
+    public void Where_comparing_two_scopes_of_chained_join_reads_both_documents()
     {
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e.o, e.r, l })
                 .Where(x => x.o.Name == x.l.Sku));
 
-        Assert.True(mongoQ.Select.HasUnsupportedOperator);
-        Assert.Empty(mongoQ.Select.PostJoinOps);
+        Assert.False(mongoQ.Select.HasUnsupportedOperator);
+        Assert.Empty(mongoQ.Select.PipelineOps);
+        var predicate = Assert.IsType<MongoMatchOp>(Assert.Single(mongoQ.Select.PostJoinOps)).Predicate;
+        var comparison = Assert.IsType<MongoBinaryExpression>(predicate);
+        Assert.Equal("Name", Assert.IsType<MongoFieldExpression>(comparison.Left).ElementName);
+        Assert.Equal(
+            mongoQ.Select.JoinScope!.Levels[1].InnerPrefix + ".Sku", Assert.IsType<MongoFieldExpression>(comparison.Right).ElementName);
     }
 
     /// <summary>
-    /// A null check on an INNER-join level is constant (the $unwind already dropped unmatched rows), so the chained arm
-    /// declines it rather than emitting a vacuous $match — same rule as the depth-1 null-check arm.
+    /// A null check on an INNER-join level never holds (the $unwind already dropped unmatched rows), so it is
+    /// the constant false.
     /// </summary>
     [Fact]
-    public void Where_null_check_on_inner_join_level_of_chained_join_declines()
+    public void Where_null_check_on_inner_join_level_of_chained_join_is_a_match_after_the_joins()
     {
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e.o, e.r, l })
                 .Where(x => x.l == null));
 
-        Assert.True(mongoQ.Select.HasUnsupportedOperator);
-        Assert.Empty(mongoQ.Select.PostJoinOps);
+        Assert.False(mongoQ.Select.HasUnsupportedOperator);
+        Assert.Empty(mongoQ.Select.PipelineOps);
+        var predicate = Assert.IsType<MongoMatchOp>(Assert.Single(mongoQ.Select.PostJoinOps)).Predicate;
+        Assert.Equal(false, Assert.IsType<MongoConstantExpression>(predicate).Value);
     }
 
     /// <summary>
@@ -461,26 +469,30 @@ public class JoinScopeWhereSlotPopulationTests
     }
 
     /// <summary>
-    /// A non-root whole-entity leaf (<c>x.l</c>) is NOT taken by the new arm: reading an Inner entity needs the
-    /// HasBareJoinInnerEntityLeaf read-side handling, which only exists at depth 1. Must stay Fallback.
+    /// A non-root whole-entity leaf (<c>x.l</c>) is projected under its join's alias.
     /// </summary>
     [Fact]
-    public void Inner_entity_leaf_over_chained_join_is_not_confirmed()
+    public void Inner_entity_leaf_over_chained_join_is_projected_from_its_joined_document()
     {
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e.o, e.r, l })
                 .Select(x => x.l));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
+        var alias = mongoQ.Select.JoinScope!.Levels[1].InnerPrefix;
+        var projection = Assert.Single(mongoQ.Select.Projection);
+        Assert.Equal(alias, projection.Alias);
+        Assert.Equal(alias, Assert.IsType<MongoElementRefExpression>(projection.Expression).Path);
+        // The row is not the entity's document, also when the entity has the root's type.
+        Assert.True(mongoQ.Select.HasBareJoinInnerEntityLeaf);
     }
 
     /// <summary>
-    /// Paging written BETWEEN the two joins sits in PipelineOps flagged "after a join"; confirming the chain would
-    /// defer it past BOTH $lookups (the known chain-paging gap), so the arm must decline.
+    /// Paging written BETWEEN the two joins is recorded ahead of both; it is moved between them, and the second join placed after it.
     /// </summary>
     [Fact]
-    public void Root_entity_leaf_over_chained_join_with_paging_between_joins_declines()
+    public void Root_entity_leaf_over_chained_join_with_paging_between_joins_places_the_second_join_after_it()
     {
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
@@ -488,17 +500,22 @@ public class JoinScopeWhereSlotPopulationTests
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e.o, e.r, l })
                 .Select(x => x.o));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
-        Assert.False(mongoQ.Select.HasConfirmedJoinLookup);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQ.Select.Route);
+        Assert.Empty(mongoQ.Select.PipelineOps);
+        Assert.Collection(
+            mongoQ.Select.PostJoinOps,
+            op => Assert.IsType<MongoLimitOp>(op),
+            op => Assert.Same(mongoQ.Joins[1], Assert.IsType<MongoJoinOp>(op).Join));
+        Assert.Equal(["$lookup", "$unwind", "$limit", "$lookup", "$unwind"], LowerToStageNames(mongoQ));
     }
 
     /// <summary>
     /// A first-level Where flips ActiveOps to PostJoinOps, so the Take written BETWEEN the joins lands in PostJoinOps,
-    /// which lowers after BOTH $lookup/$unwind blocks and would page the row-multiplied result of the second
-    /// (collection-navigation) join. The second join must mark the query non-native when it is recorded.
+    /// which lowers after the $lookup/$unwind blocks and would page the row-multiplied result of the second
+    /// (collection-navigation) join. So the second join is placed among those ops, after the Take.
     /// </summary>
     [Fact]
-    public void Paging_in_post_join_ops_ahead_of_a_row_multiplying_second_join_declines()
+    public void Paging_in_post_join_ops_stays_ahead_of_a_row_multiplying_second_join()
     {
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
@@ -507,23 +524,30 @@ public class JoinScopeWhereSlotPopulationTests
                 .Where(x => x.l.Sku == "A")
                 .Select(x => x.o));
 
-        Assert.True(mongoQ.Select.HasUnsupportedOperator);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
-        Assert.False(mongoQ.Select.HasConfirmedJoinLookup);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQ.Select.Route);
+        Assert.Equal(
+            ["$lookup", "$unwind", "$match", "$sort", "$limit", "$lookup", "$unwind", "$match"], LowerToStageNames(mongoQ));
     }
 
     /// <summary>Same, for the wrapped-projection arm (a result selector projecting leaves of two scopes).</summary>
     [Fact]
-    public void Paging_in_post_join_ops_ahead_of_a_row_multiplying_second_join_with_wrapped_projection_declines()
+    public void Paging_in_post_join_ops_stays_ahead_of_a_row_multiplying_second_join_with_wrapped_projection()
     {
         var mongoQ = TranslateThreeSourceJoinQuery((owners, orders, lines) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
                 .Where(x => x.r.Total > 0).OrderBy(x => x.r.Total).Take(1)
                 .Join(lines, e => e.r.Id, l => l.OrderId, (e, l) => new { e.o.Name, l.Sku }));
 
-        Assert.True(mongoQ.Select.HasUnsupportedOperator);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
+        Assert.Equal(
+            ["$lookup", "$unwind", "$match", "$sort", "$limit", "$lookup", "$unwind", "$project"], LowerToStageNames(mongoQ));
     }
+
+    private static string[] LowerToStageNames(MongoQueryExpression mongoQ)
+        => MongoPipelineFactory.Create(new MongoSelectLowerer().Lower(mongoQ), new MongoQueryLanguageRenderer())
+            .Build(new Dictionary<string, object?>())
+            .Select(stage => stage.GetElement(0).Name)
+            .ToArray();
 
     /// <summary>
     /// Paging written AFTER the second-level Where (so into PostJoinOps) with no later join pages the fully-joined

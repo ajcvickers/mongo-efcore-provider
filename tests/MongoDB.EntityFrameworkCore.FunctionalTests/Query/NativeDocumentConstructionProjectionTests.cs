@@ -628,14 +628,13 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
         spyLogger.AssertExecutedMqlContains("\"then\" : { \"Text\" : \"$Name\" }, \"else\" : { \"Text\" : \"$Country\" }");
     }
 
-    // Over a join scope the ternary is staged by NativeJoinScopeProjectionBinder and read back whole through IdName's
-    // class map (Id -> _id), which threw FormatException; it declines now.
+    // Read back whole, an IdName goes through its class map (Id -> _id), which threw FormatException: its members are read one by one instead.
     [Fact]
-    public void Join_scope_ternary_over_constructions_the_class_map_misreads_declines()
+    public void Join_scope_ternary_over_constructions_the_class_map_misreads_is_built_by_the_shaper()
     {
-        var collection = SeedPlaces(nameof(Join_scope_ternary_over_constructions_the_class_map_misreads_declines));
+        var collection = SeedPlaces(nameof(Join_scope_ternary_over_constructions_the_class_map_misreads_is_built_by_the_shaper));
 
-        var results = NativeModeAssert.DeclinesCleanly(mode =>
+        var results = NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = CreateContext(collection, mode);
             return (from a in db.Entities.AsNoTracking()

@@ -280,7 +280,7 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 
         AssertMql(
             """
-OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Planet" : { "$ifNull" : ["$_lookup_Planet", null] } } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$unwind" : { "path" : "$_lookup_Star", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Star" : { "$ifNull" : ["$_lookup_Star", null] } } }, { "$project" : { "_v" : "$_lookup_Star", "_id" : 0 } }, { "$project" : { "_lookup_Star" : "$_v", "_id" : 0 } }
+OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$set" : { "_lookup_Star" : { "$arrayElemAt" : ["$_lookup_Star", 0] } } }, { "$project" : { "_lookup_Star" : "$_lookup_Star", "_id" : 0 } }
 """);
     }
 
@@ -302,7 +302,7 @@ OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Cou
 
         AssertMql(
             """
-OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Planet" : { "$ifNull" : ["$_lookup_Planet", null] } } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$unwind" : { "path" : "$_lookup_Star", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Star" : { "$ifNull" : ["$_lookup_Star", null] } } }, { "$match" : { "_lookup_Star.Name" : "Sol" } }, { "$project" : { "_v" : "$_lookup_Star", "_id" : 0 } }, { "$project" : { "_lookup_Star" : "$_v", "_id" : 0 } }
+OwnedPerson.{ "$lookup" : { "from" : "Planet", "localField" : "PersonAddress.Country.PlanetId", "foreignField" : "_id", "as" : "_lookup_Planet" } }, { "$unwind" : { "path" : "$_lookup_Planet", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Star", "localField" : "_lookup_Planet.StarId", "foreignField" : "_id", "as" : "_lookup_Star" } }, { "$set" : { "_lookup_Star" : { "$arrayElemAt" : ["$_lookup_Star", 0] } } }, { "$match" : { "_lookup_Star.Name" : { "$eq" : "Sol" } } }, { "$project" : { "_lookup_Star" : "$_lookup_Star", "_id" : 0 } }
 """);
     }
 
