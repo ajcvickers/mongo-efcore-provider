@@ -24,6 +24,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Serializers;
@@ -89,7 +90,7 @@ internal sealed partial class MongoExpressionTranslator
             || !(leaf.Type.IsArray || BsonSerializerFactory.IsSupportedCollectionType(leaf.Type))
             || IsList(leaf)
             || !TryTranslateArray(leaf, out var translated)
-            || !translated.Element.IsDefaultSerialized
+            || !(translated.Element.IsDefaultSerialized || ReferenceEquals(translated.Element.Serializer, CharAsString))
             || translated.Element.ClrType != elementType
             || NativeDateTimeKindReadBack.ReferencesKindSensitiveProperty(translated)
             || !MongoAggregationExpressionRenderer.CanRender(translated))
@@ -369,7 +370,8 @@ internal sealed partial class MongoExpressionTranslator
             value = array.Element.IsDefaultSerialized ? TranslateOperand(item) : null;
             if (value is null
                 || value.Type.UnwrapNullableType() != array.Element.ClrType.UnwrapNullableType()
-                || !AllFieldsDefaultSerialized(value))
+                || !AllFieldsDefaultSerialized(value)
+                || IsCharAsString(value))
             {
                 return null;
             }
@@ -799,10 +801,24 @@ internal sealed partial class MongoExpressionTranslator
                && TranslateOperand(item) is { } computed
                && computed.Type.UnwrapNullableType() == element.ClrType.UnwrapNullableType()
                && AllFieldsDefaultSerialized(computed)
+               && !IsCharAsString(computed)
                && !NativeDateTimeKindReadBack.ReferencesKindSensitiveProperty(computed)
             ? computed
             : null;
     }
+
+    private static readonly CharSerializer CharAsString = new(BsonType.String);
+
+    // The first or last character of a string is a one-character string on the server, but a char in an array is stored as a number.
+    private static bool IsCharAsString(MongoExpression value)
+        => value switch
+        {
+            MongoStringFirstOrLastExpression => true,
+            MongoConvertExpression convert => IsCharAsString(convert.Operand),
+            MongoConditionalExpression conditional => IsCharAsString(conditional.IfTrue) || IsCharAsString(conditional.IfFalse),
+            MongoCoalesceExpression coalesce => IsCharAsString(coalesce.Left) || IsCharAsString(coalesce.Right),
+            _ => false
+        };
 
     private MongoArrayExpression? TranslateStoredArray(Expression node)
     {
@@ -873,8 +889,17 @@ internal sealed partial class MongoExpressionTranslator
                     ? null
                     : source.Map(new MongoFieldExpression(field.Property, field.ElementName), ForProperty(field.Property, selector.Body.Type));
 
+            // Select(t => t.FirstOrDefault()): an array of one-character strings.
+            case MongoStringFirstOrLastExpression character
+                when AllFieldsDefaultSerialized(character) && MongoAggregationExpressionRenderer.CanRender(character)
+                                                           && selector.Body.Type == typeof(char):
+                return source.Map(
+                    character,
+                    new MongoArrayElementInfo(typeof(char), CharAsString, Property: null, StructuralType: null, IsDefaultSerialized: false));
+
             // Computed, so it is read as its type's default BSON. A date computed from a Local-kind property would need that property.
             case var computed when AllFieldsDefaultSerialized(computed)
+                                   && !IsCharAsString(computed)
                                    && !NativeDateTimeKindReadBack.ReferencesKindSensitiveProperty(computed)
                                    && MongoAggregationExpressionRenderer.CanRender(computed)
                                    && IsComputedScalar(selector.Body.Type):

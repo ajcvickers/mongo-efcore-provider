@@ -938,6 +938,9 @@ Shapers and projections:
   - **`StartsWith`/`EndsWith`/`Contains` with a term that is computed or read from an array** (`list.Any(p => x.Name.StartsWith(p))`) is
     `$indexOfCP`, with a null on either side matching nothing. Field-to-field keeps the driver's form, which fails on the server for a null term.
     Ignoring case declines: `$toLower` only folds ASCII.
+  - **`string.FirstOrDefault()` is a `char` that the server holds as a string**, but a `char` in an array is stored as a number (`IsCharAsString`). A
+    list item or `Contains` item of that kind declines. `Select(t => t.FirstOrDefault())` gives an array of strings (`CharAsString`), which can be
+    counted, projected and searched for a constant.
   - **A null list parameter is empty in a set operator, but equals no array.** An array expression itself is never null.
   - **`array == list` is `{ "Nums": { $eq: [..] } }`** for a stored array and a list of values, which an index can serve; anything else compares in `$expr`.
     Not for an empty list, which a missing array equals.

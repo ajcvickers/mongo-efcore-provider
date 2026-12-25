@@ -53,6 +53,7 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
         public Guid Key { get; set; }
         public Color Color { get; set; }
         public bool Flag { get; set; }
+        public char Grade { get; set; }
         public TimeSpan Span { get; set; }
         public int Converted { get; set; }
         public List<int> Nums { get; set; } = [];
@@ -74,17 +75,17 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
     private static List<Row> CreateRows()
         =>
         [
-            new() { Id = "a", Rank = 0, NRank = null, Level = 0, Small = 1, Ratio = 0.5, Price = 1.5m, Str = null, Date = D1, Key = G1 },
+            new() { Id = "a", Rank = 0, NRank = null, Level = 0, Small = 1, Ratio = 0.5, Price = 1.5m, Str = null, Date = D1, Key = G1, Grade = 'a' },
             new()
             {
                 Id = "b", Rank = 1, NRank = 1, Level = 2, Small = 2, Ratio = 1.5, Price = 2.5m, Str = "a", Date = D2, Key = G2, Color = Color.Green,
-                Flag = true, Span = TimeSpan.FromHours(1), Converted = 1, Nums = [1, 2, 3], Tags = ["a", "$Str"],
+                Flag = true, Grade = 'b', Span = TimeSpan.FromHours(1), Converted = 1, Nums = [1, 2, 3], Tags = ["a", "$Str"],
                 Addresses = [new() { City = "Oslo", Zip = 10 }]
             },
             new()
             {
                 Id = "c", Rank = 2, NRank = 5, Level = 1, Small = -1, Ratio = 2.5, Price = 0.5m, Str = "$Str", Date = D2, Key = G1, Color = Color.Blue,
-                Span = TimeSpan.FromHours(2), Converted = 2, Nums = [10], Tags = ["b"],
+                Grade = 'c', Span = TimeSpan.FromHours(2), Converted = 2, Nums = [10], Tags = ["b"],
                 Addresses = [new() { City = "Rome", Zip = 1 }, new() { City = "Oslo", Zip = 2 }]
             },
             new()
@@ -115,6 +116,8 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
     private static readonly Guid[] Guids = [G1];
     private static readonly Color[] Colors = [Color.Green, Color.Blue];
     private static readonly TimeSpan[] Spans = [TimeSpan.FromHours(1)];
+    private static readonly char[] Chars = ['a', 'b', 'x'];
+    private static readonly char Letter = 'a';
     private static readonly int One = 1;
     private static readonly string Dollar = "$Str";
 
@@ -243,6 +246,20 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
         ["constant_endswith_row"] = (x => "$Str".EndsWith(x.Str!), x => Test("$Str", x.Str, (a, b) => a.EndsWith(b))),
         ["constant_variable_contains_row"] = (x => "$$ROOT".Contains(x.Str!), x => Test("$$ROOT", x.Str, (a, b) => a.Contains(b))),
 
+        // Characters: C# compares them as integers. Rows d and e have the character 0.
+        ["char_index"] = (x => Chars[x.Rank] == 'b', x => At(Chars, x.Rank) == 'b'),
+        ["char_count"] = (x => Chars.Count(c => c == x.Grade) == 1, null),
+        ["char_count_greater"] = (x => Chars.Count(c => c > x.Grade) == 2, null),
+        ["char_first_or_default"] = (x => Chars.FirstOrDefault(c => c < x.Grade) == '\0', null),
+        ["char_inline_max"] = (x => new[] { 'b', x.Grade }.Max() == 'b', null),
+        ["char_inline_contains"] = (x => new[] { 'a', x.Grade }.Contains('b'), null),
+        ["char_contains_row"] = (x => Chars.Contains(x.Grade), null),
+        // An array of the first characters is an array of strings on the server
+        ["char_map_contains"] = (x => x.Tags.Select(t => t.FirstOrDefault()).Contains('a'), null),
+        ["char_map_contains_captured"] = (x => x.Tags.Select(t => t.LastOrDefault()).Contains(Letter), null),
+        ["char_map_inline_contains"] = (x => new[] { x.Str ?? "", "b" }.Select(s => s.FirstOrDefault()).Contains('a'), null),
+        ["char_map_count"] = (x => x.Tags.Select(t => t.FirstOrDefault()).Count() == 2, null),
+
         // Combined
         ["conditional"] = (x => (x.Rank >= 0 && x.Rank < 3 ? Ints[x.Rank] : -1) == 30, null)
     };
@@ -275,6 +292,9 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
         ["index_nullable"] = Projects(x => (int?)Ints[x.Rank], x => At(Ints, x.Rank)),
         ["index_string"] = Projects(x => Strings[x.Rank], x => RefAt(Strings, x.Rank)!),
         ["index_guarded"] = Projects(x => x.Rank >= 0 && x.Rank < 3 ? Strings[x.Rank] : "none"),
+        ["index_char"] = Projects(x => (char?)Chars[x.Rank], x => At(Chars, x.Rank)),
+        ["max_char"] = Projects(x => new[] { 'b', x.Grade }.Max()),
+        ["char_map"] = Projects(x => x.Tags.Select(t => t.FirstOrDefault()).ToList()),
         ["contains"] = Projects(x => new[] { 30, x.Rank }.Contains(x.Level)),
         ["concat_list"] = Projects(x => Ints.Concat(x.Nums).ToList()),
         ["where_list"] = Projects(x => Ints.Where(i => i > x.Rank).ToList()),
@@ -350,6 +370,29 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
                  })
         {
             Assert.ThrowsAny<Exception>(() => db.Entities.Where(predicate).ToList());
+        }
+    }
+
+    // The first character of a string is a string on the server, and a char in a list is a number, so they would never be equal.
+    [Fact]
+    public void The_first_character_of_a_string_beside_a_list_of_characters_is_refused()
+    {
+        using var db = Seed(out _);
+
+        foreach (var predicate in new Expression<Func<Row, bool>>[]
+                 {
+                     x => Chars.Count(c => c == x.Str!.FirstOrDefault()) == 1,
+                     x => Chars.Contains(x.Str!.FirstOrDefault()),
+                     x => Chars.Contains(x.Flag ? x.Str!.LastOrDefault() : x.Grade),
+                     x => new[] { 'x', x.Str!.FirstOrDefault() }.Contains('a'),
+                     x => new[] { x.Grade, x.Str!.FirstOrDefault() }.Max() == 'b',
+                     x => x.Tags.Select(s => s.FirstOrDefault()).Contains(x.Grade),
+                     x => x.Tags.Select(s => s.FirstOrDefault()).Any(c => c == x.Grade),
+                     x => x.Tags.Select(s => s.FirstOrDefault()).Max() == 'b',
+                     x => x.Tags.Select(s => x.Flag ? s.FirstOrDefault() : x.Grade).Contains('b')
+                 })
+        {
+            Assert.Throws<NativeTranslationNotSupportedException>(() => db.Entities.Where(predicate).ToList());
         }
     }
 
