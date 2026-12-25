@@ -1746,7 +1746,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "String" : { "$eq" : "foo" } } }
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : true } }
 """);
     }
 #endif
@@ -3316,7 +3316,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$s
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : true } }
 """);
     }
 #endif

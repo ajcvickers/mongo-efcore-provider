@@ -19,7 +19,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Infrastructure;
-using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 
@@ -28,7 +27,7 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 /// EF8/EF9 EF passes <c>o</c> as a plain <see cref="System.Linq.Expressions.ParameterExpression"/> named
 /// <c>__o</c> (EF10: a <c>QueryParameterExpression</c>). The native translator took it for a ROW root (its CLR type is the
 /// entity type), so <c>c.Address == o.Address</c> compared the field with itself and returned every row. A query-parameter
-/// root is now never a row root: the shape declines (NativeOnly throws, Native falls back to the driver's correct rows).
+/// root is never a row root, and what the query reads from it is evaluated once per execution (#293).
 /// Every answer is hand-written: ann (Paris, 1), bob (Rome, 2); probe o = {Name "x", Address (Paris, 1)}.
 /// </summary>
 [XUnitCollection("QueryTests")]
@@ -105,19 +104,12 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
         return new ShopContext(builder.Options, collection);
     }
 
-    // NativeOnly declines; Native falls back and, like DriverLinq, serves the hand-written rows.
     // A compiled query is bound to one model, and every context here builds its own: compile once per context.
-    private void Declines(System.Linq.Expressions.Expression<Func<ShopContext, Customer, IQueryable<string>>> query, string[] expected,
+    private void Returns(System.Linq.Expressions.Expression<Func<ShopContext, Customer, IQueryable<string>>> query, string[] expected,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
         var collection = Seed(name);
-        using (var db = Context(collection, MongoQueryProvider.NativeOnly))
-        {
-            var compiled = EF.CompileQuery(query);
-            Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => compiled(db, Probe).ToList()));
-        }
-
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             using var db = Context(collection, mode);
             var compiled = EF.CompileQuery(query);
@@ -147,25 +139,20 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
     [Fact]
     public void Whole_complex_value_equal_to_a_compiled_entity_parameters_value()
     {
-        // RED (5547cfa2, EF8/EF9): NativeOnly [ann, bob] for `==` (the field compared with itself) and [] for `!=`. Now as on
-        // EF10: native declines a whole value read off a query parameter, and the driver-LINQ fallback refuses a whole complex
-        // value comparison loudly, never wrong rows. Compare the members instead (the leaf tests below).
-        foreach (var query in new[] { ComplexEquality, ComplexNotEqual })
+        // RED (5547cfa2, EF8/EF9): [ann, bob] for `==` (the field compared with itself) and [] for `!=`.
+        foreach (var (query, expected) in new[] { (ComplexEquality, "ann"), (ComplexNotEqual, "bob") })
         {
-            var collection = Seed(nameof(Whole_complex_value_equal_to_a_compiled_entity_parameters_value) + (query == ComplexEquality ? "eq" : "ne"));
-            using (var db = Context(collection, MongoQueryProvider.NativeOnly))
-            {
-                var compiled = EF.CompileQuery(query);
-                Assert.IsType<NativeTranslationNotSupportedException>(Record.Exception(() => compiled(db, Probe).ToList()));
-            }
-
-            foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+            var collection = Seed(nameof(Whole_complex_value_equal_to_a_compiled_entity_parameters_value) + expected);
+            foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
             {
                 using var db = Context(collection, mode);
-                var compiled = EF.CompileQuery(query);
-                var ex = Assert.Throws<NotSupportedException>(() => compiled(db, Probe).ToList());
-                Assert.Contains("as a whole value is not supported", ex.Message);
+                Assert.Equal(expected, Assert.Single(EF.CompileQuery(query)(db, Probe).ToList()));
             }
+
+            // Driver LINQ refuses a whole complex value.
+            using var driverLinq = Context(collection, MongoQueryProvider.DriverLinq);
+            var ex = Assert.Throws<NotSupportedException>(() => EF.CompileQuery(query)(driverLinq, Probe).ToList());
+            Assert.Contains("as a whole value is not supported", ex.Message);
         }
     }
 
@@ -173,18 +160,18 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
     public void Complex_leaf_equal_to_a_compiled_entity_parameters_leaf()
     {
         // RED (5547cfa2, EF8/EF9): [ann, bob].
-        Declines(ComplexLeaf, ["ann"]);
-        Declines(ReversedLeaf, ["bob"]);
+        Returns(ComplexLeaf, ["ann"]);
+        Returns(ReversedLeaf, ["bob"]);
     }
 
     [Fact]
     public void Root_scalar_equal_to_a_compiled_entity_parameters_member()
         // NON-complex (pre-existing at origin/EF-322c on EF8/EF9): [ann, bob] natively, now [] (no Name "x").
-        => Declines(Scalar, []);
+        => Returns(Scalar, []);
 
     [Fact]
     public void Owned_leaf_equal_to_a_compiled_entity_parameters_owned_leaf()
-        => Declines(OwnedHop, ["ann"]);
+        => Returns(OwnedHop, ["ann"]);
 
 #if !EF8 && !EF9
     private static readonly System.Linq.Expressions.Expression<Func<ShopContext, Customer, IQueryable<string>>> ElementScope
@@ -192,6 +179,6 @@ public class ComplexTypeCompiledQueryParameterTests(TemporaryDatabaseFixture dat
 
     [Fact]
     public void Complex_element_leaf_equal_to_a_compiled_entity_parameters_leaf()
-        => Declines(ElementScope, ["ann"]);
+        => Returns(ElementScope, ["ann"]);
 #endif
 }
