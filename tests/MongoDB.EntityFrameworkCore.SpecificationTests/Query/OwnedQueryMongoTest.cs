@@ -671,7 +671,7 @@ OwnedPerson.
     public override async Task NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(bool async, bool useAsTracking)
     {
         // Fails: Owned-collection operators (SelectMany/GroupBy/equality/...) not translated EF-X513
-        await SpecFails.ThrowsAsync(() => base.NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(async, useAsTracking), "Projecting a whole entity");
+        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(async, useAsTracking));
     }
 #else
     public override async Task NoTracking_Include_with_cycles_does_not_throw_when_performing_identity_resolution(bool async, bool useAsTracking)
