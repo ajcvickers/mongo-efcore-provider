@@ -779,7 +779,7 @@ JsonEntitiesInheritance.{ "$project" : { "Id" : "$_id", "ReferenceOnBase" : "$Re
 
         AssertMql(
             """
-JsonEntitiesInheritance.{ "$match" : { "_t" : "JsonEntityInheritanceDerived" } }
+JsonEntitiesInheritance.{ "$match" : { "_t" : { "$eq" : "JsonEntityInheritanceDerived" } } }, { "$project" : { "Id" : "$_id", "ReferenceOnBase" : "$ReferenceOnBase", "ReferenceOnDerived" : "$ReferenceOnDerived", "CollectionOnBase" : "$CollectionOnBase", "CollectionOnDerived" : "$CollectionOnDerived", "_id" : "$_id" } }
 """);
     }
 

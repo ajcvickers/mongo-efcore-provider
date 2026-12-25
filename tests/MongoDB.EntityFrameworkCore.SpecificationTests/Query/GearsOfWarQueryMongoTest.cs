@@ -954,7 +954,7 @@ Gears.{ "$unionWith" : { "coll" : "Gears", "pipeline" : [] } }, { "$count" : "v"
 
         AssertMql(
             """
-Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "_v" : "$FullName", "_id" : 0 } }] } }, { "$count" : "_v" }
+Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "_v" : "$FullName", "_id" : 0 } }] } }, { "$count" : "v" }
 """);
     }
 
@@ -964,7 +964,7 @@ Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : {
 
         AssertMql(
             """
-Gears.{ "$project" : { "Gear" : "$$ROOT", "Name" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "Gear" : "$$ROOT", "Name" : "$FullName", "_id" : 0 } }] } }, { "$count" : "_v" }
+Gears.{ "$project" : { "Gear" : "$$ROOT", "Name" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "Gear" : "$$ROOT", "Name" : "$FullName", "_id" : 0 } }] } }, { "$count" : "v" }
 """);
     }
 
@@ -1834,7 +1834,7 @@ Weapons.{ "$project" : { "Name" : "$Name", "Length" : { "$cond" : { "if" : { "$e
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -1844,7 +1844,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "f" : "$$ROOT", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -1854,7 +1854,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -1864,7 +1864,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -1875,7 +1875,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "Name" : "$_v._outer.Name", "Threat" : "$_v._inner.ThreatLevel", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "Name" : "$Name", "Threat" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "then" : "$_lookup_Commander.ThreatLevel", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -1887,7 +1887,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "f" : "$$ROOT", "Name" : "$Name", "Threat" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "then" : "$_lookup_Commander.ThreatLevel", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -1899,7 +1899,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "Name" : "$_v._outer.Name", "Threat" : "$_v._inner.ThreatLevel", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "Name" : "$Name", "Threat" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "then" : "$_lookup_Commander.ThreatLevel", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -1911,7 +1911,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "Name" : "$_v._outer.Name", "CommanderName" : "$_v._inner._id", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "Name" : "$Name", "CommanderName" : "$_lookup_Commander._id", "_id" : 0 } }
 """);
     }
 #endif
@@ -1943,8 +1943,12 @@ Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Nam
 #if (EF10 || EF11)
     public override async Task Include_on_derived_entity_using_OfType(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include_on_derived_entity_using_OfType(async), "Failure");
+        await base.Include_on_derived_entity_using_OfType(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_id", "foreignField" : "LocustHordeId", "as" : "_lookup_Leaders" } }
+""");
     }
 #endif
 
@@ -2021,7 +2025,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "for
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : ["$CommanderName", null] }, "then" : "$CommanderName", "else" : null } }, "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$CommanderName", null] }, null] }, "then" : { "$ifNull" : ["$CommanderName", null] }, "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #else
@@ -2039,7 +2043,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_v" : { "$co
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : ["$CommanderName", null] }, "then" : "$Eradicated", "else" : null } }, "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$CommanderName", null] }, null] }, "then" : { "$ifNull" : ["$Eradicated", null] }, "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #else
@@ -2183,8 +2187,8 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignF
 #if (EF10 || EF11)
     public override async Task ThenInclude_collection_on_derived_after_derived_reference(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.ThenInclude_collection_on_derived_after_derived_reference(async), "Expression not supported");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.ThenInclude_collection_on_derived_after_derived_reference(async), "could not be translated");
     }
 #endif
 
@@ -2211,8 +2215,8 @@ Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$_i
 #if (EF10 || EF11)
     public override async Task Multiple_derived_included_on_one_method(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Multiple_derived_included_on_one_method(async), "Expression not supported");
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
+        await SpecFails.ThrowsAsync(() => base.Multiple_derived_included_on_one_method(async), "could not be translated");
     }
 #endif
 
@@ -2678,7 +2682,7 @@ Gears.{ "$sort" : { "FullName" : -1 } }, { "$limit" : 1 }, { "$lookup" : { "from
 
         AssertMql(
             """
-LocustLeaders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "_outer.HighCommandId", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "_v" : "$_v._inner.Name", "_id" : 0 } }
+LocustLeaders.{ "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }, { "$project" : { "_v" : "$_lookup_HighCommand.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -2700,7 +2704,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "fore
 
         AssertMql(
             """
-LocustLeaders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "_outer.HighCommandId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "$expr" : "$_inner.IsOperational" } }
+LocustLeaders.{ "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }, { "$match" : { "_lookup_HighCommand.IsOperational" : { "$eq" : true } } }
 """);
     }
 #endif
@@ -2756,7 +2760,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "for
 
         AssertMql(
             """
-LocustLeaders.{ "$match" : { "_t" : "LocustCommander" } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "_outer.HighCommandId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "Outer" : "$_outer", "Inner" : "$_inner", "_id" : 0 } }, { "$sort" : { "Inner._id" : 1, "Outer._id" : 1 } }, { "$project" : { "_v" : "$Outer._id", "_id" : 0 } }
+LocustLeaders.{ "$match" : { "_t" : { "$eq" : "LocustCommander" } } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$match" : { "_lookup_HighCommand.0" : { "$exists" : true } } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }, { "$sort" : { "_lookup_HighCommand._id" : 1, "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 
@@ -3750,24 +3754,36 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Dom" } } }, { "$lookup" : { "fr
 #if (EF10 || EF11)
     public override async Task Nav_rewrite_with_convert1(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.TranslationFailedAsync(() => base.Nav_rewrite_with_convert1(async));
+        await base.Nav_rewrite_with_convert1(async);
+
+        AssertMql(
+            """
+Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$project" : { "_v" : "$_lookup_Commander", "_id" : 0 } }, { "$project" : { "_lookup_Commander" : "$_v", "_id" : 0 } }
+""");
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task Nav_rewrite_with_convert2(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.TranslationFailedAsync(() => base.Nav_rewrite_with_convert2(async));
+        await base.Nav_rewrite_with_convert2(async);
+
+        AssertMql(
+            """
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" }, "_lookup_Commander._id" : { "$ne" : "Bar" } } }
+""");
     }
 #endif
 
 #if (EF10 || EF11)
     public override async Task Nav_rewrite_with_convert3(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.TranslationFailedAsync(() => base.Nav_rewrite_with_convert3(async));
+        await base.Nav_rewrite_with_convert3(async);
+
+        AssertMql(
+            """
+Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$match" : { "_lookup_Commander._id" : { "$ne" : "Bar" } } }
+""");
     }
 #endif
 
@@ -3779,8 +3795,12 @@ Gears.{ "$match" : { "_id.Nickname" : { "$ne" : "Dom" } } }, { "$lookup" : { "fr
 
     public override async Task Project_derivied_entity_with_convert_to_parent(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Project_derivied_entity_with_convert_to_parent(async), "Document element is missing for required");
+        await base.Project_derivied_entity_with_convert_to_parent(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }
+""");
     }
 
     public override async Task Include_with_complex_order_by(bool async)
@@ -3945,7 +3965,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignF
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
 """);
     }
 #endif
@@ -3957,7 +3977,7 @@ Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_inner" : { "$ne" : null } } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "_lookup_Commander" : { "$ne" : null } } }
 """);
     }
 #endif
@@ -3969,7 +3989,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }
 """);
     }
 #endif
@@ -4000,8 +4020,12 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$
 
     public override async Task Select_as_operator(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Select_as_operator(async), "Document element is missing for required");
+        await base.Select_as_operator(async);
+
+        AssertMql(
+            """
+LocustLeaders.
+""");
     }
 
     public override async Task Select_datetimeoffset_comparison_in_projection(bool async)
@@ -4857,11 +4881,11 @@ Squads.{ "$match" : { "Name" : { "$eq" : "Delta" } } }, { "$lookup" : { "from" :
 
         AssertMql(
             """
-LocustLeaders.{ "$match" : { "_t" : "LocustCommander", "HighCommandId" : { "$ne" : 0 } } }
+LocustLeaders.{ "$match" : { "_t" : { "$eq" : "LocustCommander" }, "HighCommandId" : { "$ne" : 0 } } }
 """,
             //
             """
-LocustLeaders.{ "$match" : { "_t" : "LocustCommander", "HighCommandId" : { "$ne" : 0 } } }
+LocustLeaders.{ "$match" : { "_t" : { "$eq" : "LocustCommander" }, "HighCommandId" : { "$ne" : 0 } } }
 """);
     }
 
@@ -5175,7 +5199,7 @@ Gears.
 
         AssertMql(
             """
-Gears.
+Gears.{ "$project" : { "Nickname" : "$_id.Nickname", "IsOfficer" : { "$eq" : ["$_t", { "$literal" : "Officer" }] }, "_id" : 0 } }
 """);
     }
 
@@ -5460,8 +5484,12 @@ Gears.{ "$sort" : { "_id.SquadId" : 1, "_id.Nickname" : 1 } }, { "$lookup" : { "
 #if (EF10 || EF11)
     public override async Task Derived_reference_is_skipped_when_base_type(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Derived_reference_is_skipped_when_base_type(async), "Failure");
+        await base.Derived_reference_is_skipped_when_base_type(async);
+
+        AssertMql(
+            """
+LocustLeaders.{ "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }
+""");
     }
 #endif
 
@@ -6483,7 +6511,7 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$lookup" : { "from" : "Tags", "lo
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "Name" : "$_v._outer.Name", "Threat" : "$_v._inner.ThreatLevel", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "Name" : "$Name", "Threat" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "then" : "$_lookup_Commander.ThreatLevel", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -6495,7 +6523,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "f" : "$$ROOT", "Name" : "$Name", "Threat" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "then" : "$_lookup_Commander.ThreatLevel", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -6507,7 +6535,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "Name" : "$_v._outer.Name", "Threat" : "$_v._inner.ThreatLevel", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "Name" : "$Name", "Threat" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "then" : "$_lookup_Commander.ThreatLevel", "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #endif
@@ -6519,25 +6547,21 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "Name" : "$_v._outer.Name", "CommanderName" : "$_v._inner._id", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$project" : { "Name" : "$Name", "CommanderName" : "$_lookup_Commander._id", "_id" : 0 } }
 """);
     }
 #endif
 
 #if EF8 || EF9
-#if EF8
     public override async Task Include_on_derived_entity_using_OfType(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include_on_derived_entity_using_OfType(async));
+        await base.Include_on_derived_entity_using_OfType(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_id", "foreignField" : "LocustHordeId", "as" : "_lookup_Leaders" } }
+""");
     }
-#else
-    public override async Task Include_on_derived_entity_using_OfType(bool async)
-    {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include_on_derived_entity_using_OfType(async));
-    }
-#endif
 #endif
 
 #if EF8 || EF9
@@ -6699,7 +6723,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "for
 
         AssertMql(
             """
-LocustLeaders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "_outer.HighCommandId", "foreignField" : "_id", "as" : "_inner" } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$project" : { "_v" : { "$map" : { "input" : { "$cond" : { "if" : { "$eq" : [{ "$size" : "$_inner" }, 0] }, "then" : [null], "else" : "$_inner" } }, "as" : "i", "in" : { "_outer" : "$_outer", "_inner" : "$$i" } } }, "_id" : 0 } }, { "$unwind" : "$_v" }, { "$project" : { "_v" : "$_v._inner.Name", "_id" : 0 } }
+LocustLeaders.{ "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }, { "$project" : { "_v" : "$_lookup_HighCommand.Name", "_id" : 0 } }
 """);
     }
 #endif
@@ -6711,7 +6735,7 @@ LocustLeaders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" :
 
         AssertMql(
             """
-LocustLeaders.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "_outer.HighCommandId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "$expr" : "$_inner.IsOperational" } }
+LocustLeaders.{ "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }, { "$match" : { "_lookup_HighCommand.IsOperational" : { "$eq" : true } } }
 """);
     }
 #endif
@@ -6971,24 +6995,36 @@ Tags.{ "$match" : { "_id" : { "$eq" : { "$binary" : { "base64" : "3zb0k0Y/QSOD+W
 #if EF8 || EF9
     public override async Task Nav_rewrite_with_convert1(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Nav_rewrite_with_convert1(async), "could not be translated");
+        await base.Nav_rewrite_with_convert1(async);
+
+        AssertMql(
+            """
+Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$project" : { "_v" : "$_lookup_Commander", "_id" : 0 } }, { "$project" : { "_lookup_Commander" : "$_v", "_id" : 0 } }
+""");
     }
 #endif
 
 #if EF8 || EF9
     public override async Task Nav_rewrite_with_convert2(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Nav_rewrite_with_convert2(async), "could not be translated");
+        await base.Nav_rewrite_with_convert2(async);
+
+        AssertMql(
+            """
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" }, "_lookup_Commander._id" : { "$ne" : "Bar" } } }
+""");
     }
 #endif
 
 #if EF8 || EF9
     public override async Task Nav_rewrite_with_convert3(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Nav_rewrite_with_convert3(async), "could not be translated");
+        await base.Nav_rewrite_with_convert3(async);
+
+        AssertMql(
+            """
+Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$match" : { "_lookup_Commander._id" : { "$ne" : "Bar" } } }
+""");
     }
 #endif
 
@@ -7031,7 +7067,7 @@ Gears.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
 """);
     }
 #endif
@@ -7043,7 +7079,7 @@ Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_inner" : { "$ne" : null } } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "_lookup_Commander" : { "$ne" : null } } }
 """);
     }
 #endif
@@ -7055,7 +7091,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }
 """);
     }
 #endif
@@ -7667,8 +7703,12 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #if EF9
     public override async Task Derived_reference_is_skipped_when_base_type(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Derived_reference_is_skipped_when_base_type(async));
+        await base.Derived_reference_is_skipped_when_base_type(async);
+
+        AssertMql(
+            """
+LocustLeaders.{ "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }
+""");
     }
 #endif
 

@@ -300,6 +300,14 @@ internal static class CompositionAssert
     public static void Declines(Func<MongoQueryProvider, List<string>> run, params string[] expected)
         => PerMode(run, expected, NotNative, Serves, Serves);
 
+    /// <summary>Native serves the hand-written answer, where explicit DriverLinq is pinned to its measured, wrong <paramref name="driverRows"/>.</summary>
+    public static void NativeWhereDriverIsWrong(Func<MongoQueryProvider, List<string>> run, string[] expected, string[] driverRows)
+    {
+        Assert.Equal(expected, run(MongoQueryProvider.NativeOnly));
+        Assert.Equal(expected, run(MongoQueryProvider.Native));
+        Assert.Equal(driverRows, run(MongoQueryProvider.DriverLinq));
+    }
+
     /// <summary>
     /// A refusal (null-element scanner): NativeOnly declines, Native refuses with a <see cref="NativeTranslationNotSupportedException"/>
     /// whose message contains every one of <paramref name="nativeMessageFragments"/> (instead of falling back to wrong rows),

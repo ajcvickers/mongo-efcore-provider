@@ -176,16 +176,7 @@ public class ComplexTypeCoverageTests(TemporaryDatabaseFixture database) : IClas
                 var rex = Assert.IsType<Dog>(all[1]);
                 Assert.Equal(["ball", "bone"], rex.Toys.Select(t => t.Name));
                 Assert.Empty(Assert.IsType<Dog>(all[0]).Toys);
-                if (mode == MongoQueryProvider.NativeOnly)
-                {
-                    // A member declared only on the derived type, read after OfType, is not natively translated.
-                    Assert.Throws<NativeTranslationNotSupportedException>(
-                        () => db.Entities.OfType<Dog>().Where(d => d.Toys.Any(t => t.Name == "ball")).Select(d => d.Name).ToList());
-                }
-                else
-                {
-                    Assert.Equal(["rex"], db.Entities.OfType<Dog>().Where(d => d.Toys.Any(t => t.Name == "ball")).Select(d => d.Name).ToList());
-                }
+                Assert.Equal(["rex"], db.Entities.OfType<Dog>().Where(d => d.Toys.Any(t => t.Name == "ball")).Select(d => d.Name).ToList());
             }
         }
 

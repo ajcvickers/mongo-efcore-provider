@@ -1220,9 +1220,14 @@ internal static class NativeProjectionBinder
 
         IEntityType declaringType;
         string? receiverPath = null;
-        if (IsSelectorParameter(receiver, outerParameter))
+        // Through a cast (`((Dog)a).Collar`) or after `OfType<Dog>()` the navigation may be declared on the derived type.
+        if (IsSelectorParameter(MemberOwnerType.StripCasts(receiver), outerParameter))
         {
-            declaringType = mongoQ.CollectionExpression.EntityType;
+            declaringType = (IEntityType)MemberOwnerType.Narrow(mongoQ.CollectionExpression.EntityType, receiver);
+            if (outerParameter.Type != declaringType.ClrType && MemberOwnerType.SharesElementWithSibling(declaringType, name))
+            {
+                return false;
+            }
         }
         else if (TryGetOwnedReferenceNavigationLeaf(
                      mongoQ, outerParameter, PeelEmbeddedIncludes(receiver), out var receiverNavigation, out receiverPath))
@@ -2132,7 +2137,10 @@ internal static class NativeProjectionBinder
 
             segments.Add(segment);
 
-            if (current.DeclaringEntityType == rootEntityType)
+            // Declared on the root or on a type derived from it (`OfType<Dog>().Select(d => new { d.Id, d.Tags })`).
+            if (current.DeclaringEntityType == rootEntityType
+                || (rootEntityType.IsAssignableFrom(current.DeclaringEntityType)
+                    && !MemberOwnerType.SharesElementWithSibling(current.DeclaringEntityType, current.Name)))
             {
                 segments.Reverse();
                 path = string.Join(".", segments);
@@ -2470,8 +2478,8 @@ internal static class NativeProjectionBinder
 
             // Gate 1c4: string predicates, Length/IndexOf, comparisons, logical and/or/not, rendered as operator documents; CanRender because a predicate node can hold shapes the aggregation dialect declines.
             case MongoRegexExpression or MongoStringLengthExpression or MongoStringIndexOfExpression
-                    or MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression
-                when (leaf is not (MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression)
+                    or MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression or MongoInExpression
+                when (leaf is not (MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression or MongoInExpression)
                       || IsProjectablePredicate(leaf))
                      && IsArrayFreeComputedSubtree(leaf) && MongoAggregationExpressionRenderer.CanRender(leaf):
                 break;
@@ -2528,6 +2536,8 @@ internal static class NativeProjectionBinder
                 => Nullable.GetUnderlyingType(relational.Left.Type) is null
                     && Nullable.GetUnderlyingType(relational.Right.Type) is null,
             MongoBinaryExpression { Operator: MongoBinaryOperator.Equal or MongoBinaryOperator.NotEqual } => true,
+            // `a is Dog` where Dog has derived types ($in over the discriminator values).
+            MongoInExpression { Values: MongoConstantExpression } => true,
             MongoBinaryExpression { Operator: MongoBinaryOperator.AndAlso or MongoBinaryOperator.OrElse } logical
                 => IsProjectablePredicateOperand(logical.Left) && IsProjectablePredicateOperand(logical.Right),
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not } not => IsProjectablePredicateOperand(not.Operand),
@@ -2599,6 +2609,7 @@ internal static class NativeProjectionBinder
             MongoStringIndexOfExpression io => IsArrayFreeComputedSubtree(io.Haystack) && IsArrayFreeComputedSubtree(io.Needle)
                 && (io.Start is null || IsArrayFreeComputedSubtree(io.Start)),
             MongoUnaryExpression u => IsArrayFreeComputedSubtree(u.Operand),
+            MongoInExpression { Values: MongoConstantExpression } contains => IsArrayFreeComputedSubtree(contains.Field),
             // A regex Field can be a Distinct alias ref; an element ref is a plain path read (never $size), so it can't abort a fallback on a missing array.
             MongoElementRefExpression => true,
             MongoFieldExpression or MongoConstantExpression or MongoParameterExpression => true,

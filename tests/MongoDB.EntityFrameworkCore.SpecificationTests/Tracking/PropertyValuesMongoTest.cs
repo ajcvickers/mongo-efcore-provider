@@ -697,9 +697,8 @@ public class PropertyValuesMongoTest(PropertyValuesMongoTest.PropertyValuesMongo
 #endif
 
 #if (EF10 || EF11) || EF9
-    // Fails: Argument exception while translating or materializing EF-X603
     public override Task Values_can_be_reloaded_from_database_for_entity_in_any_state_with_inheritance(global::Microsoft.EntityFrameworkCore.EntityState state, bool async)
-        => SpecFails.ThrowsAsync<global::System.ArgumentException>(() => base.Values_can_be_reloaded_from_database_for_entity_in_any_state_with_inheritance(state, async));
+        => base.Values_can_be_reloaded_from_database_for_entity_in_any_state_with_inheritance(state, async);
 #endif
 
     public override void Values_in_cloned_dictionary_can_be_set_with_IProperty()

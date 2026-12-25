@@ -1245,7 +1245,7 @@ internal static partial class MongoAggregationExpressionRenderer
 
     // The operands that `test` answering `outcome` proves non-null: only a null comparison of a stored value, combined
     // through ||/&&/! the way that preserves the proof (a false `a || b` makes both false; a true `a && b` both true).
-    private static IEnumerable<MongoExpression> ProvenNonNullWhen(MongoExpression test, bool outcome)
+    internal static IEnumerable<MongoExpression> ProvenNonNullWhen(MongoExpression test, bool outcome)
         => test switch
         {
             MongoBinaryExpression { Operator: MongoBinaryOperator.Equal or MongoBinaryOperator.NotEqual } comparison
@@ -1267,7 +1267,7 @@ internal static partial class MongoAggregationExpressionRenderer
             : comparison.Left is MongoConstantExpression { Value: null } ? comparison.Right
             : null;
 
-    private static bool IsSameStoredValue(MongoExpression a, MongoExpression b)
+    internal static bool IsSameStoredValue(MongoExpression a, MongoExpression b)
         => (a, b) switch
         {
             (MongoFieldExpression fa, MongoFieldExpression fb) => fa.ElementName == fb.ElementName,
