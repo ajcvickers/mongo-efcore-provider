@@ -227,11 +227,10 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
 
     [Fact]
     public void SelectMany_over_a_collection_navigation_with_complex_leaves_of_both_sides()
-        // A reference-collection SelectMany with hop leaves is not native and has no driver-LINQ oracle (cross-DbSet): loud
-        // in every mode, exactly like an owned-hop leaf (pre-existing).
+        // The driver has no equivalent (cross-DbSet).
         => PerMode(Shop(db => [.. db.Clients.SelectMany(c => c.Orders, (c, o) => new { c.Name, B = c.Billing.City, S = o.Ship.City, o.Rank })
                 .Where(x => x.S != "Hidden").OrderBy(x => x.Rank).ToList().Select(x => $"{x.Name}|{x.B}|{x.S}|{x.Rank}")]),
-            ["Ann|Paris|Rome|1", "Ann|Paris|Paris|2", "Bob|Rome|Oslo|5"], NotNative, Throws<InvalidOperationException>("cross-DbSet"), Throws<InvalidOperationException>("cross-DbSet"));
+            ["Ann|Paris|Rome|1", "Ann|Paris|Paris|2", "Bob|Rome|Oslo|5"], Serves, Serves, Throws<InvalidOperationException>("cross-DbSet"));
 
     [Fact]
     public void SelectMany_correlated_on_a_complex_leaf()

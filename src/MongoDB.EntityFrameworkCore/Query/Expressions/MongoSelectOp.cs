@@ -55,3 +55,9 @@ internal sealed record MongoDistinctOp(string? KeepOnlyField = null, string? Exc
 /// or multiply them. Only in <see cref="MongoSelectDefinition.PostJoinOps"/>.
 /// </summary>
 internal sealed record MongoJoinOp(JoinInfo Join) : MongoSelectOp;
+
+/// <summary>
+/// The stages that give a row for each element of a <c>SelectMany</c>'s collection, or for each match of a join that starts from such rows. Only in
+/// <see cref="MongoSelectDefinition.UnwindOps"/>, where the operators after it follow it.
+/// </summary>
+internal sealed record MongoUnwindOp(MongoUnwindSource Source) : MongoSelectOp;

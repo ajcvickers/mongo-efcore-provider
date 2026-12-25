@@ -41,7 +41,8 @@ internal static class NativeCardinalityBinder
 
         var isPostSetOpReducer = select.IsProjectedSetOpOutput;
 
-        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer && !isPostSetOpReducer)
+        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostDistinctReducer && !isPostSetOpReducer
+            && !select.IsUnwindTerminalOnly)
             return false;
 
         // The $limit of a reducer after a join goes after the join: one in PipelineOps would be ahead of the $lookup/$unwind, so First() would limit to
@@ -110,7 +111,7 @@ internal static class NativeCardinalityBinder
     internal static MongoProjection? TryGetBareServerValueProjection(MongoQueryExpression mongoQ, Expression sourceShaper)
     {
         var select = mongoQ.Select;
-        if ((select.Grouping != null || select.HasTerminalOperator) && !select.IsProjectedSetOpOutput
+        if ((select.Grouping != null || select.HasTerminalOperator) && !select.IsProjectedSetOpOutput && !select.IsUnwindTerminalOnly
             || select.HasStringSequenceProjectionLeaf
             || select.Projection is not [var projection])
         {
@@ -132,19 +133,15 @@ internal static class NativeCardinalityBinder
     {
         var select = mongoQ.Select;
 
+        // `Select(o => o.Status).Distinct().Contains(item)`
+        if (select is { IsProjectedDistinctOutput: true, Cardinality: null, IsBareProjection: true })
+            return TryBindContainsAsAny(mongoQ, sourceShaper, item);
+
         if (TryGetBareServerValueProjection(mongoQ, sourceShaper) is { } bareSource)
         {
-            // The combined rows are matched by alias, after the combine, as Any(x => x == item) would be.
+            // The combined rows are matched by alias, after the combine.
             if (select.IsProjectedSetOpOutput)
-            {
-                if (IsArrayTyped(sourceShaper.Type) || !sourceShaper.Type.IsAssignableFrom(item.Type))
-                    return false;
-
-                var row = Expression.Parameter(sourceShaper.Type, "e");
-                var value = item.Type == row.Type ? item : Expression.Convert(item, row.Type);
-                return TryBindAggregate(
-                    mongoQ, MongoAggregateOperator.Any, selector: null, Expression.Lambda(Expression.Equal(row, value), row), typeof(bool));
-            }
+                return TryBindContainsAsAny(mongoQ, sourceShaper, item);
 
             // Joins.Count == 0: a joined field would be matched in PipelineOps, BEFORE its $lookup. An ARRAY-typed field is excluded too: a {field: value}
             // match also matches element-wise (`Select(r => r.Tags).Contains(null)` would match a Tags array CONTAINING a null), whereas LINQ compares whole arrays.
@@ -174,6 +171,7 @@ internal static class NativeCardinalityBinder
         // `e == item` against the root would answer "is item any root row?".
         var elementType = sourceShaper.Type;
         if (select.Route != NativeRoute.WholeEntity
+            || select.UnwindSources.Count > 0
             || mongoQ.Joins.Count != 0
             || select.HasConfirmedJoinLookup
             || select.HasClientWrappedWholeEntityShaper
@@ -187,6 +185,18 @@ internal static class NativeCardinalityBinder
         var comparand = item.Type == elementType ? item : Expression.Convert(item, elementType);
         var predicate = Expression.Lambda(Expression.Equal(element, comparand), element);
         return TryBindAggregate(mongoQ, MongoAggregateOperator.Any, selector: null, predicate, typeof(bool));
+    }
+
+    /// <summary>Binds <c>Contains(item)</c> over rows that are bare values as <c>Any(x =&gt; x == item)</c>.</summary>
+    private static bool TryBindContainsAsAny(MongoQueryExpression mongoQ, Expression sourceShaper, Expression item)
+    {
+        if (IsArrayTyped(sourceShaper.Type) || !sourceShaper.Type.IsAssignableFrom(item.Type))
+            return false;
+
+        var row = Expression.Parameter(sourceShaper.Type, "e");
+        var value = item.Type == row.Type ? item : Expression.Convert(item, row.Type);
+        return TryBindAggregate(
+            mongoQ, MongoAggregateOperator.Any, selector: null, Expression.Lambda(Expression.Equal(row, value), row), typeof(bool));
     }
 
     /// <summary>Binds <c>Select(o =&gt; o.Customer).Contains(item)</c>: whether a row's joined document is <paramref name="item"/>, after the <c>$lookup</c>s.</summary>
@@ -280,7 +290,12 @@ internal static class NativeCardinalityBinder
         // After a set operation over projected operands, the predicate lands in TrailingOps and the terminal stage follows them.
         var isPostSetOpAggregate = select.IsProjectedSetOpOutput;
 
-        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostGroupTerminalAggregate && !isPostSetOpAggregate)
+        // The rows of a SelectMany. A predicate or selector reads their documents (TryRewriteJoined), never the root's as the rows of the query.
+        var isUnwoundRowsAggregate = select.IsUnwindTerminalOnly && select.Cardinality == null
+            && (predicate ?? selector)?.Parameters[0].Type.IsTransparentIdentifierType() != false;
+
+        if (select.HasTerminalOperator && !select.IsSetOpTerminalOnly && !isPostGroupTerminalAggregate && !isPostSetOpAggregate
+            && !isUnwoundRowsAggregate)
             return false;
 
         // A predicate after a keyed GroupBy.Select records into ActiveOps, which lower after this grouping's flatten only when
@@ -321,11 +336,13 @@ internal static class NativeCardinalityBinder
             {
                 // The $group reduces the STORED value, so a value-converted/non-default-represented leaf must decline ($sum ignores a string-stored int, $max
                 // compares it lexicographically), as TryTranslateValue does for a selector.
-                if (!MongoExpressionTranslator.AllFieldsDefaultSerialized(bareSource.Expression))
+                // A number stored as a string is converted.
+                var convertsStoredNumber = MongoExpressionTranslator.IsStoredNumberField(bareSource.Expression);
+                if (!convertsStoredNumber && !MongoExpressionTranslator.AllFieldsDefaultSerialized(bareSource.Expression))
                     return false;
 
                 // The rows of every operand are reduced, so each has to have a value that this aggregate can read.
-                if (isPostSetOpAggregate && !MongoProjectedAliasScope.CanReduce(select, bareSource.Alias, resultType))
+                if (isPostSetOpAggregate && !MongoProjectedAliasScope.CanReduce(select, bareSource.Alias, resultType, convertsStoredNumber))
                     return false;
 
                 // Selector-less Sum()/Min()/Max()/Average() over a bare scalar Select: reduce its $project output field. Marked from the same lookup the
@@ -333,6 +350,8 @@ internal static class NativeCardinalityBinder
                 operand = new MongoElementRefExpression(
                     bareSource.Alias, bareSource.Expression.Type,
                     throwsOnNull: select.FindThrowOnNullProjection(bareSource.Alias) is not null);
+                if (convertsStoredNumber)
+                    operand = new MongoConvertExpression(operand, bareSource.Expression.Type);
             }
             // TryTranslateValue accepts member access, widening/nullable Converts and numeric arithmetic and rejects anything not value-preserving.
             else if (selector is null)
@@ -410,7 +429,7 @@ internal static class NativeCardinalityBinder
                     return false;
                 }
 
-                if (joinedPredicate.ReadsJoined)
+                if (joinedPredicate.ReadsJoined && !isUnwoundRowsAggregate)
                 {
                     select.MarkJoinInnerAccessConfirmed();
                 }
@@ -458,7 +477,7 @@ internal static class NativeCardinalityBinder
         if (readsJoinedValue && op is (MongoAggregateOperator.Min or MongoAggregateOperator.Max))
         {
             var value = NativeJoinScopeProjectionBinder.CreateValueProjection(
-                select.JoinScope!, NativeProjectionBinder.SyntheticBareProjectionAlias, selector!.Body, operand!);
+                NativeJoinScopeTranslator.TryGetRowScope(mongoQ)!, NativeProjectionBinder.SyntheticBareProjectionAlias, selector!.Body, operand!);
             operand = value.ServerExpression;
             skipsUnmatched = value.ThrowsWhenUnmatched;
         }

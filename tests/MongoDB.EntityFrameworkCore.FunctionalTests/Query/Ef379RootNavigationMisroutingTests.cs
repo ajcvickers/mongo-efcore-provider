@@ -270,10 +270,12 @@ public class Ef379RootNavigationMisroutingTests(TemporaryDatabaseFixture databas
 
     // An owned-collection SelectMany also produces a transparent identifier, so the first TranslateJoinCore
     // call can see a "ti.Inner" receiver and classify TransitiveHop with no prior inner collection. A
-    // "transitive hop with no navigation declines" rule would hard-fail this user-authored join in every mode.
+    // "transitive hop with no navigation declines" rule would hard-fail this user-authored join under DriverLinq.
+    // The native modes record the join as a source of the unwound rows instead.
 
     [Theory]
     [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.DriverLinq)]
     public void Owned_SelectMany_then_join_off_the_unwound_element_still_works(MongoQueryProvider mode)
     {

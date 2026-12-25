@@ -183,7 +183,7 @@ internal static class NativeJoinScopeProjectionBinder
                     // Must be a MongoFieldExpression: ReadDocumentConstructionMemberTyped hard-casts to it, so a computed or outer-sourced member would be an
                     // InvalidCastException at compile time in Native mode. Unlike TryGetDocumentConstructionLeaf, dotted ElementNames are fine (the Inner side lives under
                     // "_lookup_<Nav>" and both read legs split the path) and no HasDefaultKeySerialization check is needed: the join-scope translator declines
-                    // value-converted members and reads are property-aware (NativeJoinScopeNestedProjectionTests.Nested_projection_with_value_converted_member_falls_back).
+                    // value-converted members, or converts a number stored as a string, which isn't a MongoFieldExpression, and reads are property-aware (NativeJoinScopeNestedProjectionTests.Nested_projection_with_value_converted_member_falls_back).
                     if (!NativeJoinScopeTranslator.TryTranslateValue(scope, rootParam, nestedValue, out var nestedLeaf)
                         || nestedLeaf is not MongoFieldExpression
                         || !seenNestedMembers.Add(nestedMemberName))
@@ -269,22 +269,7 @@ internal static class NativeJoinScopeProjectionBinder
                 return false; // one untranslatable leaf declines the whole projection — no partial commit
             }
 
-            // A non-nullable Length/IndexOf over a possibly-null (or unmatched left-outer) string is rendered null-safely, so the server answers null where EF throws
-            // "Nullable object must have a value."; flag it (MongoProjection.ThrowsOnNull) so the read side throws rather than reading 0. An operator that may absorb
-            // the null ($max/$min, Sign) declines. The flag's only source, as in NativeProjectionBinder.TryTranslateLeaf.
-            var nonNullableRead = MongoAggregationExpressionRenderer.ClassifyNonNullableValueRead(
-                NativeSlotPopulator.UnwrapBoxingToObjectType(leafBody), computedLeaf);
-            if (nonNullableRead == NonNullableValueRead.Decline)
-            {
-                return false;
-            }
-
-            var throwsOnNull = nonNullableRead == NonNullableValueRead.ThrowOnNull;
-
-            // A ternary/coalesce over constructions is read back whole by alias through the type's class map, which may name elements differently (`Id` vs `_id`).
-            if (NativeProjectionBinder.IsMisreadWholeValueLeaf(computedLeaf)
-                    ? !TryStageClientMember(mongoQ, scope, rootParam, alias, leafBody, staged, seenAliases, clientMembers)
-                    : !TryStageValue(CreateValueProjection(scope, alias, leafBody, computedLeaf, throwsOnNull)))
+            if (!TryStageTranslatedValue(mongoQ, scope, rootParam, alias, leafBody, computedLeaf, staged, seenAliases, clientMembers))
             {
                 return false;
             }
@@ -327,15 +312,58 @@ internal static class NativeJoinScopeProjectionBinder
     }
 
     /// <summary>
+    /// Stages a value over any documents of a row, read by the shaper under <paramref name="alias"/>, or the reads of one that the shaper computes.
+    /// <see langword="false"/> if it can't be translated; what is in the lists is then not to be used.
+    /// </summary>
+    internal static bool TryStageRowValue(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, string alias, Expression leafBody,
+        List<MongoProjection> staged, HashSet<string> seenAliases,
+        List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)> clientMembers)
+        => leafBody is not (NewExpression or MemberInitExpression)
+           && TryTranslateJoinedValue(mongoQ, rootParam, leafBody, out var value)
+            ? TryStageTranslatedValue(mongoQ, scope, rootParam, alias, leafBody, value, staged, seenAliases, clientMembers)
+            : TryStageClientMember(mongoQ, scope, rootParam, alias, leafBody, staged, seenAliases, clientMembers, allowRowIndependent: true);
+
+    private static bool TryStageTranslatedValue(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, string alias, Expression leafBody, MongoExpression value,
+        List<MongoProjection> staged, HashSet<string> seenAliases,
+        List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)> clientMembers)
+    {
+        // A non-nullable Length/IndexOf over a possibly-null (or unmatched left-outer) string is rendered null-safely, so the server answers null where EF throws
+        // "Nullable object must have a value."; flag it (MongoProjection.ThrowsOnNull) so the read side throws rather than reading 0. An operator that may absorb
+        // the null ($max/$min, Sign) declines. The flag's only source, as in NativeProjectionBinder.TryTranslateLeaf.
+        var read = MongoAggregationExpressionRenderer.ClassifyNonNullableValueRead(NativeSlotPopulator.UnwrapBoxingToObjectType(leafBody), value);
+        if (read == NonNullableValueRead.Decline)
+        {
+            return false;
+        }
+
+        // A ternary/coalesce over constructions is read back whole by alias through the type's class map, which may name elements differently (`Id` vs `_id`).
+        if (NativeProjectionBinder.IsMisreadWholeValueLeaf(value))
+        {
+            return TryStageClientMember(mongoQ, scope, rootParam, alias, leafBody, staged, seenAliases, clientMembers);
+        }
+
+        if (!seenAliases.Add(alias))
+        {
+            return false;
+        }
+
+        staged.Add(CreateValueProjection(scope, alias, leafBody, value, throwsOnNull: read == NonNullableValueRead.ThrowOnNull));
+        return true;
+    }
+
+    /// <summary>
     /// Stages the row reads of a conditional or construction that the shaper evaluates (<c>o.Customer == null ? null : new Dto { Id = o.Customer.Id }</c>),
     /// each under an alias of its own. A conditional's condition is one read. <see langword="false"/> if another node reads the row, or one can't be translated.
     /// </summary>
     private static bool TryStageClientMember(
         MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, string memberName, Expression member,
         List<MongoProjection> staged, HashSet<string> seenAliases,
-        List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)> clientMembers)
+        List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)> clientMembers, bool allowRowIndependent = false)
     {
-        if (member is not (ConditionalExpression or NewExpression or MemberInitExpression))
+        if (member is not (ConditionalExpression or NewExpression or MemberInitExpression)
+            && !(allowRowIndependent && NativeProjectionBinder.IsRowIndependentLeaf(member, rootParam)))
         {
             return false;
         }

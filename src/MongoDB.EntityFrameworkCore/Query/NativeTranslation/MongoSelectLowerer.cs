@@ -96,11 +96,9 @@ internal sealed class MongoSelectLowerer
             AppendSetOperationStages(query, setOp, stages, sortFields);
         }
 
-        // Terminal native SelectMany: owned elements are $unwound here; a reference's $lookup+$unwind came from AppendLookupStages.
-        if (select.UnwindSource is { } unwind)
+        if (select.UnwindSources.Count > 0)
         {
-            AppendUnwindSourceStages(select, unwind, stages);
-            return stages;
+            AppendUnwindStages(query, stages, sortFields);
         }
 
         // A GroupBy nested on a finalized prior grouping: the snapshotted prior $group/$project must run first, or the two collapse
@@ -196,30 +194,48 @@ internal sealed class MongoSelectLowerer
         }
     }
 
-    private static void AppendUnwindSourceStages(
-        MongoSelectDefinition select, MongoUnwindSource unwind, List<MongoPipelineStage> stages)
+    // A SelectMany: each unwind where it was written, among the operators over the unwound rows. The caller appends what shapes the result.
+    private static void AppendUnwindStages(
+        MongoQueryExpression query, List<MongoPipelineStage> stages, SyntheticSortFieldAllocator sortFields)
     {
-        if (unwind.Kind == MongoUnwindSourceKind.Owned)
-            stages.Add(new MongoUnwindFieldStage(
-                unwind.InnerScopePath,
-                includeArrayIndex: unwind.WholeElement ? MongoReplaceRootStage.OrdinalField : null));
+        var ops = new List<MongoSelectOp>();
+        foreach (var op in query.Select.UnwindOps)
+        {
+            if (op is not MongoUnwindOp { Source: var source })
+            {
+                ops.Add(op);
+                continue;
+            }
 
-        // Inner-element filter (o.Refs.Where(pred)) runs after $unwind; the binder already scope-prefixed its paths.
-        if (unwind.Filter is { } filter)
-            stages.Add(new MongoMatchStage(filter));
+            AppendSelectOpStages(ops, stages, sortFields);
+            ops.Clear();
 
-        if (unwind.WholeElement)
+            if (source.Kind == MongoUnwindSourceKind.Owned)
+            {
+                stages.Add(new MongoUnwindFieldStage(
+                    source.InnerScopePath,
+                    includeArrayIndex: source.WholeElement ? MongoReplaceRootStage.OrdinalField : null));
+            }
+            else
+            {
+                AppendLookupStages(query, stages, lookup => lookup.As == source.InnerScopePath);
+            }
+
+            // Inner-element filter (o.Refs.Where(pred)); the binder already scope-prefixed its paths.
+            if (source.Filter is { } filter)
+                stages.Add(new MongoMatchStage(filter));
+        }
+
+        AppendSelectOpStages(ops, stages, sortFields);
+
+        if (query.Select.WholeElementSource is { } whole)
         {
             // Promote the unwound element to root. Owned elements also merge the owner key and array ordinal as sentinel fields
             // so their shadow key materializes non-null.
             stages.Add(new MongoReplaceRootStage(
-                unwind.InnerScopePath,
-                mergeOwnerKeySentinels: unwind.Kind == MongoUnwindSourceKind.Owned));
-            return;
+                whole.InnerScopePath,
+                mergeOwnerKeySentinels: whole.Kind == MongoUnwindSourceKind.Owned));
         }
-
-        if (select.Projection.Count > 0)
-            stages.Add(new MongoProjectStage(select.Projection));
     }
 
     // The keyed $group, its post-group filters, ordering and paging, the flatten $project and the ops after a projected Distinct.
@@ -358,6 +374,8 @@ internal sealed class MongoSelectLowerer
         SyntheticSortFieldAllocator sortFields)
     {
         var placed = query.Select.PostJoinOps.OfType<MongoJoinOp>().Select(op => op.Join.Lookup!.As).ToHashSet(StringComparer.Ordinal);
+        // Emitted by AppendUnwindStages, each in its place.
+        var unwound = query.Select.UnwindSources.Where(s => s.Lookup is not null).Select(s => s.InnerScopePath).ToHashSet(StringComparer.Ordinal);
         var deferred = LookupsToRunAfterPaging(query);
         deferred.UnionWith(query.Lookups.Where(lookup => WouldMakeDocumentThatIsRead(query, lookup)));
         if (placed.Count > 0)
@@ -367,7 +385,7 @@ internal sealed class MongoSelectLowerer
                 lookup => !placed.Contains(lookup.As) && placed.Any(alias => MayRead(lookup, alias))));
         }
 
-        AppendLookupStages(query, stages, lookup => !deferred.Contains(lookup) && !placed.Contains(lookup.As));
+        AppendLookupStages(query, stages, lookup => !deferred.Contains(lookup) && !placed.Contains(lookup.As) && !unwound.Contains(lookup.As));
 
         var ops = new List<MongoSelectOp>();
         foreach (var op in query.Select.PostJoinOps)

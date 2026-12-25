@@ -374,9 +374,9 @@ internal static class NativeSelectManyBinder
         var isBareBody = !selector.Body.TryGetProjectionMembers(out var members, allowPositionalConstructorArguments: true);
         if (isBareBody)
         {
-            // Only an arithmetic computed body is admitted bare: a bare member access would need its document path as alias for the late-fallback read
-            // (NativeProjectionBinder tier 1); `ti.Inner` (whole element) is the caller's WholeElement branch.
-            if (!NativeProjectionBinder.IsArithmeticLeafShape(selector.Body))
+            // `ti.Inner` (whole element) is the caller's WholeElement branch.
+            if (MongoTransparentScopeResolver.TryResolveScopeDepth(
+                    selector.Body, ti, MongoTransparentScopeResolver.TransparentIdentifierHops, sources.Count, out _))
                 return false;
 
             // EF folds `SelectMany(o => o.Items).Select(i => i.Price * 2)` into `ti => ti.Inner.Price * 2`; with no member name it takes the reserved `_v` alias
@@ -396,24 +396,26 @@ internal static class NativeSelectManyBinder
             scopeParams[i + 1] = Expression.Parameter(sources[i].InnerEntityType.ClrType, "s" + (i + 1));
         }
 
+        if (NativeJoinScopeTranslator.TryGetRowScope(mongoQ) is not { } rowScope)
+            return false;
+
         var projections = new List<MongoProjection>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var clientMembers = new List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)>();
 
         foreach (var (alias, argExpr) in members)
         {
             MongoExpression projected;
 
-            if (argExpr is MemberExpression member
+            // The scope parameter is typed as the COLLECTION root; after OfType<TDerived>() the outer scope is the
+            // derived type and a derived-declared member (`ti.Outer.Level`) isn't defined on it, so MakeMemberAccess
+            // would throw ArgumentException. TryStageRowValue reads such a member.
+            if (UnwrapBoxedValue(argExpr) is MemberExpression member
                 && MongoTransparentScopeResolver.TryResolveScopeDepth(
                     member.Expression, ti, MongoTransparentScopeResolver.TransparentIdentifierHops, sources.Count,
-                    out var scopeIndex))
+                    out var scopeIndex)
+                && member.Member.DeclaringType?.IsAssignableFrom(scopeParams[scopeIndex].Type) == true)
             {
-                // The scope parameter is typed as the COLLECTION root; after OfType<TDerived>() the outer scope is the
-                // derived type and a derived-declared member (`ti.Outer.Level`) isn't defined on it, so MakeMemberAccess
-                // would throw ArgumentException in every mode. Decline instead (the ScopeRerootingVisitor guard, mirrored).
-                if (member.Member.DeclaringType?.IsAssignableFrom(scopeParams[scopeIndex].Type) != true)
-                    return false;
-
                 var rerooted = Expression.MakeMemberAccess(scopeParams[scopeIndex], member.Member);
                 if (!translators[scopeIndex].TryTranslateField(rerooted, out var field))
                     return false;
@@ -423,28 +425,47 @@ internal static class NativeSelectManyBinder
                     : field;
             }
             else if (NativeProjectionBinder.IsArithmeticLeafShape(argExpr)
+                     && !ReadsUnwoundCollection(argExpr)
                      && TryTranslateComputedLeaf(argExpr, ti, sources, translators, scopeParams, out var computed))
             {
                 projected = computed;
+            }
+            else if (NativeJoinScopeProjectionBinder.TryStageRowValue(
+                         mongoQ, rowScope, ti, alias, argExpr, projections, seen, clientMembers))
+            {
+                continue;
             }
             else
             {
                 return false;
             }
 
-            // As in NativeProjectionBinder's tier-2 arm: a `$size` in a bare `_v` leaf renders as a bare `$size` on the un-stripped fallback, a hard server error on a missing/null array.
-            if (isBareBody && !NativeProjectionBinder.IsArrayFreeComputedSubtree(projected))
-                return false;
-
             if (!seen.Add(alias)) return false;
-            projections.Add(new MongoProjection(alias, projected));
+            projections.Add(NativeJoinScopeProjectionBinder.CreateValueProjection(rowScope, alias, argExpr, projected));
         }
+
+        // Nothing is read from the rows, but there still is a result for each.
+        if (projections.Count == 0)
+            projections.Add(new MongoProjection(NativeProjectionBinder.ClientEvaluatedSentinelAlias, new MongoConstantExpression(true, null)));
 
         foreach (var p in projections)
             mongoQ.Select.AddProjection(p);
+        foreach (var (memberName, reads) in clientMembers)
+            mongoQ.Select.AddJoinedClientMember(memberName, reads);
         if (isBareBody)
             bareLeafAlias = members[0].MemberName;
         return true;
+
+        // A boxed value is read as what it is, and boxed by the shaper (BindProjectionByAlias).
+        static Expression UnwrapBoxedValue(Expression leaf)
+            => NativeProjectionBinder.UnwrapContainerElementBoxing(leaf) is { Type.IsValueType: true } value ? value : leaf;
+
+        bool ReadsUnwoundCollection(Expression leaf)
+        {
+            var visitor = new MongoTransparentScopeResolver.ScopeRerootingVisitor(
+                ti, MongoTransparentScopeResolver.TransparentIdentifierHops, sources.Count, scopeParams);
+            return NativeJoinScopeTranslator.ReadsUnwoundCollection(mongoQ, visitor.Visit(leaf), scopeParams[0]);
+        }
     }
 
     /// <summary>

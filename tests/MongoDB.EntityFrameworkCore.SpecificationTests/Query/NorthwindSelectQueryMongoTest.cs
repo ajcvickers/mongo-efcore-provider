@@ -1055,9 +1055,10 @@ Orders.{ "$project" : { "One" : "$CustomerID", "Two" : { "$cond" : { "if" : { "$
     public override async Task Multiple_select_many_with_predicate(bool async)
     {
         // Fails: Subquery selection EF-X001 — a filtered two-level nested reference SelectMany with a
-        // whole-outer `select c` result. Declines via the cross-DbSet guard; the lenient helper still fails on
-        // any wrong-data assertion.
-        await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(() => base.Multiple_select_many_with_predicate(async));
+        // whole-outer `select c` result. Declines as a projection of a whole entity from a SelectMany; the lenient helper
+        // still fails on any wrong-data assertion.
+        await MongoSpecTestHelpers.AssertNativeTranslationFailedAsync(
+            () => base.Multiple_select_many_with_predicate(async), typeof(NotSupportedException));
 
         AssertMql();
     }

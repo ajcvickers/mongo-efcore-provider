@@ -140,13 +140,11 @@ public class NativeBareDottedLeafTests(TemporaryDatabaseFixture database) : ICla
     }
 
     [Fact]
-    public void Bare_value_converted_owned_hop_leaf_still_declines()
+    public void Bare_value_converted_owned_hop_leaf_is_read_through_the_converter()
     {
-        // Gate 1f admits only default-serialized fields; a converted dotted leaf keeps declining natively and the
-        // fallback reads it through the converter ("30" -> 30).
-        var collection = SeedBlogs(nameof(Bare_value_converted_owned_hop_leaf_still_declines));
-        Assert.Equal([30, 4, 100],
-            NativeModeAssert.DeclinesCleanly(m => RunBlogs(collection, m, q => q.OrderBy(b => b.Title).Select(b => b.Home.Code))));
+        // Stored as strings ("30" -> 30).
+        var collection = SeedBlogs(nameof(Bare_value_converted_owned_hop_leaf_is_read_through_the_converter));
+        NativeModeAssert.NativeAndExpected(m => RunBlogs(collection, m, q => q.OrderBy(b => b.Title).Select(b => b.Home.Code)), [30, 4, 100]);
     }
 
     [Fact]

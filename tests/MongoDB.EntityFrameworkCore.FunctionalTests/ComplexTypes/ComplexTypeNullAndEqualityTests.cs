@@ -1123,17 +1123,14 @@ public class ComplexTypeNullAndEqualityTests(TemporaryDatabaseFixture database) 
     private static IEnumerable<string> Names(IQueryable<ItemHolder> q) => q.Select(c => c.Name).ToList().Order(StringComparer.Ordinal);
 
     [Fact]
-    public void Complex_equality_inside_an_owned_SelectMany_inner_filter_declines_and_leaves_are_prefixed()
+    public void Complex_equality_inside_an_owned_SelectMany_inner_filter_is_prefixed()
     {
-        // Reachability of MongoFieldPrefixRewriter's NullSafe carry: an owned SelectMany inner filter
-        // holding a whole complex-value equality declines natively (the SelectMany inner translator doesn't admit it), and
-        // the fallback refuses the whole value; so no NullSafe member-wise leaf reaches the prefix rewriter today. The
-        // rewriter carries NullSafe anyway (defensive; owned fields are never NullSafe, so owned output is unchanged).
+        // The member-wise leaves go through MongoFieldPrefixRewriter, which must carry their NullSafe. The rows are those of the same test in
+        // Any() (Complex_null_check_and_all_null_instance_agree_inside_element_scopes).
         PerMode(Items(q => q.SelectMany(h => h.Items.Where(i => i.Pos == new Pos { Zip = null, Tag = null }), (h, i) => h.Name).ToList()
-                .Order(StringComparer.Ordinal)), [], NotNative, WholeValueRefused, WholeValueRefused);
-        // The leaf spelling through the complex hop declines too (the fallback serves it).
+                .Order(StringComparer.Ordinal)), ["h-empty", "h-missing", "h-null"], Serves, Serves, WholeValueRefused);
         PerMode(Items(q => q.SelectMany(h => h.Items.Where(i => i.Pos.Zip == 1 && i.Pos.Tag == "t"), (h, i) => h.Name).ToList()
-                .Order(StringComparer.Ordinal)), ["h-value"], NotNative, Serves, Serves);
+                .Order(StringComparer.Ordinal)), ["h-value"], Serves, Serves, Serves);
     }
 
     [Fact]
