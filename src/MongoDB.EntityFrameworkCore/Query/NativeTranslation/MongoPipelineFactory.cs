@@ -64,6 +64,30 @@ internal sealed class MongoPipelineFactory
     /// </summary>
     internal string? SingleOutputField { get; }
 
+    /// <summary>
+    /// Whether the rendered pipeline may read the document field <paramref name="path"/>, or a field under it. Any mention of the path
+    /// counts, as a key or as a field reference, whatever expression it is in; so does a deferred stage, which is not rendered yet.
+    /// </summary>
+    internal bool MayReadField(string path)
+    {
+        return _template.Any(slot => slot.RenderedDocument is not { } document || Mentions(document));
+
+        bool Mentions(BsonValue value)
+            => value switch
+            {
+                BsonDocument document => document.Any(element => IsAtOrUnder(element.Name) || Mentions(element.Value)),
+                BsonArray array => array.Any(Mentions),
+                BsonString { Value: var text } => IsAtOrUnder(text)
+                                                  || text.StartsWith("$$ROOT.", StringComparison.Ordinal) && IsAtOrUnder(text[7..])
+                                                  || text.StartsWith("$$CURRENT.", StringComparison.Ordinal) && IsAtOrUnder(text[10..])
+                                                  || text.StartsWith('$') && IsAtOrUnder(text[1..]),
+                _ => false
+            };
+
+        bool IsAtOrUnder(string name)
+            => name.StartsWith(path, StringComparison.Ordinal) && (name.Length == path.Length || name[path.Length] == '.');
+    }
+
     private static string? FindSingleOutputField(IReadOnlyList<StageSlot> template)
     {
         for (var i = template.Count - 1; i >= 0; i--)
@@ -615,6 +639,38 @@ internal sealed class MongoPipelineFactory
             return RenderFilteredLookup(lookup, renderer, placeholders);
         }
 
+        // A lookup only a Count reads brings back the count, not every related document.
+        if (lookup.RendersAsCount)
+        {
+            return new BsonDocument("$lookup", new BsonDocument
+            {
+                { "from", lookup.From },
+                { "localField", lookup.LocalField },
+                { "foreignField", lookup.ForeignField },
+                { "pipeline", new BsonArray { new BsonDocument("$count", LookupExpression.CountField) } },
+                { "as", lookup.As }
+            });
+        }
+
+        // A lookup only a bare Any reads brings back one id, and the scan stops at the first match.
+        if (lookup.RendersAsPresence)
+        {
+            return new BsonDocument("$lookup", new BsonDocument
+            {
+                { "from", lookup.From },
+                { "localField", lookup.LocalField },
+                { "foreignField", lookup.ForeignField },
+                {
+                    "pipeline", new BsonArray
+                    {
+                        new BsonDocument("$limit", 1),
+                        new BsonDocument("$project", new BsonDocument("_id", 1))
+                    }
+                },
+                { "as", lookup.As }
+            });
+        }
+
         // CorrelatedReducer uses localField/foreignField plus a pipeline ($match/$sort/$limit:1): an indexable
         // equality join. ToLookupStageDocument's let+pipeline ($expr) shape is for kinds like NestedInclude,
         // which have no single equality field at this level.
@@ -928,7 +984,8 @@ internal sealed class MongoPipelineFactory
         int index,
         IReadOnlyDictionary<string, object?> parameterValues)
     {
-        var (name, serializer, isArray, regexKind, entityMemberProperty, arrayElementIndex, regexOptions, compositeKeys) =
+        var (name, serializer, isArray, regexKind, entityMemberProperty, arrayElementIndex, regexOptions, compositeKeys,
+                stringComparison) =
             _placeholders.Entries[index];
 
         // Coerces to the serializer's ValueType (which differs from the property ClrType the compile-time path
@@ -997,6 +1054,10 @@ internal sealed class MongoPipelineFactory
                     + $"was expected to be an array/list or tuple but was '{rawValue?.GetType().Name ?? "null"}'.")
             };
         }
+
+        // Parameterized string.Compare/CompareTo: the operators depend on whether the value is null.
+        if (stringComparison is { } relation)
+            return MongoQueryLanguageRenderer.StringComparisonOperators(relation, BsonValue.Create(rawValue));
 
         // Parameterized StartsWith/EndsWith/Contains/Like: escape and anchor per execution; a Regex.IsMatch pattern
         // passes through verbatim. Matches MongoQueryLanguageRenderer.RenderRegex's constant branch.

@@ -701,7 +701,7 @@ LevelOne.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "f
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "__sort0" : "$_id" } }, { "$sort" : { "_lookup_Level2.Name" : 1, "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2.Name" : 1, "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 
@@ -969,7 +969,7 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2.Name" : { "$eq" : "L2 03" } } }, { "$set" : { "__sort0" : "$_id" } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 3 }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2.Name" : { "$eq" : "L2 03" } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 3 }, { "$project" : { "_v" : "$Name", "_id" : 0 } }
 """);
     }
 
@@ -1250,7 +1250,7 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "__sort0" : "$_id" } }, { "$sort" : { "_lookup_Level2.Name" : 1, "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 2 }, { "$project" : { "Id" : "$_id", "Brand" : "$_lookup_Level2.Name", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_Level2.Name" : 1, "_id" : 1 } }, { "$limit" : 2 }, { "$project" : { "Id" : "$_id", "Brand" : "$_lookup_Level2.Name", "_id" : 0 } }
 """);
     }
 
@@ -1320,7 +1320,7 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 
         AssertMql(
             """
-LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2.Name" : { "$ne" : "Foo" } } }, { "$set" : { "__sort0" : "$_id" } }, { "$sort" : { "__sort0" : 1 } }, { "$unset" : ["__sort0"] }, { "$limit" : 15 }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_Level2" } }, { "$unwind" : { "path" : "$_lookup_Level2", "preserveNullAndEmptyArrays" : true } }, { "$match" : { "_lookup_Level2.Name" : { "$ne" : "Foo" } } }, { "$sort" : { "_id" : 1 } }, { "$limit" : 15 }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 
@@ -1750,7 +1750,7 @@ LevelOne.{ "$sort" : { "_id" : 1 } }, { "$limit" : 10 }, { "$lookup" : { "from" 
 
         AssertMql(
             """
-LevelOne.{ "$match" : { "Name" : { "$eq" : "Foo" } } }, { "$limit" : 1 }
+LevelOne.{ "$match" : { "Name" : { "$eq" : "Foo" } } }, { "$limit" : 1 }, { "$project" : { "_v" : { "$literal" : null }, "_id" : 0 } }
 """);
     }
 

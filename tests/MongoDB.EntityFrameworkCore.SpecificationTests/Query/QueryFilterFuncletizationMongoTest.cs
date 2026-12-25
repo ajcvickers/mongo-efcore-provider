@@ -364,10 +364,9 @@ MultiContextFilter.{ "$match" : { "IsEnabled" : { "$eq" : true }, "BossId" : { "
 
     public override void Using_multiple_entities_with_filters_reuses_parameters()
     {
-        // Fails: Multiple query roots issue EF-220
+        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
         SpecFails.Throws(() => base.Using_multiple_entities_with_filters_reuses_parameters(), "could not be translated");
     }
-
 
     private void AssertMql(params string[] expected)
         => Fixture.TestMqlLoggerFactory.AssertBaseline(expected);

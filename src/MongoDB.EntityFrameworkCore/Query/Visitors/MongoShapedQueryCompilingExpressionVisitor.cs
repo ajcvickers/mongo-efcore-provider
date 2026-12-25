@@ -717,6 +717,8 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         var bsonInjector = new BsonDocumentInjectingExpressionVisitor();
         shaperBody = bsonInjector.Visit(shaperBody);
         var injectedBody = InjectStructuralTypeMaterializers(shaperBody);
+        injectedBody = new DeferrableTrackingExpressionVisitor().Visit(injectedBody);
+
         // EF builds each complex property inline, reading its leaves as columns of the entity's value buffer; both
         // shapers below instead materialize it from its own stored element (ComplexTypeMaterializationBuilder).
         injectedBody = ComplexTypeMaterializationBuilder.MarkComplexPropertyAssignments(injectedBody);

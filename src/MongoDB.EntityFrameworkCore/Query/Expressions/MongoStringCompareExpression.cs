@@ -20,8 +20,10 @@ namespace MongoDB.EntityFrameworkCore.Query.Expressions;
 /// <summary>
 /// <c>a.CompareTo(b)</c> / <c>string.Compare(a, b)</c> as <c>$cmp</c>: binary (ordinal) BSON ordering, with null
 /// before every string as in .NET. .NET's culture-sensitive ordering is deliberately not reproduced (consistent with
-/// native string <c>==</c>/<c>OrderBy</c>). Aggregation dialect only; used when a relational fold isn't exact (see
-/// <c>MongoExpressionTranslator.StringCompare.cs</c>).
+/// native string <c>==</c>/<c>OrderBy</c>). Used when a relational fold isn't exact (see
+/// <c>MongoExpressionTranslator.StringCompare.cs</c>). On its own it is aggregation dialect only, but a comparison of it to a
+/// constant int, between a field and a constant or parameter, renders as a query operator
+/// (<c>MongoQueryLanguageRenderer.StringComparisonOperators</c>).
 /// </summary>
 internal sealed class MongoStringCompareExpression(MongoExpression left, MongoExpression right) : MongoExpression
 {

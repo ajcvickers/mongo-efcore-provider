@@ -15,6 +15,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore.Metadata;
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
@@ -48,6 +49,11 @@ internal sealed class MongoQueryLanguageRenderer
                 => RenderComparison(comparison, placeholders),
             MongoBinaryExpression sizeComparison
                 when TryRenderSizeComparison(sizeComparison) is { } arrayIndexForm => arrayIndexForm,
+            MongoBinaryExpression stringComparison
+                when TryMatchStringComparison(stringComparison, out var comparedField, out var relation, out var comparedValue)
+                => RenderStringComparison(comparedField, relation, comparedValue, placeholders),
+            MongoBinaryExpression moduloComparison
+                when TryRenderModuloComparison(moduloComparison) is { } moduloForm => moduloForm,
             MongoUnaryExpression unary => RenderUnary(unary, placeholders),
             MongoFieldExpression field => RenderBareField(field, placeholders),
             MongoLookupNullCheckExpression lookupNullCheck => RenderLookupNullCheck(lookupNullCheck),
@@ -206,6 +212,10 @@ internal sealed class MongoQueryLanguageRenderer
             return new BsonDocument(element.Name, new BsonDocument("$not", element.Value));
         }
 
+        // These forms partition every document (null and missing included), so their complement is the inverted comparison.
+        if (unary.Operand is MongoBinaryExpression invertible && HasPartitioningOperatorForm(invertible))
+            return (BsonDocument)RenderNode(MongoExpressionNegator.Invert(invertible)!, placeholders);
+
         if (unary.Operand is not MongoFieldExpression field)
         {
             // No query-dialect form: delegate to $expr (RenderNode matches Not explicitly, so it never reaches the
@@ -315,7 +325,8 @@ internal sealed class MongoQueryLanguageRenderer
     /// </remarks>
     private static BsonDocument? TryRenderSizeComparison(MongoBinaryExpression binary)
     {
-        if (binary.Left is not MongoSizeExpression size
+        // A count-shaped lookup holds no array to index into: it renders through $expr.
+        if (binary.Left is not MongoSizeExpression { CountSource: not { RendersAsCount: true } } size
             || binary.Right is not MongoConstantExpression { Value: { } rawThreshold }
             || !TryGetIntegerThreshold(rawThreshold, out var n))
         {
@@ -337,6 +348,142 @@ internal sealed class MongoQueryLanguageRenderer
                 => CombineOr(AtMost(size.FieldName, n - 1), MoreThan(size.FieldName, n)),
             _ => null
         };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="node"/> is a comparison that has a query-operator form other than a plain
+    /// <c>{ field: { $op: value } }</c> and whose operator and inverted operator are exact complements over every document,
+    /// null and missing included, in both dialects: a string <c>Compare</c>/<c>CompareTo</c>, or a modulo equality.
+    /// </summary>
+    internal static bool HasPartitioningOperatorForm(MongoExpression node)
+        => node is MongoBinaryExpression binary
+           && (TryMatchStringComparison(binary, out _, out _, out _) || TryRenderModuloComparison(binary) is not null);
+
+    /// <summary>
+    /// Matches <c>$cmp(field, value) OP k</c> (either operand order) for a constant or parameter string as the equivalent
+    /// <c>field RELATION value</c>. Two fields, or a computed operand, have no query-operator form.
+    /// </summary>
+    private static bool TryMatchStringComparison(
+        MongoBinaryExpression binary,
+        [NotNullWhen(true)] out MongoFieldExpression? field,
+        out MongoBinaryOperator relation,
+        [NotNullWhen(true)] out MongoExpression? value)
+    {
+        field = null;
+        relation = default;
+        value = null;
+
+        if (binary is not { Left: MongoStringCompareExpression compare, Right: MongoConstantExpression { Value: int k } })
+            return false;
+
+        MongoBinaryOperator? matched = (k, binary.Operator) switch
+        {
+            (0, MongoBinaryOperator.Equal or MongoBinaryOperator.NotEqual or MongoBinaryOperator.LessThan
+                or MongoBinaryOperator.LessThanOrEqual or MongoBinaryOperator.GreaterThan
+                or MongoBinaryOperator.GreaterThanOrEqual) => binary.Operator,
+            (1, MongoBinaryOperator.Equal or MongoBinaryOperator.GreaterThanOrEqual) => MongoBinaryOperator.GreaterThan,
+            (1, MongoBinaryOperator.NotEqual or MongoBinaryOperator.LessThan) => MongoBinaryOperator.LessThanOrEqual,
+            (-1, MongoBinaryOperator.Equal or MongoBinaryOperator.LessThanOrEqual) => MongoBinaryOperator.LessThan,
+            (-1, MongoBinaryOperator.NotEqual or MongoBinaryOperator.GreaterThan) => MongoBinaryOperator.GreaterThanOrEqual,
+            _ => null
+        };
+        if (matched is null)
+            return false;
+
+        if (compare.Left is MongoFieldExpression leftField && IsComparableString(compare.Right))
+        {
+            (field, relation, value) = (leftField, matched.Value, compare.Right);
+            return true;
+        }
+
+        if (compare.Right is MongoFieldExpression rightField && IsComparableString(compare.Left))
+        {
+            var mirrored = matched.Value switch
+            {
+                MongoBinaryOperator.LessThan => MongoBinaryOperator.GreaterThan,
+                MongoBinaryOperator.LessThanOrEqual => MongoBinaryOperator.GreaterThanOrEqual,
+                MongoBinaryOperator.GreaterThan => MongoBinaryOperator.LessThan,
+                MongoBinaryOperator.GreaterThanOrEqual => MongoBinaryOperator.LessThanOrEqual,
+                var symmetric => symmetric
+            };
+            (field, relation, value) = (rightField, mirrored, compare.Left);
+            return true;
+        }
+
+        return false;
+
+        static bool IsComparableString(MongoExpression operand)
+            => operand is MongoConstantExpression { Value: null or string }
+                or MongoParameterExpression
+                {
+                    ForSerialization: null, ExplicitSerializer: null, RuntimeEvaluator: null, ExtractFromEntityValue: false
+                };
+    }
+
+    private static BsonDocument RenderStringComparison(
+        MongoFieldExpression field, MongoBinaryOperator relation, MongoExpression value, PlaceholderTable placeholders)
+        => new(field.ElementName, value is MongoParameterExpression parameter
+            // Null needs different operators, and is only known per execution.
+            ? placeholders.CreateStringComparisonPlaceholder(parameter.Name, relation, parameter.ArrayElementIndex)
+            : StringComparisonOperators(relation, MongoValueRenderer.RenderValue(value, placeholders)));
+
+    /// <summary>
+    /// The operator document for <c>string.Compare(field, value) RELATION 0</c>. .NET orders null before every string, but
+    /// <c>$lt</c>/<c>$lte</c> never match null or missing, so those are the negated opposite, which does (and still uses an index).
+    /// For a null <paramref name="value"/>, everything is <c>&gt;=</c> it, nothing is <c>&lt;</c> it, and only null and missing equal it.
+    /// </summary>
+    internal static BsonDocument StringComparisonOperators(MongoBinaryOperator relation, BsonValue value)
+        => relation switch
+        {
+            MongoBinaryOperator.Equal => new BsonDocument("$eq", value),
+            MongoBinaryOperator.NotEqual => new BsonDocument("$ne", value),
+            MongoBinaryOperator.GreaterThan when value.IsBsonNull => new BsonDocument("$ne", value),
+            MongoBinaryOperator.GreaterThanOrEqual when value.IsBsonNull => new BsonDocument("$nin", new BsonArray()),
+            MongoBinaryOperator.LessThan when value.IsBsonNull => new BsonDocument("$in", new BsonArray()),
+            MongoBinaryOperator.LessThanOrEqual when value.IsBsonNull => new BsonDocument("$eq", value),
+            MongoBinaryOperator.GreaterThan => new BsonDocument("$gt", value),
+            MongoBinaryOperator.GreaterThanOrEqual => new BsonDocument("$gte", value),
+            MongoBinaryOperator.LessThan => new BsonDocument("$not", new BsonDocument("$gte", value)),
+            MongoBinaryOperator.LessThanOrEqual => new BsonDocument("$not", new BsonDocument("$gt", value)),
+            _ => throw new NativeTranslationNotSupportedException($"Unsupported comparison operator '{relation}'.")
+        };
+
+    /// <summary>
+    /// Renders <c>field % divisor == remainder</c> (or <c>!=</c>) over an integral field and integral constants as the
+    /// <c>$mod</c> query operator, or <see langword="null"/> to fall to <c>$expr</c>. Both forms take the sign of the dividend, as
+    /// C# does, and both treat null and missing as not equal.
+    /// </summary>
+    /// <remarks>
+    /// Integral only: the query operator truncates a fractional value first. A zero divisor is a server error in either form,
+    /// but here also for a collection with no matching rows. A parameter stays <c>$expr</c>, since it may be zero or null.
+    /// </remarks>
+    private static BsonDocument? TryRenderModuloComparison(MongoBinaryExpression binary)
+    {
+        if (binary.Operator is not (MongoBinaryOperator.Equal or MongoBinaryOperator.NotEqual))
+            return null;
+
+        var (modulo, remainder) = binary.Left is MongoConstantExpression
+            ? (binary.Right, binary.Left)
+            : (binary.Left, binary.Right);
+
+        if (modulo is not MongoBinaryExpression
+            {
+                Operator: MongoBinaryOperator.Modulo,
+                Left: MongoFieldExpression field,
+                Right: MongoConstantExpression { Value: (int or long) and not (0 or 0L) and var divisorValue }
+            }
+            || remainder is not MongoConstantExpression { Value: (int or long) and var remainderValue }
+            || field.Property.ClrType.UnwrapNullableType() is var type
+            && type != typeof(int) && type != typeof(long) && type != typeof(short) && type != typeof(byte) && type != typeof(sbyte)
+            || !StoredSerialization.HasDefaultKeySerialization(field.Property))
+        {
+            return null;
+        }
+
+        var body = new BsonDocument(
+            "$mod", new BsonArray { BsonValue.Create(divisorValue), BsonValue.Create(remainderValue) });
+        return new BsonDocument(
+            field.ElementName, binary.Operator == MongoBinaryOperator.Equal ? body : new BsonDocument("$not", body));
     }
 
     private static BsonDocument MoreThan(string arrayPath, int index)
@@ -377,12 +524,12 @@ internal sealed class MongoQueryLanguageRenderer
                 => IsQueryDialectRenderable(o.Left) && IsQueryDialectRenderable(o.Right),
             MongoBinaryExpression sizeComparison when TryRenderSizeComparison(sizeComparison) is not null
                 => true,
-            MongoBinaryExpression comparison => IsQueryNativeComparison(comparison),
+            MongoBinaryExpression comparison => IsQueryNativeComparison(comparison) || HasPartitioningOperatorForm(comparison),
             // RenderUnary also renders other Not operands, but via $expr, so they must not be admitted (pinned by
             // MongoQueryLanguageRendererTests).
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not, Operand: MongoFieldExpression } => true,
             MongoUnaryExpression { Operator: MongoUnaryOperator.Not, Operand: MongoBinaryExpression cmp }
-                => IsQueryNativeComparison(cmp),
+                => IsQueryNativeComparison(cmp) || HasPartitioningOperatorForm(cmp),
             MongoFieldExpression => true,
             MongoDictionaryContainsKeyExpression => true,
             MongoFieldPresenceExpression presence => IsQueryDialectPresence(presence),

@@ -46,8 +46,8 @@ Gate and fallback:
 - **Bulk `ExecuteUpdate`/`ExecuteDelete` (EF9+) are rendered natively under `Native`/`NativeOnly`, and by the driver-LINQ bridge
   (`MongoEFToLinqTranslatingExpressionVisitor`) under `DriverLinq` and, for what the translator declines, `Native`.**
   `NativeBulkTranslation` lowers the source query (the same native IR a read uses) once at compile time: the single-command filter is the AND of
-  the `$match` stages (ordering, whole-entity `Distinct` and an Include's lookup are dropped: they change no document's membership, and the
-  classifier keeps any predicate off that lookup), the two-phase phase-1 query is the whole pipeline plus a last `{ $project: { _id: 1 } }`
+  the `$match` stages (ordering, whole-entity `Distinct` and lookups are dropped: they change no document's membership; a predicate that reads a
+  dropped lookup's field, `!c.Orders.Any()`, declines (`MongoPipelineFactory.MayReadField`), or it would match every document), the two-phase phase-1 query is the whole pipeline plus a last `{ $project: { _id: 1 } }`
   (run by `MongoBulkOperationExecutor` with `Aggregate`), and a self-referencing `SetProperty` value is `TryTranslateValue` rendered into one
   `$set` stage. All or nothing (`MongoBulkPlan.IsNative`): any declined part sends the whole plan to the bridge under `Native` and fails
   the translation under `NativeOnly`; `DriverLinq` never tries. `MongoBulkUpdate`/`MongoBulkTargetQuery` are plain data, so the plan holds no
@@ -93,10 +93,23 @@ Scope, joins, grouping:
 
 - **Scope resolves by parameter identity (`ReferenceEquals`), never member name** (shared property names across types is
   the regression). Primitive: `MongoExpressionTranslator.TryBeginOwnedHopWalk`.
+- **An included collection's subquery is applied whole or refused** (`ExtractFilteredIncludePipeline`); the walk never ends early.
+  The user's operators and the target's `HasQueryFilter` are below the `Select` nav-expansion adds for owned types and
+  ThenIncludes, and below the `Join`/`LeftJoin` of a reference, so stopping there dropped them. Only the one FK correlation is skipped;
+  on EF8/EF9 a query parameter is a `ParameterExpression` and must not be taken for the parent.
+- **The shaper of an included or projected collection's element includes its owned navigations** (`WrapWithElementIncludes`). Without them a tracked element
+  overwrites its stored owned data on the next save. Its `RootReferenceExpression` has an identity (`CreateIncludedArrayProjection`),
+  because the query root may be of the same type.
 - **Collection Include over a join scope** is native only on the root scope. A join holding the Include's
   `_lookup_<Nav>` alias would be collapsed into it by `AddLookup`; renames use `MongoQueryExpression.GetUnusedLookupAlias`.
   A join level the binding would take as the Include's intermediate
   (`LookupExpression.IsCollectionIncludeIntermediateFor`) declines: the binding nests by type, not alias.
+- **Owned auto-includes are transparent to every Include recognizer, but only with nothing non-embedded nested past them**
+  (`HasNonEmbeddedThenInclude`; otherwise that navigation is left unloaded in silence). That goes for the join unwrap too
+  (`IsTransparentIdentifierMemberAccessSelector`): `Include(o => o.Address.Region)` arrives as `ti.Outer` under owned includes only (#231).
+  Nav-expansion mixes them with the user's Includes in any order, on the root and inside an included collection's own `Select(k => Include(k, ...))` (#212):
+  - The element shaper includes the element's owned navigations (see above), and `BsonDocumentInjectingExpressionVisitor`
+    must visit them, or an absent owned reference of an element is materialized rather than read as null.
 - **Bare join-scope leaves.** A bare scalar leaf over a chain re-roots onto the ONE scope its hop chain names
   (`TryTranslateSingleScope`), never by CLR type; it declines when paging, ordering or a deferred paging snapshot exists
   (the lowerer places a chain's paging after every `$lookup`). A bare INNER entity leaf (`HasBareJoinInnerEntityLeaf`)
@@ -126,8 +139,15 @@ Scope, joins, grouping:
   values is read into a `List<T>` of entities (`TryStreamEntityCollection`, `MongoEntityListSerializer`); a tracked query's elements are remapped to the
   instances the state manager tracks (`CanonicalList`). An element that includes a collection reads it from the `_lookup_<Nav>` array inside the element
   (`BuildRootEntityReader(readIncludedCollections: true)`), like a ThenInclude collection.
+- **A navigation `$lookup` shrinks only when nothing reads its elements** (`LookupExpression.RendersAsCount`/`RendersAsPresence`, native renderer only; the
+  driver-LINQ bridge always sees the plain array). A bare `Count` reads `[{n}]` from a `$count` sub-pipeline, a bare `Any` reads `$size >= 1` over a
+  `$limit 1` + `_id` sub-pipeline, and a lookup both read is count-shaped. Every reader of the array that needs elements (Include, `Sum`/`Min`/`Max`/`Average`, `MinBy`/`MaxBy`,
+  `Any(pred)`, a projected list) must record `ReferencedUse.Array` or register through `AddLookup` (which sets `IsReadAsArray` and points a dropped duplicate at
+  the survivor via `MergedInto`); a reader that forgets reads `[{n}]` as its elements. Uses are recorded in `PendingProjectionStaging.LookupUses` and applied at
+  commit, never on a lookup an earlier operator registered. Negation of a lookup size comparison does not depend on the query dialect (`IsNegatable`): a
+  count-shaped lookup has no `$exists` form and renders through `$expr`.
 - **Lookups no shaper reads do not block streaming** (`IsUnreadLookup`): an explicit join (`ForceUnwind`) whose navigation the shaper does not include, the
-  unfiltered array behind a `Count` (`IsBareCountSizeSource`) and a correlated keyed array only a predicate uses. A join lookup whose navigation IS included
+  array behind a `Count` (`IsBareCountSizeSource`; count- or presence-shaped, see above) and a correlated keyed array only a predicate uses. A join lookup whose navigation IS included
   (two ThenIncludes through one type: `_lookup_Leaf`, `_lookup_Leaf_1`) is not skipped, because the reader would fill both branches from one array. A
   collection Include renamed to leave its plain alias to such an array (`RenamedToAvoidJoinCollision`) is read from the alias it was given
   (`GetStreamingCollectionAliases`); filtered, paged and discriminator-narrowed Includes only change which elements the array holds.
@@ -262,7 +282,7 @@ Scope, joins, grouping:
       (`NativeReferencedElementMatcher.ClassifySelector`, `ElementSelectorKind`):
       - `ScalarMembersOnly` (every use of the element is the read of a mapped scalar property, e.g. `Rank.ToString()`, which the rewriter does not accept): the
         elements are built outside the change tracker (`ArrayAliasProjectionExpression.UntrackedElements`, `MongoQueryContext.BeginUntracked`: EF's identity lookup finds
-        nothing and `StartTracking` starts nothing), so the selector reads the stored values and tracks nothing, as a relational provider reads the columns it
+        nothing and `StartTrackingOrDefer` starts nothing), so the selector reads the stored values and tracks nothing, as a relational provider reads the columns it
         fetched. Both shapers do this (the streamed one in `MongoEntityListSerializer`, the DOM one by wrapping the list in `MongoQueryContext.RunUntracked`), so the
         result does not depend on which one the query takes. The DOM shaper is taken for a hierarchy element type, for a projection with a member the streaming
         planner cannot stream, past 32 slots, and on the fallback routes; the fusion above is streaming only, so there the whole element is built (untracked) and the
@@ -505,6 +525,9 @@ Rendering (null/missing/dialect semantics):
   deserialization (it deserializes the whole batch before yielding row 1, as under driver-LINQ), as EF Core does when a column breaks
   its declared shape. The native serializers hold no per-row reader bookmark, `try`/`catch` or deferred row failure; don't add one back
   (it cost ~130 B/row on every streamed query). Tracking is still deferred to the enumerator (`BeginDeferral`).
+- **`StartTracking` never returns null.** EF Core 11.0.2+ generates `instance = entry.Entity` after it. While tracking is deferred or switched off there
+  is no entry, so `DeferrableTrackingExpressionVisitor` rewrites every injected materializer to call `StartTrackingOrDefer` and to keep its instance
+  when that returns null; `StartTracking` itself throws then. The entry variable must stay null: `MongoIncludeFixups` tests it (EF-522).
 - **Read modes: how a non-nullable value read back treats null and MISSING.** Driver-LINQ is the oracle: a malformed
   document must answer what it answered there, never a silent `0`. Emit side decides once per value leaf
   (`MongoAggregationExpressionRenderer.ClassifyNonNullableValueRead`; projected Distinct over a bare field uses
