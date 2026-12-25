@@ -3991,7 +3991,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignF
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander", null] }, null] }, "else" : { "$literal" : false } } } } }
 """);
     }
 #endif
@@ -7103,7 +7103,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander", null] }, null] }, "else" : { "$literal" : false } } } } }
 """);
     }
 #endif
