@@ -2085,11 +2085,12 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                 _ => null
             };
 
+            // An access has the type of the joined collection, which the side of a join may be derived from (`db.Dogs`).
             return bound is EntityProjectionExpression
                 { ParentAccessExpression: ObjectAccessExpression { AccessExpression: RootReferenceExpression } access }
-                && access.Type == node.Type
+                && access.Type.IsAssignableFrom(node.Type)
                 && access.Navigation?.IsEmbedded() != true
-                    ? access
+                    ? access.ConvertIfRequired(node.Type)
                     : node;
         }
     }

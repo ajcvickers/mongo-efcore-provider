@@ -360,8 +360,14 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                     return stringSequenceRead;
                 }
 
-                ThrowIfComputedMember(sourceExpression);
                 var fieldAccess = TryResolveFieldAccess(sourceExpression);
+                if (_refusesUnresolvedLeaves && fieldAccess.Property == null)
+                {
+                    throw new NativeTranslationNotSupportedException(
+                        $"The projected value '{sourceExpression?.Print()}' can't be read from a whole document.");
+                }
+
+                ThrowIfComputedMember(sourceExpression);
 
                 // A case mapping the driver's retained Select evaluates server-side answers "" for a null source where C# (and EF's null
                 // propagation) answers null; the projected document no longer holds the raw value to re-apply it to (EF-469). Fail loudly.
@@ -417,12 +423,6 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                         fieldAccess.DocumentExpression ?? _docParameter,
                         fieldAccess.FieldName,
                         projectionBindingExpression.Type);
-                }
-
-                if (_refusesUnresolvedLeaves)
-                {
-                    throw new NativeTranslationNotSupportedException(
-                        $"The projected value '{sourceExpression?.Print()}' can't be read from a whole document.");
                 }
 
                 return CreateGetValueExpression(
