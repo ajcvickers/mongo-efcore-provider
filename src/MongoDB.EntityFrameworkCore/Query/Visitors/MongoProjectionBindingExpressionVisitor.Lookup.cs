@@ -164,8 +164,13 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         switch (outerEntityProjection.ParentAccessExpression)
         {
             case RootReferenceExpression:
-                ownerPath = QueryExpression.UsesDriverJoinFields ? "_outer." : "";
-                lookup.LocalField = ownerPath + lookup.LocalField;
+                ownerPath = "";
+                if (QueryExpression.UsesDriverJoinFields)
+                {
+                    ownerPath = "_outer.";
+                    lookup.PrefixLocalField("_outer");
+                }
+
                 break;
             case ObjectAccessExpression { AccessExpression: RootReferenceExpression } joined:
                 var joinedPath = QueryExpression.UsesDriverJoinFields ? "_inner" : joined.Name;
@@ -397,30 +402,39 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
             : null;
 
     /// <summary>
-    /// For a collection Include whose declaring entity is a joined entity read from a root-level cross-collection
-    /// <see cref="ObjectAccessExpression"/> (the Inner side of <c>Owners.LeftJoin(Orders.Include(r =&gt; r.OrderLines), ...)</c>),
-    /// returns the pending forced-unwind <c>$lookup</c> (matched by alias) so the Include's <c>$lookup</c> can nest in its
-    /// sub-pipeline; <see langword="null"/> leaves the caller's type-based matching in charge.
+    /// Finds the document that the entity of a collection <c>Include</c> is read from. <paramref name="lookup"/> is the <c>$lookup</c> of the join
+    /// it comes from, matched by alias, or <see langword="null"/> for the root. <see langword="false"/> if the entity doesn't say.
     /// </summary>
-    private LookupExpression? TryGetDeclaringJoinLookup(IncludeExpression includeExpression)
+    private bool TryGetDeclaringDocument(IncludeExpression includeExpression, out LookupExpression? lookup)
     {
-        var entityExpression = includeExpression.EntityExpression.UnwrapIncludes();
-
-        if (entityExpression is not StructuralTypeShaperExpression
+        lookup = null;
+        if (includeExpression.EntityExpression.UnwrapIncludes() is not StructuralTypeShaperExpression
             {
-                ValueBufferExpression: ProjectionBindingExpression { Index: int index } binding
+                ValueBufferExpression: ProjectionBindingExpression binding
             }
-            || binding.QueryExpression != QueryExpression
-            || QueryExpression.Projection[index].Expression is not EntityProjectionExpression
-            {
-                ParentAccessExpression: ObjectAccessExpression { AccessExpression: RootReferenceExpression } access
-            }
-            || access.Navigation is { } accessNavigation && accessNavigation.IsEmbedded())
+            || binding.QueryExpression != QueryExpression)
         {
-            return null;
+            return false;
         }
 
-        return QueryExpression.GetPendingLookups().FirstOrDefault(l => l.As == access.Name && l.ShouldUnwind);
+        var projection = binding switch
+        {
+            { Index: int index } => QueryExpression.Projection[index].Expression,
+            { ProjectionMember: { } member } => QueryExpression.GetMappedProjection(member),
+            _ => null
+        };
+
+        switch ((projection as EntityProjectionExpression)?.ParentAccessExpression)
+        {
+            case RootReferenceExpression:
+                return true;
+            case ObjectAccessExpression { AccessExpression: RootReferenceExpression } access
+                when access.Navigation is not { } navigation || !navigation.IsEmbedded():
+                lookup = QueryExpression.GetPendingLookups().FirstOrDefault(l => l.As == access.Name && l.ShouldUnwind);
+                return lookup is not null;
+            default:
+                return false;
+        }
     }
 
     /// <summary>
