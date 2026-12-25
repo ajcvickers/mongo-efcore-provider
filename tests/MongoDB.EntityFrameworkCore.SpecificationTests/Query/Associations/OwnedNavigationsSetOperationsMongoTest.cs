@@ -35,15 +35,13 @@ public class OwnedNavigationsSetOperationsMongoTest(OwnedNavigationsMongoFixture
     public override Task Over_associate_collection_projected(QueryTrackingBehavior queryTrackingBehavior)
         => SpecFails.ThrowsAsync(() => base.Over_associate_collection_projected(queryTrackingBehavior));
 
-    // Fails: Distinct/Select over an owned collection (EF.Property<List<T>>.AsQueryable()) cannot be translated EF-X858
     public override Task Over_assocate_collection_Select_nested_with_aggregates_projected(QueryTrackingBehavior queryTrackingBehavior)
-        => SpecFails.ThrowsAsync(() => base.Over_assocate_collection_Select_nested_with_aggregates_projected(queryTrackingBehavior));
+        => base.Over_assocate_collection_Select_nested_with_aggregates_projected(queryTrackingBehavior);
 
     public override Task Over_nested_associate_collection()
         => base.Over_nested_associate_collection();
 
-    // Fails: Set operation over different owned collections fails in the server aggregate EF-X864
     public override Task Over_different_collection_properties()
-        => SpecFails.ThrowsAsync(() => base.Over_different_collection_properties());
+        => base.Over_different_collection_properties();
 }
 #endif

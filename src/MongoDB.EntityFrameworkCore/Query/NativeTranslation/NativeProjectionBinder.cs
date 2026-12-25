@@ -2617,7 +2617,7 @@ internal static class NativeProjectionBinder
             // A null/missing test of a stored element (a complex value): a plain path read.
             MongoElementNullCheckExpression => true,
             // These do read an array, but none of them can abort on a missing one.
-            MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression => true,
+            MongoArrayExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression => true,
             _ => false
         };
 

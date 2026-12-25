@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+using System.Linq;
 using MongoDB.Bson;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 
@@ -59,6 +60,42 @@ internal static partial class MongoAggregationExpressionRenderer
                 });
             }
 
+            // sortBy is a direction for scalar elements and a document of member paths for documents. Needs MongoDB 5.2.
+            case MongoArrayOperation.Sort:
+                return new BsonDocument("$sortArray", new BsonDocument
+                {
+                    { "input", RenderArray(array.Source!, placeholders, elementVariable) },
+                    {
+                        "sortBy", array.SortKeys is [{ Path: null } scalar]
+                            ? Direction(scalar)
+                            : new BsonDocument(array.SortKeys!.Select(k => new BsonElement(k.Path!, Direction(k))))
+                    }
+                });
+
+            case MongoArrayOperation.Reverse:
+                return new BsonDocument("$reverseArray", RenderArray(array.Source!, placeholders, elementVariable));
+
+            case MongoArrayOperation.Concat or MongoArrayOperation.Union or MongoArrayOperation.Intersect or MongoArrayOperation.Except:
+                return new BsonDocument(
+                    array.Operation switch
+                    {
+                        MongoArrayOperation.Concat => "$concatArrays",
+                        MongoArrayOperation.Union => "$setUnion",
+                        MongoArrayOperation.Intersect => "$setIntersection",
+                        _ => "$setDifference"
+                    },
+                    new BsonArray
+                    {
+                        RenderArray(array.Source!, placeholders, elementVariable), RenderArray(array.Second!, placeholders, elementVariable)
+                    });
+
+            // A captured list that is null is an empty one, as in Contains.
+            case MongoArrayOperation.Values when array.Argument is MongoParameterExpression list:
+                return new BsonDocument("$literal", placeholders.CreateArrayPlaceholder(list.Name, list.ExplicitSerializer!));
+
+            case MongoArrayOperation.Values:
+                return new BsonArray(array.Items!.Select(i => MissingAsNull(i, RenderOperand(i, placeholders, elementVariable))));
+
             case MongoArrayOperation.Skip:
                 return RenderSkip(array, placeholders, elementVariable);
 
@@ -69,6 +106,9 @@ internal static partial class MongoAggregationExpressionRenderer
                 throw new NativeTranslationNotSupportedException($"Unhandled {nameof(MongoArrayOperation)} '{array.Operation}'.");
         }
     }
+
+    private static BsonValue Direction(MongoArraySortKey key)
+        => key.Descending ? -1 : 1;
 
     // A stored array as it is, for an operator that accepts a missing or null one.
     private static BsonValue RenderStoredArray(MongoArrayExpression array, PlaceholderTable placeholders, string? elementVariable)
@@ -174,6 +214,8 @@ internal static partial class MongoAggregationExpressionRenderer
     private static bool CanRenderArray(MongoArrayExpression array)
         => (array.Item is null || CanRender(array.Item))
            && (array.Source is null || CanRenderArray(array.Source))
+           && (array.Second is null || CanRenderArray(array.Second))
+           && (array.Items is null || array.Items.All(CanRender))
            && (array.Argument is null || CanRender(array.Argument))
            && !(array.Operation == MongoArrayOperation.Filter && MongoExpressionTranslator.IsUnsafeTruthinessRoot(array.Argument!, out _));
 
