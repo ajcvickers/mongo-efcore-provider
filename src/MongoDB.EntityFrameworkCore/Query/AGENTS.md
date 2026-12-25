@@ -190,9 +190,9 @@ Scope, joins, grouping:
   - The `$lookup` creates the document of a joined entity that isn't there (see "A projected collection's `$lookup`" above), so a scalar beside it is null
     only because the shaper tests the document's key (`MongoMixedProjectionBindingRemovingExpressionVisitor.TryBindNativeFieldLeafAsDocumentPath`).
 - **A computed value beside an entity, an owned object or an array (#248)** is a leaf of the `$project` like any other, read by its alias. The driver returns whole
-  documents for such a projection, which don't have the value, so the binders accept it only if the query isn't `DriverLinq` (`MongoQueryExpression.IsDriverLinq`) and set
-  `MongoSelectDefinition.HasComputedLeafBesideDocument`. If the query then can't run natively, because of a later operator, it is refused
-  (`ThrowIfComputedLeafNeedsNativePipeline`): the shaper would read null.
+  documents for such a projection, which don't have the value, so the binders accept it only if the native pipeline runs the query as far as is known (`MongoQueryExpression.AllowsComputedLeafBesideDocument`:
+  not `DriverLinq`, no unsupported operator yet, no operator that reads the rows of the `Select`) and set `MongoSelectDefinition.HasComputedLeafBesideDocument`. If it can't
+  run natively after all, it is refused (`ThrowIfComputedLeafNeedsNativePipeline`): the shaper would read null.
   - A null check of a joined entity tests the document's KEY in an aggregation expression (`MongoLookupNullCheckExpression`), because the `$lookup` of a collection
     below it creates the document.
   - Under `DriverLinq` the mixed reader computes what it can on the client, and throws for the `Length` of a string or a part of a date of a joined entity

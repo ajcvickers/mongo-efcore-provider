@@ -269,6 +269,20 @@ public class ComputedValueBesideEntityTests(TemporaryDatabaseFixture database) :
         Assert.ThrowsAny<Exception>(() => db.Orders.Select(o => new { o, V = o.Customer!.Rank > 1 }).Distinct().ToList());
     }
 
+    // The filter isn't translated natively, so the driver runs the query and the shaper computes the value from the whole document, as before.
+    [Fact]
+    public void An_operator_ahead_of_the_Select_or_one_that_reads_its_rows_can_still_need_the_fallback()
+    {
+        using var db = Create(MongoQueryProvider.Native, Seed(), QueryTrackingBehavior.NoTracking);
+        var orders = db.Orders.Where(o => !string.IsNullOrWhiteSpace(o.Label)).OrderBy(o => o.Id);
+
+        Assert.Equal(["[a2,b3]2", "[c4]1", "[]0", "[]0", "[]0"], orders.Select(o => new { o.Lines, N = o.Lines.Count }).ToList().Select(x => Show(x.Lines) + x.N));
+        Assert.Equal(["Rome120", "null40", "Bern260", "null80", "null100"],
+            orders.Select(o => new { o.Ship, Twice = o.Total * 2 }).ToList().Select(x => Show(x.Ship) + x.Twice));
+        Assert.Equal(["[]0", "[a2,b3]2", "[c4]1"],
+            db.Orders.Where(o => o.Id < 4).Select(o => new { o.Lines, N = o.Lines.Count }).Distinct().ToList().Select(x => Show(x.Lines) + x.N).Order(StringComparer.Ordinal));
+    }
+
     private Db Create(MongoQueryProvider mode, string suffix, QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
     {
         var options = new DbContextOptionsBuilder<Db>()

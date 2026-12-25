@@ -287,7 +287,7 @@ internal static class NativeJoinScopeProjectionBinder
         var hasComputedLeafBesideDocument
             = staged.Exists(p => p.Expression is MongoElementRefExpression)
               && staged.Exists(p => p.Expression is not (MongoElementRefExpression or MongoFieldExpression or MongoOuterFieldExpression));
-        if (hasComputedLeafBesideDocument && mongoQ.IsDriverLinq)
+        if (hasComputedLeafBesideDocument && !mongoQ.AllowsComputedLeafBesideDocument)
         {
             return false;
         }
@@ -1043,7 +1043,7 @@ internal static class NativeJoinScopeProjectionBinder
             return false;
         }
 
-        nullCheck = new MongoLookupNullCheckExpression(level.InnerPrefix, isNotNull);
+        nullCheck = new MongoLookupNullCheckExpression(level.InnerPrefix, isNotNull, level.InnerEntityType.FindPrimaryKey() is not null);
         return true;
     }
 

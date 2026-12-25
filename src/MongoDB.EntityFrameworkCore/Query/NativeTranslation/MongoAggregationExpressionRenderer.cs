@@ -59,12 +59,12 @@ internal static partial class MongoAggregationExpressionRenderer
             // $ifNull-wrapped: after $lookup + $unwind(preserveNullAndEmptyArrays) an unmatched row's alias is
             // missing, and aggregation $eq/$ne don't equate missing with null, so a bare $ne would answer "present".
             // Always root-level: a $lookup alias is never inside a $filter/$map element scope.
-            // The key, not the document: a $lookup nested in a document that isn't there creates it, without a key.
+            // The key, not the document: a $lookup nested in a document that isn't there creates it, without a key. A keyless entity has none nested in it.
             MongoLookupNullCheckExpression lookupNullCheck
                 => new BsonDocument(lookupNullCheck.IsNotNull ? "$ne" : "$eq",
                     new BsonArray
                     {
-                        IfNull(FieldRef(lookupNullCheck.LookupAlias + "._id", elementVariable: null), BsonNull.Value),
+                        IfNull(FieldRef(lookupNullCheck.LookupAlias + (lookupNullCheck.HasKey ? "._id" : ""), elementVariable: null), BsonNull.Value),
                         BsonNull.Value
                     }),
             // $ifNull-wrapped for the same reason: $eq/$ne don't equate a missing element with null. Element-relative

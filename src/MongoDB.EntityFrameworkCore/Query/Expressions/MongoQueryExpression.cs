@@ -52,10 +52,11 @@ internal sealed partial class MongoQueryExpression : Expression
     public MongoSelectDefinition Select { get; } = new();
 
     /// <summary>
-    /// Whether the driver runs the query (<c>MongoQueryProvider.DriverLinq</c>). It returns whole documents for a projection with an entity, an owned
-    /// object or an array in it, and those have no value that the server computed.
+    /// Whether the <c>Select</c> being translated can have a value that the server computes beside an entity, an owned object or an array
+    /// (<see cref="MongoSelectDefinition.HasComputedLeafBesideDocument"/>). Not if the driver runs the query, which returns whole documents without the
+    /// value: under <c>MongoQueryProvider.DriverLinq</c>, or because of an operator ahead of the <c>Select</c>, or one that reads its rows.
     /// </summary>
-    public bool IsDriverLinq { get; init; }
+    public bool AllowsComputedLeafBesideDocument { get; set; } = true;
 
     /// <summary>
     /// The <see cref="Expression"/> captured from the original EF-bound LINQ query.

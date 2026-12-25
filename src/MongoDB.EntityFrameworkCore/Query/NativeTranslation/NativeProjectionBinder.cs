@@ -583,7 +583,7 @@ internal static class NativeProjectionBinder
                     }
 
                     // A value that the server computes is read by its alias, which only the native pipeline returns. The root's key is needed under its own name.
-                    if (_mongoQ.IsDriverLinq
+                    if (!_mongoQ.AllowsComputedLeafBesideDocument
                         || _projections[i].Expression is MongoFieldExpression
                         || string.Equals(_projections[i].Alias, "_id", StringComparison.OrdinalIgnoreCase))
                         return false;
