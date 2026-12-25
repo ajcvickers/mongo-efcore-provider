@@ -20,8 +20,10 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MongoDB.Bson;
+using MongoDB.Driver.Linq;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
@@ -345,15 +347,18 @@ public class NativeListOperatorTests(TemporaryDatabaseFixture database) : IClass
         }
     }
 
-    // The server can only fold ASCII letters of a term that isn't known before the query runs. The fallback answers it, for ASCII.
-    [Fact]
-    public void A_case_insensitive_search_for_an_item_of_a_list_declines_cleanly()
-        => Assert.Equal(["b", "d"], NativeModeAssert.DeclinesCleanly(mode =>
-        {
-            using var db = Seed(out _, mode);
-            return db.Entities.Where(x => new[] { "A", "C" }.Any(s => x.Str!.StartsWith(s, StringComparison.OrdinalIgnoreCase)))
-                .OrderBy(x => x.Id).Select(x => x.Id).ToList();
-        }));
+    // The server can only fold ASCII letters of a term that isn't known before the query runs. The driver refuses it too.
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly, typeof(NativeTranslationNotSupportedException))]
+    [InlineData(MongoQueryProvider.Native, typeof(ExpressionNotSupportedException))]
+    public void A_case_insensitive_search_for_an_item_of_a_list_is_refused(MongoQueryProvider mode, Type expected)
+    {
+        using var db = Seed(out _, mode);
+
+        Assert.Throws(
+            expected,
+            () => db.Entities.Where(x => Strings.Any(s => x.Str!.StartsWith(s, StringComparison.OrdinalIgnoreCase))).ToList());
+    }
 
     private SingleEntityDbContext<Row> Seed(out List<Row> rows, MongoQueryProvider mode = MongoQueryProvider.NativeOnly)
     {
