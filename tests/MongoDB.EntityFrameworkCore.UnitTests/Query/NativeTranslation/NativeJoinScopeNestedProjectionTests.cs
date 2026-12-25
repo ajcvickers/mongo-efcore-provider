@@ -142,59 +142,41 @@ public class NativeJoinScopeNestedProjectionTests
     }
 
     [Fact]
-    public void Nested_leaf_with_outer_sourced_member_declines_whole_projection()
+    public void Nested_leaf_with_outer_sourced_member_is_built_from_its_reads()
     {
-        // The shared read side (ReadDocumentConstructionMemberTyped) hard-casts each member to MongoFieldExpression,
-        // and an outer-rooted access is a MongoOuterFieldExpression (a sibling, not a subtype); accepting would throw
-        // InvalidCastException at compile time. Declining falls back.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { Wrap = new { OwnerName = o.Name } }));
 
-        Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        AssertBuiltFromReads(mongoQ, 1);
     }
 
     [Fact]
-    public void Nested_leaf_with_computed_outer_and_inner_member_declines_whole_projection()
+    public void Nested_leaf_with_computed_outer_and_inner_member_is_built_from_its_reads()
     {
-        // A computed member is a MongoBinaryExpression, which fails the same hard cast; declines.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { Wrap = new { Combo = o.Id + r.OwnerId } }));
 
-        Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        AssertBuiltFromReads(mongoQ, 1);
     }
 
     [Fact]
-    public void Nested_leaf_with_inner_sourced_member_alongside_outer_sourced_member_declines()
+    public void Nested_leaf_with_inner_sourced_member_alongside_outer_sourced_member_is_built_from_its_reads()
     {
-        // One inadmissible member declines the whole outer leaf (no partial commit), even beside an admissible one.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId,
                 (o, r) => new { Wrap = new { Inner = r.OwnerId, Outer = o.Name } }));
 
-        Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        AssertBuiltFromReads(mongoQ, 2);
     }
 
     [Fact]
-    public void Double_nested_leaf_declines_whole_projection()
+    public void Double_nested_leaf_is_built_from_its_reads()
     {
-        // `new { A = new { B = new { C = r.OwnerId } } }`: two levels of nesting are out of scope.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId,
                 (o, r) => new { A = new { B = new { C = r.OwnerId } } }));
 
-        Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        AssertBuiltFromReads(mongoQ, 1);
     }
 
     [Fact]
@@ -260,17 +242,22 @@ public class NativeJoinScopeNestedProjectionTests
     }
 
     [Fact]
-    public void Nested_leaf_with_case_insensitively_colliding_member_names_declines()
+    public void Nested_leaf_with_case_insensitively_colliding_member_names_is_built_from_its_reads()
     {
-        // `new { Wrap = new { Id = r.OwnerId, id = r.Id } }`: names differing only by case collide under the
-        // case-insensitive dedup; the whole leaf declines rather than silently dropping one.
+        // `new { Wrap = new { Id = r.OwnerId, id = r.Id } }`: as members of one document, names that differ only by case would collide.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId,
                 (o, r) => new { Wrap = new { Id = r.OwnerId, id = r.Id } }));
 
+        AssertBuiltFromReads(mongoQ, 2);
+    }
+
+    // The members aren't all fields of the joined document, so each one is projected on its own and the shaper constructs the object.
+    private static void AssertBuiltFromReads(MongoQueryExpression mongoQ, int reads)
+    {
         Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(Enumerable.Range(0, reads).Select(n => "_cr" + n), mongoQ.Select.Projection.Select(p => p.Alias));
+        Assert.Single(mongoQ.Lookups);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
     }
 }
