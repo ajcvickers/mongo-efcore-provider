@@ -5407,8 +5407,12 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$limit" : 1 }, { "$project" : { "
 
     public override async Task Nav_expansion_inside_Contains_argument(bool async)
     {
-        // Fails: Cross-document navigation access issue EF-216
-        await SpecFails.ThrowsAsync(() => base.Nav_expansion_inside_Contains_argument(async), "Unsupported cross-DbSet query");
+        await base.Nav_expansion_inside_Contains_argument(async);
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$limit" : 1 }, { "$project" : { "_id" : 1 } }], "as" : "_lookup_Weapons" } }, { "$match" : { "$expr" : { "$in" : [{ "$cond" : { "if" : { "$gte" : [{ "$size" : { "$ifNull" : ["$_lookup_Weapons", []] } }, 1] }, "then" : { "$literal" : 1 }, "else" : { "$literal" : 0 } } }, { "$literal" : [1, -1] }] } } }
+""");
     }
 
 #if EF8 || EF9 || (EF10 || EF11)
