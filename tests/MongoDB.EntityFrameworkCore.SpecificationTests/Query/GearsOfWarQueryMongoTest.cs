@@ -954,7 +954,7 @@ Gears.{ "$unionWith" : { "coll" : "Gears", "pipeline" : [] } }, { "$count" : "v"
 
         AssertMql(
             """
-Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "_v" : "$FullName", "_id" : 0 } }] } }, { "$count" : "_v" }
+Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "_v" : "$FullName", "_id" : 0 } }] } }, { "$count" : "v" }
 """);
     }
 
@@ -964,7 +964,7 @@ Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : {
 
         AssertMql(
             """
-Gears.{ "$project" : { "Gear" : "$$ROOT", "Name" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "Gear" : "$$ROOT", "Name" : "$FullName", "_id" : 0 } }] } }, { "$count" : "_v" }
+Gears.{ "$project" : { "Gear" : "$$ROOT", "Name" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "Gear" : "$$ROOT", "Name" : "$FullName", "_id" : 0 } }] } }, { "$count" : "v" }
 """);
     }
 

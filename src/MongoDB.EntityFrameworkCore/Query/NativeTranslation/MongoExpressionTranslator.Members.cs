@@ -53,9 +53,9 @@ internal sealed partial class MongoExpressionTranslator
             node = nullableReceiver;
         }
 
-        // A keyed GroupBy.Select's output aliases have no IProperty; TryResolveFlattenedAlias owns them.
-        if (ProjectedAliasScope is not null)
-            return false;
+        // A keyed GroupBy.Select's output aliases have no IProperty; TryResolveFlattenedAlias owns them, and a set operation's computed ones.
+        if (ProjectedAliasScope is { } projectedScope)
+            return projectedScope.TryGetProperty(node, out property, out fieldPath);
 
         // A bare-scalar Distinct's parameter (`Select(o => o.Country).Distinct().OrderBy(x => x.IndexOf(term))`)
         // resolves by identity to the sole field-backed key part; a computed sole key declines.
@@ -328,58 +328,48 @@ internal sealed partial class MongoExpressionTranslator
     {
         fieldRef = null;
 
-        string alias;
-        if (ReferenceEquals(node, scope.Parameter))
-        {
-            // A bare Select(g => g.Sum(...)) projects under the reserved bare alias; a wrapped projection has no
-            // single target for the bare parameter.
-            if (scope.Projections is not [{ Alias: NativeProjectionBinder.SyntheticBareProjectionAlias }])
-                return false;
-
-            alias = NativeProjectionBinder.SyntheticBareProjectionAlias;
-        }
-        else if (node is MemberExpression { Expression: ParameterExpression memberParam } member
-                 && ReferenceEquals(memberParam, scope.Parameter))
-        {
-            alias = member.Member.Name;
-        }
-        else
-        {
+        if (!scope.TryGetProjection(node, out var projection))
             return false;
-        }
 
-        foreach (var projection in scope.Projections)
+        if (projection.Expression is MongoDocumentConstructionExpression)
+            return false;
+
+        // A strict grouped accumulator (NativeGroupByBinder, #73): a comparison would silently drop the null group that reading this output must
+        // throw for. A throw-on-null group KEY is not declined (it is still read, so its null group throws), as before.
+        if (projection.Expression is MongoElementRefExpression { ThrowsOnNull: true })
+            return false;
+
+        // The lambda's view must agree with the projection's read up to nullability; the nullable side is kept so
+        // the null-ordering guard still fires.
+        var readType = projection.Expression.Type;
+        var viewType = node.Type;
+        var scalarType = readType.UnwrapNullableType();
+        if (scalarType != viewType.UnwrapNullableType())
+            return false;
+
+        // No IProperty: a constant/parameter compared with the alias serializes by CLR type (BsonValue.Create),
+        // which throws for e.g. Guid, so admit only types it maps to their default stored form.
+        if (!IsRawComparableAliasType(scalarType))
+            return false;
+
+        if (scope.IsSetOperation)
         {
-            if (projection.Alias != alias)
-                continue;
-
-            if (projection.Expression is MongoDocumentConstructionExpression)
+            // Any operand's values can be in the row. A DateTime is excluded because a constant would ignore a property's DateTimeKind.
+            if (scalarType == typeof(DateTime)
+                || !scope.HasValueInEveryRow(projection.Alias, viewType)
+                || !scope.HasDefaultStorage(projection.Alias)
+                || scope.Types(projection.Alias).Any(type => type.UnwrapNullableType() != scalarType))
+            {
                 return false;
+            }
 
-            // A strict grouped accumulator (NativeGroupByBinder, #73): a comparison would silently drop the null group that reading this output must
-            // throw for. A throw-on-null group KEY is not declined (it is still read, so its null group throws), as before.
-            if (projection.Expression is MongoElementRefExpression { ThrowsOnNull: true })
-                return false;
-
-            // The lambda's view must agree with the projection's read up to nullability; the nullable side is kept so
-            // the null-ordering guard still fires.
-            var readType = projection.Expression.Type;
-            var viewType = node.Type;
-            var scalarType = readType.UnwrapNullableType();
-            if (scalarType != viewType.UnwrapNullableType())
-                return false;
-
-            // No IProperty: a constant/parameter compared with the alias serializes by CLR type (BsonValue.Create),
-            // which throws for e.g. Guid, so admit only types it maps to their default stored form.
-            if (!IsRawComparableAliasType(scalarType))
-                return false;
-
-            fieldRef = new MongoElementRefExpression(
-                projection.Alias, Nullable.GetUnderlyingType(viewType) is not null ? viewType : readType);
-            return true;
+            readType = scope.Types(projection.Alias).FirstOrDefault(type => Nullable.GetUnderlyingType(type) is not null, readType);
         }
 
-        return false;
+        var type = Nullable.GetUnderlyingType(viewType) is not null ? viewType : readType;
+        // A property that is not in the document is not in the row either; $group, unlike $project, writes a null for it.
+        fieldRef = new MongoElementRefExpression(projection.Alias, type, nullSafe: scope.IsSetOperation && type.IsNullableType());
+        return true;
     }
 
     // Scalar CLR types BsonValue.Create maps to the form the default serializer stores. Enums are admitted because

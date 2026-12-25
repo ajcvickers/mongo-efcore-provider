@@ -1535,6 +1535,14 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     private static bool TryBindWholeEntityDistinct(MongoQueryExpression mongoQ)
     {
         var select = mongoQ.Select;
+
+        // The rows a set operation over projected operands combines are whole projected documents: deduplicated as its own Union would.
+        if (select is { IsProjectedSetOpOutput: true, HasStringSequenceProjectionLeaf: false })
+        {
+            select.AppendDistinct();
+            return true;
+        }
+
         if (select.Projection.Count > 0 || select.Grouping != null || select.Cardinality != null
             || select.UnwindSource != null)
             return false;
