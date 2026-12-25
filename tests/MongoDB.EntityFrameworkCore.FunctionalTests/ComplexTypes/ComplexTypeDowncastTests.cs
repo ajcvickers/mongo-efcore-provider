@@ -128,23 +128,22 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
     }
 
     [Fact]
-    public void Relational_comparison_of_a_converted_complex_leaf_through_a_downcast_is_refused()
+    public void Relational_comparison_of_a_converted_complex_leaf_through_a_downcast_uses_the_number()
     {
-        // RED (5547cfa2): Native and DriverLinq returned [] (the stored strings compared with an int); C# answers [tom]. The
-        // OfType<Cat>() spelling was already refused; the cast spellings now are too, in every mode.
+        // The stored strings are converted; the bridge does so for root properties only, and refuses these.
         PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)a).Vet.Code > 5).Select(a => a.Name)]),
-            [], NotNative, StoredOrderingRefusal, StoredOrderingRefusal);
+            ["tom"], Serves, Serves, StoredOrderingRefusal);
         PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat && (a as Cat)!.Vet.Code > 5).Select(a => a.Name)]),
-            [], NotNative, StoredOrderingRefusal, StoredOrderingRefusal);
+            ["tom"], Serves, Serves, StoredOrderingRefusal);
         PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat).OrderBy(a => ((Cat)a).Vet.Code).Select(a => a.Name)]),
-            [], NotNative, StoredOrderingRefusal, StoredOrderingRefusal);
+            ["kit", "tom"], Serves, Serves, StoredOrderingRefusal);
         PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)(object)a).Vet.Code > 5).Select(a => a.Name)]),
-            [], NotNative, StoredOrderingRefusal, StoredOrderingRefusal);
+            ["tom"], Serves, Serves, StoredOrderingRefusal);
         PerMode(Zoo(db => [db.Animals.Where(a => a is Cat).Max(a => ((Cat)a).Vet.Code).ToString()]),
-            [], NotNative, StoredOrderingRefusal, StoredOrderingRefusal);
+            ["10"], Serves, Serves, StoredOrderingRefusal);
         // The OfType spelling (unchanged control).
         PerMode(Zoo(db => [.. db.Animals.OfType<Cat>().Where(c => c.Vet.Code > 5).Select(a => a.Name)]),
-            [], NotNative, StoredOrderingRefusal, StoredOrderingRefusal);
+            ["tom"], Serves, Serves, StoredOrderingRefusal);
     }
 
     [Fact]
@@ -162,25 +161,19 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
         // A numeric root property stored as a string is read through $convert on the bridge (StoredValueConversion), so the
         // downcast spelling gives the C# answer [tom] like the plain spelling (was [] at origin/EF-322c).
         => PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)a).Lives > 5).Select(a => a.Name)]),
-            ["tom"], NotNative, Serves, Serves);
+            ["tom"], Serves, Serves, Serves);
 
 #if !EF8
     [Fact]
-    public void Bulk_delete_filtered_by_a_converted_complex_leaf_through_a_downcast_is_refused_before_any_write()
+    public void Bulk_delete_filtered_by_a_converted_complex_leaf_through_a_downcast_uses_the_number()
     {
-        // RED (5547cfa2): deleted 0 (C# deletes kit: its Code 2 < 5). Now refused like the OfType spelling; nothing deleted.
-        var seed = ZooSeed();
-        var collection = Collection(nameof(Bulk_delete_filtered_by_a_converted_complex_leaf_through_a_downcast_is_refused_before_any_write), seed);
-        using (var db = new ZooContext(Options<ZooContext>(MongoQueryProvider.Native), collection))
-        {
-            var ex = Assert.Throws<InvalidOperationException>(() => db.Animals.Where(a => a is Cat && ((Cat)a).Vet.Code < 5).ExecuteDelete());
-            Assert.Contains(StoredOrderingRefusalMessage, ex.FullMessage());
-            ex = Assert.Throws<InvalidOperationException>(
-                () => db.Animals.Where(a => a is Cat && (a as Cat)!.Vet.Code < 5).ExecuteUpdate(s => s.SetProperty(a => a.Rank, 9)));
-            Assert.Contains(StoredOrderingRefusalMessage, ex.FullMessage());
-        }
-
-        AssertRawUnchanged(collection, seed);
+        // As strings, "10" < "5" too. The document that is not a Cat has no Vet.
+        var collection = Collection(nameof(Bulk_delete_filtered_by_a_converted_complex_leaf_through_a_downcast_uses_the_number), ZooSeed());
+        using var db = new ZooContext(Options<ZooContext>(MongoQueryProvider.NativeOnly), collection);
+        Assert.Equal(1, db.Animals.Where(a => a is Cat && (a as Cat)!.Vet.Code < 5).ExecuteUpdate(s => s.SetProperty(a => a.Rank, 9)));
+        Assert.Equal(["kit9", "rex3", "tom1"], db.Animals.OrderBy(a => a.Name).AsNoTracking().ToList().Select(a => a.Name + a.Rank));
+        Assert.Equal(1, db.Animals.Where(a => a is Cat && ((Cat)a).Vet.Code < 5).ExecuteDelete());
+        Assert.Equal(["rex", "tom"], db.Animals.OrderBy(a => a.Name).Select(a => a.Name).ToList());
     }
 #endif
 

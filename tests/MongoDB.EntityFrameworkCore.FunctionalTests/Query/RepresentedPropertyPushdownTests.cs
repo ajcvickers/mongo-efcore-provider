@@ -240,8 +240,8 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
            from mode in Modes
            select new object[] { query, storage, mode };
 
-    // An int stored as a string: native declines it, and the driver-LINQ bridge reads it through $convert (StoredValueConversion,
-    // EF-337), so every order-sensitive query answers correctly or fails in one of the pre-existing ways.
+    // An int stored as a string is converted on the server (StoredValueConversion, EF-337), so every order-sensitive query answers
+    // correctly or fails in one of the pre-existing ways.
     public static IEnumerable<object[]> StringStoredCases()
         => from query in OrderSensitiveQueries.Keys
            from storage in new[] { Storage.StringRepresentation, Storage.StringConverter }
@@ -327,7 +327,9 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
         => query is "Where_Math_Abs_gt" or "Where_divided_gt" or "OrderBy_ToString" or "OrderBy_nullable_Value"
                or "Max_GetValueOrDefault"
            || (mode == MongoQueryProvider.NativeOnly && ex is NativeTranslationNotSupportedException
-               && (IsAggregate(query) || IsComputed(query) || storage is Storage.StringRepresentation or Storage.StringConverter))
+               && (storage is Storage.StringRepresentation or Storage.StringConverter
+                   ? NotNativeOverStoredStrings.Contains(query)
+                   : IsAggregate(query) || IsComputed(query)))
            || (query == "OrderBy_negated" && ex.GetType().Name == "ExpressionNotSupportedException"
                && storage is Storage.CastingConverterToLong or Storage.CastingConverterToDouble)
            // A native Distinct key is likewise default-serialized only (StoredSerialization.HasDefaultKeySerialization).
@@ -335,6 +337,13 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
                && ex is NativeTranslationNotSupportedException)
            || (mode != MongoQueryProvider.NativeOnly && IsGroupByAggregate(query) && ex is InvalidOperationException)
            || (query == "Average" && storage == Storage.Decimal128Representation && ex is TruncationException);
+
+    // All but the last are not native over a plain int either. The last combines a plain int with one that is stored as a string.
+    private static readonly HashSet<string> NotNativeOverStoredStrings =
+    [
+        "Array_element_Max", "GroupBy_key_Max", "GroupBy_key_OrderBy", "GroupBy_result_selector_Max", "GroupBy_result_selector_group_Max",
+        "Concat_second_source_Max"
+    ];
 
     // Fallback GroupBy shapes that fail at compile time before the bridge runs (pre-existing; see the refused test).
     private static bool IsGroupByAggregate(string query)
@@ -594,9 +603,9 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
         public List<Line> Lines { get; set; } = [];
     }
 
-    protected void Owned_element_comparison_over_string_represented_property_is_converted_or_declinedCore(MongoQueryProvider mode)
+    protected void Owned_element_comparison_over_string_represented_property_is_convertedCore(MongoQueryProvider mode)
     {
-        var name = TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Owned_element_comparison_over_string_represented_property_is_converted_or_declinedCore), mode)
+        var name = TemporaryDatabaseFixtureBase.CreateCollectionName(nameof(Owned_element_comparison_over_string_represented_property_is_convertedCore), mode)
                    + Guid.NewGuid().ToString("N")[..8];
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
             Prices.Select((price, i) => new BsonDocument
@@ -627,16 +636,8 @@ public abstract class RepresentedPropertyPushdownTestsBase(TemporaryDatabaseFixt
         List<int>? actual = null;
         var ex = Record.Exception(() => actual = db.Entities.AsNoTracking()
             .Where(o => o.Lines.Any(l => l.Price > 50)).OrderBy(o => o.Seq).Select(o => o.Seq).ToList());
-        if (mode == MongoQueryProvider.NativeOnly)
-        {
-            Assert.IsType<NativeTranslationNotSupportedException>(ex);
-        }
-        else
-        {
-            // Native falls back, and the driver-LINQ bridge reads the numeric property through $convert (EF-337).
-            Assert.Null(ex);
-            Assert.Equal([3], actual);
-        }
+        Assert.Null(ex);
+        Assert.Equal([3], actual);
 
         Assert.Equal([2], db.Entities.AsNoTracking().Where(o => o.Lines.Any(l => l.Price == 10)).Select(o => o.Seq).ToList());
     }
