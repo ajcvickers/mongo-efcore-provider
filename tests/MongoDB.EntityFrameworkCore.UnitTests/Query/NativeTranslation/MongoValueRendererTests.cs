@@ -69,11 +69,24 @@ public class MongoValueRendererTests
     [Fact]
     public void RenderValue_property_less_constant_with_unmappable_type_throws_native_not_supported()
     {
-        // BsonValue.Create throws ArgumentException for a Guid; it must surface as a decline so Native falls back.
-        var node = new MongoConstantExpression(System.Guid.NewGuid(), forSerialization: null);
+        // BsonValue.Create throws ArgumentException for an Index; it must surface as a decline so Native falls back.
+        var node = new MongoConstantExpression(new System.Index(1), forSerialization: null);
 
         Assert.Throws<NativeTranslationNotSupportedException>(
             () => MongoValueRenderer.RenderValue(node, new PlaceholderTable()));
+    }
+
+    [Fact]
+    public void RenderValue_property_less_constant_is_sent_as_its_type_is_stored()
+    {
+        var guid = System.Guid.NewGuid();
+
+        Assert.Equal(new BsonBinaryData(guid, GuidRepresentation.Standard), Render(guid));
+        Assert.Equal(new BsonString("01:00:00"), Render(System.TimeSpan.FromHours(1)));
+        Assert.Equal(new BsonInt32('n'), Render('n'));
+
+        static BsonValue Render(object value)
+            => MongoValueRenderer.RenderValue(new MongoConstantExpression(value, forSerialization: null), new PlaceholderTable());
     }
 
     [Fact]
