@@ -171,6 +171,56 @@ The value could not be told from one that is stored in the database.
 
 Cast the value to its nullable type, and supply a default if you want one: `(int?)o.Customer.Rank` or `(int?)o.Customer.Rank ?? 0`.
 
+### An `Include` of a derived type's reference no longer drops rows
+
+#### Old behavior
+
+An `Include` of a reference that is declared on a derived type, starting from the base type, returned only the entities that have the referenced entity. The others were missing from the result, without an error. So was selecting the reference, `Select(a => ((Dog)a).Kennel)`.
+
+```csharp
+// Dog derives from Animal and has an optional Kennel
+var animals = db.Animals.Include(a => ((Dog)a).Kennel).ToList(); // only the dogs that have a kennel
+```
+
+This applied to a cast, to `as`, and to the string form, `Include("Kennel")`. `OfType<Dog>().Include(d => d.Kennel)` was not affected.
+
+#### New behavior
+
+All the entities are returned, as on other EF Core providers. The reference is loaded where there is one.
+
+#### Why
+
+An `Include` only loads related data. It must not filter the entities the query returns.
+
+#### Mitigations
+
+If your application relied on the missing rows, add the filter to the query: `Where(a => ((Dog)a).Kennel != null)`.
+
+### A query filter on a derived type is no longer ignored in a chain of references
+
+#### Old behavior
+
+A query that reads two or more references, where one of them is to a derived type and that type's hierarchy has a `HasQueryFilter`, ignored the filter. It returned entities that the filter hides, without an error.
+
+```csharp
+// Animal has HasQueryFilter(a => !a.Deleted), and Dog derives from Animal
+db.Visits.Include(v => v.Guide.Kennel)                 // Guide is a Dog
+db.Visits.Include(v => v.Guide).Include(v => v.Other)
+db.Visits.Select(v => v.Guide.Kennel.Name)
+```
+
+#### New behavior
+
+These queries throw, with a message that says the join filters its inner side.
+
+#### Why
+
+The filter was silently ignored, so the results contained entities that the model hides. A reference to a type that is not derived already threw or applied the filter.
+
+#### Mitigations
+
+Load the filtered entities with a query of their own, `db.Dogs.Where(d => ids.Contains(d.Id))`. In a tracking query, EF Core connects them to the entities that refer to them.
+
 ### A comparison with a value of a reference that is not there gives the result it has in C#
 
 #### Old behavior
@@ -1325,6 +1375,26 @@ Add `&& x.NullableInt != null` to leave those documents out, or `|| x.NullableIn
 #### With the `Native` query provider
 
 A case-insensitive comparison against a constant is an anchored case-insensitive regex that folds non-ASCII characters too, so `"ÉCOLE"` now matches `"école"`. The regex is anchored with `\z`, so neither form matches a trailing newline any more: `"seattle\n"` no longer matches `ToLower() == "seattle"`.
+
+#### Choosing
+
+`UseQueryProvider(MongoQueryProvider.DriverLinq)` keeps the driver's behavior.
+
+### A property read through a cast is empty on entities of another type
+
+#### With the driver's LINQ provider (the default in earlier releases)
+
+Two types derived from the same base can each have a property stored under the same element name, for example `Cat.Mood` and `Fox.Mood`. `Select(a => ((Fox)a).Mood)` and `Where(a => ((Fox)a).Mood == "calm")` also read the value a `Cat` stored.
+
+A comparison of two fields, or a projected comparison, treated a property that the entity does not have as less than any number: `Select(a => ((Dog)a).Bark < 3)` answered `true` for a `Cat`.
+
+#### With the `Native` query provider
+
+A property read through a cast is `null` for an entity that is not of that type, and `<`, `<=`, `>` and `>=` answer `false` for it. Where the property is not nullable and another type stores a value under its element name, `Select(a => ((Fox)a).Lives)` throws `InvalidOperationException` for such an entity; use `(int?)((Fox)a).Lives`, or filter with `a is Fox`. So does a non-nullable `Min`, `Max` or `Average` in a `GroupBy`, for a group that has no value.
+
+`(a as Dog) == null` is `true` for an entity that is not a `Dog`. It was `false` for every entity.
+
+Selecting a whole owned object, `Select(a => ((Fox)a).Home)`, is not changed: where `Cat` stores its own `Home` under the same element name, the cat's object is still returned. Add `Where(a => a is Fox)`.
 
 #### Choosing
 

@@ -148,15 +148,13 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
     }
 
     [Fact]
-    public void Equality_of_a_converted_member_through_a_downcast_is_a_known_pre_existing_driver_misread()
+    public void Equality_of_a_converted_member_through_a_downcast_uses_the_converter()
     {
-        // NOT fixed here (pre-existing, non-complex too): the native path declines a member read through a cast, and the
-        // driver serializes the comparand of a member read through `(Cat)a` with the default class map (an int), not the
-        // EF property's converter (a string), so the equality never matches. C# answers [tom] for each. The OfType spelling
-        // (control) is served. Listed for the owner; pinned so a fix is noticed.
-        PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)a).Vet.Code == 10).Select(a => a.Name)]), [], NotNative, Serves, Serves);
-        PerMode(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)a).Lives == 9).Select(a => a.Name)]), [], NotNative, Serves, Serves);
-        Declines(Zoo(db => [.. db.Animals.OfType<Cat>().Where(c => c.Vet.Code == 10).Select(a => a.Name)]), "tom");
+        // The driver serializes the comparand of a member read through `(Cat)a` with the default class map (an int), not the
+        // EF property's converter (a string), so its equality never matches.
+        NativeWhereDriverIsWrong(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)a).Vet.Code == 10).Select(a => a.Name)]), ["tom"], []);
+        NativeWhereDriverIsWrong(Zoo(db => [.. db.Animals.Where(a => a is Cat && ((Cat)a).Lives == 9).Select(a => a.Name)]), ["tom"], []);
+        Native(Zoo(db => [.. db.Animals.OfType<Cat>().Where(c => c.Vet.Code == 10).Select(a => a.Name)]), "tom");
     }
 
     [Fact]
@@ -281,8 +279,6 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
     private static IEnumerable<string> Names(IQueryable<Base> q) => q.Select(x => x.Name).ToList().Order(StringComparer.Ordinal);
 
     private const string CollectionNullRefusal = "comparison of the complex collection 'Derived.Detours' with null incorrectly";
-    private const string ElementRefusal = "over an element of the complex collection";
-
     [Fact]
     public void Derived_collection_compared_with_null_through_a_downcast_is_refused()
     {
@@ -302,23 +298,22 @@ public partial class ComplexTypeDowncastTests(TemporaryDatabaseFixture database)
     }
 
     [Fact]
-    public void Null_guard_requiring_element_predicate_through_a_downcast_is_refused()
+    public void Element_predicate_through_a_downcast_skips_a_null_element()
     {
-        // RED (5547cfa2): Native served the driver's [d-nullelem] (its null element's missing Floor ordered below 1); C#: [].
-        Refused(Fleet(q => Names(q.Where(x => ((Derived)x).Stops.Any(s => s.Floor < 1)))), ["d-nullelem"], ElementRefusal, "'Derived.Stops'");
-        Refused(Fleet(q => Names(q.Where(x => (x as Derived)!.Stops.Any(s => s.Floor < 1)))), ["d-nullelem"], ElementRefusal, "'Derived.Stops'");
+        // The driver answers [d-nullelem]: its null element's missing Floor orders below 1.
+        NativeWhereDriverIsWrong(Fleet(q => Names(q.Where(x => ((Derived)x).Stops.Any(s => s.Floor < 1)))), [], ["d-nullelem"]);
+        NativeWhereDriverIsWrong(Fleet(q => Names(q.Where(x => (x as Derived)!.Stops.Any(s => s.Floor < 1)))), [], ["d-nullelem"]);
         // Through a complex hop of the derived type.
-        Refused(Fleet(q => Names(q.Where(x => ((Derived)x).Box.Items.Any(s => s.Floor < 1)))), ["d-nullelem"], ElementRefusal, "Crate.Items'");
-        // In an ordering key.
-        Refused(Fleet(q => q.OrderBy(x => ((Derived)x).Stops.Count(s => s.Floor < 1)).ThenBy(x => x.Name).Select(x => x.Name)),
-            ["b", "d-full", "d-nullarr", "d-nullelem"], ElementRefusal, "'Derived.Stops'");
+        NativeWhereDriverIsWrong(Fleet(q => Names(q.Where(x => ((Derived)x).Box.Items.Any(s => s.Floor < 1)))), [], ["d-nullelem"]);
+        // In an ordering key: counting the null element would put d-nullelem first, as the driver does.
+        NativeWhereDriverIsWrong(Fleet(q => q.OrderByDescending(x => ((Derived)x).Stops.Count(s => s.Floor < 1)).ThenBy(x => x.Name).Select(x => x.Name)),
+            ["b", "d-full", "d-nullarr", "d-nullelem"], ["d-nullelem", "b", "d-full", "d-nullarr"]);
     }
 
     [Fact]
-    public void Base_declared_collection_through_a_downcast_was_already_keyed()
-        // Control: a base-declared collection resolved on the base type before the fix too. b's null element and
-        // d-nullelem... (BaseStops [Oslo]) don't match `< 1`: C# []. Driver: [b] (b's null element).
-        => Refused(Fleet(q => Names(q.Where(x => ((Derived)x).BaseStops.Any(s => s.Floor < 1)))), ["b"], ElementRefusal, "'Base.BaseStops'");
+    public void Element_predicate_over_a_base_declared_collection_through_a_downcast_skips_a_null_element()
+        // The driver answers [b]: its null element's missing Floor orders below 1.
+        => NativeWhereDriverIsWrong(Fleet(q => Names(q.Where(x => ((Derived)x).BaseStops.Any(s => s.Floor < 1)))), [], ["b"]);
 
     private const string BulkRefusal = "ExecuteUpdate and ExecuteDelete run their filter and SetProperty values on driver-LINQ";
 

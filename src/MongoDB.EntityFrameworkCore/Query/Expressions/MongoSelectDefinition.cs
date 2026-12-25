@@ -717,11 +717,12 @@ internal sealed class MongoSelectDefinition
     /// <summary>
     /// <see langword="true"/> once a projected <c>Distinct()</c>'s <c>$group</c> is finalized with no <c>GroupBy</c> nested
     /// on it: later operators resolve against its key-part aliases
-    /// (<see cref="NativeTranslation.MongoExpressionTranslator.DistinctAliasScope"/>), not the entity.
+    /// (<see cref="NativeTranslation.MongoExpressionTranslator.DistinctAliasScope"/>), not the entity. A set operation on top of it
+    /// combines rows of other operands too: <see cref="IsProjectedSetOpOutput"/>.
     /// </summary>
     [MemberNotNullWhen(true, nameof(Grouping))]
     internal bool IsProjectedDistinctOutput
-        => IsDistinct && !IsGroupBy && Grouping != null;
+        => IsDistinct && !IsGroupBy && Grouping != null && SetOperation == null;
 
     /// <summary>
     /// <see langword="true"/> once a keyed <c>GroupBy(key).Select(...)</c>'s grouping is finalized and not nested on a
@@ -739,13 +740,22 @@ internal sealed class MongoSelectDefinition
         => IsSetOp && !IsGroupBy && !IsDistinct && Grouping == null && UnwindSources.Count == 0 && Projection.Count == 0;
 
     /// <summary>
+    /// <see langword="true"/> when a set operation over projected operands is the last thing done. Later operators run over the combined rows
+    /// (<see cref="TrailingOps"/>), whose fields are the aliases of <see cref="Projection"/>
+    /// (<see cref="NativeTranslation.MongoProjectedAliasScope"/>), not the entity's.
+    /// </summary>
+    internal bool IsProjectedSetOpOutput
+        => SetOperation is { OperandsProjected: true } && PriorGrouping == null && Cardinality == null
+           && (PendingGroupKey == null || Grouping != null) && UnwindSources.Count == 0;
+
+    /// <summary>
     /// The Atlas <c>$vectorSearch</c> anchoring this query, if any. A dedicated slot rather than a
     /// <see cref="PipelineOps"/> entry so being the first stage (a server requirement) is structural. Not a terminal.
     /// </summary>
     internal MongoVectorSearch? VectorSearch { get; set; }
 
-    // In LINQ source order. More than one entry for a left-nested whole-entity Concat/Union chain
-    // (A.Concat(B).Concat(C)); the lowerer emits one $unionWith per entry.
+    // In LINQ source order. More than one entry for a left-nested chain (A.Concat(B).Concat(C)); the lowerer emits one
+    // $unionWith per entry.
     private readonly List<MongoSetOperation> _setOperations = [];
 
     /// <summary>The terminal set operations, in LINQ source order; see <c>IsChainableSetOpSelect</c> for what may chain.</summary>

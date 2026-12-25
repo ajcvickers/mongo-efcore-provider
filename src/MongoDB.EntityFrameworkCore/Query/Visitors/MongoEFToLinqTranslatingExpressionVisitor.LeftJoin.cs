@@ -532,6 +532,46 @@ internal sealed partial class MongoEFToLinqTranslatingExpressionVisitor : System
     /// </summary>
     private Expression? StripJoinForLookup(Expression expression)
     {
+        var stripped = StripJoinChain(expression);
+        if (stripped is not null)
+            GuardAgainstDiscardedInnerFilter(expression);
+
+        return stripped;
+    }
+
+    // The $lookup that replaces a join reads the whole joined collection (narrowed to the joined type), so a filter on the join's inner side,
+    // such as a query filter, would be ignored and the rows it hides returned.
+    private static void GuardAgainstDiscardedInnerFilter(Expression expression)
+    {
+        while (expression is MethodCallExpression { Arguments.Count: > 0 } call)
+        {
+            if (IsJoinMethod(call))
+            {
+                var inner = call.Arguments[1];
+                while (inner is MethodCallExpression { Arguments.Count: > 0 } innerCall)
+                {
+                    if (innerCall.Method.DeclaringType == typeof(Queryable)
+                        && innerCall.Method.Name is nameof(Queryable.Where) or nameof(Queryable.Take) or nameof(Queryable.Skip))
+                    {
+                        throw DiscardsInnerFilter(call.Method.GetGenericArguments()[1].ShortDisplayName());
+                    }
+
+                    inner = innerCall.Arguments[0];
+                }
+            }
+
+            expression = call.Arguments[0];
+        }
+    }
+
+    private static Exception DiscardsInnerFilter(string innerType)
+        => new NativeTranslation.NativeTranslationNotSupportedException(
+            $"The join onto '{innerType}' filters its inner side, which the "
+            + "driver-LINQ translation would silently drop, returning unfiltered rows. Only the native translator "
+            + "honors it; use MongoQueryProvider.Native or NativeOnly, or filter after the join.");
+
+    private Expression? StripJoinChain(Expression expression)
+    {
         if (expression is not MethodCallExpression outerCall)
             return null;
 

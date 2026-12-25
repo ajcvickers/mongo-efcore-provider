@@ -442,7 +442,7 @@ Mechanism: `$lookup` + `$unwind` (`preserveNullAndEmptyArrays` = left-outer). A 
 
 ### 7.6 Set operations
 
-`Union`, `Concat`, `Intersect`, `Except` form a **tree**; each `Union`'s dedup belongs to its own link (`A.Concat(B.Union(C))` differs from a left chain). Lowered to `$unionWith` and set-difference stages. Operands read through *source1's* shaper, so projected operands must align aliases and stored serialization. Ops between links go to `TrailingOps`, then move to `PrecedingOps` of the next link.
+`Union`, `Concat`, `Intersect`, `Except` form a **tree**; each `Union`'s dedup belongs to its own link (`A.Concat(B.Union(C))` differs from a left chain). Lowered to `$unionWith` and set-difference stages. Operands read through *source1's* shaper, so projected operands must align aliases and stored serialization. Ops between links go to `TrailingOps`, then move to `PrecedingOps` of the next link. After projected operands, those ops resolve against the projection's aliases, and every operand's leaf under the alias has to support the comparison (`MongoProjectedAliasScope`).
 
 ### 7.7 `SelectMany` and unwind
 

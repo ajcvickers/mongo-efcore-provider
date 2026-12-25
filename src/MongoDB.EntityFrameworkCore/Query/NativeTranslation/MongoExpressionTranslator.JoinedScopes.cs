@@ -69,7 +69,10 @@ internal sealed partial class MongoExpressionTranslator
     private static string JoinPath(string? scopePath, IEnumerable<string> segments)
         => scopePath is null ? string.Join(".", segments) : $"{scopePath}.{string.Join(".", segments)}";
 
-    /// <summary>Whether a field of a joined row can be missing: it is nullable, in a document that is not there, or in an owned type that is not there.</summary>
+    /// <summary>
+    /// Whether a field of a joined row can be missing: it is nullable, in a document or an owned type that is not there, or read through a cast from
+    /// a document of another type.
+    /// </summary>
     private bool MayBeMissingInJoin(IProperty property, string path)
     {
         if (_joinedScopes is null)
@@ -81,15 +84,22 @@ internal sealed partial class MongoExpressionTranslator
         foreach (var scope in _joinedScopes)
         {
             if (scope.Path is not null && path.StartsWith(scope.Path + ".", StringComparison.Ordinal))
-                return scope.MayBeMissing || path != scope.Prefix(GetPropertyFieldPath(property));
+                return scope.MayBeMissing || IsMissingFrom(scope);
         }
 
-        return path != GetPropertyFieldPath(property);
+        return IsMissingFrom(_joinedScopes[0]);
+
+        bool IsMissingFrom(JoinedScope scope)
+            => path != scope.Prefix(GetPropertyFieldPath(property))
+               || property.DeclaringType is IEntityType declaringType
+               && declaringType != scope.EntityType
+               && scope.EntityType.IsAssignableFrom(declaringType);
     }
 
     /// <summary>
     /// A joined document compared as a whole: with null (whether the join matched), with another document of the row, or with a constant,
-    /// a parameter or a construction of its type, by key. Two documents that are both missing are equal, like two nulls.
+    /// a parameter or a construction of its type, by key. Two documents that are both missing are equal, like two nulls. A document cast to a
+    /// derived type is null for one of another type, so it is not compared here: <see cref="TryTranslateDowncastNullCheck"/> tests it for null.
     /// </summary>
     private bool TryTranslateJoinedEntityComparison(Expression node, [NotNullWhen(true)] out MongoExpression? result)
     {
@@ -113,6 +123,9 @@ internal sealed partial class MongoExpressionTranslator
             default:
                 return false;
         }
+
+        if (IsCastDocument(left) || IsCastDocument(right))
+            return false;
 
         left = Unwrap(left);
         right = Unwrap(right);
@@ -165,11 +178,15 @@ internal sealed partial class MongoExpressionTranslator
         return result is not null;
     }
 
+    private bool IsCastDocument(Expression node)
+        => MemberOwnerType.IsDowncast(node, out var document, out _) && FindJoinedScope(document) is not null;
+
     // `customers.Contains(o.Customer)`: a null in the list matches a document that is not there, as in C#.
     private bool TryTranslateJoinedEntityContains(Expression collection, Expression item, [NotNullWhen(true)] out MongoExpression? result)
     {
         result = null;
-        if (FindJoinedScope(Unwrap(item)) is not { Path: not null } scope
+        if (IsCastDocument(item)
+            || FindJoinedScope(Unwrap(item)) is not { Path: not null } scope
             || Unwrap(collection).Type.TryGetEnumerableElementType() != scope.EntityType.ClrType
             || scope.EntityType.FindPrimaryKey()?.Properties is not [var key]
             || key.IsShadowProperty()
