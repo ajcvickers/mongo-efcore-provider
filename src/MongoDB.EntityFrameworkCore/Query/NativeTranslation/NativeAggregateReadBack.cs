@@ -81,12 +81,13 @@ internal static class NativeAggregateReadBack
         => operand is MongoFieldExpression && MongoAggregationExpressionRenderer.ReadsThroughOptionalComplexParent(operand);
 
     /// <summary>
-    /// Whether <paramref name="cardinality"/> reduces a projected value of an optional reference
-    /// (<see cref="MongoProjection.ThrowsWhenUnmatched"/>). A reference that isn't there is ordinary data: the reduction skips it, as SQL's
+    /// Whether <paramref name="cardinality"/> reduces a value of an optional reference, projected
+    /// (<see cref="MongoProjection.ThrowsWhenUnmatched"/>) or selected by the aggregate itself. A reference that isn't there is ordinary data: the reduction skips it, as SQL's
     /// <c>MIN</c>/<c>MAX</c> do, and throws when it leaves no value (<see cref="ReadWrappedValue"/>).
     /// </summary>
     internal static bool SkipsUnmatched(MongoSelectDefinition select, MongoCardinality cardinality)
-        => cardinality.Selector is MongoElementRefExpression { Path: var alias }
+        => cardinality.SkipsUnmatched
+           || cardinality.Selector is MongoElementRefExpression { Path: var alias }
            && select.Projection.Any(p => p.Alias == alias && p.ThrowsWhenUnmatched);
 
     /// <summary>

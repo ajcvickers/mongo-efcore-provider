@@ -194,6 +194,23 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
         ["shared element: filter"] = (z => z.Animals.Where(a => ((Fox)a).Mood == null), "Dog1,Cat2,Puppy3,Animal4"),
         ["shared element: string method"] = (z => z.Animals.Where(a => ((Fox)a).Mood!.StartsWith("c")), ""),
         ["shared element: sort"] = (z => z.Set<Animal>().OrderByDescending(a => ((Fox)a).Mood).ThenBy(a => a.Id), "Fox5,Dog1,Cat2,Puppy3,Animal4"),
+
+        // One expression over several documents of a joined row (#217)
+        ["joined rows: as is null"] = (z => z.Visits.Where(v => (v.Animal as Dog) == null || v.Guide == null).Select(v => v.Id), "2,3"),
+        ["joined rows: as is not null"] = (z => z.Visits.Where(v => (v.Animal as Dog) != null || v.Guide!.Bark == 7).Select(v => v.Id), "1"),
+        ["joined rows: is"] = (z => z.Visits.Where(v => v.Animal is Dog || v.Guide!.Trick == "none").Select(v => v.Id), "1"),
+        ["joined rows: is not"] = (z => z.Visits.Where(v => !(v.Animal is Dog) || v.Guide!.Trick == "none").Select(v => v.Id), "2,3"),
+        ["joined rows: is the base type"] = (z => z.Visits.Where(v => v.Animal is Animal || v.Guide!.Trick == "none").Select(v => v.Id), "1,2"),
+        ["joined rows: cast members are equal"] = (z => z.Visits.Where(v => ((Dog)v.Animal!).Bark == v.Guide!.Bark).Select(v => v.Id), "1,2"),
+        ["joined rows: cast members differ"] = (z => z.Visits.Where(v => ((Dog)v.Animal!).Bark != v.Guide!.Bark).Select(v => v.Id), "3"),
+        ["joined rows: cast member is less"] = (z => z.Visits.Where(v => ((Dog)v.Animal!).Bark < v.Guide!.Bark + 1).Select(v => v.Id), "1"),
+        ["joined rows: cast root member"] = (z => z.Visits.Where(v => ((LongVisit)v).HelperId == v.Animal!.Id + 1).Select(v => v.Id), "2"),
+        ["joined rows: OfType member"] = (z => z.Visits.OfType<LongVisit>().Where(v => v.HelperId == v.Animal!.Id + 1).Select(v => v.Id), "2"),
+        ["joined rows: owned data"] = (z => z.Visits.Where(v => ((Dog)v.Animal!).Collar!.Color == "red" || v.Guide == null).Select(v => v.Id), "1,2"),
+        ["joined rows: owned collection"] = (z => z.Visits.Where(v => ((Dog)v.Animal!).Tags.Any(t => t.Text == "t1") || v.Guide == null).Select(v => v.Id), "1,2"),
+        ["joined rows: shared element"] = (z => z.Visits.Where(v => ((Fox)v.Animal!).Mood == v.Guide!.Trick).Select(v => v.Id), "2,3"),
+        ["joined rows: project a cast"] = (z => z.Visits.Select(v => ((Dog)v.Animal!).Trick + "/" + v.Guide!.Trick), "sit/sit,/,/"),
+        ["joined rows: project a type test"] = (z => z.Visits.Select(v => v.Animal is Dog == (v.Guide != null)), "True,True,False"),
     };
 
     public static readonly TheoryData<string> SharedNames = new(Shared.Keys);
@@ -256,6 +273,16 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
             Assert.Throws<NativeTranslationNotSupportedException>(() => zoo.Visits.Include(v => v.Guide).Include(v => v.Animal).ToList());
             Assert.Throws<NativeTranslationNotSupportedException>(() => zoo.Visits.Select(v => v.Guide!.Kennel!.Name).ToList());
         }
+    }
+
+    // The cast is null for an animal that is not a dog, which a comparison of the keys would ignore.
+    [Fact]
+    public void Comparing_a_cast_joined_entity_with_another_is_refused()
+    {
+        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
+            z => z.Visits.Where(v => (v.Animal as Dog) == v.Guide).Select(v => v.Id), MongoQueryProvider.NativeOnly));
+        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
+            z => z.Visits.Where(v => (Dog)v.Animal! == v.Guide || v.Id == 99).Select(v => v.Id), MongoQueryProvider.NativeOnly));
     }
 
     // An owned type's key is not stored with it. It is the key of its owner.

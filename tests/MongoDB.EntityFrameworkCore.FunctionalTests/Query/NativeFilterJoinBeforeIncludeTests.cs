@@ -28,9 +28,8 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
 /// A <c>Where</c> over a join's inner side followed by paging and a reference <c>Include</c> of a second navigation: the
-/// paging belongs to the filtered rows, ahead of the Include's join. Native admits it only when the Include's join is
-/// left-outer (row-preserving); a REQUIRED navigation's inner join can drop rows the page already counted, so that shape
-/// must stay declined.
+/// paging belongs to the filtered rows, ahead of the Include's join. A REQUIRED navigation's
+/// inner join can drop rows the page already counted, so it runs after the paging.
 /// </summary>
 public class NativeFilterJoinBeforeIncludeTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
 {
@@ -90,18 +89,37 @@ public class NativeFilterJoinBeforeIncludeTests(TemporaryDatabaseFixture databas
             [.. expected]);
     }
 
-    [Fact]
-    public void Paging_between_a_filter_join_and_a_required_include_declines_cleanly()
+    // L3 has no foreign key at all: its row is dropped, not reported as missing a required element.
+    [Theory]
+    [InlineData("plain", new[] { "L1:Widget", "L2:Widget", "L5:Widget" })]
+    [InlineData("filter", new[] { "L1:Widget", "L5:Widget" })]
+    [InlineData("paged", new[] { "L2:Widget" })]
+    [InlineData("both", new[] { "L5:Widget" })]
+    public void Paging_between_a_filter_join_and_a_required_include_pages_before_dropping_rows(string shape, string[] expected)
     {
         var names = Seed();
-        NativeModeAssert.DeclinesCleanly(
-            mode =>
-            {
-                using var db = Create(names, mode, typeof(RequiredLine));
-                return db.Set<RequiredLine>().OrderBy(l => l.Name).Where(l => l.Order!.Name != "O2")
-                    .Skip(1).Take(3).Include(l => l.Product)
-                    .AsEnumerable().Select(l => l.Name).ToList();
-            });
+        foreach (var tracking in new[] { true, false })
+        {
+            NativeModeAssert.NativeAndExpected(
+                mode =>
+                {
+                    using var db = Create(names, mode, typeof(RequiredLine));
+                    IQueryable<RequiredLine> q = db.Set<RequiredLine>().OrderBy(l => l.Name);
+                    if (shape is "filter" or "both")
+                    {
+                        q = q.Where(l => l.Order!.Name != "O2");
+                    }
+
+                    if (shape is "paged" or "both")
+                    {
+                        q = q.Skip(1).Take(3);
+                    }
+
+                    q = q.Include(l => l.Product);
+                    return (tracking ? q : q.AsNoTracking()).AsEnumerable().Select(l => $"{l.Name}:{l.Product.Name}").ToList();
+                },
+                [.. expected]);
+        }
     }
 
     private sealed record Names(string Lines, string Orders, string Products);

@@ -178,22 +178,27 @@ public class Ef373InterleavedPagingTests(TemporaryDatabaseFixture database)
         Assert.Equal(expected, actual);
     }
 
-    // The native pipeline has no per-join position for paging, so each interleaved shape above must decline
-    // (TryAdmitSingleEligibleNativeJoinScope / MongoSelectDefinition.HasPagingRecordedBetweenJoins) rather than defer
-    // the paging past both $lookup blocks (which returns the wrong page).
+    // The second join gets a place of its own after the paging (MongoJoinOp).
     [Theory]
     [InlineData("WrappedSkipTake")]
     [InlineData("WrappedSkip")]
     [InlineData("WrappedTake")]
     [InlineData("WrappedBothScopes")]
+    [InlineData("ScalarLeaf")]
     [InlineData("WrappedThenTrailingSelect")]
     [InlineData("LeftFirstJoinSkipTake")]
-    public void Paging_between_two_transparent_identifier_joins_declines_under_NativeOnly(string shape)
+    public void Paging_between_two_transparent_identifier_joins_is_native(string shape)
     {
         using var db = Setup(MongoQueryProvider.NativeOnly);
 
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => RunInterleavedTransparentIdentifierShape(db.Roots, db.Mids, db.Others, shape));
+        var expected = RunInterleavedTransparentIdentifierShape(
+            db.Roots.AsNoTracking().ToList().AsQueryable(),
+            db.Mids.AsNoTracking().ToList().AsQueryable(),
+            db.Others.AsNoTracking().ToList().AsQueryable(),
+            shape);
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, RunInterleavedTransparentIdentifierShape(db.Roots, db.Mids, db.Others, shape));
     }
 
     // Aggregate terminal over an interleaved chain: TryBindAggregate confirms through the same gate.
@@ -295,7 +300,7 @@ public class Ef373InterleavedPagingTests(TemporaryDatabaseFixture database)
         Assert.Equal(expected, result);
 
         // The data can't distinguish the layouts ($sort and a fan-out $unwind commute on key order), so pin
-        // stage position directly.
+        // stage position directly. The native sort reads only the root, so it runs first, where it can use an index.
         var mql = spyLogger.GetLogMessageByEventId(MongoEventId.ExecutedMqlQuery);
         var midLookup = mql.IndexOf("\"as\" : \"_lookup_Mid\"", StringComparison.Ordinal);
         var leafLookup = mql.IndexOf("\"as\" : \"_lookup_Leaves\"", StringComparison.Ordinal);
@@ -304,7 +309,7 @@ public class Ef373InterleavedPagingTests(TemporaryDatabaseFixture database)
         Assert.True(midLookup >= 0, mql);
         Assert.True(leafLookup >= 0, mql);
         Assert.True(sort >= 0, mql);
-        Assert.True(midLookup < sort, mql);
+        Assert.Equal(mode == MongoQueryProvider.Native, sort < midLookup);
         Assert.True(sort < leafLookup, mql);
     }
 
