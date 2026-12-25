@@ -593,7 +593,7 @@ internal sealed partial class MongoExpressionTranslator
     private bool _convertsStoredNumber;
 
     // `$toInt: "$Price"` for an int property that is stored as a string: the conversion yields the CLR value.
-    private static bool IsStoredNumberRead(MongoConvertExpression convert)
+    internal static bool IsStoredNumberRead(MongoConvertExpression convert)
         => TryGetBareFieldProperty(convert.Operand, out var property)
            && StoredValueConversion.RequiresConversion(property)
            && convert.Type.UnwrapNullableType() == property.ClrType.UnwrapNullableType();
