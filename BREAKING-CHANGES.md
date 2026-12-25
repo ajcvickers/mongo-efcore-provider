@@ -867,7 +867,7 @@ These queries throw `NotSupportedException` naming the property (default and `Dr
 
 Unchanged:
 
-* An `int`, `long`, `double` or `decimal` property stored as a string (`HasBsonRepresentation(BsonType.String)`, `HasConversion<string>()`, or a numeric cast with a string representation). The server converts the stored string to the number, so comparisons, sorting and aggregates return numerically correct results (see the entry on numeric properties stored as strings). `MongoQueryProvider.NativeOnly` still refuses these shapes, because the native translator does not convert.
+* An `int`, `long`, `double` or `decimal` property stored as a string (`HasBsonRepresentation(BsonType.String)`, `HasConversion<string>()`, or a numeric cast with a string representation). The server converts the stored string to the number, so comparisons, sorting and aggregates return numerically correct results (see the entry on numeric properties stored as strings).
 * Equality (`==`, `!=`, `Contains`) over any such property.
 * A property the model declares order-preserving (see Mitigations), and EF Core's stateless `DateTimeToTicksConverter`, `TimeSpanToTicksConverter` and `BoolToZeroOneConverter`, whose stored order is the .NET order.
 * Properties whose stored value is exactly the .NET value in a BSON type the server orders the same way:

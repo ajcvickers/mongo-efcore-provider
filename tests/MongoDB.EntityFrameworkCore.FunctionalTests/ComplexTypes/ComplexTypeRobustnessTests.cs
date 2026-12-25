@@ -1552,13 +1552,11 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
         Assert.Equal(BsonType.String, stored["Left"]["B"].BsonType);
         Assert.Equal(BsonType.Int32, stored["Right"]["B"].BsonType);
 
-        // Leaf vs leaf over converted leaves: a field-to-field comparison of a converted leaf declines natively and the
-        // driver refuses it, alike or not (measured: identical for two converted ROOT scalars, pre-existing). Never a
-        // stored-form answer ("2" vs 2).
+        // Leaf vs leaf: numbers stored as strings are compared as numbers, never in their stored form ("2" vs 2). The driver refuses it.
         PerMode(m => Query(collection, Configure, m, q => q.Where(h => h.Left.A == h.Right.A).Select(h => h.Name)), ["same"],
-            NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
+            Serves, Serves, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("because the two arguments are serialized differently"));
         PerMode(m => Query(collection, Configure, m, q => q.Where(h => h.Left.B == h.Right.B).OrderBy(h => h.Name).Select(h => h.Name)),
-            ["diff", "same"], NotNative, Throws<NotSupportedException>("which are stored differently"), Throws<NotSupportedException>("which are stored differently"));
+            ["diff", "same"], Serves, Serves, Throws<NotSupportedException>("which are stored differently"));
 
         // Whole values: B is not stored alike on both sides, so member-wise equality declines (stored-alike rule).
         PerMode(m => Query(collection, Configure, m, q => q.Where(h => h.Left == h.Right).Select(h => h.Name)), ["same"],

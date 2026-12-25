@@ -267,11 +267,13 @@ internal static class NativeCardinalityBinder
             {
                 // The $group reduces the STORED value, so a value-converted/non-default-represented leaf must decline ($sum ignores a string-stored int, $max
                 // compares it lexicographically), as TryTranslateValue does for a selector.
-                if (!MongoExpressionTranslator.AllFieldsDefaultSerialized(bareSource.Expression))
+                // A number stored as a string is converted.
+                var convertsStoredNumber = MongoExpressionTranslator.IsStoredNumberField(bareSource.Expression);
+                if (!convertsStoredNumber && !MongoExpressionTranslator.AllFieldsDefaultSerialized(bareSource.Expression))
                     return false;
 
                 // The rows of every operand are reduced, so each has to have a value that this aggregate can read.
-                if (isPostSetOpAggregate && !MongoProjectedAliasScope.CanReduce(select, bareSource.Alias, resultType))
+                if (isPostSetOpAggregate && !MongoProjectedAliasScope.CanReduce(select, bareSource.Alias, resultType, convertsStoredNumber))
                     return false;
 
                 // Selector-less Sum()/Min()/Max()/Average() over a bare scalar Select: reduce its $project output field. Marked from the same lookup the
@@ -279,6 +281,8 @@ internal static class NativeCardinalityBinder
                 operand = new MongoElementRefExpression(
                     bareSource.Alias, bareSource.Expression.Type,
                     throwsOnNull: select.FindThrowOnNullProjection(bareSource.Alias) is not null);
+                if (convertsStoredNumber)
+                    operand = new MongoConvertExpression(operand, bareSource.Expression.Type);
             }
             // TryTranslateValue accepts member access, widening/nullable Converts and numeric arithmetic and rejects anything not value-preserving.
             else if (selector is null)

@@ -1251,10 +1251,13 @@ internal static class NativeGroupByBinder
         // count needs only injective serialization, which every serializer is.
         if (selectCall.Arguments[1].UnwrapLambdaFromQuote() is not { Body: MemberExpression } selector
             || !scope.Translator.TryTranslateField(selector.Body, out var selectorField)
-            || (!isSize && !StoredSerialization.HasDefaultKeySerialization(selectorField.Property)))
+            || (!isSize && !StoredSerialization.HasDefaultKeySerialization(selectorField.Property)
+                && !MongoExpressionTranslator.IsStoredNumberField(selectorField)))
             return false;
 
-        MongoExpression operand = selectorField;
+        MongoExpression operand = !isSize && MongoExpressionTranslator.IsStoredNumberField(selectorField)
+            ? new MongoConvertExpression(selectorField, selectorField.Type)
+            : selectorField;
 
         // A Where hop wraps the operand in $cond with "$$REMOVE" as else, so non-matching elements add nothing to the set.
         if (elementCondition is not null)
@@ -1818,10 +1821,14 @@ internal static class NativeGroupByBinder
 
         // A value-converted key (admitted by IsBareValueConvertedDistinctKey) would reduce the stored values and read the result back through a generic CLR serializer: Max over an
         // enum stored as a string throws, Average over an int stored as a string answers 0. The ungrouped Select(o => o.X).Max() declines the same operand.
-        if (keyPart.FieldRef is MongoFieldExpression keyField && !StoredSerialization.HasDefaultKeySerialization(keyField.Property))
+        // A number stored as a string is converted.
+        var convertsStoredNumber = MongoExpressionTranslator.IsStoredNumberField(keyPart.FieldRef);
+        if (keyPart.FieldRef is MongoFieldExpression keyField && !convertsStoredNumber && !StoredSerialization.HasDefaultKeySerialization(keyField.Property))
             return false;
 
-        var operand = new MongoElementRefExpression(keyPart.Name, keyPart.FieldRef.Type, throwsOnNull: keyPart.ThrowsOnNull);
+        MongoExpression operand = new MongoElementRefExpression(keyPart.Name, keyPart.FieldRef.Type, throwsOnNull: keyPart.ThrowsOnNull);
+        if (convertsStoredNumber)
+            operand = new MongoConvertExpression(operand, keyPart.FieldRef.Type);
 
         // A non-nullable Min/Max/Average over a null-propagated key reduces an all-null input to null, read back as 0 where EF throws (as in TryBindAggregate); Sum skips a null.
         if (op is not MongoAggregateOperator.Sum && MongoAggregationExpressionRenderer.ReadsNullAsDefault(resultType, operand))

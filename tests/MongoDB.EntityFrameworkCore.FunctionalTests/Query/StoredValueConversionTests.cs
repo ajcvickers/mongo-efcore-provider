@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -42,10 +43,6 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
         Converter
     }
 
-    // These tests exercise the driver-LINQ bridge's $convert read, which NativeOnly forbids: the native translator declines these shapes.
-    private static void PinDefaultQueryProvider(DbContextOptionsBuilder optionsBuilder)
-        => new MongoDbContextOptionsBuilder(optionsBuilder).UseQueryProvider(MongoQueryProvider.Native);
-
     private SingleEntityDbContext<Item> CreateDb(Storage storage, string name)
     {
         var db = SingleEntityDbContext.Create(
@@ -69,8 +66,7 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
                     e.Property(i => i.Dec).HasConversion<string>();
                     e.Property(i => i.NPrice).HasConversion<string>();
                 }
-            },
-            optionsBuilderAction: PinDefaultQueryProvider);
+            });
         db.Entities.AddRange(
             new Item { Seq = 1, Group = 1, Price = 9, Big = 9, Dbl = 9, Dec = 9, NPrice = 9 },
             new Item { Seq = 2, Group = 1, Price = 10, Big = 10, Dbl = 10, Dec = 10, NPrice = null },
@@ -148,6 +144,11 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
         Assert.Equal(2, db.Entities.First(e => e.Dec.Equals(captured)).Seq);
         object boxed = 10m;
         Assert.Equal([2], db.Entities.Where(e => e.Dec.Equals(boxed)).Select(e => e.Seq).ToList());
+        boxed = 10;
+        Assert.False(10m.Equals(boxed));
+        Assert.Empty(db.Entities.Where(e => e.Dec.Equals(boxed)).Select(e => e.Seq).ToList());
+        boxed = null!;
+        Assert.Empty(db.Entities.Where(e => e.Dec.Equals(boxed)).Select(e => e.Seq).ToList());
         Assert.Equal([2], db.Entities.Where(e => e.Dec == 10m).Select(e => e.Seq).ToList());
         Assert.Equal([2], db.Entities.Where(e => e.Dec.Equals(10m)).Select(e => e.Seq).ToList());
         Assert.Equal(2, db.Entities.First(e => e.Dec.Equals(10m)).Seq);
@@ -215,6 +216,120 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
         Assert.Equal(1, db.Entities.OrderBy(e => e.Price).First().Seq);
     }
 
+    [Theory, MemberData(nameof(Storages))]
+    public void Computed_from_the_number(Storage s)
+    {
+        var db = CreateDb(s, nameof(Computed_from_the_number));
+        Assert.Equal([10, 11, 101], db.Entities.OrderBy(e => e.Seq).Select(e => e.Price + 1).ToList());
+        Assert.Equal([2, 3], db.Entities.Where(e => e.Price * 2 > 18).OrderBy(e => e.Seq).Select(e => e.Seq).ToList());
+        Assert.Equal([3, 2, 1], db.Entities.OrderBy(e => -e.Dbl).Select(e => e.Seq).ToList());
+        Assert.Equal(238m, db.Entities.Sum(e => e.Dec * 2));
+        Assert.Equal([1, 2, 3], db.Entities.Where(e => e.Price > e.Seq).OrderBy(e => e.Seq).Select(e => e.Seq).ToList());
+        Assert.Equal([1, 2, 3], db.Entities.Where(e => e.Big == e.Price).OrderBy(e => e.Seq).Select(e => e.Seq).ToList());
+        Assert.Equal([1, 2, 3], db.Entities.Where(e => (double)e.Price >= 8.5).OrderBy(e => e.Seq).Select(e => e.Seq).ToList());
+    }
+
+    // The server sorts null below every number, where C# answers false.
+    [Theory, MemberData(nameof(Storages))]
+    public void Null_is_neither_less_nor_greater(Storage s)
+    {
+        var db = CreateDb(s, nameof(Null_is_neither_less_nor_greater));
+        Assert.Equal([1], db.Entities.Where(e => e.NPrice < 50).Select(e => e.Seq).ToList());
+        Assert.Equal([1, 3], db.Entities.Where(e => e.NPrice <= 100).OrderBy(e => e.Seq).Select(e => e.Seq).ToList());
+        Assert.Equal([2, 3], db.Entities.Where(e => !(e.NPrice < 50)).OrderBy(e => e.Seq).Select(e => e.Seq).ToList());
+        Assert.Equal([1], db.Entities.Where(e => 50 > e.NPrice).Select(e => e.Seq).ToList());
+        int? none = null;
+        Assert.Empty(db.Entities.Where(e => e.NPrice > none).Select(e => e.Seq).ToList());
+        Assert.Equal([2, 1, 3], db.Entities.OrderBy(e => e.NPrice).Select(e => e.Seq).ToList());
+    }
+
+    public class Basket
+    {
+        public ObjectId Id { get; set; }
+        public int Seq { get; set; }
+        public List<Line> Lines { get; set; } = [];
+    }
+
+    public class Line
+    {
+        public string Name { get; set; } = "";
+        public int Price { get; set; }
+        public List<Part> Parts { get; set; } = [];
+    }
+
+    public class Part
+    {
+        public decimal Weight { get; set; }
+    }
+
+    [Fact]
+    public void Elements_of_owned_collections()
+    {
+        using var db = SingleEntityDbContext.Create(
+            database.NewCollection<Basket>(),
+            mb => mb.Entity<Basket>().OwnsMany(b => b.Lines, l =>
+            {
+                l.Property(x => x.Price).HasConversion<string>();
+                l.OwnsMany(x => x.Parts, p => p.Property(x => x.Weight).HasConversion<string>());
+            }));
+        Basket[] baskets =
+        [
+            new() { Seq = 1, Lines = [new Line { Name = "a", Price = 9, Parts = [new Part { Weight = 9 }] }, new Line { Name = "b", Price = 100 }] },
+            new() { Seq = 2, Lines = [new Line { Name = "a", Price = 10, Parts = [new Part { Weight = 100 }, new Part { Weight = 10 }] }] },
+            new() { Seq = 3 }
+        ];
+        db.Entities.AddRange(baskets);
+        db.SaveChanges();
+
+        void Check(Expression<Func<Basket, bool>> predicate)
+            => Assert.Equal(
+                baskets.Where(predicate.Compile()).Select(b => b.Seq),
+                db.Entities.Where(predicate).OrderBy(b => b.Seq).Select(b => b.Seq).ToList());
+
+        Check(b => b.Lines.Any(l => l.Price > 50));
+        Check(b => !b.Lines.Any(l => l.Price > 50));
+        Check(b => b.Lines.All(l => l.Price < 50));
+        Check(b => !b.Lines.All(l => l.Price < 50));
+        Check(b => b.Lines.Any(l => l.Name == "a" && l.Price >= 10));
+        Check(b => b.Lines.Any(l => l.Price == 10));
+        Check(b => b.Lines.Count(l => l.Price > 9) == 1);
+        Check(b => b.Lines.Any(l => l.Parts.Any(p => p.Weight > 50)));
+        Check(b => b.Lines.Any(l => l.Name == "a" && l.Parts.All(p => p.Weight < 50)));
+    }
+
+    [Fact]
+    public void After_Distinct()
+    {
+        var collection = database.NewCollection<Item>();
+        collection.Raw.InsertMany(new[] { "9", "10", "100", "10" }.Select(price => new BsonDocument("Price", price)));
+        using var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<Item>().Property(e => e.Price).HasConversion<string>());
+        var prices = db.Entities.Select(e => e.Price).Distinct();
+
+        Assert.Equal([9, 10, 100], prices.OrderBy(p => p).ToList());
+        Assert.Equal([100, 10, 9], prices.OrderByDescending(p => p).ToList());
+        Assert.Equal([9, 10], prices.OrderBy(p => p).Take(2).ToList());
+        Assert.Equal([10, 100], prices.Where(p => p > 9).OrderBy(p => p).ToList());
+        Assert.Equal(119, prices.Sum());
+        Assert.Equal(100, prices.Max());
+    }
+
+    // As for a number stored as a number: `{ $lt: 50 }` doesn't match a document without the element.
+    [Fact]
+    public void A_missing_element_is_neither_less_nor_greater()
+    {
+        var collection = database.NewCollection<Item>();
+        collection.Raw.InsertMany(
+        [
+            new BsonDocument { { "Seq", 1 }, { "Price", "9" } },
+            new BsonDocument { { "Seq", 2 } }
+        ]);
+        using var db = SingleEntityDbContext.Create(collection, mb => mb.Entity<Item>().Property(e => e.Price).HasConversion<string>());
+
+        Assert.Equal([1], db.Entities.Where(e => e.Price < 50).Select(e => e.Seq).ToList());
+        Assert.Equal([1], db.Entities.Where(e => 50 >= e.Price).Select(e => e.Seq).ToList());
+        Assert.Equal([1], db.Entities.Where(e => e.Price > 5).Select(e => e.Seq).ToList());
+    }
+
     [Fact]
     public void Non_numeric_stored_string_fails_the_query_loudly()
     {
@@ -227,8 +342,7 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
         raw.InsertOne(new BsonDocument { { "Seq", 2 }, { "Group", 1 }, { "Price", "abc" } });
 
         using var db = SingleEntityDbContext.Create(
-            collection, mb => mb.Entity<Item>().Property(e => e.Price).HasBsonRepresentation(BsonType.String),
-            optionsBuilderAction: PinDefaultQueryProvider);
+            collection, mb => mb.Entity<Item>().Property(e => e.Price).HasBsonRepresentation(BsonType.String));
 
         // Documented behaviour (BREAKING-CHANGES.md): a stored value that is not a number fails range/sort/aggregate
         // queries rather than being silently misordered or ignored. Equality compares the stored form and is unaffected.
@@ -242,8 +356,7 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
     {
         var db = SingleEntityDbContext.Create(
             database.NewCollection<Item>(),
-            mb => mb.Entity<Item>().Property(e => e.Price).HasConversion<long>().HasBsonRepresentation(BsonType.String),
-            optionsBuilderAction: PinDefaultQueryProvider);
+            mb => mb.Entity<Item>().Property(e => e.Price).HasConversion<long>().HasBsonRepresentation(BsonType.String));
         db.Entities.AddRange(
             new Item { Seq = 1, Price = 9 }, new Item { Seq = 2, Price = 10 }, new Item { Seq = 3, Price = 100 });
         db.SaveChanges();
@@ -266,6 +379,28 @@ public class StoredValueConversionTests(TemporaryDatabaseFixture database)
             () => db.Entities.Where(e => e.Seq == 3).ExecuteUpdate(u => u.SetProperty(e => e.Price, e => e.Price + 1)));
 
         Assert.Equal(BsonType.String, raw.Find(new BsonDocument("Seq", 3)).First()["Price"].BsonType);
+    }
+
+    [Theory, MemberData(nameof(Storages))]
+    public void ExecuteUpdate_with_the_value_of_another_property_never_changes_the_stored_form(Storage s)
+    {
+        var db = CreateDb(s, nameof(ExecuteUpdate_with_the_value_of_another_property_never_changes_the_stored_form));
+        var raw = RawCollection(s, nameof(ExecuteUpdate_with_the_value_of_another_property_never_changes_the_stored_form));
+
+        Assert.ThrowsAny<Exception>(
+            () => db.Entities.Where(e => e.Seq == 3).ExecuteUpdate(u => u.SetProperty(e => e.Price, e => e.Seq)));
+
+        Assert.Equal("100", raw.Find(new BsonDocument("Seq", 3)).First()["Price"].AsString);
+    }
+
+    [Theory, MemberData(nameof(Storages))]
+    public void ExecuteUpdate_can_read_the_number(Storage s)
+    {
+        var db = CreateDb(s, nameof(ExecuteUpdate_can_read_the_number));
+
+        db.Entities.Where(e => e.Seq == 3).ExecuteUpdate(u => u.SetProperty(e => e.Group, e => e.Price + 1));
+
+        Assert.Equal(101, db.Entities.AsNoTracking().Single(e => e.Seq == 3).Group);
     }
 
     [Theory, MemberData(nameof(Storages))]

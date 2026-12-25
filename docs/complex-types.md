@@ -241,7 +241,7 @@ Bulk operations run on the driver-LINQ path.
   computed from the row for a member stored with a `BsonRepresentation`; setting both a complex property and one of its
   members in the same operation.
 - Filters over complex members are supported (relational comparisons over converted or represented members are refused,
-  as for entity properties). Whole-value equality filters are refused.
+  as for entity properties, except for a number stored as a string). Whole-value equality filters are refused.
 - Filters over complex collection elements are restricted to forms the driver evaluates like a query: `==`/`!=` between a
   member and a non-null value, a non-nullable `bool` member and its negation, `list.Contains(member)` over a list that
   cannot hold `null`, and `&&`/`||`/`!` over those, under `Any`/`All`/`Count`/`LongCount`/`Where`/`Skip`/`Take` over a

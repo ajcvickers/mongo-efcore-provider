@@ -616,32 +616,30 @@ public class ComplexTypeNativeQueryTests(TemporaryDatabaseFixture database) : IC
     }
 
     [Fact]
-    public void Value_converted_complex_leaf_relational_and_sort_decline_natively()
+    public void Complex_leaf_stored_as_a_string_is_compared_and_sorted_as_the_number()
     {
-        // Relational comparison and ordering of a converted / string-represented leaf run on the stored (string)
-        // form: "12" < "3". The native path declines (StoredOrdering) and the driver-LINQ bridge refuses (EF-337),
-        // exactly as for a root property.
-        var collection = SeedConverted(nameof(Value_converted_complex_leaf_relational_and_sort_decline_natively));
+        // As strings, "12" < "3". The driver-LINQ bridge converts root properties only and refuses these (EF-337).
+        var collection = SeedConverted(nameof(Complex_leaf_stored_as_a_string_is_compared_and_sorted_as_the_number));
 
-        foreach (var query in new Func<IQueryable<ConvertedCustomer>, IEnumerable<string>>[]
+        foreach (var (query, expected) in new (Func<IQueryable<ConvertedCustomer>, IEnumerable<string>>, string[])[]
                  {
-                     q => q.Where(c => c.Box.Count > 5).Select(c => c.Name),
-                     q => q.Where(c => c.Box.Code < 5).Select(c => c.Name),
-                     q => q.OrderBy(c => c.Box.Count).Select(c => c.Name),
-                     q => q.Where(c => EF.Property<int>(c.Box, "Count") > 5).Select(c => c.Name),
-                     q => q.Select(c => c.Box.Code).OrderBy(x => x).Select(x => x.ToString()),
-                     q => new[] { q.Max(c => c.Box.Count).ToString() },
-                     q => new[] { q.Select(c => c.Box.Count).Max().ToString() },
-                     q => new[] { q.Select(c => new { V = c.Box.Count }).Max(x => x.V).ToString() }
+                     (q => q.Where(c => c.Box.Count > 5).Select(c => c.Name), ["Bob"]),
+                     (q => q.Where(c => c.Box.Code < 5).Select(c => c.Name), ["Bob"]),
+                     (q => q.OrderBy(c => c.Box.Count).ThenBy(c => c.Name).Select(c => c.Name), ["Ann", "Cid", "Bob"]),
+                     (q => q.Where(c => EF.Property<int>(c.Box, "Count") > 5).Select(c => c.Name), ["Bob"]),
+                     (q => q.Select(c => c.Box.Code).OrderBy(x => x).Select(x => x.ToString()), ["2", "7", "10"]),
+                     (q => new[] { q.Max(c => c.Box.Count).ToString() }, ["12"]),
+                     (q => new[] { q.Select(c => new { V = c.Box.Count }).Max(x => x.V).ToString() }, ["12"])
                  })
         {
-            Assert.Throws<NativeTranslationNotSupportedException>(
-                () => Run(collection, MongoQueryProvider.NativeOnly, query, ConfigureConverted));
+            Assert.Equal(expected, Run(collection, MongoQueryProvider.NativeOnly, query, ConfigureConverted));
             var driver = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryProvider.DriverLinq, query, ConfigureConverted));
             Assert.Contains("stored through a value converter or a BsonRepresentation", driver.ToString());
-            var native = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryProvider.Native, query, ConfigureConverted));
-            Assert.Contains("stored through a value converter or a BsonRepresentation", native.ToString());
         }
+
+        // A converted leaf can't be the whole projection yet; Max(c => c.Box.Count) above is the same query.
+        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
+            collection, MongoQueryProvider.NativeOnly, q => new[] { q.Select(c => c.Box.Count).Max().ToString() }, ConfigureConverted));
     }
 
     // ── R-b: nested struct leaf beside a client-mapped ToUpper ──────────────────────────────────────────────────
