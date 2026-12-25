@@ -101,6 +101,19 @@ internal sealed partial class MongoExpressionTranslator
         return true;
     }
 
+    /// <summary>
+    /// A member of an item of a stored array, whose property is not stored as its type's default BSON: <c>x.Lines[1].Code</c>. As a projection leaf
+    /// it is read back through the property's serializer.
+    /// </summary>
+    internal bool TryTranslateStoredArrayItem(Expression leaf, [NotNullWhen(true)] out MongoArrayItemExpression? item)
+    {
+        item = TranslateArrayItem(leaf) as MongoArrayItemExpression;
+        if (item is not { IsReadThroughProperty: true } || !MongoAggregationExpressionRenderer.CanRender(item))
+            item = null;
+
+        return item is not null;
+    }
+
     private MongoExpression? TranslateArrayItem(Expression node)
     {
         if (TryTranslateItem(node, out var item))
