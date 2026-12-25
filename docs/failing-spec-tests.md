@@ -231,11 +231,11 @@ These entries appear in `// Fails:` comments without an `EF-` or `CSHARP-` refer
 | EF-X117 | Inserting a duplicate key surfaces as a raw `MongoBulkWriteException` instead of `DbUpdateException` |
 | EF-X118 | **Skipped, not failing.** The upstream test's model (the `Cruiser` / `CruiserWithSentinel` entity types with a default-value foreign key) is registered only by the relational fixtures, so it does not exist in the Mongo `GraphUpdates` fixture and the test cannot run. `Can_insert_when_FK_has_default_value`, `Can_insert_when_FK_has_sentinel_value`, `Can_insert_when_composite_FK_has_default_value_for_one_part`. Whether the provider handles a foreign key left at its CLR default is therefore untested |
 | EF-X500 | Primitive-collection projection/SelectMany/Union/Concat/ordering not translated |
-| EF-X501 | Inline List<T> collection (Min/Max/Contains/index) not translated or serialized |
+| EF-X501 | **Resolved** (#215). Formerly: Inline List<T> collection (Min/Max/Contains/index) not translated or serialized |
 | EF-X502 | Single/SingleOrDefault over a primitive collection not translated |
 | EF-X504 | Contains over collection of structs with value converter not translated or serializer mismatch |
 | EF-X505 | **Resolved** (#214). Formerly: Wrong result: collection index compared with nullable column |
-| EF-X506 | Server error: input to $map must be an array (enum collection cast) |
+| EF-X506 | **Resolved** (#215). Formerly: Server error: input to $map must be an array (enum collection cast) |
 | EF-X507 | EF8 only: inline empty-collection Count query returns no rows |
 | EF-X508 | Microsecond DateTime values are truncated to milliseconds so distinct elements collapse/duplicate |
 | EF-X509 | Query over a primitive collection with a custom converter returns no rows instead of failing as the base expects |

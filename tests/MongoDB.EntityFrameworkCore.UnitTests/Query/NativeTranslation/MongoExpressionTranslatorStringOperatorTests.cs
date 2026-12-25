@@ -186,9 +186,9 @@ public class MongoExpressionTranslatorStringOperatorTests
     }
 
     [Fact]
-    public void FirstOrDefault_over_char_array_receiver_declines()
+    public void FirstOrDefault_over_char_array_receiver_is_an_array_item()
     {
-        // A char[] receiver must not be misrecognized as the string shape.
+        // A char[] receiver must not be misrecognized as the string shape: its items are stored as numbers.
         var call = Expression.Call(
             typeof(Enumerable).GetMethods()
                 .Single(m => m.Name == nameof(Enumerable.FirstOrDefault) && m.GetParameters().Length == 1)
@@ -196,7 +196,8 @@ public class MongoExpressionTranslatorStringOperatorTests
             Expression.Constant(Array.Empty<char>()));
 
         var translator = BuildTranslator();
-        Assert.False(translator.TryTranslateValue(call, out _));
+        Assert.True(translator.TryTranslateValue(call, out var result));
+        Assert.IsType<MongoArrayItemExpression>(result);
     }
 
     [Fact]
