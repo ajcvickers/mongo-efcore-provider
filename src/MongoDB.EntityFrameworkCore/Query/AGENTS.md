@@ -183,6 +183,8 @@ Scope, joins, grouping:
   - The array of a joined entity is in that entity's document, which is staged whole. The root's array is a projection of its own, and its lookup is registered by
     the binder (`AddCollections`), ahead of the shaper, so that a paged Include of the navigation gets another alias.
   - The same collection selected twice is one `$lookup` and one array, read twice.
+  - The shaper makes the collection type of the navigation, a `HashSet<T>` for an `ICollection<T>` or `ISet<T>`. `ConvertCollection` copies it to the list that the
+    query selects; a cast fails when the query runs.
   - An element type that includes nothing has no `Select` in its query. Without a join that is an element leaf (`TryTranslateReferencedElementLeaf`), so only a
     join scope passes `allowNoSelector`.
   - The `$lookup` creates the document of a joined entity that isn't there (see "A projected collection's `$lookup`" above), so a scalar beside it is null

@@ -163,9 +163,20 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
         QueryExpression.AddToProjection(objectArrayProjection);
         _includedNavigations.Pop();
 
-        result = collectionShaper;
+        result = ConvertCollection(collectionShaper, methodCallExpression.Type);
         return true;
     }
+
+    /// <summary>
+    /// Makes <paramref name="collection"/>, which has the type of its navigation, what the query asked for. A list of an <c>ICollection&lt;T&gt;</c>
+    /// is a copy: EF creates a <see cref="HashSet{T}"/> for such a navigation.
+    /// </summary>
+    internal static Expression ConvertCollection(Expression collection, Type type)
+        => type == collection.Type
+            ? collection
+            : !type.IsAssignableFrom(collection.Type) && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>)
+                ? Expression.Call(EnumerableMethods.ToList.MakeGenericMethod(type.GetGenericArguments()), collection)
+                : Expression.Convert(collection, type);
 
     /// <summary>
     /// Detects and binds a projected cross-collection collection-navigation Count such as

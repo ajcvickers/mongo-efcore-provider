@@ -1957,7 +1957,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         if (foldedExpression is not null
             && projectionBindingExpressionVisitor.TryBindJoinedCollection(mongoQueryExpression, foldedExpression, out var collection))
         {
-            return collection.Type == foldedExpression.Type ? collection : Expression.Convert(collection, foldedExpression.Type);
+            return collection;
         }
 
         // Two kinds of Include wrapper can be rebound:
@@ -2043,7 +2043,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                 projection = (EntityProjectionExpression)projection.BindNavigation(navigation);
             }
 
-            bound = MongoProjectionBindingExpressionVisitor.CreateOwnedNavigationShaper(path[^1], projection);
+            bound = MongoProjectionBindingExpressionVisitor.ConvertCollection(
+                MongoProjectionBindingExpressionVisitor.CreateOwnedNavigationShaper(path[^1], projection), foldedExpression.Type);
         }
 
         if (bound is not null && bound.Type != foldedExpression.Type)

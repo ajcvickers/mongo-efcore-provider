@@ -202,7 +202,10 @@ internal static class NativeJoinScopeTranslator
                 || declaringType.FindNavigation(name) is not { } navigation
                 || navigation.IsCollection != isCollection
                 || !navigation.IsEmbedded()
-                || (isCollection ? !body.Type.IsAssignableFrom(navigation.ClrType) : node.Type != navigation.TargetEntityType.ClrType))
+                || (isCollection
+                    ? !body.Type.IsAssignableFrom(navigation.ClrType)
+                      && body.Type != typeof(List<>).MakeGenericType(navigation.TargetEntityType.ClrType)
+                    : node.Type != navigation.TargetEntityType.ClrType))
             {
                 return null;
             }
