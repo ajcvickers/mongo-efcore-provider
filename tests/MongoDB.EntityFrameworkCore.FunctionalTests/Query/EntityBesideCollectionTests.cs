@@ -279,6 +279,17 @@ public class EntityBesideCollectionTests(TemporaryDatabaseFixture database) : IC
 
     [Theory]
     [MemberData(nameof(Modes))]
+    public void Collection_of_an_entity_of_the_row_is_loaded_alone(MongoQueryProvider mode, QueryTrackingBehavior tracking)
+    {
+        using var db = CreateContext(mode, tracking);
+
+        Assert.Equal([$"[{Ann} {Bob}]", $"[{Ann} {Bob}]", "[]"], db.Kids.OrderBy(k => k.Id).Select(k => k.Parent!.Kids.ToList()).ToList().Select(Describe));
+        Assert.Equal([$"[{Bob}]", "[]"],
+            db.Kids.Where(k => k.Parent!.Name == "pat").OrderBy(k => k.Id).Select(k => k.Mentored.ToList()).ToList().Select(Describe));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
     public void Collection_of_the_outer_entity_of_a_join_is_loaded(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         string[] expected = [$"{Pat} {Ann} [{Ann} {Bob}]", $"{Pat} {Bob} [{Ann} {Bob}]"];
