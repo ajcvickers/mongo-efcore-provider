@@ -211,9 +211,8 @@ public class ComplexTypeNullPropagationTests(TemporaryDatabaseFixture database) 
         Serves(People(q => q.Where(p => p.Addresses.All(a => a.Units.All(u => u.Code != p.Opt!.Text)))), ["n3", "n4"], ["n1", "n3", "n4"]);
         // An element-leaf Select chain's Contains.
         Serves(People(q => q.Where(p => p.Addresses.Select(a => a.Street).Contains(p.Opt!.Text))), ["n1", "n4"], ["n1", "n4"]);
-        // A local list holding the outer value is refused in Native (a membership test of a member value).
-        Refused(People(q => q.Where(p => p.Addresses.Any(a => new[] { p.Opt!.Text, "zz" }.Contains(a.Street)))), ["n1"],
-            "a membership test of a member value in a local collection");
+        // A local list holding the outer value: n4's absent Opt and its null element both read null.
+        Serves(People(q => q.Where(p => p.Addresses.Any(a => new[] { p.Opt!.Text, "zz" }.Contains(a.Street)))), ["n1", "n4"], ["n1"]);
         // A required parent's nullable leaf: n1's null element reads City null, and n1's Main.Text is null (unchanged MQL).
         Serves(People(q => q.Where(p => p.Addresses.Any(a => a.City == p.Main.Text))), ["n1", "n2"], ["n2"]);
     }
