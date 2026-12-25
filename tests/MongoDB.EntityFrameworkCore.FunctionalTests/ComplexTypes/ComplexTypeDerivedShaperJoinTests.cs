@@ -191,10 +191,11 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         AssertPerMode(collection,
             db => db.People.OfType<Employee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e.Name, e.Level, R = e.Referrer!.Name }).ToList().Select(x => $"{x.Name}|{x.Level}|{x.R}"),
-            ["Dev|2|Boss"], NotNativeAny, Serves, Serves);
+            ["Dev|2|Boss"], Serves, Serves, Serves);
         AssertPerMode(collection,
             db => db.People.OfType<Employee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e.Name, e.Desk, R = e.Referrer!.Name }).ToList().Select(x => $"{x.Name}|{x.Desk.Lat}|{x.R}"),
+            // A whole complex value is not projected natively beside a joined member.
             ["Dev|2|Boss"], NotNativeAny, Serves, Serves);
         AssertPerMode(collection,
             db => db.People.OfType<Employee>().Where(e => e.ReferrerId != null)
@@ -252,17 +253,13 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         // outer root, `e.Name` the OUTER name, `R` the referrer's): at 040cecdf it answered `Dev|Boss|Boss` (the outer Name
         // read off the joined referrer document; observed). Hand-written answer.
         var collection = Seed(nameof(Derived_outer_root_in_a_join_without_complex_properties));
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
             Assert.Equal(["Dev|Dev|Boss"], PlainOutcome(collection, mode, db => db.People.OfType<PlainEmployee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, e.Name, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.Name}|{x.R}")));
             Assert.Equal(["Dev|2|Boss"], PlainOutcome(collection, mode, db => db.People.OfType<PlainEmployee>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e.Name, e.Level, R = e.Referrer!.Name }).ToList().Select(x => $"{x.Name}|{x.Level}|{x.R}")));
         }
-
-        Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(() => PlainOutcome(collection,
-            MongoQueryProvider.NativeOnly, db => db.People.OfType<PlainEmployee>().Where(e => e.ReferrerId != null)
-                .Select(e => new { e, e.Name, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.Name}|{x.R}")));
     }
 
     // ── The same shape with the referrer typed as the hierarchy's BASE type ───
@@ -315,7 +312,7 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         var collection = Seed(nameof(Derived_outer_root_in_a_join_with_a_base_typed_referrer));
         CompositionAssert.PerMode(m => StaffOutcome(collection, m, db => db.People.OfType<StaffDev>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, e.Name, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.Name}|{x.R}")),
-            ["Dev|Dev|Boss"], NotNativeAny, Serves, Serves);
+            ["Dev|Dev|Boss"], Serves, Serves, Serves);
         CompositionAssert.PerMode(m => StaffOutcome(collection, m, db => db.People.OfType<StaffDev>().Where(e => e.ReferrerId != null)
                 .Select(e => new { e, R = e.Referrer!.Name }).ToList().Select(x => $"{x.e.Name}|{x.R}")),
             ["Dev|Boss"], Serves, Serves, Serves);
@@ -327,8 +324,9 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
         // The non-join case the derived-shaper arm exists for: after OfType<Employee>() the root shaper is the derived type,
         // and the mixed (fallback) reader must resolve its declared complex value off the root document.
         var collection = Seed(nameof(Derived_shaper_with_complex_values_in_a_non_join_query_reads_the_root_document));
-        Assert.Equal(["2", "9"], NativeModeAssert.DeclinesCleanly(m => Outcome(collection, m,
-            db => db.People.OfType<Employee>().Select(e => e.Desk).ToList().Select(d => d.Lat.ToString()).Order())));
+        NativeModeAssert.NativeAndExpected(m => Outcome(collection, m,
+                db => db.People.OfType<Employee>().Select(e => e.Desk).ToList().Select(d => d.Lat.ToString()).Order()),
+            ["2", "9"]);
         NativeModeAssert.NativeAndExpected(m => Outcome(collection, m,
                 db => db.People.OfType<Employee>().OrderBy(e => e.Name).ToList().Select(e => $"{e.Name}|{e.Badge.Code}|{e.Desk.Lat}")),
             ["Boss|B-boss|9", "Dev|B-dev|2"]);

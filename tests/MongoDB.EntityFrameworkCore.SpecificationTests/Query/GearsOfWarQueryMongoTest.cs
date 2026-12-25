@@ -962,7 +962,7 @@ Gears.{ "$unionWith" : { "coll" : "Gears", "pipeline" : [] } }, { "$count" : "v"
 
         AssertMql(
             """
-Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "_v" : "$FullName", "_id" : 0 } }] } }, { "$count" : "_v" }
+Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "_v" : "$FullName", "_id" : 0 } }] } }, { "$count" : "v" }
 """);
     }
 
@@ -972,7 +972,7 @@ Gears.{ "$project" : { "_v" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : {
 
         AssertMql(
             """
-Gears.{ "$project" : { "Gear" : "$$ROOT", "Name" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "Gear" : "$$ROOT", "Name" : "$FullName", "_id" : 0 } }] } }, { "$count" : "_v" }
+Gears.{ "$project" : { "Gear" : "$$ROOT", "Name" : "$_id.Nickname", "_id" : 0 } }, { "$unionWith" : { "coll" : "Gears", "pipeline" : [{ "$project" : { "Gear" : "$$ROOT", "Name" : "$FullName", "_id" : 0 } }] } }, { "$count" : "v" }
 """);
     }
 
@@ -1858,7 +1858,7 @@ Weapons.{ "$project" : { "Name" : "$Name", "Length" : { "$cond" : { "if" : { "$e
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -1868,7 +1868,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "f" : "$$ROOT", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -1878,7 +1878,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -1888,7 +1888,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, 
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$sort" : { "Name" : 1 } }, { "$project" : { "Name" : "$Name", "Eradicated" : "$Eradicated", "_id" : 0 } }
 """);
     }
 
@@ -2047,7 +2047,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "for
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : ["$CommanderName", null] }, "then" : "$CommanderName", "else" : null } }, "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$CommanderName", null] }, null] }, "then" : { "$ifNull" : ["$CommanderName", null] }, "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #else
@@ -2065,7 +2065,7 @@ Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_v" : { "$co
 
         AssertMql(
             """
-Factions.{ "$match" : { "_t" : "LocustHorde" } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : ["$CommanderName", null] }, "then" : "$Eradicated", "else" : null } }, "_id" : 0 } }
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$CommanderName", null] }, null] }, "then" : { "$ifNull" : ["$Eradicated", null] }, "else" : { "$literal" : null } } }, "_id" : 0 } }
 """);
     }
 #else
@@ -2782,7 +2782,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "for
 
         AssertMql(
             """
-LocustLeaders.{ "$match" : { "_t" : "LocustCommander" } }, { "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "_outer.HighCommandId", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "Outer" : "$_outer", "Inner" : "$_inner", "_id" : 0 } }, { "$sort" : { "Inner._id" : 1, "Outer._id" : 1 } }, { "$project" : { "_v" : "$Outer._id", "_id" : 0 } }
+LocustLeaders.{ "$match" : { "_t" : { "$eq" : "LocustCommander" } } }, { "$lookup" : { "from" : "LocustHighCommands", "localField" : "HighCommandId", "foreignField" : "_id", "as" : "_lookup_HighCommand" } }, { "$match" : { "_lookup_HighCommand.0" : { "$exists" : true } } }, { "$set" : { "_lookup_HighCommand" : { "$arrayElemAt" : ["$_lookup_HighCommand", 0] } } }, { "$sort" : { "_lookup_HighCommand._id" : 1, "_id" : 1 } }, { "$project" : { "_v" : "$_id", "_id" : 0 } }
 """);
     }
 
@@ -3821,8 +3821,12 @@ Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "forei
 
     public override async Task Project_derivied_entity_with_convert_to_parent(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Project_derivied_entity_with_convert_to_parent(async), "Document element is missing for required");
+        await base.Project_derivied_entity_with_convert_to_parent(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }
+""");
     }
 
     public override async Task Include_with_complex_order_by(bool async)
@@ -3987,7 +3991,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignF
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
 """);
     }
 #endif
@@ -4042,8 +4046,12 @@ Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }, { "$lookup" : { "f
 
     public override async Task Select_as_operator(bool async)
     {
-        // Fails: Missing property values issue EF-164
-        await SpecFails.ThrowsAsync(() => base.Select_as_operator(async), "Document element is missing for required");
+        await base.Select_as_operator(async);
+
+        AssertMql(
+            """
+LocustLeaders.
+""");
     }
 
     public override async Task Select_datetimeoffset_comparison_in_projection(bool async)
@@ -4899,11 +4907,11 @@ Squads.{ "$match" : { "Name" : { "$eq" : "Delta" } } }, { "$lookup" : { "from" :
 
         AssertMql(
             """
-LocustLeaders.{ "$match" : { "_t" : "LocustCommander", "HighCommandId" : { "$ne" : 0 } } }
+LocustLeaders.{ "$match" : { "_t" : { "$eq" : "LocustCommander" }, "HighCommandId" : { "$ne" : 0 } } }
 """,
             //
             """
-LocustLeaders.{ "$match" : { "_t" : "LocustCommander", "HighCommandId" : { "$ne" : 0 } } }
+LocustLeaders.{ "$match" : { "_t" : { "$eq" : "LocustCommander" }, "HighCommandId" : { "$ne" : 0 } } }
 """);
     }
 
@@ -5217,7 +5225,7 @@ Gears.
 
         AssertMql(
             """
-Gears.
+Gears.{ "$project" : { "Nickname" : "$_id.Nickname", "IsOfficer" : { "$eq" : ["$_t", { "$literal" : "Officer" }] }, "_id" : 0 } }
 """);
     }
 
@@ -7095,7 +7103,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 
         AssertMql(
             """
-Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : "$_inner" }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
+Factions.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "LocustLeaders", "localField" : "_outer.CommanderName", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }, { "$match" : { "_outer._t" : "LocustHorde", "_inner" : { "$ne" : null } } }
 """);
     }
 #endif

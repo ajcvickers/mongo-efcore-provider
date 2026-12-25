@@ -41,6 +41,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     private readonly MongoProjectionBindingExpressionVisitor _projectionBindingExpressionVisitor = new();
     private Expression? _finalExpression;
 
+    // The selectors of each Select whose rows another operator reads, rather than returns as they are.
+    private readonly HashSet<LambdaExpression> _selectorsReadByAnOperator = [];
+
     /// <summary>
     /// Create a <see cref="MongoQueryableMethodTranslatingExpressionVisitor"/>.
     /// </summary>
@@ -205,6 +208,17 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         _finalExpression ??= ElideRedundantOrderings(methodCallExpression);
 
         var method = methodCallExpression.Method;
+        if (!IsProjectedValueFreeOperator(method.IsGenericMethod ? method.GetGenericMethodDefinition() : method))
+        {
+            foreach (var argument in methodCallExpression.Arguments)
+            {
+                if (argument is MethodCallExpression { Method.Name: nameof(Queryable.Select), Arguments: [_, var projection] } select
+                    && select.Method.DeclaringType == typeof(Queryable))
+                {
+                    _selectorsReadByAnOperator.Add(projection.UnwrapLambdaFromQuote());
+                }
+            }
+        }
 #if !EF8
         // ExecuteDelete/ExecuteUpdate markers live on EntityFrameworkQueryableExtensions; the base dispatches them.
         if (method.DeclaringType == typeof(EntityFrameworkQueryableExtensions))
@@ -671,6 +685,18 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             return source;
         }
 
+        // A whole entity cast to another reference type (`x => (object)x`, which EF adds for `FindAsync(Type, ...)`): the query reads the entity,
+        // and the cast is applied to each row. Not when an operator reads the cast entities (Distinct, a set operation): EF adds no Include for owned
+        // types and auto-included navigations there, so the entities would come back without them, and saving one would overwrite the stored data.
+        if (!_selectorsReadByAnOperator.Contains(selector)
+            && selector.Body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.TypeAs, Method: null } cast
+            && !cast.Type.IsValueType
+            && IsWholeEntityLeaf(cast.Operand, selector.Parameters[0]))
+        {
+            var entity = TranslateSelectCore(source, Expression.Lambda(cast.Operand, selector.Parameters));
+            return entity.UpdateShaperExpression(Expression.MakeUnary(cast.NodeType, entity.ShaperExpression, cast.Type));
+        }
+
         // An identity re-projection over an already-bound construction shaper, appended by nav-expansion after
         // Distinct/Union/Concat/Intersect/Except when the projection holds an entity reference. Substituting the shaper folds
         // member accesses back to the bound nodes; re-running projection binding over them would throw in every mode.
@@ -974,6 +1000,29 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         }
 
         return source.UpdateShaperExpression(newShaper);
+    }
+
+    // Whether TranslateSelectCore bound a whole entity cast to another type.
+    internal static bool IsCastEntityShaper(Expression shaperExpression)
+        => shaperExpression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.TypeAs, Method: null } cast
+           && !cast.Type.IsValueType
+           && cast.Operand.UnwrapIncludes() is StructuralTypeShaperExpression;
+
+    // The selector's row, or a side of the join it is a row of (`ti.Outer.Inner`), as an entity that is not owned, with or without Includes.
+    private bool IsWholeEntityLeaf(Expression expression, ParameterExpression row)
+    {
+        var leaf = expression.UnwrapIncludes();
+        if (QueryCompilationContext.Model.FindEntityType(leaf.Type) is not { } entityType || entityType.IsOwned())
+        {
+            return false;
+        }
+
+        while (leaf is MemberExpression { Expression: { } side } member && member.IsTransparentIdentifierOuterOrInnerAccess())
+        {
+            leaf = side;
+        }
+
+        return leaf == row;
     }
 
     // The Select-over-join-scope arm for a bare scalar or computed body (`ti => ti.Inner.City`). TryAdmitSingleEligibleNativeJoinScope
@@ -1462,6 +1511,14 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     private static bool TryBindWholeEntityDistinct(MongoQueryExpression mongoQ)
     {
         var select = mongoQ.Select;
+
+        // The rows a set operation over projected operands combines are whole projected documents: deduplicated as its own Union would.
+        if (select is { IsProjectedSetOpOutput: true, HasStringSequenceProjectionLeaf: false })
+        {
+            select.AppendDistinct();
+            return true;
+        }
+
         if (select.Projection.Count > 0 || select.Grouping != null || select.Cardinality != null
             || select.UnwindSource != null)
             return false;

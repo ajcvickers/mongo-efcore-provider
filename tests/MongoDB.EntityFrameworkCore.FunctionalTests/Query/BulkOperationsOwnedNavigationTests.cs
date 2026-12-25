@@ -338,17 +338,6 @@ public class BulkOperationsOwnedNavigationTests(TemporaryDatabaseFixture databas
         var collection = SeedAnimals(async, nameof(ExecuteDelete_OfType_a_derived_type_that_owns_a_navigation));
         using var db = SingleEntityDbContext.Create(collection, ConfigureHierarchy);
 
-        if (MongoDB.EntityFrameworkCore.FunctionalTests.Utilities.TestQueryProvider.IsNativeOnly)
-        {
-            // A derived type's owned navigation in a predicate is not natively representable (a query refuses it too), and the
-            // driver-LINQ bridge is not available to serve it: refused before anything is deleted.
-            var refused = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => Delete(db.Entities.OfType<Dog>().Where(d => d.Collar!.Color == "red"), async));
-            Assert.Contains("could not be translated", refused.Message);
-            Assert.Equal(3, collection.Count());
-            return;
-        }
-
         var deleted = await Delete(db.Entities.OfType<Dog>().Where(d => d.Collar!.Color == "red"), async);
 
         Assert.Equal(1, deleted);

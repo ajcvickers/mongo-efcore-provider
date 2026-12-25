@@ -1630,7 +1630,14 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
     // IComplexType after a complex-property hop (TryResolveComplexPropertyDocument).
     private (ITypeBase? EntityType, Expression? DocumentExpression) TryResolveFieldAccessSource(Expression? expression)
     {
-        expression = expression.RemoveConvert();
+        // A downcast (`((Dog)a).Bark`) looks its member up on the derived type, in the same document.
+        if (expression != null && MemberOwnerType.StripCasts(expression) is var operand && operand != expression)
+        {
+            var source = TryResolveFieldAccessSource(operand);
+            return source.EntityType == null
+                ? source
+                : (MemberOwnerType.Narrow(source.EntityType, expression), source.DocumentExpression);
+        }
 
         if (expression is EntityTypedExpression entityTypedExpression)
         {
@@ -1702,7 +1709,10 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                 .FirstOrDefault(e => e.ClrType == parameterExpression.Type);
             if (entityType != null)
             {
-                return (entityType, parameterExpression);
+                // The selector's own row, left in place inside an array (`new object[] { b.Address.City }`, which is also how EF reads
+                // an owned entity's database values): its members live in the root document.
+                return (entityType,
+                    !_queryExpression.IsJoinQuery && _rootEntityType.IsAssignableFrom(entityType) ? DocParameter : parameterExpression);
             }
         }
 

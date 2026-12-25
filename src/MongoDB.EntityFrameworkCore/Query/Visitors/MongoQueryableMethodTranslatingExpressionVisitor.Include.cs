@@ -206,6 +206,34 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
     /// </remarks>
     private static bool TryConfirmJoinedIncludes(MongoQueryExpression query, JoinedIncludes includes)
     {
+        if (!query.Joins.Any(join => join.IsEligibleForIncludeOnly))
+        {
+            return TryConfirmEligibleJoinedIncludes(query, includes);
+        }
+
+        for (var i = 0; i < query.Joins.Count; i++)
+        {
+            if (!query.Joins[i].IsNativelyEligible
+                && !(query.Joins[i].IsEligibleForIncludeOnly && includes.ReferenceScopes.Contains(i + 1)))
+            {
+                return false;
+            }
+        }
+
+        // The scope stops at a join that only an Include can use. This selector is one, so here it is complete.
+        var scope = query.Select.JoinScope;
+        query.Select.JoinScope = CreateJoinScope(query, scope?.OuterEntityType);
+        if (TryConfirmEligibleJoinedIncludes(query, includes))
+        {
+            return true;
+        }
+
+        query.Select.JoinScope = scope;
+        return false;
+    }
+
+    private static bool TryConfirmEligibleJoinedIncludes(MongoQueryExpression query, JoinedIncludes includes)
+    {
         var select = query.Select;
         if (!NativeJoinScopeGate.HasCompleteJoinScope(query, out var scope)
             || select.HasBareJoinInnerEntityLeaf)

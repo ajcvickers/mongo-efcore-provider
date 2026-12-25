@@ -471,6 +471,16 @@ public sealed class BsonSerializerFactory
             : serializer;
     }
 
+    /// <summary>The serializer for a value that <paramref name="converter"/> has already converted to its provider type.</summary>
+    internal static IBsonSerializer CreateProviderTypeSerializer(ValueConverter converter, IReadOnlyProperty property)
+    {
+        var serializer = CreateTypeSerializer(converter.ProviderClrType);
+
+        return property.GetBsonRepresentation() is { } bsonRepresentation
+            ? ApplyBsonRepresentation(bsonRepresentation, serializer)
+            : serializer;
+    }
+
     private static IBsonSerializer CreateValueConverterSerializer(ValueConverter converter, IReadOnlyProperty property)
     {
         if (converter.ModelClrType.IsNullableValueType())
@@ -483,12 +493,7 @@ public sealed class BsonSerializerFactory
                 }).HasConversion(x => x, y => y) becomes .HasConversion(new ValueConverter(x => x, y => y));");
         }
 
-        var typeSerializer = CreateTypeSerializer(converter.ProviderClrType);
-
-        if (property.GetBsonRepresentation() is { } bsonRepresentation)
-        {
-            typeSerializer = ApplyBsonRepresentation(bsonRepresentation, typeSerializer);
-        }
+        var typeSerializer = CreateProviderTypeSerializer(converter, property);
 
         var valueConverterSerializerType = typeof(ValueConverterSerializer<,>)
             .MakeGenericType(converter.ModelClrType, converter.ProviderClrType);

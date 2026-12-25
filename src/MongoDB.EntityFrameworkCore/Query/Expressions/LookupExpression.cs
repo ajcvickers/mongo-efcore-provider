@@ -302,6 +302,11 @@ internal sealed class LookupExpression
     public bool IsReference => Navigation is not { IsCollection: true } && !IsCorrelatedArraySource;
 
     /// <summary>
+    /// Whether this is a reference to a derived type of a hierarchy, whose sub-pipeline only narrows the matches to that type.
+    /// </summary>
+    internal bool IsNarrowedReference => IsReference && PipelineKind == LookupPipelineKind.DiscriminatorNarrowed;
+
+    /// <summary>
     /// Whether this lookup is the array behind a correlated subquery that is NOT a collection navigation: a keyed,
     /// not-unwound <c>$lookup</c> whose output array the aggregate / quantifier arms read.
     /// </summary>
