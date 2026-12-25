@@ -73,7 +73,7 @@ internal static partial class MongoAggregationExpressionRenderer
                 });
 
             case MongoArrayOperation.Reverse:
-                return new BsonDocument("$reverseArray", RenderArray(array.Source!, placeholders, elementVariable));
+                return new BsonDocument("$reverseArray", RenderSoleOperand(array.Source!, placeholders, elementVariable));
 
             case MongoArrayOperation.Concat or MongoArrayOperation.Union or MongoArrayOperation.Intersect or MongoArrayOperation.Except:
                 return new BsonDocument(
@@ -106,6 +106,10 @@ internal static partial class MongoAggregationExpressionRenderer
                 throw new NativeTranslationNotSupportedException($"Unhandled {nameof(MongoArrayOperation)} '{array.Operation}'.");
         }
     }
+
+    // The operand of an operator with one: the server reads a literal array there as the list of operands.
+    private static BsonValue RenderSoleOperand(MongoArrayExpression array, PlaceholderTable placeholders, string? elementVariable)
+        => RenderArray(array, placeholders, elementVariable) is var rendered && rendered is BsonArray ? new BsonArray { rendered } : rendered;
 
     private static BsonValue Direction(MongoArraySortKey key)
         => key.Descending ? -1 : 1;
