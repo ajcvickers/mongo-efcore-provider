@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Counts the `// Fails:` tags in the SpecificationTests project, per ticket and per EF version.
 
-The counting rule is the one docs/failing-spec-tests.md states: the number of DISTINCT OVERRIDDEN TEST METHODS
-carrying a `// Fails: ... <ticket>` tag. A method split across `#if` arms counts once per ticket, and a method
-that cites two tickets counts once for each. A tag belongs to the method whose body encloses it; a tag between
-members belongs to the next method declaration.
+It counts the DISTINCT OVERRIDDEN TEST METHODS carrying a `// Fails: ... <ticket>` tag. A method split across `#if` arms
+counts once per ticket, and a method that cites two tickets counts once for each. A tag belongs to the method whose body
+encloses it; a tag between members belongs to the next method declaration. A theory counts once however many data rows it
+has, so the numbers are methods, not xunit test cases. Tickets cited only in prose, such as `post-EF-117`, are not counted.
+
+docs/failing-spec-tests.md describes the tickets. The numbers are deliberately not written there: they change with almost
+every fix, which made open PRs conflict.
 
 Usage:
     python tests/tools/count-spec-fails.py                 # summary + per-ticket table (all EF versions)
@@ -265,7 +268,7 @@ def check_raw_throws(files):
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='fail if a `// Fails:` method uses raw Assert.Throws*')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--by-file', metavar='TICKET')

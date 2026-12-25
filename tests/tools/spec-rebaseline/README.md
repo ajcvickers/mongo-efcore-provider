@@ -2,7 +2,7 @@
 
 Tools used to port the EF Core specification tests and to keep their `// Fails: <reason> <ticket>` overrides in step with the
 provider (issues #35, #43, #44). Conventions are in `tests/MongoDB.EntityFrameworkCore.SpecificationTests/AGENTS.md`;
-the inventory is `docs/failing-spec-tests.md`; `../count-spec-fails.py` refreshes its counts.
+the inventory is `docs/failing-spec-tests.md`; `../count-spec-fails.py` prints how many tests carry each ticket.
 
 | Tool | Purpose |
 | --- | --- |

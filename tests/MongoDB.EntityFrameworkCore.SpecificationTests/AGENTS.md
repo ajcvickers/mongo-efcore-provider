@@ -118,7 +118,8 @@ in behavior (including the test starting to pass) is detected.
   truncates the unique counter, so a long fixture name cannot fail late in a long run.
 - **EF10 `NonShared*TestBase` classes** cache the first test's seeded store in a shared fixture. The ported classes no longer work
   around this with `Fixture = null`; don't add per-test fixture resets to them.
-- **Counts:** `python tests/tools/count-spec-fails.py` regenerates the figures in `docs/failing-spec-tests.md`.
+- **Counts:** `python tests/tools/count-spec-fails.py` prints the number of tagged tests, in total and per ticket. Don't write these numbers into
+  `docs/failing-spec-tests.md`: they change with almost every fix and made open PRs conflict.
 
 ## Regenerating MQL baselines
 
