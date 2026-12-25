@@ -189,7 +189,7 @@ internal static class NativeJoinScopeProjectionBinder
                 {
                     // Must be a MongoFieldExpression: ReadDocumentConstructionMemberTyped hard-casts to it. Unlike TryGetDocumentConstructionLeaf, dotted ElementNames are fine (the Inner side lives under
                     // "_lookup_<Nav>" and both read legs split the path) and no HasDefaultKeySerialization check is needed: the join-scope translator declines
-                    // value-converted members and reads are property-aware (NativeJoinScopeNestedProjectionTests.Nested_projection_with_value_converted_member_falls_back).
+                    // value-converted members, or converts a number stored as a string, which isn't a MongoFieldExpression, and reads are property-aware (NativeJoinScopeNestedProjectionTests.Nested_projection_with_value_converted_member_falls_back).
                     if (!NativeJoinScopeTranslator.TryTranslateValue(scope, rootParam, nestedValue, out var nestedLeaf)
                         || nestedLeaf is not MongoFieldExpression
                         || !seenNestedMembers.Add(nestedMemberName))

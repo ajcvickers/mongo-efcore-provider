@@ -145,8 +145,7 @@ public class ComplexTypeCompositionTests(TemporaryDatabaseFixture database) : IC
 
     [Fact]
     public void Distinct_over_a_converted_complex_leaf()
-        => PerMode(Clients(db => Sorted(db.Clients.Select(c => c.Shipping.Code).Distinct())),
-            ["1", "2", "3", "4"], NotNative, Serves, Serves);
+        => Native(Clients(db => Sorted(db.Clients.Select(c => c.Shipping.Code).Distinct())), "1", "2", "3", "4");
 
     // ── Entity-level operators with complex-leaf predicates ─────────────────────────────────────────────────────
 

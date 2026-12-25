@@ -648,7 +648,10 @@ internal static class NativeSlotPopulator
                     distinctGrouping, keySelector.Parameters[0], keySelector.Body, out var distinctKey))
             {
                 // Same StoredOrdering rule as every arm below (EF-337): a converted or represented Distinct key would $sort by its stored form.
-                if (StoredOrdering.SortKeyPreservesClrOrdering(distinctKey))
+                // A number stored as a string is converted.
+                if (MongoExpressionTranslator.IsStoredNumberField(distinctKey))
+                    record(new MongoOrdering(new MongoConvertExpression(distinctKey, distinctKey.Type), ascending));
+                else if (StoredOrdering.SortKeyPreservesClrOrdering(distinctKey))
                     record(new MongoOrdering(distinctKey, ascending));
                 else
                     mongoQ.Select.MarkNotNativelyRepresentable();

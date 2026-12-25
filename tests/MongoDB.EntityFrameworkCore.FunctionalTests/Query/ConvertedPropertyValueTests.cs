@@ -108,6 +108,10 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
         var a = "a";
         var token = TokenValue;
         var price = 5m;
+        var ids = new List<int> { 1, 3 };
+        int?[] optionals = [5, null];
+        string[] codes = ["a", "$a"];
+        var two = 2L;
 
         return new()
         {
@@ -150,6 +154,29 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
             ["framework conversion != constant"] = (q => q.Where(x => x.Quantity != 5m), "2,3"),
             ["framework conversion == another row's stored value"] = (q => q.Where(x => x.Quantity == 500m), "2"),
             ["nullable framework conversion == constant"] = (q => q.Where(x => x.OptionalQuantity == 5m), "1"),
+            ["list Contains cast"] = (q => q.Where(x => ids.Contains((int)x.Id)), "1,3"),
+            ["not list Contains cast"] = (q => q.Where(x => !ids.Contains((int)x.Id)), "2"),
+            ["constant list Contains cast"] = (q => q.Where(x => new[] { 1, 2 }.Contains((int)x.Id)), "1,2"),
+            ["list Contains nullable cast"] = (q => q.Where(x => optionals.Contains((int?)x.Optional)), "1,2"),
+            ["list Contains implicit cast"] = (q => q.Where(x => codes.Contains((string)x.Code)), "1,3"),
+            ["inline list Contains cast"] = (q => q.Where(x => new[] { 1, x.Box.Size + 2 }.Contains((int)x.Id)), "1,2"),
+            ["inline list with a cast Contains"] = (q => q.Where(x => new[] { 7, (int)x.Id }.Contains(2)), "2"),
+            ["inline list with a cast Max"] = (q => q.Where(x => new[] { 2, (int)x.Id }.Max() == 2), "1,2"),
+            ["list Union Contains cast"] = (q => q.Where(x => ids.Union(new[] { 7 }).Contains((int)x.Id)), "1,3"),
+            ["list Any == cast"] = (q => q.Where(x => ids.Any(i => i == (int)x.Id)), "1,3"),
+            ["list Contains cast of a complex member"] = (q => q.Where(x => ids.Contains((int)x.Box.Key)), "1,3"),
+            ["widened cast == constant"] = (q => q.Where(x => (long)x.Id == 1L), "1"),
+            ["widened cast == captured"] = (q => q.Where(x => (long)x.Id == two), "2"),
+            ["widened cast != constant"] = (q => q.Where(x => (long)x.Id != 1L), "2,3"),
+            ["cast == cast"] = (q => q.Where(x => (int)x.Id == (int)x.Box.Key), "1,2,3"),
+            ["cast != cast"] = (q => q.Where(x => (int)x.Id != (int)x.Box.Key), ""),
+            ["cast == cast of a nullable"] = (q => q.Where(x => (int?)x.Id == (int?)x.Optional), ""),
+            ["cast == a plain property"] = (q => q.Where(x => (int)x.Id == x.Box.Size), ""),
+            ["cast in arithmetic"] = (q => q.Where(x => (int)x.Id + 1 == 3), "2"),
+            ["property == another with the same converter"] = (q => q.Where(x => x.Id == x.Box.Key), "1,2,3"),
+            ["property != another with the same converter"] = (q => q.Where(x => x.Id != x.Box.Key), ""),
+            ["property Equals another with the same converter"] = (q => q.Where(x => x.Id.Equals(x.Box.Key)), "1,2,3"),
+            ["property == another inside or"] = (q => q.Where(x => x.Id == x.Box.Key && x.Quantity == 7), "3"),
             ["cast inside Any"] = (q => q.Where(x => x.Tags.Any(t => (int)t.Key == 7)), "2"),
         };
     }
@@ -173,6 +200,85 @@ public class ConvertedPropertyValueTests(TemporaryDatabaseFixture database) : IC
 
             Assert.Equal(expected, string.Join(",", query(context.Items.AsNoTracking()).AsEnumerable().Select(x => x.Id.Value).Order()));
         }
+    }
+
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void A_cast_to_the_stored_type_is_projected(MongoQueryProvider mode)
+    {
+        using var context = CreateContext("CastProjection" + mode, mode);
+        Seed(context);
+        var items = context.Items.AsNoTracking();
+
+        Assert.Equal([1, 2, 3], items.Select(x => (int)x.Id).ToList().Order());
+        Assert.Equal([1, 2, 3], items.Select(x => new { V = (int)x.Id }).ToList().Select(x => x.V).Order());
+        Assert.Equal([1L, 2L, 3L], items.Select(x => (long)x.Id).ToList().Order());
+        Assert.Equal([null, 5, 6], items.Select(x => (int?)x.Optional).ToList().Order());
+        Assert.Equal(["$a", "a", "b"], items.Select(x => (string)x.Code).ToList().Order(StringComparer.Ordinal));
+        Assert.Equal([2, 3, 4], items.Select(x => (int)x.Id + 1).ToList().Order());
+    }
+
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    public void A_cast_to_the_stored_type_is_sorted_and_aggregated(MongoQueryProvider mode)
+    {
+        using var context = CreateContext("CastSort" + mode, mode);
+        Seed(context);
+        var items = context.Items.AsNoTracking();
+
+        Assert.Equal([1, 2, 3], Ids(items.OrderBy(x => (int)x.Id)));
+        Assert.Equal([3, 2, 1], Ids(items.OrderBy(x => x.Box.Size).ThenByDescending(x => (int)x.Id)));
+        Assert.Equal([3, 1, 2], Ids(items.OrderByDescending(x => (int?)x.Optional)));
+        Assert.Equal([3, 1, 2], Ids(items.OrderBy(x => (string)x.Code)));
+        Assert.Equal([3, 2, 1], items.Select(x => (int)x.Id).OrderByDescending(x => x).ToList());
+
+        Assert.Equal(6, items.Sum(x => (int)x.Id));
+        Assert.Equal(3, items.Max(x => (int)x.Id));
+        Assert.Equal(5, items.Min(x => (int?)x.Optional));
+        Assert.Equal(2, items.Average(x => (int)x.Id));
+        Assert.Equal(6, items.Select(x => (int)x.Id).Sum());
+        Assert.Equal([6], items.GroupBy(x => x.Box.Size).Select(g => g.Sum(x => (int)x.Id)).ToList());
+
+        static IEnumerable<int> Ids(IQueryable<Item> query)
+            => query.AsEnumerable().Select(x => x.Id.Value);
+    }
+
+    // Text is stored as a string, which doesn't sort like the number.
+    [Fact]
+    public void An_ordered_comparison_of_a_cast_is_refused()
+    {
+        using var context = CreateContext("CastOrder", MongoQueryProvider.NativeOnly);
+        var ids = new List<int> { 1, 3 };
+
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => (int)x.Id < 3).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.OrderBy(x => (int)x.Text).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => ids.Any(i => i > (int)x.Id)).ToList());
+    }
+
+    // Two properties with different converters don't store equal values alike.
+    [Fact]
+    public void Properties_that_are_stored_differently_are_not_compared()
+    {
+        using var context = CreateContext("StoredDifferently", MongoQueryProvider.NativeOnly);
+
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => x.Id == x.Text).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => x.Quantity == x.Box.Size).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(() => context.Items.Where(x => (int)x.Id == (int)x.Text).ToList());
+    }
+
+    [Fact]
+    public void A_list_that_contains_a_cast_uses_the_query_operator()
+    {
+        var log = new List<string>();
+        using var context = CreateContext("CastInMql", MongoQueryProvider.NativeOnly, log.Add);
+        Seed(context);
+        var ids = new List<int> { 1, 3 };
+
+        Assert.Equal(2, context.Items.Where(x => ids.Contains((int)x.Id)).ToList().Count);
+
+        Assert.Contains(log, l => l.Contains("""{ "$match" : { "_id" : { "$in" : [1, 3] } } }"""));
     }
 
     [Fact]

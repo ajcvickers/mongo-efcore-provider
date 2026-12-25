@@ -557,13 +557,9 @@ public class NativeCastTests(TemporaryDatabaseFixture database) : IClassFixture<
         Assert.Contains("\"Coded\" : { \"$eq\" : \"2\" }", MqlPipeline(uncastLogs));
         Assert.Equal(nativeLabels, uncastLabels);
 
-        // A relational comparison would compare the stored strings ("10" < "2"), so native declines it (EF-337, StoredOrdering);
-        // the driver-LINQ fallback converts the stored string and answers numerically.
-        using var refusedNativeOnly = CreateConvContext(collection, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => refusedNativeOnly.Entities.AsNoTracking()
-            .Where(x => x.Coded >= 2).Select(x => x.Label).ToList());
-        using var fallbackNative = CreateConvContext(collection, MongoQueryProvider.Native);
-        Assert.Equal(["q", "r"], fallbackNative.Entities.AsNoTracking()
+        // A relational comparison would compare the stored strings ("10" < "2"), so they are converted to numbers.
+        using var relational = CreateConvContext(collection, MongoQueryProvider.NativeOnly);
+        Assert.Equal(["q", "r"], relational.Entities.AsNoTracking()
             .Where(x => x.Coded >= 2).OrderBy(x => x.Label).Select(x => x.Label).ToList());
 
         // No driver-LINQ oracle: the driver fails building its numeric-conversion serializer over a
@@ -2030,9 +2026,9 @@ public class NativeCastTests(TemporaryDatabaseFixture database) : IClassFixture<
         mb => mb.Entity<OneSideReencodeRow>().Property(e => e.Weight).HasConversion<string>();
 
     [Fact]
-    public void Field_to_field_comparison_over_a_one_side_reencoding_converter_declines()
+    public void Field_to_field_comparison_over_a_one_side_reencoding_converter_compares_numbers()
     {
-        var name = UniqueCollectionName(nameof(Field_to_field_comparison_over_a_one_side_reencoding_converter_declines));
+        var name = UniqueCollectionName(nameof(Field_to_field_comparison_over_a_one_side_reencoding_converter_compares_numbers));
         // Model 9 > 10 is false; stored "9" (string) sorts above every number, so a raw comparison matches.
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
         [
@@ -2041,12 +2037,9 @@ public class NativeCastTests(TemporaryDatabaseFixture database) : IClassFixture<
         var collection = database.OpenCollection<OneSideReencodeRow>(name);
 
         using var nativeOnly = CreateOneSideReencodeContext(collection, MongoQueryProvider.NativeOnly);
-        var outcome = DescribeOutcome(
-            () => nativeOnly.Entities.AsNoTracking().Where(x => x.Weight > x.Other).Select(x => x.Label).ToList(),
-            label => label);
-        Assert.Equal("threw NativeTranslationNotSupportedException", outcome);
+        Assert.Empty(nativeOnly.Entities.AsNoTracking().Where(x => x.Weight > x.Other).Select(x => x.Label).ToList());
+        Assert.Equal(["p"], nativeOnly.Entities.AsNoTracking().Where(x => x.Weight < x.Other).Select(x => x.Label).ToList());
 
-        // The driver-LINQ fallback reads the numeric property stored as a string through $convert (EF-337): 9 > 10 is false.
         using var native = CreateOneSideReencodeContext(collection, MongoQueryProvider.Native);
         Assert.Empty(native.Entities.AsNoTracking().Where(x => x.Weight > x.Other).Select(x => x.Label).ToList());
 
@@ -2080,9 +2073,9 @@ public class NativeCastTests(TemporaryDatabaseFixture database) : IClassFixture<
     };
 
     [Fact]
-    public void Field_to_field_comparison_over_a_both_side_reencoding_converter_declines()
+    public void Field_to_field_comparison_over_a_both_side_reencoding_converter_compares_numbers()
     {
-        var name = UniqueCollectionName(nameof(Field_to_field_comparison_over_a_both_side_reencoding_converter_declines));
+        var name = UniqueCollectionName(nameof(Field_to_field_comparison_over_a_both_side_reencoding_converter_compares_numbers));
         // Model 9 > 10 is false; stored "9" > "10" lexicographically, so a raw comparison matches.
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
         [
@@ -2091,12 +2084,9 @@ public class NativeCastTests(TemporaryDatabaseFixture database) : IClassFixture<
         var collection = database.OpenCollection<BothSideReencodeRow>(name);
 
         using var nativeOnly = CreateBothSideReencodeContext(collection, MongoQueryProvider.NativeOnly);
-        var outcome = DescribeOutcome(
-            () => nativeOnly.Entities.AsNoTracking().Where(x => x.Weight > x.Other).Select(x => x.Label).ToList(),
-            label => label);
-        Assert.Equal("threw NativeTranslationNotSupportedException", outcome);
+        Assert.Empty(nativeOnly.Entities.AsNoTracking().Where(x => x.Weight > x.Other).Select(x => x.Label).ToList());
+        Assert.Equal(["p"], nativeOnly.Entities.AsNoTracking().Where(x => x.Weight < x.Other).Select(x => x.Label).ToList());
 
-        // The driver-LINQ fallback reads the numeric property stored as a string through $convert (EF-337): 9 > 10 is false.
         using var native = CreateBothSideReencodeContext(collection, MongoQueryProvider.Native);
         Assert.Empty(native.Entities.AsNoTracking().Where(x => x.Weight > x.Other).Select(x => x.Label).ToList());
 
