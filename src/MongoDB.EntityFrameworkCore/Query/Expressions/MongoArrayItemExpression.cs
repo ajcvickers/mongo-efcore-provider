@@ -52,6 +52,13 @@ internal sealed class MongoArrayItemExpression : MongoExpression
     /// <summary>The stored form of <c>default(T)</c> for an <c>OrDefault</c> operator over a non-nullable value type.</summary>
     public BsonValue? DefaultValue { get; }
 
+    /// <summary>
+    /// Whether the value is a member that isn't stored as its type's default BSON. As a projection leaf only its property can read it, which
+    /// neither the output of a <c>Distinct</c> nor that of a set operation records.
+    /// </summary>
+    public bool IsReadThroughProperty
+        => Value is { Property: not null, IsDefaultSerialized: false };
+
     /// <inheritdoc />
     public override Type Type
         => Value.ClrType;
