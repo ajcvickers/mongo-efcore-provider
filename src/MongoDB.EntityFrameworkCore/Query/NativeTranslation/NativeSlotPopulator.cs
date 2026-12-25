@@ -775,6 +775,10 @@ internal static class NativeSlotPopulator
             return false;
         }
 
+        MongoExpressionTranslator.StoreCharsAlike(ref ifTrue, ref ifFalse);
+        if (MongoExpressionTranslator.MixesCharForms(ifTrue) || MongoExpressionTranslator.MixesCharForms(ifFalse))
+            return false;
+
         result = new MongoConditionalExpression(
             new MongoLookupNullCheckExpression(level.InnerPrefix, isNotNull, level.InnerEntityType.FindPrimaryKey() is not null), ifTrue, ifFalse);
         return true;
@@ -929,7 +933,7 @@ internal static class NativeSlotPopulator
         if (!translator.TryTranslateValue(keySelectorBody, out var translated))
             return false;
 
-        if (!MongoAggregationExpressionRenderer.CanRender(translated))
+        if (!MongoAggregationExpressionRenderer.CanRender(translated) || MongoExpressionTranslator.MixesCharForms(translated))
             return false;
 
         if (!TryProbeBareValueRenders(translated, UnwrapBoxingToObjectType(keySelectorBody)))
@@ -953,17 +957,22 @@ internal static class NativeSlotPopulator
     /// <see langword="false"/> only when <paramref name="translated"/> is a bare constant or parameter that would make <see cref="MongoAggregationExpressionRenderer.Render"/>
     /// throw at pipeline-build time. A constant is trial-rendered; a value-type parameter is probed with a default instance (<c>BsonValue.Create</c> admission is
     /// keyed on CLR type, matching <c>MongoPipelineFactory.SerializeParameter</c>). Other nodes return <see langword="true"/>.
+    /// Also <see langword="false"/> for a type that needs its own serializer (<see cref="MongoValueRenderer.NeedsTypeSerializer"/>): on its own such a value is
+    /// left to the client, because an operator over it (<c>Select(x =&gt; span).Distinct().Max()</c>) would read it back without that serializer.
     /// </summary>
     internal static bool TryProbeBareValueRenders(MongoExpression translated, Type declaredType)
     {
         switch (translated)
         {
             case MongoConstantExpression constant:
-                return TryRender(constant);
+                return (constant.Value is null || !MongoValueRenderer.NeedsTypeSerializer(constant.Value.GetType())) && TryRender(constant);
 
             case MongoParameterExpression:
-                // A looser declared type (object boxing an int) may over-decline, costing nativeness only. Must track SerializeParameter's use of BsonValue.Create.
+                // A looser declared type (object boxing an int) may over-decline, costing nativeness only. Constants and parameters share MongoValueRenderer.SerializeByType.
                 var underlying = Nullable.GetUnderlyingType(declaredType) ?? declaredType;
+                if (MongoValueRenderer.NeedsTypeSerializer(underlying))
+                    return false;
+
                 if (underlying.IsValueType)
                 {
                     var sample = Activator.CreateInstance(underlying);

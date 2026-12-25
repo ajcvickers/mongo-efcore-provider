@@ -364,6 +364,10 @@ internal sealed class MongoSelectDefinition
     /// <summary>Lets <c>NativeGroupByBinder.TryBindDistinctFromProjection</c> replace the projection with the flattening one.</summary>
     internal void ClearProjections() => _projections.Clear();
 
+    /// <summary>Changes what the projection at <paramref name="index"/> evaluates, and keeps the rest of it.</summary>
+    internal void ReplaceProjectionExpression(int index, MongoExpression expression)
+        => _projections[index] = _projections[index] with { Expression = expression };
+
     /// <summary>Renames the single projection so a bare scalar set-op operand emits the first operand's alias (<c>CanAlignBareScalarAliases</c>).</summary>
     internal void ReplaceSingleProjectionAlias(string alias)
     {
