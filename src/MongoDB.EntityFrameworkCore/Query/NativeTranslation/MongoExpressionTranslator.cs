@@ -610,7 +610,7 @@ internal sealed partial class MongoExpressionTranslator
         => TryGetBareFieldProperty(node, out property) && !AllFieldsDefaultSerialized(node);
 
     // Whether every reachable field uses its property's default BSON serialization (no converter, no non-default
-    // BsonRepresentation); the shared predicate behind the truthiness and raw-operator guards in both renderers. Don't use
+    // BsonRepresentation), or is only compared with a field that is stored alike; the shared predicate behind the truthiness and raw-operator guards in both renderers. Don't use
     // it to reject at translate time in TranslateOperand's filtered-count arm: that surfaces as an
     // InvalidOperationException from NativeProjectionBinder in every mode, whereas the render-time
     // NativeTranslationNotSupportedException lets TryBuildPipeline fall back.
@@ -619,7 +619,7 @@ internal sealed partial class MongoExpressionTranslator
         {
             MongoFieldExpression f => StoredSerialization.HasDefaultKeySerialization(f.Property),
             MongoOuterFieldExpression outerField => StoredSerialization.HasDefaultKeySerialization(outerField.Property),
-            MongoBinaryExpression b => AllFieldsDefaultSerialized(b.Left) && AllFieldsDefaultSerialized(b.Right),
+            MongoBinaryExpression b => AllFieldsDefaultSerialized(b.Left) && AllFieldsDefaultSerialized(b.Right) || ComparesFieldsStoredAlike(b),
             MongoConvertExpression c => IsStoredNumberRead(c) || AllFieldsDefaultSerialized(c.Operand),
             MongoConcatExpression concat => concat.Operands.All(AllFieldsDefaultSerialized),
             // Raw-field $not is truthiness-based; see IsUnsafeTruthinessRoot.
@@ -1945,6 +1945,18 @@ internal sealed partial class MongoExpressionTranslator
            && StoredSerialization.StoredAlike(leftProperty, rightProperty)
            && ComparisonPreservesClrOrdering(nodeType, leftProperty)
            && ComparisonPreservesClrOrdering(nodeType, rightProperty);
+
+    // A comparison answers a bool, so how its two fields are stored doesn't matter to what is computed from it.
+    private static bool ComparesFieldsStoredAlike(MongoBinaryExpression comparison)
+        => comparison.Operator switch
+        {
+            MongoBinaryOperator.Equal or MongoBinaryOperator.NotEqual
+                => AreFieldsStoredAlike(comparison.Left, comparison.Right, ExpressionType.Equal),
+            MongoBinaryOperator.LessThan or MongoBinaryOperator.LessThanOrEqual
+                or MongoBinaryOperator.GreaterThan or MongoBinaryOperator.GreaterThanOrEqual
+                => AreFieldsStoredAlike(comparison.Left, comparison.Right, ExpressionType.LessThan),
+            _ => false
+        };
 
     private static IProperty? FieldProperty(MongoExpression node)
         => node switch
