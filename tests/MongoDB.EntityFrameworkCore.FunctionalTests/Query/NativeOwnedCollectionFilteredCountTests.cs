@@ -389,15 +389,14 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
     }
 
     [Fact]
-    public void Primitive_element_collection_filtered_count_declines()
+    public void Primitive_element_collection_filtered_count_goes_native()
     {
-        var collection = Seed(nameof(Primitive_element_collection_filtered_count_declines), RowWithTags("x", "a", "bb"));
+        var collection = Seed(
+            nameof(Primitive_element_collection_filtered_count_goes_native), RowWithTags("x", "a", "bb"), RowWithTags("y", "a", "b"));
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel);
 
-        // Tags is a primitive-collection property, not a navigation — TryResolveEmbeddedCollectionPath's final-hop
-        // check declines it.
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.AsNoTracking().Where(b => b.Tags.Count(t => t.Length > 1) > 0).ToList());
+        Assert.Equal(
+            ["x"], db.Entities.AsNoTracking().Where(b => b.Tags.Count(t => t.Length > 1) > 0).ToList().Select(b => b.Title));
     }
 
     [Fact]
@@ -480,34 +479,33 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
         Assert.Equal(new[] { "many" }, headings);
     }
 
-    // These predicated-count projections throw InvalidOperationException in every mode (none ever worked): the
-    // primitive-collection `Tags.Count(pred)` and `Posts.Where(pred).Count()` (not fused into Count(pred) by EF) both
-    // reach the generic `methodCallExpression.Update(...)` rebuild crash. The correlated spelling is native.
+    // The primitive-collection `Tags.Count(pred)` and `Posts.Where(pred).Count()` (not fused into Count(pred) by EF) are computed by the
+    // server in every mode.
     [Fact]
-    public void Primitive_and_where_count_filtered_projections_still_hard_fail_in_every_mode()
+    public void Primitive_and_where_count_filtered_projections_match_in_every_mode()
     {
         var collection = Seed(
-            nameof(Primitive_and_where_count_filtered_projections_still_hard_fail_in_every_mode),
+            nameof(Primitive_and_where_count_filtered_projections_match_in_every_mode),
             Row("x", new BsonArray { PostDoc(rank: 1, heading: "hello") }),
             RowWithTags("y", "a", "bb"));
 
-        void AssertHardFailsEverywhere(Func<IQueryable<Blog>, IQueryable<object>> query)
+        void AssertCounts(Func<IQueryable<Blog>, IEnumerable<string>> query, string[] expected)
         {
             foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq, MongoQueryProvider.NativeOnly })
             {
                 using var db = CreateContext(collection, mode, BlogModel);
-                var ex = Assert.Throws<InvalidOperationException>(() => query(db.Entities.AsNoTracking()).ToList());
-                Assert.Contains("could not be translated", ex.Message);
+                Assert.Equal(expected, query(db.Entities.AsNoTracking().OrderBy(b => b.Title)));
             }
         }
 
-        // Primitive collection: declined by TryResolveEmbeddedCollectionPath's final-hop check.
-        AssertHardFailsEverywhere(
-            q => q.Select(b => new { b.Title, N = b.Tags.Count(t => t.Length > 1) }).Cast<object>());
+        AssertCounts(
+            q => q.Select(b => new { b.Title, N = b.Tags.Count(t => t.Length > 1) }).AsEnumerable().Select(r => $"{r.Title}={r.N}"),
+            ["x=0", "y=1"]);
 
         // Posts.Where(pred).Count(): a different method-call shape from Count(pred), not fused upstream by EF.
-        AssertHardFailsEverywhere(
-            q => q.Select(b => new { b.Title, N = b.Posts.Where(p => p.Rank > 0).Count() }).Cast<object>());
+        AssertCounts(
+            q => q.Select(b => new { b.Title, N = b.Posts.Where(p => p.Rank > 0).Count() }).AsEnumerable().Select(r => $"{r.Title}={r.N}"),
+            ["x=1", "y=0"]);
     }
 
     // Post.Title collides with Blog.Title, so this exercises real correlation resolution: PostDoc writes
