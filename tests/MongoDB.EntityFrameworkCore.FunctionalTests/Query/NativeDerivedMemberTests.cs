@@ -285,11 +285,13 @@ public class NativeDerivedMemberTests(NativeDerivedMemberTests.Fixture fixture) 
             z => z.Visits.Where(v => (Dog)v.Animal! == v.Guide || v.Id == 99).Select(v => v.Id), MongoQueryProvider.NativeOnly));
     }
 
-    // An owned type's key is not stored with it, so it has no path to read.
+    // An owned type's key is not stored with it. It is the key of its owner.
     [Fact]
-    public void The_key_of_an_owned_type_is_refused()
-        => Assert.Throws<NativeTranslationNotSupportedException>(() => Run(
-            z => z.Set<Dog>().Select(d => EF.Property<int>(d.Collar!, "DogId")), MongoQueryProvider.NativeOnly));
+    public void The_key_of_an_owned_type_is_read_from_its_owner()
+        => Assert.Equal(
+            Run(z => z.Set<Dog>().Where(d => d.Collar != null).OrderBy(d => d.Id).Select(d => d.Id), MongoQueryProvider.NativeOnly),
+            Run(z => z.Set<Dog>().Where(d => d.Collar != null).OrderBy(d => d.Id).Select(d => EF.Property<int>(d.Collar!, "DogId")),
+                MongoQueryProvider.NativeOnly));
 
     // Its $lookup would also match the home of a cat, so it is not translated natively.
     [Fact]

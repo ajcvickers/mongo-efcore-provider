@@ -1580,6 +1580,15 @@ internal static class NativeProjectionBinder
             return true;
         }
 
+        // A converted member of an item (`new object[] { x.Lines[1].Code }`): the shaper reads it through the property's serializer
+        // (TryCreateStoredArrayItemRead). Only in a container: after Distinct a named member is read as its type's default BSON.
+        if (alias.StartsWith(ExpressionExtensionMethods.PositionalConstructorArgumentAliasPrefix, StringComparison.Ordinal)
+            && translator.TryTranslateStoredArrayItem(leafExpression, out var storedItem))
+        {
+            result = storedItem;
+            return true;
+        }
+
         // Casts over value-converted/non-default-represented fields never get here (TryTranslateValue's AllFieldsDefaultSerialized guard rejects them); the read side's raw-alias Convert bypass
         // (MongoProjectionBindingRemovingExpressionVisitor) depends on that, so relaxing the guard breaks it silently (NativeCastTests.Cast_over_a_value_converted_property_declines_instead_of_reading_the_raw_stored_value).
         // A widening cast (`(long)x.I`) translates to a bare MongoFieldExpression so it is detected from the original leafExpression; MongoDB operates on the raw numeric value regardless of CLR width.
@@ -1750,14 +1759,15 @@ internal static class NativeProjectionBinder
             .TryTranslateComplexValue(UnwrapContainerElementBoxing(value), out _, out _);
 
     /// <summary>
-    /// Strips the boxing <c>Convert</c>-to-<see cref="object"/> layers a container adds around an element (<c>new object[] { x.I }</c>), so the element is translated and read as its operand (own type and
+    /// Strips the boxing <c>Convert</c>-to-<see cref="object"/> layers a container adds around an element (<c>new object[] { x.I }</c>), and the conversion to its own type that EF Core adds
+    /// below them in the query of <c>GetDatabaseValues</c>, so the element is translated and read as its operand (own type and
     /// serializer) and re-boxed afterwards, keeping its runtime type. Shared by the emit sides (this binder, <see cref="NativeJoinScopeProjectionBinder"/>) and the read sides
     /// (<c>BuildPositionalCtorProjectionShaper</c>, <c>BuildSelectManyResultShaper</c>), so they peel the same layers.
     /// </summary>
     internal static Expression UnwrapContainerElementBoxing(Expression element)
     {
         while (element is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } convert
-               && convert.Type == typeof(object))
+               && (convert.Type == typeof(object) || convert.Type == convert.Operand.Type))
         {
             element = convert.Operand;
         }
