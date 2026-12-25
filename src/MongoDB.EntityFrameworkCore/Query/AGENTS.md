@@ -167,6 +167,13 @@ Scope, joins, grouping:
   the root's field of that name, without an error. A document that may be missing (a left-outer level, or one read through it) makes its
   fields `NullSafe`, which is what gives the comparisons their null guards. An entity is compared by key, and `== null` tests its document. The
   single-scope arms run first and keep their pipelines; this is what they decline. What it projects goes through `CreateValueProjection` (#244, below).
+- **A whole complex value or an owned object of a joined entity (#285)** is staged by `NativeJoinScopeProjectionBinder` and bound by `TryBindStructuralValue`.
+  - A complex value is its element in the joined document (`"$_lookup_Customer.Address"`). It is null when the join matched nothing, `default` for a struct
+    that isn't lifted to `Nullable<T>`, and empty for a collection. `ClassifyOptionalAncestors` must see from `Source` that the entity is joined: its type can be the root's.
+  - An owned object is read from the whole joined document, which is staged under its level's prefix, because its key says whether there is an entity. Both sides
+    match it with `NativeJoinScopeTranslator.TryMatchOwnedReference`.
+  - `ComplexValueProjectionExpression.Source` names the document (`ResolveJoinedEntities`), not only its type, or a reader of whole documents takes the first of two references to one type.
+  - Not yet: an owned object of the root beside a join, and either kind inside a nested construction or beside a computed value.
 - **What follows a `SelectMany` runs over the unwound rows (#284)**: `MongoSelectDefinition.UnwindOps` holds each unwind (`MongoUnwindOp`) and the
   operators after it, in the order written, and `ActiveOps` records there while `IsUnwindTerminalOnly`. The rows are resolved like a joined row
   (`NativeJoinScopeTranslator.TryGetRowScope`, `TryRewriteJoined`): the owner, then one scope for each source.

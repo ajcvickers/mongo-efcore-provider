@@ -77,6 +77,7 @@ internal static class NativeJoinScopeProjectionBinder
 
         var staged = new List<MongoProjection>();
         var clientMembers = new List<(string MemberName, IReadOnlyDictionary<Expression, string> Reads)>();
+        var readsOwnedObject = false;
 
         // Seeded with aliases already on the query (RebindInnerShaperToOuterQuery registered the inner entity under "_lookup_<Nav>"): AddToProjection would
         // uniquify a colliding user member and the shaper would read a renamed alias the $project never emitted, silently dropping a value. Decline.
@@ -149,6 +150,29 @@ internal static class NativeJoinScopeProjectionBinder
                     }
                 }
 
+                continue;
+            }
+
+            // A whole complex value of any document of the row (`o.Customer.Address`).
+            if (TryTranslateComplexValue(mongoQ, rootParam, leafBody, out var complexValue))
+            {
+                if (!TryStage(alias, complexValue))
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            // An owned object of a joined entity: the shaper reads it from the entity's document, whose key says whether there is an entity.
+            if (NativeJoinScopeTranslator.TryResolveOwnedReferenceLevel(scope, rootParam, leafBody, out var ownerLevel))
+            {
+                if (!TryStageInnerLevel(ownerLevel, staged, seenAliases))
+                {
+                    return false;
+                }
+
+                readsOwnedObject = true;
                 continue;
             }
 
@@ -288,6 +312,8 @@ internal static class NativeJoinScopeProjectionBinder
             mongoQ.Select.AddProjection(projection);
         }
 
+        FlagStructuralValues(mongoQ, readsOwnedObject);
+
         foreach (var (clientMember, reads) in clientMembers)
         {
             mongoQ.Select.AddJoinedClientMember(clientMember, reads);
@@ -308,6 +334,62 @@ internal static class NativeJoinScopeProjectionBinder
 
             staged.Add(projection);
             return true;
+        }
+    }
+
+    /// <summary>
+    /// A bare <c>Select</c> body that is a whole complex value of a document of the row, or an owned object of a joined entity
+    /// (<c>Select(o =&gt; o.Customer.Address)</c>); <see cref="TryBindProjection"/> does the same for one that is a member.
+    /// </summary>
+    internal static bool TryBindStructuralValueProjection(MongoQueryExpression mongoQ, LambdaExpression selector, JoinInfo joinInfo)
+    {
+        if (!TryGetEligibleScope(mongoQ, selector, joinInfo, out var scope))
+        {
+            return false;
+        }
+
+        if (TryTranslateComplexValue(mongoQ, selector.Parameters[0], selector.Body, out var complexValue))
+        {
+            mongoQ.Select.AddProjection(new MongoProjection(NativeProjectionBinder.SyntheticBareProjectionAlias, complexValue));
+            FlagStructuralValues(mongoQ, readsOwnedObject: false);
+        }
+        else if (NativeJoinScopeTranslator.TryResolveOwnedReferenceLevel(scope, selector.Parameters[0], selector.Body, out var level))
+        {
+            mongoQ.Select.AddProjection(new MongoProjection(
+                level.InnerPrefix, new MongoElementRefExpression(level.InnerPrefix, level.InnerEntityType.ClrType)));
+            FlagStructuralValues(mongoQ, readsOwnedObject: true);
+        }
+        else
+        {
+            return false;
+        }
+
+        ConfirmEntireChain(mongoQ, scope);
+        return true;
+    }
+
+    /// <summary>The value below the conversion to <c>Nullable&lt;T&gt;</c> that EF adds to a struct that can be missing.</summary>
+    internal static Expression UnwrapLifting(Expression value)
+        => value is UnaryExpression { NodeType: ExpressionType.Convert } lifting
+           && Nullable.GetUnderlyingType(lifting.Type) == lifting.Operand.Type
+            ? lifting.Operand
+            : value;
+
+    private static bool TryTranslateComplexValue(
+        MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression value, [NotNullWhen(true)] out MongoElementRefExpression? result)
+        => NativeJoinScopeTranslator.TryTranslateComplexValue(mongoQ, rootParam, UnwrapLifting(value), out result);
+
+    // The operators that can follow are decided by these flags, as for a projection of the root's own values (NativeProjectionBinder.Commit).
+    private static void FlagStructuralValues(MongoQueryExpression mongoQ, bool readsOwnedObject)
+    {
+        if (mongoQ.Select.Projection.Any(p => p.Expression is MongoElementRefExpression { ComplexValue: not null }))
+        {
+            mongoQ.Select.HasComplexValueProjectionLeaf = true;
+        }
+
+        if (readsOwnedObject)
+        {
+            mongoQ.Select.HasArrayProjectionLeaf = true;
         }
     }
 
