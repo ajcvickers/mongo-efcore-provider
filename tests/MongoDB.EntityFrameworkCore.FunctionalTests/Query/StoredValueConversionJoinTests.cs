@@ -128,6 +128,13 @@ public class StoredValueConversionJoinTests(TemporaryDatabaseFixture database)
         Check(db, failures, "GroupBy key plain", (o, _) => o.GroupBy(x => x.Price).Select(g => new { g.Key, N = g.Count() }));
         Check(db, failures, "GroupBy max", (o, _) => o.GroupBy(x => x.CustomerId).Select(g => new { g.Key, M = g.Max(x => x.Price) }));
         Check(db, failures, "SelectMany", (_, c) => c.SelectMany(y => y.Orders, (y, x) => new { y.Score, x.Price }));
+        Check(db, failures, "SelectMany bare", (_, c) => c.SelectMany(y => y.Orders).Select(x => x.Price));
+        Check(db, failures, "SelectMany Where", (_, c) => c.SelectMany(y => y.Orders, (y, x) => new { y.Score, x.Price }).Where(r => r.Price > 9 && r.Score < 50));
+        Check(db, failures, "SelectMany Where ==", (_, c) => c.SelectMany(y => y.Orders, (y, x) => new { y.Score, x.Price }).Where(r => r.Price == 10));
+        Check(db, failures, "SelectMany Sum", (_, c) => new[] { c.SelectMany(y => y.Orders, (y, x) => new { y.Score, x.Price }).Sum(r => r.Price) }.AsQueryable());
+        Check(db, failures, "SelectMany Max", (_, c) => new[] { c.SelectMany(y => y.Orders).Max(x => x.Price) }.AsQueryable());
+        Check(db, failures, "SelectMany Distinct", (_, c) => c.SelectMany(y => y.Orders, (y, x) => new { y.Score }).Distinct());
+        Check(db, failures, "owned SelectMany Where", (o, _) => o.SelectMany(x => x.Lines, (x, l) => new { x.Price, l.Quantity }).Where(r => r.Quantity > 9));
         Check(db, failures, "SelectMany computed", (_, c) => c.SelectMany(y => y.Orders, (y, x) => new { S = y.Score + 1, P = x.Price + 1 }));
         Check(db, failures, "owned SelectMany", (o, _) => o.SelectMany(x => x.Lines, (x, l) => new { x.Price, l.Quantity }));
         Check(db, failures, "owned list", (o, _) => o.Select(x => new { x.Id, L = x.Lines.Select(l => l.Quantity).ToList() }));
@@ -174,7 +181,8 @@ public class StoredValueConversionJoinTests(TemporaryDatabaseFixture database)
         CheckRefused(db, failures, "Concat", (o, _) => o.Where(x => x.CustomerId != null).Select(x => x.Customer!.Score).Concat(o.Where(x => x.CustomerId != null).Select(x => x.Price)));
         CheckRefused(db, failures, "GroupBy key", (o, _) => o.Where(x => x.CustomerId != null).GroupBy(x => x.Customer!.Score).Select(g => new { g.Key, N = g.Count(), S = g.Sum(x => x.Price) }));
         CheckRefused(db, failures, "GroupBy first", (o, _) => o.GroupBy(x => x.CustomerId).Select(g => new { g.Key, M = g.OrderBy(x => x.Id).Select(x => x.Price).First() }));
-        CheckRefused(db, failures, "SelectMany bare", (_, c) => c.SelectMany(y => y.Orders).Select(x => x.Price));
+        CheckRefused(db, failures, "SelectMany OrderBy", (_, c) => c.SelectMany(y => y.Orders, (y, x) => new { y.Score, x.Price }).OrderByDescending(r => r.Price).Take(1));
+        CheckRefused(db, failures, "owned SelectMany OrderBy", (o, _) => o.SelectMany(x => x.Lines).OrderByDescending(l => l.Quantity).Take(1).Select(l => l.Quantity));
         CheckRefused(db, failures, "owned max", (o, _) => o.Where(x => x.Lines.Any()).Select(x => new { x.Id, L = x.Lines.Max(l => l.Quantity) }));
         CheckRefused(db, failures, "owned sum", (o, _) => o.Select(x => new { x.Id, L = x.Lines.Sum(l => l.Quantity) }));
         CheckRefused(db, failures, "nav sum", (_, c) => c.Select(y => new { y.Id, L = y.Orders.Sum(x => x.Price) }));
