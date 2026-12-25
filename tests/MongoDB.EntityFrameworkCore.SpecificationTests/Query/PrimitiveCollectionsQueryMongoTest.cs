@@ -1707,7 +1707,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$filter" : { "
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$slice" : [{ "$literal" : [10, 111] }, 1, 2147483647] }, "as" : "e", "cond" : { "$and" : [{ "$gt" : [{ "$ifNull" : ["$_id", null] }, null] }, { "$gt" : ["$$e", { "$ifNull" : ["$_id", null] }] }] } } } }, 1] } } }, { "$count" : "v" }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$literal" : [111] }, "as" : "e", "cond" : { "$and" : [{ "$gt" : [{ "$ifNull" : ["$_id", null] }, null] }, { "$gt" : ["$$e", { "$ifNull" : ["$_id", null] }] }] } } } }, 1] } } }, { "$count" : "v" }
 """);
     }
 #endif
@@ -1719,7 +1719,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$f
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : [{ "$literal" : [10, 111] }, 1, 2147483647] }, { "$ifNull" : ["$Ints", []] }] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$literal" : [111] }, { "$ifNull" : ["$Ints", []] }] } }, 3] } } }
 """);
     }
 #endif
@@ -3315,7 +3315,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$filter" : { "
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$slice" : [{ "$literal" : [10, 111] }, 1, 2147483647] }, "as" : "e", "cond" : { "$and" : [{ "$gt" : [{ "$ifNull" : ["$_id", null] }, null] }, { "$gt" : ["$$e", { "$ifNull" : ["$_id", null] }] }] } } } }, 1] } } }, { "$count" : "v" }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$filter" : { "input" : { "$literal" : [111] }, "as" : "e", "cond" : { "$and" : [{ "$gt" : [{ "$ifNull" : ["$_id", null] }, null] }, { "$gt" : ["$$e", { "$ifNull" : ["$_id", null] }] }] } } } }, 1] } } }, { "$count" : "v" }
 """);
     }
 #endif
@@ -3327,7 +3327,7 @@ PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$f
 
         AssertMql(
             """
-PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$slice" : [{ "$literal" : [10, 111] }, 1, 2147483647] }, { "$ifNull" : ["$Ints", []] }] } }, 3] } } }
+PrimitiveCollectionsEntity.{ "$match" : { "$expr" : { "$eq" : [{ "$size" : { "$setUnion" : [{ "$literal" : [111] }, { "$ifNull" : ["$Ints", []] }] } }, 3] } } }
 """);
     }
 #endif
