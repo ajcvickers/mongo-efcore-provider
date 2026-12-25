@@ -519,6 +519,11 @@ public class ComplexTypeBulkTests(TemporaryDatabaseFixture database) : IClassFix
             Assert.Contains("could not be translated", ex.FullMessage());
             Assert.Contains("cannot set the complex property", ex.FullMessage());
             Assert.Contains("from a value that reads the entity being updated", ex.FullMessage());
+
+            // A number that is read from a string would otherwise be stored as a number.
+            var constructed = Assert.Throws<InvalidOperationException>(
+                () => db.Entities.ExecuteUpdate(s => s.SetProperty(c => c.Billing, c => new BAddr { Rep = c.Billing.Rep })));
+            Assert.Contains("from a value that reads the entity being updated", constructed.FullMessage());
         }
 
         store.AssertUnchanged();
