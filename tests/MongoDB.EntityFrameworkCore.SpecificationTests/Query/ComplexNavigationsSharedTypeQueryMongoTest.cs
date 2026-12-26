@@ -4075,8 +4075,9 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if EF8 || EF9
     public override async Task Include18_3_2(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Include18_3_2(async), "could not be translated");
+        await base.Include18_3_2(async);
+
+        AssertMql();
     }
 #endif
 

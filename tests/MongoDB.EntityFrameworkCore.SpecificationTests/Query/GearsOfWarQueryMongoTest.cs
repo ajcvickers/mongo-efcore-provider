@@ -5532,7 +5532,7 @@ Gears.{ "$sort" : { "_id.SquadId" : 1, "_id.Nickname" : 1 } }, { "$lookup" : { "
     }
 #endif
 
-#if (EF10 || EF11)
+#if !EF8
     // The base tests sort by `Result.Nickname`, which several rows share (every gear that Marcus leads coalesces to Marcus), so the pairing of expected
     // and actual rows depends on the order of the server. They are restated here with the whole row in the sort key.
     public override async Task Join_include_coalesce_simple(bool async)
@@ -6207,8 +6207,9 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 #if EF8 || EF9
     public override async Task Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_coalesce_result4(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_coalesce_result4(async));
+        await base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_coalesce_result4(async);
+
+        AssertMql();
     }
 #endif
 
@@ -6239,8 +6240,9 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 #if EF8 || EF9
     public override async Task Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_complex_projection_result(bool async)
     {
-        // Fails: Query translates natively but returns different data than the expected result EF-X600
-        await SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_complex_projection_result(async));
+        await base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_complex_projection_result(async);
+
+        AssertMql();
     }
 #endif
 
@@ -6557,56 +6559,63 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
 #if EF8 || EF9
     public override async Task DateTimeOffset_DateAdd_AddYears(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_DateAdd_AddYears(async), "Expression not supported");
+        await base.DateTimeOffset_DateAdd_AddYears(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task DateTimeOffset_DateAdd_AddMonths(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_DateAdd_AddMonths(async), "Expression not supported");
+        await base.DateTimeOffset_DateAdd_AddMonths(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task DateTimeOffset_DateAdd_AddDays(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_DateAdd_AddDays(async), "Expression not supported");
+        await base.DateTimeOffset_DateAdd_AddDays(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task DateTimeOffset_DateAdd_AddHours(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_DateAdd_AddHours(async), "Expression not supported");
+        await base.DateTimeOffset_DateAdd_AddHours(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task DateTimeOffset_DateAdd_AddMinutes(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_DateAdd_AddMinutes(async), "Expression not supported");
+        await base.DateTimeOffset_DateAdd_AddMinutes(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task DateTimeOffset_DateAdd_AddSeconds(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_DateAdd_AddSeconds(async), "Expression not supported");
+        await base.DateTimeOffset_DateAdd_AddSeconds(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task DateTimeOffset_DateAdd_AddMilliseconds(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.DateTimeOffset_DateAdd_AddMilliseconds(async), "Expression not supported");
+        await base.DateTimeOffset_DateAdd_AddMilliseconds(async);
+
+        AssertMql();
     }
 #endif
 
@@ -7409,32 +7418,36 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #if EF8 || EF9
     public override async Task TimeSpan_Hours(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.TimeSpan_Hours(async), "Expression not supported");
+        await base.TimeSpan_Hours(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task TimeSpan_Minutes(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.TimeSpan_Minutes(async), "Expression not supported");
+        await base.TimeSpan_Minutes(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task TimeSpan_Seconds(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.TimeSpan_Seconds(async), "Expression not supported");
+        await base.TimeSpan_Seconds(async);
+
+        AssertMql();
     }
 #endif
 
 #if EF8 || EF9
     public override async Task TimeSpan_Milliseconds(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.TimeSpan_Milliseconds(async), "Expression not supported");
+        await base.TimeSpan_Milliseconds(async);
+
+        AssertMql();
     }
 #endif
 
@@ -7867,30 +7880,6 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
 #endif
 
 #if EF9
-    public override async Task Join_include_coalesce_simple(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Join_include_coalesce_simple(async));
-    }
-#endif
-
-#if EF9
-    public override async Task Join_include_coalesce_nested(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Join_include_coalesce_nested(async));
-    }
-#endif
-
-#if EF9
-    public override async Task Join_include_conditional(bool async)
-    {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Join_include_conditional(async));
-    }
-#endif
-
-#if EF9
     public override async Task Derived_reference_is_skipped_when_base_type(bool async)
     {
         await base.Derived_reference_is_skipped_when_base_type(async);
@@ -7941,8 +7930,9 @@ Weapons.{ "$project" : { "_v" : { "$and" : [{ "$eq" : ["$AmmunitionType", 1] }, 
 #if EF8
     public override async Task Enum_ToString_is_client_eval(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Enum_ToString_is_client_eval(async), "Failure");
+        await base.Enum_ToString_is_client_eval(async);
+
+        AssertMql();
     }
 #endif
 

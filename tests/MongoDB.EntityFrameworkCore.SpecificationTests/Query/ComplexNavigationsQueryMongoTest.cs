@@ -3601,8 +3601,9 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if EF8 || EF9
     public override async Task GroupJoin_client_method_on_outer(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_client_method_on_outer(async));
+        await base.GroupJoin_client_method_on_outer(async);
+
+        AssertMql();
     }
 #endif
 
@@ -3965,8 +3966,9 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if EF8 || EF9
     public override async Task Include18_3_2(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Include18_3_2(async), "could not be translated");
+        await base.Include18_3_2(async);
+
+        AssertMql();
     }
 #endif
 
