@@ -430,8 +430,7 @@ internal sealed partial class MongoExpressionTranslator
     {
         value = null;
 
-        // A clock member must never be baked into the cached template: it is a per-execution value
-        // (TryCreateRuntimeClockParameter); a clock subtree that isn't admitted there declines.
+        // The clock is the server's (MongoExpressionTranslator.Clock.cs); a value of the client's must not take its place.
         if (ContainsParameterOrExtensionNode(node) || NonDeterministicCalls.ContainsNonDeterministicCall(node) || RuntimeClock.ContainsClock(node))
             return false;
 
@@ -657,6 +656,8 @@ internal sealed partial class MongoExpressionTranslator
             // which errors for a non-string stored representation.
             MongoRegexExpression regex => AllFieldsDefaultSerialized(regex.Field) && AllFieldsDefaultSerialized(regex.Term),
             MongoTupleExpression tuple => tuple.Elements.All(AllFieldsDefaultSerialized),
+            MongoClockOffsetExpression clockOffset => AllFieldsDefaultSerialized(clockOffset.Instant),
+            MongoTimeZoneExpression timeZone => AllFieldsDefaultSerialized(timeZone.Operand),
             MongoMappedArrayReduceExpression mappedReduce => AllFieldsDefaultSerialized(mappedReduce.ElementExpression)
                 && (mappedReduce.ResultExpression is null || AllFieldsDefaultSerialized(mappedReduce.ResultExpression)),
             // The predicate of a filter compares its fields with values serialized as they are.
@@ -719,11 +720,6 @@ internal sealed partial class MongoExpressionTranslator
     // Returns null for any unsupported node (the caller propagates null → false return).
     private MongoExpression? TranslateNode(Expression node)
     {
-        // A closed boolean holding a clock (`DateTime.Now != myDate`) is evaluated per execution; renders as
-        // `{ $expr: <placeholder> }` like a bare boolean query parameter.
-        if (TryCreateRuntimeClockParameter(node, forSerialization: null) is { } runtimeClock)
-            return runtimeClock;
-
         // A joined document against null, another document or a value of its type. See MongoExpressionTranslator.JoinedScopes.cs.
         if (_joinedScopes is not null && TryTranslateJoinedEntityComparison(node, out var joinedComparison))
             return joinedComparison;
@@ -1248,11 +1244,12 @@ internal sealed partial class MongoExpressionTranslator
                     if (!elementTranslator.TryTranslate(elementLambda.Body, out translated))
                         return null;
 
-                    // $elemMatch can't convert a number that is stored as a string either.
-                    if (elementTranslator._convertsStoredNumber)
+                    // $elemMatch can't convert a number that is stored as a string either, or read the clock.
+                    if (elementTranslator._convertsStoredNumber || elementTranslator._readsClock)
                     {
                         inAggregationScope = true;
-                        _convertsStoredNumber = true;
+                        _convertsStoredNumber |= elementTranslator._convertsStoredNumber;
+                        _readsClock |= elementTranslator._readsClock;
                         if (!TryCreateElementPredicateTranslator(elementLambda, elementType, out elementTranslator, out _))
                             return null;
                     }
@@ -1527,6 +1524,9 @@ internal sealed partial class MongoExpressionTranslator
         {
             return null;
         }
+
+        if (TryTranslateClockOffsetComparison(left, right, nodeType, out var clockOffsetComparison))
+            return clockOffsetComparison;
 
         // Entity-typed operand vs literal null (`c == null`, owned `b.Address == null`). Only a literal null: a captured
         // entity instance has no BsonValue mapping and must decline to driver-LINQ. Both sides are resolved
@@ -1969,15 +1969,12 @@ internal sealed partial class MongoExpressionTranslator
             _ => null
         };
 
-    // A bare constant or query parameter (including a constant-index `args[0]` into a parameter array), or a closed
-    // clock subtree evaluated per execution (RuntimeClock.IsRuntimeEvaluable, the predicate TranslateValue's
-    // TryCreateRuntimeClockParameter admits by), not a member or arithmetic. Identifies the query-native
-    // (member vs. value) shape.
+    // A bare constant or query parameter (including a constant-index `args[0]` into a parameter array), not a member, arithmetic or the
+    // clock, which only the aggregation dialect can read. Identifies the query-native (member vs. value) shape.
     private static bool IsSimpleValue(Expression node)
         => node is ConstantExpression
            || NativeQueryParameter.TryGetQueryParameterName(node, out _)
            || NativeQueryParameter.TryGetParameterArrayElementIndex(node, out _, out _)
-           || RuntimeClock.IsRuntimeEvaluable(node)
            || IsClosedLiteralConstruction(node);
 
     // `new DateTime(2000, 1, 26, 0, 0, 0, DateTimeKind.Utc)`, `new Key { Id = 1 }`: a value built from constants alone, which TranslateValue evaluates.
@@ -2037,10 +2034,9 @@ internal sealed partial class MongoExpressionTranslator
     // acts on the raw numeric value, so unwrapping a widening (never narrowing) conversion reproduces C#'s promotion.
     private MongoExpression? TranslateOperand(Expression node, bool allowNumericWidening = false)
     {
-        // A maximal closed subtree holding a clock (`DateTime.Now.AddMonths(-1)`) is evaluated whole, in .NET, per
-        // execution: exact C# semantics, and never baked into the cached template.
-        if (TryCreateRuntimeClockParameter(node, forSerialization: null) is { } runtimeClock)
-            return runtimeClock;
+        // `DateTime.Now.AddMonths(-1)`: see MongoExpressionTranslator.Clock.cs. A clock deeper in the node is reached by the arms below.
+        if (TranslateClock(node) is { } clock)
+            return clock;
 
         // Integer and enum & | ^ ~, with the casts around them. Ahead of the casts, which would become $toInt, and of the generic bool
         // Not/&/| hand-offs below, which assume a boolean predicate.
@@ -2508,9 +2504,6 @@ internal sealed partial class MongoExpressionTranslator
         if (NativeQueryParameter.TryGetParameterArrayElementIndex(node, out var arrayParameterName, out var index))
             return new MongoParameterExpression(arrayParameterName, forSerialization, arrayElementIndex: index, valueType: node.Type);
 
-        if (TryCreateRuntimeClockParameter(node, forSerialization) is { } clockParameter)
-            return clockParameter;
-
         // A literal built in the query (`new DateTime(2000, 1, 26, 0, 0, 0, DateTimeKind.Utc)`) compared to a property can reach the translator
         // un-evaluated: it is a value like a constant, and serializes as one through the property. A projected literal (no property to serialize
         // through) is left to the shaper, which evaluates it on the client.
@@ -2550,13 +2543,8 @@ internal sealed partial class MongoExpressionTranslator
                 runtimeEvaluator: values => values[name] is { } value && value.GetType() == type ? value : null));
     }
 
-    // Per-execution parameter (with a RuntimeEvaluator) for a closed subtree holding a clock member. Serialized like a
-    // query parameter: through forSerialization's serializer when compared to a property (so
-    // o.Created < DateTime.UtcNow.AddDays(-1) stays query-dialect), else BsonValue.Create. Both convert a Local DateTime
-    // to its UTC instant, as driver-LINQ does.
-    internal static MongoParameterExpression? TryCreateRuntimeClockParameter(Expression node, IProperty? forSerialization)
-        => RuntimeClock.IsRuntimeEvaluable(node) ? CreateRuntimeParameter(node, forSerialization) : null;
-
+    // Per-execution parameter (with a RuntimeEvaluator) for a closed subtree. Serialized like a query parameter: through forSerialization's
+    // serializer when compared to a property, else BsonValue.Create.
     private static MongoParameterExpression CreateRuntimeParameter(Expression node, IProperty? forSerialization)
     {
         var name = NativeQueryParameter.CreateSyntheticName("runtime", Interlocked.Increment(ref _runtimeParameterSeed));

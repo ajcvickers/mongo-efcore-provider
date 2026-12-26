@@ -13,8 +13,6 @@
  * limitations under the License.
  */
 
-using System;
-using System.Linq.Expressions;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.UnitTests.Query.NativeTranslation;
@@ -33,15 +31,5 @@ public class NativeQueryParameterTests
         Assert.Contains("$", name);
         Assert.NotEqual($"__mongoef_{kind}_{index}", name);
         Assert.NotEqual($"__mongo_{kind}_{index}", name);
-    }
-
-    [Fact]
-    public void Runtime_clock_parameters_get_collision_proof_names()
-    {
-        var parameter = MongoExpressionTranslator.TryCreateRuntimeClockParameter(
-            Expression.Property(null, typeof(DateTime), nameof(DateTime.UtcNow)), null);
-
-        Assert.NotNull(parameter);
-        Assert.Contains("$", parameter.Name);
     }
 }

@@ -365,6 +365,48 @@ The previous results were wrong.
 
 After `AsEnumerable()`, call `Distinct` in a tracking query, or `DistinctBy` with the key in any query.
 
+### The current date and time in a query comes from the server
+
+#### Old behavior
+
+`DateTime.UtcNow`, `DateTime.Now`, `DateTime.Today`, `DateTimeOffset.UtcNow` and `DateTimeOffset.Now` inside a query were read from the clock of the client, once for each execution.
+
+#### New behavior
+
+They are read from the clock of the server (`$$NOW`), in filters, sorts and projections, and in the value lambda of an `ExecuteUpdate`:
+
+```csharp
+db.Sessions.Where(s => s.Expires < DateTime.UtcNow);                           // the server's clock
+db.Sessions.ExecuteUpdate(u => u.SetProperty(s => s.Seen, s => DateTime.UtcNow)); // the server's clock
+
+var now = DateTime.UtcNow;
+db.Sessions.Where(s => s.Expires < now);                                        // the client's clock, as before
+```
+
+`Now` and `Today` still use the time zone of the client. As in .NET, adding to them moves the time on the clock, also where daylight saving time begins or ends in between.
+
+In a `Select`, `DateTime.Now` and `DateTime.Today` now have the kind `Local`, as in .NET. They were returned as UTC values.
+
+`ExecuteUpdate` throws if the value lambda uses the current date and time for a property that is stored in another form than a date, for example with `HasConversion` or `HasBsonRepresentation`.
+
+The server doesn't compute every form. These still run through the driver's LINQ provider, and **use the clock of the client**:
+
+* a comparison with a property that is stored in another form than a date
+* `ToString()` in a filter or an `ExecuteUpdate`, `TimeOnly.FromDateTime`, `TimeOfDay`, and `DateTimeOffset.UtcNow.DateTime` and `.Date`
+* a method of your own in a `Select`, such as `Select(s => Format(DateTime.UtcNow))`
+* a `Select` of nothing but the current time followed by `Max` or `Min`, such as `Select(s => DateTime.Today).Max()`
+* a ternary between two objects where one holds the current time
+* a `GroupBy` with a composite key that holds `Now` or `Today`, when the whole key is projected (`g.Key`)
+* the filter of a vector search, where the server doesn't accept its own clock
+
+#### Why
+
+All clients of a database get the same time, whatever their own clocks say. EF Core's relational providers also use the time of the database.
+
+#### Mitigations
+
+To use the time of the client, read the date and time into a variable before the query. Do the same if an `ExecuteUpdate` throws.
+
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 
 The default `MongoQueryProvider` is now `Native`: the provider's own query translator, which falls back to the driver's LINQ provider for a query it cannot translate. Earlier releases defaulted to `DriverLinq`, the driver's LINQ provider alone, and `UseQueryProvider(MongoQueryProvider.DriverLinq)` selects it again. The entries below apply by default. Each says which query providers it affects; where it says "every query provider", `DriverLinq` is affected too, so selecting it does not restore the previous behavior.
@@ -1120,7 +1162,7 @@ These queries throw `InvalidOperationException` in the default and `DriverLinq` 
 
 Unchanged:
 
-* `DateTime.Now` and `DateTime.UtcNow`: they are evaluated afresh on every execution of the query.
+* `DateTime.Now` and `DateTime.UtcNow`: every execution of the query reads the clock again.
 
 #### Mitigations
 
@@ -1157,7 +1199,7 @@ Unchanged:
 
 * A value that is not a lambda, `SetProperty(o => o.Status, Guid.NewGuid().ToString())`: it reads as one value for every document, and on EF10 and later
   the C# compiler evaluates it inside your delegate, so the provider only sees the result. It behaves like a variable computed first.
-* `DateTime.Now` and `DateTime.UtcNow`: they are evaluated afresh on every execution of the update.
+* `DateTime.Now` and `DateTime.UtcNow`: every execution of the update reads the clock again.
 
 #### Why
 

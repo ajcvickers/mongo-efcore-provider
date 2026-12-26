@@ -629,10 +629,20 @@ Rendering (null/missing/dialect semantics):
 - **DateTime read-back must honour the property's `DateTimeKind`** (`NativeDateTimeKindReadBack`): untraceable values,
   whole-document class-map reads with kind-sensitive members, and set ops whose operands differ in kind decline. Don't fold
   this into `HasDefaultKeySerialization`. Date parts over Local-kind properties compute in UTC on both paths (EF-459).
-- **Clock members (`DateTime.Now/UtcNow/Today`, `DateTimeOffset.Now/UtcNow`) are never baked into the template.** A maximal
-  closed subtree holding one becomes a `MongoParameterExpression` with a `RuntimeEvaluator`, evaluated per `Build`; one
-  predicate (`RuntimeClock.IsRuntimeEvaluable`) gates `IsSimpleValue` and the factory. `TryEvaluateClosedSubtree` declines
-  any clock.
+- **The current date and time (`DateTime.Now/UtcNow/Today`, `DateTimeOffset.Now/UtcNow`) is the server's, `$$NOW`, never the client's** (#281,
+  `MongoExpressionTranslator.Clock.cs`). `TryEvaluateClosedSubtree` declines any clock; what the server can't compute from it is refused, not evaluated by the client.
+  - `$$NOW` exists only in the aggregation dialect: in the query dialect it is an ordinary string that matches nothing, without an error. So `MongoClockExpression` is not an
+    `IsSimpleValue`, an element predicate that reads it becomes a `MongoQuantifierExpression` instead of `$elemMatch` (`_readsClock`), and a vector search filter declines.
+  - `$expr` sorts a missing field below every date, which the query dialect leaves out. `MissingComparesWithClock` guards every `<` with the clock, also for a required property;
+    without it `ExecuteDelete(x => x.Created < DateTime.UtcNow)` deletes documents that don't have the field.
+  - A local `DateTime` (`Now`, `Today`) is held as a clock time, so parts and every `Add` work on it without a time zone, as in .NET. It becomes an instant only where it is
+    compared, stored or sent (`ToInstant`, `MongoTimeZoneExpression`), with the client's time zone by its IANA name (`ClientTimeZone`; the server rejects Windows names).
+    A `DateTimeOffset` is an instant and an offset in minutes.
+  - The server sends an instant, so everything that binds a projected value calls `RuntimeClock.ReadAsLocalTime` (a scalar `Max`/`Min` picks a local serializer, and a
+    group key is resolved back to what the key selector wrote). Where the value is read through a class map (a whole composite key), the query is declined.
+  - `$dateAdd` takes whole amounts, so a fractional or captured `AddDays`, or a `TimeSpan`, is sent in milliseconds.
+  - A `DateTimeOffset` clock compares the stored `DateTime`, the instant. `MongoClockOffsetExpression` builds the stored document, for a projection or a setter.
+  - In `ExecuteUpdate` a value lambda (`x => DateTime.UtcNow`) is the server's; a value that isn't a lambda is the client's, as for `Guid.NewGuid()`.
 - **A value constructed in the query (`x.Id == new Key { V = 1 }`) uses the same `RuntimeEvaluator`** unless its type is in the core library:
   its constructor is user code. EF evaluates everything else that is closed, but leaves a `new` with only constants in the tree.
 - **What a compiled query computes from its parameters becomes a runtime parameter before translation** (`ParameterExpressionEvaluatingVisitor`, #293):
@@ -654,8 +664,8 @@ Rendering (null/missing/dialect semantics):
   also need a stored form that is ordered like the values. `AllFieldsDefaultSerialized` accepts such a comparison, because its result is a bool, so it can
   be projected, sorted and grouped by. C# compares enums as numbers; `TryUnwrapEnumRelabel` takes that conversion off again.
 - **Local-collection folding never evaluates the filter at compile time** (`LocalCollectionFilterFoldingVisitor`). Every
-  source, constant included, becomes a runtime parameter filtered per execution, and a non-deterministic call is not folded
-  at all. The fold runs in the preprocessor for every mode, so a compile-time fold would bake a clock reading, or the answer
+  source, constant included, becomes a runtime parameter filtered per execution. A non-deterministic call is not folded
+  at all, nor is a filter that reads the clock, which the server applies. The fold runs in the preprocessor for every mode, so a compile-time fold would bake a clock reading, or the answer
   of user code over mutable state (`e => Policy.IsAllowed(e)`, which passes the closed-predicate check), into the cached plan.
 - **A non-deterministic call must stay in the tree for `NonDeterministicCalls` to refuse it.** EF's default filter only keeps
   `Random.Next` and `Guid.NewGuid`; `MongoEvaluatableExpressionFilter` keeps every call `IsNonDeterministic` recognizes

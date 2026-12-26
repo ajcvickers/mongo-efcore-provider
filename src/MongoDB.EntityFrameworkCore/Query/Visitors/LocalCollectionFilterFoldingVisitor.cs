@@ -17,6 +17,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Query;
+using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.Query.Visitors;
@@ -66,6 +67,13 @@ internal sealed class LocalCollectionFilterFoldingVisitor(QueryCompilationContex
 
         // A non-deterministic call is never folded (main throws for it; the unfolded query reaches the same guard).
         if (NonDeterministicCalls.ContainsNonDeterministicCall(predicate))
+        {
+            return false;
+        }
+
+        // The clock is the server's (MongoExpressionTranslator.Clock.cs), so the server filters the list. Driver LINQ only has the client's.
+        if (RuntimeClock.ContainsClock(whereCall)
+            && ((MongoQueryCompilationContext)queryCompilationContext).QueryProvider != MongoQueryProvider.DriverLinq)
         {
             return false;
         }
