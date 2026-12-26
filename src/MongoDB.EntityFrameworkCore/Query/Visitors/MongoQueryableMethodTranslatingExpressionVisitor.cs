@@ -713,6 +713,10 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         // Join/LeftJoin/GroupJoin TransparentIdentifier selectors pass through; any other projecting Select
         // this method can't lower natively marks the query non-representable.
         var mongoQueryExpression = (MongoQueryExpression)source.QueryExpression;
+        mongoQueryExpression.AllowsComputedLeafBesideDocument
+            = ((MongoQueryCompilationContext)QueryCompilationContext).QueryProvider != Infrastructure.MongoQueryProvider.DriverLinq
+              && !mongoQueryExpression.Select.HasUnsupportedOperator
+              && !_selectorsReadByAnOperator.Contains(selector);
 
         // The join-scope bare-leaf arms below each stage one leaf under the synthetic "_v" alias and read it back whole.
         ShapedQueryExpression BindBareJoinScopeLeaf()
@@ -2008,6 +2012,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             return structuralValue;
         }
 
+        if (foldedExpression is not null
+            && projectionBindingExpressionVisitor.TryBindJoinedCollection(mongoQueryExpression, foldedExpression, out var collection))
+        {
+            return collection;
+        }
+
         // Two kinds of Include wrapper can be rebound:
         //  * Collection: NavigationExpression is left as is; its $lookup is registered by MongoProjectionBindingExpressionVisitor
         //    via VisitIncludeExpression below.
@@ -2091,7 +2101,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                 projection = (EntityProjectionExpression)projection.BindNavigation(navigation);
             }
 
-            bound = MongoProjectionBindingExpressionVisitor.CreateOwnedNavigationShaper(path[^1], projection);
+            bound = MongoProjectionBindingExpressionVisitor.ConvertCollection(
+                MongoProjectionBindingExpressionVisitor.CreateOwnedNavigationShaper(path[^1], projection), foldedExpression.Type);
         }
 
         if (bound is not null && bound.Type != foldedExpression.Type)

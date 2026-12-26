@@ -20,6 +20,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Query;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 
@@ -131,33 +132,31 @@ internal static class NativeJoinScopeTranslator
     }
 
     /// <summary>
-    /// The level whose document holds the owned object that <paramref name="body"/> selects (<c>o.Customer.Address</c>, through owned references
-    /// only). Not one of the root's: <see langword="false"/>.
+    /// Matches an owned object (<c>o.Customer.Address</c>, through owned references only). <paramref name="owner"/> is the index in the scope of the
+    /// entity whose document holds it, 0 for the root, and <paramref name="outermost"/> the navigation of that entity which leads to it.
     /// </summary>
-    public static bool TryResolveOwnedReferenceLevel(
-        MongoJoinScope scope, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoJoinScopeLevel? level)
+    public static bool TryResolveOwnedReference(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, Expression body,
+        out int owner, [NotNullWhen(true)] out INavigation? outermost)
     {
-        level = null;
-        if (!TryMatchOwnedReference(
-                body,
-                e => MongoTransparentScopeResolver.TryResolveScopeDepth(
-                    e, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops, scope.Levels.Count, out var index)
-                     && index > 0
-                    ? scope.Levels[index - 1].InnerEntityType
-                    : null,
-                out var entity, out _)
-            || !MongoTransparentScopeResolver.TryResolveScopeDepth(
-                entity, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops, scope.Levels.Count, out var levelIndex))
-        {
-            return false;
-        }
-
-        level = scope.Levels[levelIndex - 1];
-        return true;
+        var ownerIndex = -1;
+        var matched = TryMatchOwnedReference(
+            body,
+            e => !MongoTransparentScopeResolver.TryResolveScopeDepth(
+                e, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops, scope.Levels.Count, out ownerIndex)
+                ? null
+                : ownerIndex == 0
+                    ? mongoQ.CollectionExpression.EntityType
+                    : scope.Levels[ownerIndex - 1].InnerEntityType,
+            out _, out var path);
+        owner = ownerIndex;
+        outermost = matched ? path![0] : null;
+        return outermost is not null;
     }
 
     /// <summary>
-    /// Matches a chain of owned references (<c>e.Address.Geo</c>, below the Includes of their own owned types) on an entity that
+    /// Matches a chain of owned references (<c>e.Address.Geo</c>, below the Includes of their own owned types), or one that ends in an owned
+    /// collection (<c>e.Address.Lines</c>, <c>e.Address.Lines.ToList()</c>), on an entity that
     /// <paramref name="findEntityType"/> recognizes. Used on the selector and on the shaper made from it, so that both agree on what is one.
     /// </summary>
     public static bool TryMatchOwnedReference(
@@ -166,13 +165,14 @@ internal static class NativeJoinScopeTranslator
     {
         Expression? root = null;
         var navigations = new List<INavigation>();
-        var matched = FindSelectedType(body) is not null;
+        var collection = GetOwnedCollection(body);
+        var matched = FindSelectedType(collection ?? body, isCollection: collection is not null) is not null;
         entity = matched ? root : null;
         path = matched ? navigations : null;
         return entity is not null && path is not null;
 
         // The entity type that `node` selects.
-        IEntityType? FindSelectedType(Expression node)
+        IEntityType? FindSelectedType(Expression node, bool isCollection = false)
         {
             node = NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(node);
             if (!node.TryGetMemberOrEFProperty(out var receiver, out var name))
@@ -199,9 +199,13 @@ internal static class NativeJoinScopeTranslator
 
             var declaringType = (IEntityType)MemberOwnerType.Narrow(receiverType, receiver);
             if (declaringType != receiverType && MemberOwnerType.SharesElementWithSibling(declaringType, name)
-                || declaringType.FindNavigation(name) is not { IsCollection: false } navigation
+                || declaringType.FindNavigation(name) is not { } navigation
+                || navigation.IsCollection != isCollection
                 || !navigation.IsEmbedded()
-                || node.Type != navigation.TargetEntityType.ClrType)
+                || (isCollection
+                    ? !body.Type.IsAssignableFrom(navigation.ClrType)
+                      && body.Type != typeof(List<>).MakeGenericType(navigation.TargetEntityType.ClrType)
+                    : node.Type != navigation.TargetEntityType.ClrType))
             {
                 return null;
             }
@@ -209,6 +213,36 @@ internal static class NativeJoinScopeTranslator
             navigations.Add(navigation);
             return navigation.TargetEntityType;
         }
+    }
+
+    // The access of the collection in what nav-expansion makes of a selected one: a query over it that includes what its elements own.
+    private static Expression? GetOwnedCollection(Expression body)
+    {
+        var query = body switch
+        {
+            MaterializeCollectionNavigationExpression materialized => materialized.Subquery,
+            MethodCallExpression { Method.Name: nameof(Enumerable.ToList), Arguments: [var source] } toList
+                when toList.Method.DeclaringType == typeof(Enumerable) => source,
+            _ => null
+        };
+
+        if (query is MaterializeCollectionNavigationExpression inner)
+        {
+            query = inner.Subquery;
+        }
+
+        if (query is MethodCallExpression { Method.Name: nameof(Queryable.Select), Arguments: [var elements, var selector] } select
+            && select.Method.DeclaringType == typeof(Queryable)
+            && selector.UnwrapLambdaFromQuote() is { Parameters: [var element] } lambda
+            && NativeJoinScopeProjectionBinder.RemoveEmbeddedIncludes(lambda.Body) == element)
+        {
+            query = elements;
+        }
+
+        return query is MethodCallExpression { Method.Name: nameof(Queryable.AsQueryable), Arguments: [var collection] } asQueryable
+               && asQueryable.Method.DeclaringType == typeof(Queryable)
+            ? collection
+            : query;
     }
 
     /// <summary>The single scope index <paramref name="body"/> resolves to, as <see cref="TryTranslateSingleScope"/> would, without translating.</summary>

@@ -728,7 +728,7 @@ JsonEntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesSingleOwned", "localFiel
 
         AssertMql(
             """
-JsonEntitiesBasic.{ "$project" : { "_outer" : "$$ROOT", "_id" : 0 } }, { "$lookup" : { "from" : "JsonEntitiesSingleOwned", "localField" : "_outer._id", "foreignField" : "_id", "as" : "_inner" } }, { "$unwind" : { "path" : "$_inner", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "_outer" : "$_outer", "_inner" : "$_inner", "_id" : 0 } }
+JsonEntitiesBasic.{ "$lookup" : { "from" : "JsonEntitiesSingleOwned", "localField" : "_id", "foreignField" : "_id", "as" : "_lookup_JsonEntitySingleOwned" } }, { "$set" : { "_lookup_JsonEntitySingleOwned" : { "$arrayElemAt" : ["$_lookup_JsonEntitySingleOwned", 0] } } }, { "$project" : { "Id1" : "$_id", "Id2" : "$_lookup_JsonEntitySingleOwned._id", "OwnedReferenceRoot" : "$OwnedReferenceRoot", "_id" : "$_id", "Name" : "$_lookup_JsonEntitySingleOwned.Name" } }
 """);
     }
 

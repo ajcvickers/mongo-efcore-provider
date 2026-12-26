@@ -403,6 +403,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         // Any other projected query runs through driver-LINQ push-down or the mixed client-side shaper, so it is
         // a coverage failure under NativeOnly.
         ThrowIfNativeOnlyForbidsFallback(queryProvider, "Query projects a non-entity result");
+        ThrowIfComputedLeafNeedsNativePipeline(mongoQueryExpression);
         ThrowIfDriverLinqCaseMapsGroupedResult(mongoQueryExpression.CapturedExpression);
         ThrowIfDriverLinqMisreads(mongoQueryExpression, queryProvider);
 
@@ -722,6 +723,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         {
             ThrowIfDriverLinqCaseMapsGroupedResult(mongoQueryExpression.CapturedExpression);
             ThrowIfDriverLinqMisreads(mongoQueryExpression, mode);
+            ThrowIfComputedLeafNeedsNativePipeline(mongoQueryExpression);
         }
 
         // Late-fallback strip: the driver renders the pushed-down Select with its own aliases, which disagree with the alias-addressed shaper
@@ -1390,6 +1392,17 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         {
             throw new NativeTranslationNotSupportedException(
                 $"{reason} and MongoQueryProvider.NativeOnly forbids the driver-LINQ fallback.");
+        }
+    }
+
+    // The shaper is already bound to the alias of the computed value, which the documents that the driver returns don't have.
+    private static void ThrowIfComputedLeafNeedsNativePipeline(MongoQueryExpression mongoQueryExpression)
+    {
+        if (mongoQueryExpression.Select.HasComputedLeafBesideDocument)
+        {
+            throw new InvalidOperationException(
+                "The query selects a computed value beside an entity, an owned object or a collection, and applies an operator that can't be translated "
+                + "over them. Apply the operator before the Select, or after AsEnumerable().");
         }
     }
 

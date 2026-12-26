@@ -214,6 +214,25 @@ internal sealed partial class MongoQueryExpression
         return alias;
     }
 
+    /// <summary>
+    /// Makes <paramref name="lookup"/> the array of a selected collection (<see cref="LookupExpression.IsProjectedCollection"/>) in the document at
+    /// <paramref name="ownerPath"/> (<c>""</c> for the root, else ending in a dot). It has every element, one document each, so it can't share the
+    /// alias of a paged Include or of a join that is unwound. The Include of a joined entity's collection may be in the join's own sub-pipeline,
+    /// where it isn't known whether there is one.
+    /// </summary>
+    internal void PlaceProjectedCollection(LookupExpression lookup, string ownerPath)
+    {
+        lookup.As = ownerPath + lookup.As;
+        lookup.IsProjectedCollection = true;
+
+        if (_pendingLookups.Concat(_joins.Select(j => j.Lookup).OfType<LookupExpression>()).Any(
+                l => (l.As == lookup.As && (l.IsPaged || l.ShouldUnwind))
+                     || (l is { ForceUnwind: true, Navigation.IsCollection: true } && ownerPath == $"{l.As}.")))
+        {
+            lookup.As = GetUnusedLookupAlias($"{lookup.As}_all", l => l.IsProjectedCollection && l.Navigation == lookup.Navigation);
+        }
+    }
+
     /// <summary>The correlated-reducer projection leaves registered on this query, in projection order.</summary>
     public IReadOnlyList<MongoCorrelatedReducerLeaf> CorrelatedReducerLeaves => _correlatedReducerLeaves;
 

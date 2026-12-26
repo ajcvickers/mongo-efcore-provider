@@ -164,17 +164,14 @@ public class NativeProjectedCollectionListLeafTests
     }
 
     [Fact]
-    public void Two_navigation_lists_over_the_same_navigation_decline()
+    public void Two_navigation_lists_over_the_same_navigation_share_one_array()
     {
-        // Both leaves derive the same "_lookup_Orders" alias; the seenAliases.Add collision declines the whole
-        // projection rather than deduping.
         var (accepted, mongoQ) = Bind(
             q => q.Select(c => new { A = c.Orders.ToList(), B = c.Orders.ToList() }),
             WrapListSourceInIdentitySelect);
 
-        Assert.False(accepted);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.GetPendingLookups());
+        Assert.True(accepted);
+        Assert.Equal(["_id", "_lookup_Orders"], mongoQ.Select.Projection.Select(p => p.Alias).Order());
     }
 
     [Fact]

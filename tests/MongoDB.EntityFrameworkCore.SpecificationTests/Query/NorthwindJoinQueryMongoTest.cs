@@ -742,7 +742,7 @@ Customers.
         await base.Condition_on_entity_with_include(async);
         AssertMql(
             """
-Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "options" : "s" } } } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "a" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Orders", null] }, null] }, "then" : "$_lookup_Orders._id", "else" : { "$literal" : -1 } } }, "_id" : 0 } }
+Customers.{ "$match" : { "_id" : { "$regularExpression" : { "pattern" : "^F", "options" : "s" } } } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : true } }, { "$project" : { "a" : { "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_Orders._id", null] }, null] }, "then" : "$_lookup_Orders._id", "else" : { "$literal" : -1 } } }, "_id" : 0 } }
 """);
     }
 

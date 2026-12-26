@@ -88,6 +88,7 @@ internal static class NativeProjectionBinder
         private bool _hasOwnedNavEntityLeaf;
         // A string-to-char-sequence call (`e.City.AsEnumerable()`/ToList/ToArray); committed to HasStringSequenceProjectionLeaf, which keeps the projection away from the
         // driver's LINQ v3 push-down (MongoShapedQueryCompilingExpressionVisitor.VisitProjectedQuery). Derived syntactically: only TryTranslateLeaf's string-sequence arm admits it.
+        private bool _hasComputedLeafBesideDocument;
         private bool _hasStringSequenceLeaf;
         private bool _hasCaseMappingLeaf;
         // A row-independent leaf evaluated client-side instead of projected (IsRowIndependentLeaf); committed to HasClientEvaluatedProjectionLeaf.
@@ -483,13 +484,13 @@ internal static class NativeProjectionBinder
             if (!_seenAliases.Add(alias))
             {
                 // Two array leaves over the same owned collection (`new { b.Posts, Titles = b.Posts.Select(...) }`) read one stored array: the second shares the first's projection (and registers its own
-                // alias override). Only owned arrays: a projected reference-collection list (`_lookup_<Nav>`) also sets isArrayLeaf, and two of those must keep declining.
+                // alias override). So do two lists of one referenced collection (`new { First = b.Posts.ToList(), Second = b.Posts.ToList() }`).
                 var sharesArray = isArrayLeaf
-                                  && IsOwnedArrayLeafValue(value)
                                   && leaf is MongoElementRefExpression sharedArray
                                   && _projections.Exists(p => p.Alias == alias && p.Expression is MongoElementRefExpression existing
                                                              && existing.Path == sharedArray.Path
-                                                             && p.Source is { } existingValue && IsOwnedArrayLeafValue(existingValue));
+                                                             && p.Source is { } existingValue
+                                                             && IsOwnedArrayLeafValue(existingValue) == IsOwnedArrayLeafValue(value));
                 if (sharesArray)
                 {
                     NoteOwnedArrayUse(leaf, value);
@@ -582,7 +583,13 @@ internal static class NativeProjectionBinder
                         continue;
                     }
 
-                    return false;
+                    // A value that the server computes is read by its alias, which only the native pipeline returns. The root's key is needed under its own name.
+                    if (!_mongoQ.AllowsComputedLeafBesideDocument
+                        || _projections[i].Expression is MongoFieldExpression
+                        || string.Equals(_projections[i].Alias, "_id", StringComparison.OrdinalIgnoreCase))
+                        return false;
+
+                    _hasComputedLeafBesideDocument = true;
                 }
 
                 // A leaf inside a projected owned reference (`new { b.Address, b.Address.Geo, b.Address.City }`) is read from that document, by its own path. Any other two paths where one
@@ -692,6 +699,8 @@ internal static class NativeProjectionBinder
             // An element leaf is read by its own alias, which a set operation cannot align across operands.
             if (_staged.ElementLeaves.Count > 0)
                 _mongoQ.Select.HasArrayProjectionLeaf = true;
+            if (_hasComputedLeafBesideDocument)
+                _mongoQ.Select.HasComputedLeafBesideDocument = true;
             if (_hasStringSequenceLeaf)
                 _mongoQ.Select.HasStringSequenceProjectionLeaf = true;
             if (_hasCaseMappingLeaf)
@@ -3110,27 +3119,10 @@ internal static class NativeProjectionBinder
     {
         matchedNavigation = null;
 
-        if (leafExpression is not MethodCallExpression
-            {
-                Method: { DeclaringType: var materializeDeclaring } materializeMethod,
-                Arguments: [var materializeArg]
-            }
-            || materializeDeclaring != typeof(Enumerable)
-            || materializeMethod.Name is not (nameof(Enumerable.ToList) or nameof(Enumerable.ToArray) or nameof(Enumerable.ToHashSet)))
-        {
-            return false;
-        }
-
-        // The read side binds only a Select that materializes the element entity itself (identity, or ThenInclude IncludeExpressions around it),
-        // so this arm claims exactly that, through the read side's own predicate. A scalar selector (`a.Nav.Select(m => m.Rank.ToString()).ToList()`)
-        // or a list with no Select at all (`a.Nav.ToList()`) is an element leaf, left to TryTranslateReferencedElementLeaf (#122).
-        if (materializeArg is not MethodCallExpression
-            {
-                Method: { Name: nameof(Queryable.Select), DeclaringType: var selectDeclaring },
-                Arguments: [var whereArg, var selectorArg]
-            }
-            || selectDeclaring != typeof(Queryable)
-            || !Visitors.MongoProjectionBindingExpressionVisitor.IsProjectedNavigationListSelector(selectorArg))
+        // The read side binds the same leaves. A scalar selector (`a.Nav.Select(m => m.Rank.ToString()).ToList()`) or a list with no Select at all
+        // (`a.Nav.ToList()`) is an element leaf, left to TryTranslateReferencedElementLeaf (#122).
+        if (!Visitors.MongoProjectionBindingExpressionVisitor.TryMatchProjectedCollectionList(
+                leafExpression, allowNoSelector: false, out var whereArg, out _))
         {
             return false;
         }

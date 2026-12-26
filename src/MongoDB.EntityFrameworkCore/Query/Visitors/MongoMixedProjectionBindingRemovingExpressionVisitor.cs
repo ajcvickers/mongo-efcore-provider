@@ -353,6 +353,7 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                     return stringSequenceRead;
                 }
 
+                ThrowIfComputedMember(sourceExpression);
                 var fieldAccess = TryResolveFieldAccess(sourceExpression);
 
                 // A case mapping the driver's retained Select evaluates server-side answers "" for a null source where C# (and EF's null
@@ -423,10 +424,27 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                 return pathRead;
             }
 
+            if (projectionBindingExpression.Index is { } index)
+            {
+                ThrowIfComputedMember(_queryExpression.Projection[index].Expression);
+            }
+
             return base.VisitExtension(extensionExpression);
         }
 
         return base.VisitExtension(extensionExpression);
+    }
+
+    // A whole document has no element for the Length of a string or a part of a date (`(int?)o.Customer.Name.Length`), and reading one that isn't there
+    // as a nullable type gives null (#248). The documents of a driver Join are whole too.
+    private void ThrowIfComputedMember(Expression? source)
+    {
+        if ((!_pushedDownSelectRetained || _queryExpression.Select.JoinScope is not null || _queryExpression.UsesDriverJoinFields)
+            && source.RemoveConvert() is MemberExpression { Member.DeclaringType: { Namespace: nameof(System) } declaringType }
+            && Nullable.GetUnderlyingType(declaringType) is null)
+        {
+            throw new InvalidOperationException(CoreStrings.TranslationFailed(source!.Print()));
+        }
     }
 
     /// <summary>
@@ -487,8 +505,24 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
         ThrowIfAliasedTypeMismatch(fieldInfo.Property, projectionBindingExpression.Type);
 
         // No BsonArray/BsonDocument arms (unlike CreateGetValueExpression): a bare field leaf is always a scalar IProperty.
-        var valueExpression = BsonBinding.CreateGetPropertyValueAtPath(
+        Expression valueExpression = BsonBinding.CreateGetPropertyValueAtPath(
             _docParameter, fieldInfo.ElementName.Split('.'), fieldInfo.Property, projectionBindingExpression.Type);
+
+        // A document that only holds a looked up collection has no key, and is no entity.
+        if (projectionBindingExpression.Type.IsNullableType()
+            && _queryExpression.Select.JoinScope.Levels.FirstOrDefault(
+                l => l.IsLeftOuter && fieldInfo.ElementName.StartsWith(l.InnerPrefix + ".", StringComparison.Ordinal)) is { } level
+            && level.InnerEntityType.FindPrimaryKey() is { } key)
+        {
+            valueExpression = Expression.Condition(
+                Expression.Equal(
+                    BsonBinding.CreateReferenceDocumentOrNull(
+                        BsonBinding.CreateGetValueExpression(_docParameter, level.InnerPrefix, false, typeof(BsonDocument), level.InnerEntityType),
+                        key.Properties[0]),
+                    Expression.Constant(null, typeof(BsonDocument))),
+                Expression.Default(valueExpression.Type),
+                valueExpression);
+        }
 
         // Mandatory: a `.Value`-peeled leaf (`x.o.Rank.Value` over `int? Rank`) reads `int?` but the binding expects `int`
         // (shaper-compile type mismatch). Pinned by NativeJoinTests.Whole_entity_leaf_beside_a_renamed_or_dotted_scalar_leaf_reads_correctly.

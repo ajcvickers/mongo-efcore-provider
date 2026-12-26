@@ -614,36 +614,17 @@ public class MongoAggregationExpressionRendererTests
         Assert.True(MongoAggregationExpressionRenderer.CanRender(new MongoOuterFieldExpression(status, "Status")));
     }
 
-    [Fact]
-    public void Renders_not_equal_null_lookup_check_as_ne_against_the_alias_field()
-    {
-        var node = new MongoLookupNullCheckExpression("_lookup_Manager", isNotNull: true);
-        var placeholders = new PlaceholderTable();
-
-        var rendered = MongoAggregationExpressionRenderer.Render(node, placeholders);
-
-        // $ifNull-wrapped: after $lookup+$unwind(preserveNullAndEmptyArrays), an unmatched row's alias field is
-        // missing, and aggregation $ne doesn't equate missing with null, so a bare comparison says "not null".
-        Assert.Equal(
-            new BsonDocument("$ne",
-                new BsonArray { new BsonDocument("$ifNull", new BsonArray { "$_lookup_Manager", BsonNull.Value }), BsonNull.Value }),
-            rendered);
-    }
-
-    [Fact]
-    public void Renders_equal_null_lookup_check_as_eq_against_the_alias_field()
-    {
-        var node = new MongoLookupNullCheckExpression("_lookup_Manager", isNotNull: false);
-        var placeholders = new PlaceholderTable();
-
-        var rendered = MongoAggregationExpressionRenderer.Render(node, placeholders);
-
-        // Same $ifNull wrap as the $ne case above.
-        Assert.Equal(
-            new BsonDocument("$eq",
-                new BsonArray { new BsonDocument("$ifNull", new BsonArray { "$_lookup_Manager", BsonNull.Value }), BsonNull.Value }),
-            rendered);
-    }
+    // The key tells whether there is a document, because a $lookup nested in one that isn't there creates it. A keyless entity may have no key.
+    // $ifNull-wrapped: the field of an unmatched row is missing, and aggregation $eq and $ne don't equate missing with null.
+    [Theory]
+    [InlineData(true, true, "$ne", "$_lookup_Manager._id")]
+    [InlineData(false, true, "$eq", "$_lookup_Manager._id")]
+    [InlineData(true, false, "$ne", "$_lookup_Manager")]
+    [InlineData(false, false, "$eq", "$_lookup_Manager")]
+    public void Renders_a_null_check_of_a_joined_document(bool isNotNull, bool hasKey, string op, string path)
+        => Assert.Equal(
+            new BsonDocument(op, new BsonArray { new BsonDocument("$ifNull", new BsonArray { path, BsonNull.Value }), BsonNull.Value }),
+            MongoAggregationExpressionRenderer.Render(new MongoLookupNullCheckExpression("_lookup_Manager", isNotNull, hasKey), new PlaceholderTable()));
 
     [Fact]
     public void CanRender_reports_true_for_a_lookup_null_check()

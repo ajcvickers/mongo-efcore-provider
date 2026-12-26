@@ -178,8 +178,14 @@ internal static class BsonBinding
         = typeof(BsonBinding).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
             .Single(mi => mi.Name == nameof(GetBsonArray));
 
-    private static BsonArray? GetBsonArray(BsonDocument document, string name)
+    private static BsonArray? GetBsonArray(BsonDocument? document, string name)
     {
+        // As in GetBsonDocument: what would hold the array is absent.
+        if (document == null)
+        {
+            return null;
+        }
+
         // A dotted name is normally a root-relative path (see TryGetValueAtPath), but before path walking it was read as
         // one literal key, so fall back to the literal key when the walk misses.
         if (!TryGetValueAtPath(document, name, out var bsonValue)

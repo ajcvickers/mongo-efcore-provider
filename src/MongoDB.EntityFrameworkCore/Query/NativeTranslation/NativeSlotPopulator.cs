@@ -783,7 +783,7 @@ internal static class NativeSlotPopulator
             return false;
 
         result = new MongoConditionalExpression(
-            new MongoLookupNullCheckExpression(level.InnerPrefix, isNotNull), ifTrue, ifFalse);
+            new MongoLookupNullCheckExpression(level.InnerPrefix, isNotNull, level.InnerEntityType.FindPrimaryKey() is not null), ifTrue, ifFalse);
         return true;
     }
 

@@ -132,18 +132,28 @@ public class LookupThroughMissingReferenceTests(TemporaryDatabaseFixture databas
                              + (o.Customer == null ? "none" : string.Join(",", o.Customer.Notes.Select(n => n.Id).Order()))));
     }
 
+    [Theory, MemberData(nameof(Modes))]
+    public void Select_collection_of_a_missing_reference(MongoQueryProvider mode)
+    {
+        using var db = Setup(mode);
+        Assert.Equal(["1:1,2", "2:", "3:", "4:"],
+            db.Orders.OrderBy(o => o.Id).Select(o => new { o.Id, Notes = o.Customer!.Notes.ToList() }).ToList()
+                .Select(x => $"{x.Id}:{string.Join(",", x.Notes.Select(n => n.Id).Order())}"));
+        Assert.Equal(["1:1:1,2", "2:-:", "3:-:", "4:3:"],
+            (from o in db.Orders
+             join c in db.Customers on o.CustomerId equals c.Id into cs
+             from c in cs.DefaultIfEmpty()
+             select new { o, c, Notes = c.Notes.ToList() }).ToList()
+            .OrderBy(x => x.o.Id).Select(x => $"{x.o.Id}:{Show(x.c?.Id)}:{string.Join(",", x.Notes.Select(n => n.Id).Order())}"));
+    }
+
     // These have no translation in any mode. One that is added has to return the same rows as the navigations above.
     [Theory, MemberData(nameof(Modes))]
     public void Shapes_that_are_refused(MongoQueryProvider mode)
     {
         using var db = Setup(mode);
         AssertRefused(() => db.Orders.SelectMany(o => o.Customer!.Notes, (o, n) => new { OrderId = o.Id, NoteId = n.Id }).ToList());
-        AssertRefused(() => db.Orders.Select(o => new { o.Id, Notes = o.Customer!.Notes.ToList() }).ToList());
         AssertRefused(() => db.Orders.Select(o => new { o.Id, o.Customer, o.Customer!.Notes }).ToList());
-        AssertRefused(() => (from o in db.Orders
-                             join c in db.Customers on o.CustomerId equals c.Id into cs
-                             from c in cs.DefaultIfEmpty()
-                             select new { o, c, Notes = c.Notes.ToList() }).ToList());
         AssertRefused(() => db.Orders.Select(o => new { o.Id, Count = o.Customer!.Notes.Count() }).ToList());
         AssertRefused(() => db.Orders.Select(o => new { o.Id, Badge = (int?)o.Site!.Badge!.Id }).ToList());
         AssertRefused(() => db.Orders.Include(o => o.Site!.Badge).ToList());

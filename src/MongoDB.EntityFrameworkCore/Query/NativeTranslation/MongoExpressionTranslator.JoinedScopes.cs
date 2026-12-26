@@ -140,7 +140,7 @@ internal sealed partial class MongoExpressionTranslator
         if (right is ConstantExpression { Value: null })
         {
             result = scope is { MayBeMissing: true, Path: { } path }
-                ? new MongoLookupNullCheckExpression(path, isNotEqual)
+                ? new MongoLookupNullCheckExpression(path, isNotEqual, scope.EntityType.FindPrimaryKey() is not null)
                 : new MongoConstantExpression(isNotEqual, forSerialization: null);
             return true;
         }

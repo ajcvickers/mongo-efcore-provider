@@ -173,7 +173,30 @@ Scope, joins, grouping:
   - An owned object is read from the whole joined document, which is staged under its level's prefix, because its key says whether there is an entity. Both sides
     match it with `NativeJoinScopeTranslator.TryMatchOwnedReference`.
   - `ComplexValueProjectionExpression.Source` names the document (`ResolveJoinedEntities`), not only its type, or a reader of whole documents takes the first of two references to one type.
-  - Not yet: an owned object of the root beside a join, and either kind inside a nested construction or beside a computed value.
+  - An owned list (`o.Customer.Tags`, `o.Customer.Home.Notes`) is matched and read the same way, and is empty where there is nothing to hold it. An owned object or
+    list of the ROOT (#287) is projected under its own element name, with `_id`: the shaper reads both from the row's document. So a member of the
+    result that has the name of that element, but another value, declines (`TryStageRootElement`).
+  - Not yet: either kind inside a nested construction.
+- **The collection of an entity of a joined row (#287)**, `new { k, Siblings = k.Parent.Kids.ToList() }`, reaches the binder as a query of its own that compares the
+  entity's key. `NativeJoinScopeProjectionBinder.TryResolveCollection` matches it on the emit side and `TryBindJoinedCollection` on the shaper side; both use
+  `TryMatchProjectedCollectionList`, and both get the alias from `MongoQueryExpression.PlaceProjectedCollection`.
+  - The array of a joined entity is in that entity's document, which is staged whole. The root's array is a projection of its own, and its lookup is registered by
+    the binder (`AddCollections`), ahead of the shaper, so that a paged Include of the navigation gets another alias.
+  - The same collection selected twice is one `$lookup` and one array, read twice.
+  - The shaper makes the collection type of the navigation, a `HashSet<T>` for an `ICollection<T>` or `ISet<T>`. `ConvertCollection` copies it to the list that the
+    query selects; a cast fails when the query runs.
+  - An element type that includes nothing has no `Select` in its query. Without a join that is an element leaf (`TryTranslateReferencedElementLeaf`), so only a
+    join scope passes `allowNoSelector`.
+  - The `$lookup` creates the document of a joined entity that isn't there (see "A projected collection's `$lookup`" above), so a scalar beside it is null
+    only because the shaper tests the document's key (`MongoMixedProjectionBindingRemovingExpressionVisitor.TryBindNativeFieldLeafAsDocumentPath`).
+- **A computed value beside an entity, an owned object or an array (#248)** is a leaf of the `$project` like any other, read by its alias. The driver returns whole
+  documents for such a projection, which don't have the value, so the binders accept it only if the native pipeline runs the query as far as is known (`MongoQueryExpression.AllowsComputedLeafBesideDocument`:
+  not `DriverLinq`, no unsupported operator yet, no operator that reads the rows of the `Select`) and set `MongoSelectDefinition.HasComputedLeafBesideDocument`. If it can't
+  run natively after all, it is refused (`ThrowIfComputedLeafNeedsNativePipeline`): the shaper would read null.
+  - A null check of a joined entity tests the document's KEY in an aggregation expression (`MongoLookupNullCheckExpression`), because the `$lookup` of a collection
+    below it creates the document.
+  - Under `DriverLinq` the mixed reader computes what it can on the client, and throws for the `Length` of a string or a part of a date of a joined entity
+    (`ThrowIfComputedMember`). It returned null.
 - **What follows a `SelectMany` runs over the unwound rows (#284)**: `MongoSelectDefinition.UnwindOps` holds each unwind (`MongoUnwindOp`) and the
   operators after it, in the order written, and `ActiveOps` records there while `IsUnwindTerminalOnly`. The rows are resolved like a joined row
   (`NativeJoinScopeTranslator.TryGetRowScope`, `TryRewriteJoined`): the owner, then one scope for each source.
@@ -499,8 +522,10 @@ Scope, joins, grouping:
   (`StructuralPath.TryResolveSelectorLeaf`). On the bridge, join-result complex hops read through the complex
   serializer, and the mixed reader's `_outer` redirect applies to every hop's source (`ResolveWholeDocumentSource`).
 - **Paging vs. joins.** EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector; recorded ops are
-  deferred until after the join unless the join is a left-outer reference navigation. A reducer over a confirmed join that can change the row count
-  has its `$limit` after the joins (`NativeCardinalityBinder`, `AppendLimitAfterJoins`). With paging both before and after a join, only what was recorded after it moves (`_pagingBeforeJoinsEnd`). Paging ahead
+  deferred until after the join unless the join is a left-outer reference navigation. A reducer over a join that can change the row count, one of the
+  query's own or that of a required reference Include, has its `$limit` after the joins (`NativeCardinalityBinder`, `AppendLimitAfterJoins`), so
+  `First` looks past the rows the join drops; a `Take` before it does not. With paging both before and after a join, only what was recorded after it
+  moves (`_pagingBeforeJoinsEnd`). Paging ahead
   of the first operator that reads a joined document stays ahead of the `$lookup`s if it pages outer rows or no join changes the row count. Paging *between* joins:
   a later join that can drop or repeat rows is recorded among `PostJoinOps` (`MongoJoinOp`, `AppendJoin`), as is every join after it, and the
   lowerer emits its `$lookup` there; `MovePagingPastRecordedJoins` first moves paging that was recorded ahead of the earlier joins. Not after a

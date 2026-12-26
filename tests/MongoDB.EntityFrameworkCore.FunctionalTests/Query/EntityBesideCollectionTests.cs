@@ -21,6 +21,7 @@ using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
@@ -122,9 +123,11 @@ public class EntityBesideCollectionTests(TemporaryDatabaseFixture database) : IC
         }
     }
 
-    // NativeOnly refuses the projections that also join another entity; see Included_collection_beside_its_entity_runs_natively for the others.
     public static readonly TheoryData<MongoQueryProvider, QueryTrackingBehavior> Modes = new()
     {
+        { MongoQueryProvider.NativeOnly, QueryTrackingBehavior.TrackAll },
+        { MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTracking },
+        { MongoQueryProvider.NativeOnly, QueryTrackingBehavior.NoTrackingWithIdentityResolution },
         { MongoQueryProvider.Native, QueryTrackingBehavior.TrackAll },
         { MongoQueryProvider.Native, QueryTrackingBehavior.NoTracking },
         { MongoQueryProvider.Native, QueryTrackingBehavior.NoTrackingWithIdentityResolution },
@@ -235,15 +238,19 @@ public class EntityBesideCollectionTests(TemporaryDatabaseFixture database) : IC
         }
     }
 
-    [Theory]
+    [Theory] // NativeOnly refuses a conditional entity (#288).
     [MemberData(nameof(Modes))]
     public void Collection_is_loaded_when_the_entity_before_it_is_not(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(mode, tracking);
+        var query = db.Parents.OrderBy(p => p.Id).Select(p => new { Parent = p.Id > 1 ? p : null, Kids = p.Kids.ToList() });
+        if (mode == MongoQueryProvider.NativeOnly)
+        {
+            Assert.Throws<NativeTranslationNotSupportedException>(() => query.ToList());
+            return;
+        }
 
-        Assert.Equal([$"- [{Ann} {Bob}]", $"{Quinn} []"],
-            db.Parents.OrderBy(p => p.Id).Select(p => new { Parent = p.Id > 1 ? p : null, Kids = p.Kids.ToList() }).ToList()
-                .Select(r => $"{Describe(r.Parent)} {Describe(r.Kids)}"));
+        Assert.Equal([$"- [{Ann} {Bob}]", $"{Quinn} []"], query.ToList().Select(r => $"{Describe(r.Parent)} {Describe(r.Kids)}"));
     }
 
     [Theory]
@@ -268,6 +275,17 @@ public class EntityBesideCollectionTests(TemporaryDatabaseFixture database) : IC
         // Two references are joined differently from one.
         Check(q => q.Select(k => new { k, k.Parent, k.Mentor, Mentored = k.Mentored.ToList() }), r => (r.k, r.Parent, r.Mentored));
         Check(q => q.Select(k => new { Mentored = k.Mentored.ToList(), k, k.Parent, k.Mentor }), r => (r.k, r.Parent, r.Mentored));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void Collection_of_an_entity_of_the_row_is_loaded_alone(MongoQueryProvider mode, QueryTrackingBehavior tracking)
+    {
+        using var db = CreateContext(mode, tracking);
+
+        Assert.Equal([$"[{Ann} {Bob}]", $"[{Ann} {Bob}]", "[]"], db.Kids.OrderBy(k => k.Id).Select(k => k.Parent!.Kids.ToList()).ToList().Select(Describe));
+        Assert.Equal([$"[{Bob}]", "[]"],
+            db.Kids.Where(k => k.Parent!.Name == "pat").OrderBy(k => k.Id).Select(k => k.Mentored.ToList()).ToList().Select(Describe));
     }
 
     [Theory]
@@ -590,24 +608,28 @@ public class EntityBesideCollectionTests(TemporaryDatabaseFixture database) : IC
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void Collection_whose_elements_own_nothing_is_loaded_beside_its_entity_but_refused_beside_a_joined_one(
-        MongoQueryProvider mode, QueryTrackingBehavior tracking)
+    public void Collection_whose_elements_own_nothing_is_loaded(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
+        static string Names(IEnumerable<Kid> kids) => string.Join(",", kids.OrderBy(k => k.Id).Select(k => k.Name));
+
         using var db = new FamilyDbContext(database, Seed(), mode, tracking, mb => mb.Entity<Kid>().Ignore(k => k.Home).Ignore(k => k.Tags));
 
         Assert.Equal(["pat ann,bob", "quinn "],
             db.Parents.Select(p => new { p, Kids = p.Kids.ToList() }).ToList()
-                .OrderBy(r => r.p.Id).Select(r => $"{r.p.Name} {string.Join(",", r.Kids.OrderBy(k => k.Id).Select(k => k.Name))}"));
-
-        Func<object>[] refused =
-        [
-            () => db.Kids.Select(k => new { k, k.Parent, Mentored = k.Mentored.ToList() }).ToList(),
-            () => db.Parents.Join(db.Kids, p => p.Id, k => k.ParentId, (p, k) => new { p, k, Kids = p.Kids.ToList() }).ToList()
-        ];
-        Assert.All(refused, query => Assert.Contains("could not be translated", Assert.Throws<InvalidOperationException>(query).Message));
+                .OrderBy(r => r.p.Id).Select(r => $"{r.p.Name} {Names(r.Kids)}"));
+        Assert.Equal(["ann pat bob", "bob pat ", "cat - "],
+            db.Kids.Select(k => new { k, k.Parent, Mentored = k.Mentored.ToList() }).ToList()
+                .OrderBy(r => r.k.Id).Select(r => $"{r.k.Name} {r.Parent?.Name ?? "-"} {Names(r.Mentored)}"));
+        Assert.Equal(["ann ann,bob", "bob ann,bob", "cat "],
+            db.Kids.Select(k => new { k.Name, Siblings = k.Parent!.Kids.ToList() }).ToList()
+                .OrderBy(r => r.Name).Select(r => $"{r.Name} {Names(r.Siblings)}"));
+        Assert.Equal(["pat ann ann,bob", "pat bob ann,bob"],
+            db.Parents.Join(db.Kids, p => p.Id, k => k.ParentId, (p, k) => new { p, k, Kids = p.Kids.ToList() }).ToList()
+                .OrderBy(r => r.k.Id).Select(r => $"{r.p.Name} {r.k.Name} {Names(r.Kids)}"));
     }
 
     [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
     [InlineData(MongoQueryProvider.DriverLinq)]
     public void Saving_the_entities_keeps_their_stored_data(MongoQueryProvider mode)

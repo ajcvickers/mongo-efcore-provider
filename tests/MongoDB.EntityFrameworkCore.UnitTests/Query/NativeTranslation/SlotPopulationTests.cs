@@ -349,23 +349,16 @@ public class SlotPopulationTests
         Assert.IsType<MongoBinaryExpression>(mongoQuery.Select.Projection[1].Expression);
     }
 
-    // An owned single-reference nav entity leaf (`c.Address`) is admitted on its own
-    // (TryGetOwnedReferenceNavigationLeaf), but it triggers the sibling-readability sweep
-    // (IsWholeDocumentReadableLeaf), and a computed sibling like `Total = c.Age * c.Age` has no document path,
-    // so the whole projection declines before anything is mutated.
-    //
-    // Route == Fallback here keeps the Route == Projection arms in MongoProjectionBindingExpressionVisitor from
-    // registering a leaf the mixed shaper would misread. If the sweep is widened to admit this, this test must
-    // fail rather than the widening landing silently.
     [Fact]
-    public void Mixed_owned_reference_entity_and_arithmetic_leaves_do_not_populate_projection()
+    public void Mixed_owned_reference_entity_and_arithmetic_leaves_populate_projection_natively()
     {
         var mongoQuery = TranslateToMongoQuery<CustomerWithOwnedAddress>(
             q => q.Select(c => new { c.Address, Total = c.Age * c.Age }),
             mb => mb.Entity<CustomerWithOwnedAddress>().OwnsOne(c => c.Address));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQuery.Select.Route);
-        Assert.Empty(mongoQuery.Select.Projection);
+        Assert.Equal(NativeRoute.Projection, mongoQuery.Select.Route);
+        Assert.Equal(["Address", "Total", "_id"], mongoQuery.Select.Projection.Select(p => p.Alias));
+        Assert.True(mongoQuery.Select.HasComputedLeafBesideDocument);
     }
 
     // Positive case: an owned-nav entity leaf with a plain field sibling is native — the field is
