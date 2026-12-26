@@ -8,6 +8,29 @@ In order to evolve the provider as we introduce new features, we will be using t
 
 These changes are not in a released version yet. They apply to every query provider, unless an entry says otherwise.
 
+### A selected value that the server can't compute now has the result it has in C#
+
+#### Old behavior
+
+A final `Select` that computes a value (a conditional over constructed objects, `ToString()` of a `bool` or an enum, arithmetic over a count,
+a method of your own) was translated to the server by the driver, which could give a result that differs from .NET: `ToString()` of `true` gave
+`"true"`, and a computed value over a required property without a value in the document, such as `(byte)x.Value`, gave `0`.
+
+#### New behavior
+
+Such a selector is evaluated on the client over the whole documents, as in EF Core's other providers: `ToString()` of `true` gives `"True"`, and
+a required property without a value throws, as loading the entity does. More data is read from the server than before.
+
+This applies to the default and `NativeOnly` query providers, not to `MongoQueryProvider.DriverLinq`.
+
+#### Why
+
+A query has to answer as it would over objects.
+
+#### Mitigations
+
+To keep the computation on the server, use `UseQueryProvider(MongoQueryProvider.DriverLinq)`.
+
 ### An `Include` of a collection no longer ignores filters, ordering, paging and owned types
 
 #### Old behavior
