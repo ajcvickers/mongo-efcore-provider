@@ -494,18 +494,15 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
     }
 
     [Fact]
-    public void Bare_arithmetic_over_a_collection_count_is_declined_and_answers_correctly()
+    public void Bare_arithmetic_over_a_collection_count_reads_a_missing_array_as_empty()
     {
-        // States read into. `b.Posts.Count * 2` is an arithmetic node (admitted at the top) over a
-        // MongoSizeExpression, which the subtree check declines. Admitted, the un-stripped Synthetic tier lets the
-        // driver render a bare {"$size": "$Posts"}, which aborts with
+        // `b.Posts.Count * 2` is an arithmetic node over a MongoSizeExpression. A bare {"$size": "$Posts"} aborts with
         //   MongoCommandException : The argument to $size must be an array, but was of type: missing
-        // under default Native (late decline) and explicit DriverLinq. NullCoalesceSyntheticBareCountBody only
-        // rewrites a body that is the count itself, so the shape must be declined.
-        var (collection, _) = Seed(nameof(Bare_arithmetic_over_a_collection_count_is_declined_and_answers_correctly));
+        // so the array has to be coalesced in every mode, also when a filter with a captured variable is ahead of the Select.
+        var (collection, _) = Seed(nameof(Bare_arithmetic_over_a_collection_count_reads_a_missing_array_as_empty));
         var prefix = "p";
 
-        foreach (var mode in new[] {MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
+        foreach (var mode in new[] {MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
         {
             using var db = CreateContext(collection, mode);
 
@@ -514,13 +511,6 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
 
             Assert.Equal(ExpectedDoubledCounts,
                 db.Entities.AsNoTracking().Where(b => b.Title.StartsWith(prefix)).OrderBy(b => b.Title)
-                    .Select(b => b.Posts.Count * 2).ToList());
-        }
-
-        using (var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly))
-        {
-            Assert.Throws<NativeTranslationNotSupportedException>(
-                () => nativeOnly.Entities.AsNoTracking().OrderBy(b => b.Title)
                     .Select(b => b.Posts.Count * 2).ToList());
         }
     }
@@ -1165,12 +1155,12 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
     }
 
     [Fact]
-    public void Negate_over_a_collection_count_goes_native_wrapped_and_declines_bare()
+    public void Negate_over_a_collection_count_goes_native_wrapped_and_bare()
     {
         // The read side keys on structural equality with the staged leaf, not on the operand's shape: an earlier
         // operand-shape heuristic mis-bound `new { N = -b.Posts.Count }`. Wrapped, the count renders as $size over
         // $ifNull, so missing/null arrays read 0.
-        var (collection, _) = Seed(nameof(Negate_over_a_collection_count_goes_native_wrapped_and_declines_bare));
+        var (collection, _) = Seed(nameof(Negate_over_a_collection_count_goes_native_wrapped_and_bare));
 
         var wrapped = NativeModeAssert.NativeAndParity(mode =>
         {
@@ -1180,9 +1170,8 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
         });
         Assert.Equal([-2, 0, 0, 0, -1], wrapped.Select(r => r.N).ToArray());
 
-        // Bare, the Synthetic `_v` tier's IsArrayFreeComputedSubtree declines the nested $size (its un-stripped
-        // fallback would render a bare $size that aborts on a missing array); the fallback answers correctly.
-        var bare = NativeModeAssert.DeclinesCleanly(mode =>
+        // Bare, it is a computed `_v` whose $size is over $ifNull too.
+        var bare = NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = CreateContext(collection, mode);
             return db.Entities.AsNoTracking().OrderBy(b => b.Title).Select(b => -b.Posts.Count).ToList();

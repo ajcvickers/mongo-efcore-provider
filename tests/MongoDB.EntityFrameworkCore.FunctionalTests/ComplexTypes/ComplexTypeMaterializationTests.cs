@@ -662,10 +662,11 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
             mb.Entity<MCustomer>().ComplexProperty(c => c.Pin);
         }
 
-        // A client method beside the entity is never native (NativeOnly declines it); Native and DriverLinq run the mixed
-        // shaper, which reads the complex leaf and the entity's complex values off the whole document by element name.
-        Assert.Equal(["<Paris>|Ann|Main|Paris|1,2|2|-|Bronze|pin:5,6"], NativeModeAssert.DeclinesCleanly(
-            m => Run(collection, m, q => q.Select(c => new { c, T = Tag(c.Address.City) }).ToList().Select(x => x.T + "|" + Fmt(x.c)), Configure)));
+        // A client method beside the entity: the pipeline returns whole documents, and the mixed shaper reads the complex leaf and the
+        // entity's complex values off them by element name.
+        NativeModeAssert.NativeAndExpected(
+            m => Run(collection, m, q => q.Select(c => new { c, T = Tag(c.Address.City) }).ToList().Select(x => x.T + "|" + Fmt(x.c)), Configure),
+            ["<Paris>|Ann|Main|Paris|1,2|2|-|Bronze|pin:5,6"]);
 
         NativeModeAssert.NativeAndExpected(
             m => Run(collection, m, q => q.Select(c => c.Address).ToList().Select(Fmt), Configure),

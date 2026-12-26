@@ -644,11 +644,11 @@ public class NativeConditionalAndDateTimeTests(TemporaryDatabaseFixture database
     }
 
     [Fact]
-    public void Boxed_TimeOfDay_projection_declines()
+    public void Boxed_TimeOfDay_projection_is_evaluated_on_the_client()
     {
-        var collection = SeedTimeRows(nameof(Boxed_TimeOfDay_projection_declines));
+        var collection = SeedTimeRows(nameof(Boxed_TimeOfDay_projection_is_evaluated_on_the_client));
 
-        var result = NativeModeAssert.DeclinesCleanly(mode =>
+        var result = NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = CreateTimeContext(collection, mode);
             return db.Entities.AsNoTracking().OrderBy(x => x.Label).Select(x => (object)x.When.TimeOfDay).ToList();

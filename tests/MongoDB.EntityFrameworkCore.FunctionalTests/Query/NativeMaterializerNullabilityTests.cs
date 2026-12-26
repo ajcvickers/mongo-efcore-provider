@@ -411,26 +411,28 @@ public class NativeMaterializerNullabilityTests(TemporaryDatabaseFixture databas
     }
 
     // $max/$min skip a null operand and Math.Sign's $switch orders a null below 0, so the server answers a non-null
-    // value where EF throws (the null row here would read Max(null, 5) as 5); no read of the value can see the null, so
-    // these decline instead of throwing on null. Only the NativeOnly decline is asserted: driver-LINQ can't translate
-    // the anonymous Math.Max/Min member ("unable to determine which serializer"), so there is no fallback oracle.
+    // value where EF throws (the null row here would read Max(null, 5) as 5), and no read of that value can see the null. So the
+    // client evaluates them, and the Length of the null string throws. No DriverLinq: it can't translate
+    // the anonymous Math.Max/Min member ("unable to determine which serializer").
     [Theory]
     [InlineData("Max")]
     [InlineData("Min")]
     [InlineData("Sign")]
-    public void Null_absorbing_math_over_nullable_string_length_declines(string function)
+    public void Null_absorbing_math_over_nullable_string_length_throws_on_null_row(string function)
     {
         var collection = database.NewCollection<StringKeyed>(values: [function]);
         collection.Seed([new StringKeyed { Id = "ab", Label = "x" }, new StringKeyed { Id = "abcde", Label = null }]);
 
         using var context = CreateContext(collection, MongoQueryProvider.NativeOnly, mb => mb.Entity<StringKeyed>().HasKey(e => e.Id));
-        var ordered = context.Entities.OrderBy(e => e.Id);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => function switch
+        List<int> Run(IQueryable<StringKeyed> rows) => function switch
         {
-            "Max" => ordered.Select(e => new { V = Math.Max(e.Label!.Length, e.Id.Length) }).ToList().Select(r => r.V).ToList(),
-            "Min" => ordered.Select(e => new { V = Math.Min(e.Label!.Length, e.Id.Length) }).ToList().Select(r => r.V).ToList(),
-            _ => ordered.Select(e => new { V = Math.Sign(e.Label!.Length) }).ToList().Select(r => r.V).ToList()
-        });
+            "Max" => rows.Select(e => new { V = Math.Max(e.Label!.Length, e.Id.Length) }).ToList().Select(r => r.V).ToList(),
+            "Min" => rows.Select(e => new { V = Math.Min(e.Label!.Length, e.Id.Length) }).ToList().Select(r => r.V).ToList(),
+            _ => rows.Select(e => new { V = Math.Sign(e.Label!.Length) }).ToList().Select(r => r.V).ToList()
+        };
+
+        Assert.Equal([function == "Max" ? 2 : 1], Run(context.Entities.Where(e => e.Id == "ab")));
+        NullableValueMessage.AssertIs(Assert.Throws<InvalidOperationException>(() => Run(context.Entities.OrderBy(e => e.Id))).Message);
     }
 
     // A nullable cast reads the null as null and stays native (no throw): the flag is only for non-nullable reads.

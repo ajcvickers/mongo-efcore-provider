@@ -460,13 +460,13 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
     }
 
     // Both branches assign Name from different fields: bound under the same projection member, one would read as the
-    // other. Must decline rather than answer with the wrong field.
+    // other. The client evaluates the ternary, and each value has a member of its own.
     [Fact]
-    public void Bare_ternary_whose_branches_read_different_fields_into_one_member_declines()
+    public void Bare_ternary_whose_branches_read_different_fields_into_one_member_reads_each_field()
     {
-        var collection = SeedPlaces(nameof(Bare_ternary_whose_branches_read_different_fields_into_one_member_declines));
+        var collection = SeedPlaces(nameof(Bare_ternary_whose_branches_read_different_fields_into_one_member_reads_each_field));
 
-        var results = NativeModeAssert.DeclinesCleanly(mode =>
+        var results = NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = CreateContext(collection, mode);
             return db.Entities.AsNoTracking()
@@ -534,13 +534,13 @@ public class NativeDocumentConstructionProjectionTests(TemporaryDatabaseFixture 
         Assert.Equal(["USA:PAY|Alpha", "UK:REC|Receive", "DE:REC|Receive", "FR:REC|Receive"], results);
     }
 
-    // A branch member named like a sibling member (`Name`) would read the sibling's alias; declines.
+    // A branch member named like a sibling member (`Name`) must not read the sibling's value. The client evaluates the whole projection.
     [Fact]
-    public void Wrapped_ternary_whose_branch_member_collides_with_a_sibling_alias_declines()
+    public void Wrapped_ternary_whose_branch_member_is_named_like_a_sibling_reads_its_own_value()
     {
-        var collection = SeedPlaces(nameof(Wrapped_ternary_whose_branch_member_collides_with_a_sibling_alias_declines));
+        var collection = SeedPlaces(nameof(Wrapped_ternary_whose_branch_member_is_named_like_a_sibling_reads_its_own_value));
 
-        var results = NativeModeAssert.DeclinesCleanly(mode =>
+        var results = NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = CreateContext(collection, mode);
             return db.Entities.AsNoTracking()

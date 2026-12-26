@@ -704,11 +704,29 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
     }
 
     // `receiver == null ? null : receiver.M(args)` for every string instance call with a nullable result, evaluating the
-    // receiver once. Document reads are left alone.
+    // receiver once. The Length of a null string throws what a native read of it throws. Document reads are left alone.
     private sealed class NullPropagatingReceiverRewriter(IReadOnlySet<Expression> reads) : ExpressionVisitor
     {
         public override Expression? Visit(Expression? node)
             => node is not null && reads.Contains(node) ? node : base.Visit(node);
+
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            if (!IsStringLength(node) || node.Expression is not { } source)
+            {
+                return base.VisitMember(node);
+            }
+
+            var value = Expression.Variable(typeof(string), "receiver");
+            return Expression.Block(
+                node.Type,
+                [value],
+                Expression.Assign(value, Visit(source)!),
+                Expression.Condition(
+                    Expression.Equal(value, Expression.Constant(null, typeof(string))),
+                    Expression.Property(Expression.Constant(null, typeof(int?)), nameof(Nullable<int>.Value)),
+                    node.Update(value)));
+        }
 
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {

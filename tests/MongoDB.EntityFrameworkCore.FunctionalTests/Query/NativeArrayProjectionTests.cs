@@ -1710,13 +1710,13 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
 
     // `new List<object> { ... }` is not a native container: the driver can't push a list initializer down, so the
     // index-based shaper would be unreadable under explicit DriverLinq / a late fallback (see
-    // TryGetProjectionMembers' allowContainerElements). It keeps declining to the client-side construction.
+    // TryGetProjectionMembers' allowContainerElements). The pipeline returns whole documents, and the client builds the list.
     [Fact]
-    public void Object_list_container_declines_cleanly()
+    public void Object_list_container_is_built_on_the_client()
     {
-        var collection = SeedScalarRows(nameof(Object_list_container_declines_cleanly));
+        var collection = SeedScalarRows(nameof(Object_list_container_is_built_on_the_client));
 
-        var results = NativeModeAssert.DeclinesCleanly(mode =>
+        var results = NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = CreateScalarContext(collection, mode);
             return db.Entities.OrderBy(x => x.Label).Select(x => new List<object?> { x.S }).ToList()
