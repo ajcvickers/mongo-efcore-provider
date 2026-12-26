@@ -340,7 +340,7 @@ internal static class NativeDateTimeKindReadBack
                 => TryResolveArrayReduce(reduce, select, level, out var setOperand, out var setLevel)
                     ? ReferencesKindSensitiveDate(setOperand, select, setLevel)
                     : IsDateTimeTyped(reduce),
-            MongoConstantExpression or MongoParameterExpression => false,
+            MongoConstantExpression or MongoParameterExpression or MongoClockExpression => false,
             // DateTimeOffset.DateTime/LocalDateTime over a DateTimeOffset field: HasDateTimeKind applies only to DateTime
             // properties, so no configured kind is involved.
             MongoDateTimeOffsetLocalExpression => false,

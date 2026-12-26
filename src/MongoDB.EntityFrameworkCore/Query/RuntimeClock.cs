@@ -23,16 +23,10 @@ using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 namespace MongoDB.EntityFrameworkCore.Query;
 
 /// <summary>
-/// Recognizes the client clock members (<c>DateTime.Now</c>/<c>UtcNow</c>/<c>Today</c>,
-/// <c>DateTimeOffset.Now</c>/<c>UtcNow</c>) that EF leaves un-funcletized, and compiles a closed subtree holding one
-/// into a delegate the native pipeline evaluates once per <em>execution</em>.
+/// Recognizes the clock members (<c>DateTime.Now</c>/<c>UtcNow</c>/<c>Today</c>, <c>DateTimeOffset.Now</c>/<c>UtcNow</c>), which EF leaves in the
+/// query and the native translator reads from the server's clock (<c>MongoExpressionTranslator.Clock.cs</c>). Also compiles a closed subtree into a
+/// delegate that is evaluated once per execution, because the native template is built once and cached with the compiled query.
 /// </summary>
-/// <remarks>
-/// The native template is built once and cached with the compiled query, so a clock evaluated at translation time
-/// would be baked into every later execution. Driver-LINQ (the parity target) folds the clock per execution on the
-/// client and serializes it with the DateTime serializer, so Local <c>Now</c>/<c>Today</c> are converted to UTC
-/// instants; the per-execution value here takes the same serialization path.
-/// </remarks>
 internal static class RuntimeClock
 {
     /// <summary>Whether <paramref name="member"/> is a static clock property.</summary>
@@ -52,24 +46,14 @@ internal static class RuntimeClock
     }
 
     /// <summary>
-    /// Whether <paramref name="node"/> is a closed subtree, holding a clock member, that the native path evaluates in
-    /// .NET once per execution: typed <c>bool</c>/<c>bool?</c>/<c>DateTime</c>/<c>DateTime?</c>, referencing no lambda
-    /// parameter or extension node other than EF query parameters, and no non-deterministic call
-    /// (<see cref="NonDeterministicCalls"/>). <c>DateTimeOffset</c>-typed results are not admitted: they have no
-    /// property-less BSON form, and only occur inside an admitted closed <c>bool</c>.
+    /// Whether the value of <paramref name="node"/> is known before the query is sent: it reads no lambda parameter, no extension node other than
+    /// EF query parameters and no clock, and makes no non-deterministic call (<see cref="NonDeterministicCalls"/>).
     /// </summary>
-    /// <remarks>
-    /// The single admission predicate: both the comparison gate (<c>IsSimpleValue</c>) and the parameter factory
-    /// (<see cref="MongoExpressionTranslator.TryCreateRuntimeClockParameter"/>) call it.
-    /// </remarks>
-    public static bool IsRuntimeEvaluable(Expression node)
-        => (node.Type == typeof(bool) || node.Type == typeof(bool?)
-               || node.Type == typeof(DateTime) || node.Type == typeof(DateTime?))
-           && ContainsClock(node)
-           && IsClosedOverQueryParametersOnly(node);
+    public static bool IsClosed(Expression node)
+        => !ContainsClock(node) && IsClosedOverQueryParametersOnly(node);
 
     /// <summary>
-    /// Compiles <paramref name="node"/> (which <see cref="IsRuntimeEvaluable"/> admitted) into a delegate over the
+    /// Compiles <paramref name="node"/> into a delegate over the
     /// execution's query-parameter values. Each EF query parameter is read from the dictionary by name.
     /// </summary>
     public static Func<IReadOnlyDictionary<string, object?>, object?> CompileEvaluator(Expression node)

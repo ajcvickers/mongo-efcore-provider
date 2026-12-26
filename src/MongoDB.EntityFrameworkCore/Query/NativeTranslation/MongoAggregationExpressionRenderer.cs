@@ -124,6 +124,7 @@ internal static partial class MongoAggregationExpressionRenderer
                     { "unit", "minute" },
                     { "amount", FieldRef(local.Operand.ElementName + ".Offset", elementVariable) }
                 }),
+            MongoClockExpression => "$$NOW",
             MongoDatePartExpression datePart => RenderDatePart(datePart, placeholders, elementVariable),
             MongoDateAddExpression dateAdd => RenderDateAdd(dateAdd, placeholders, elementVariable),
             MongoStringIndexOfExpression indexOf => RenderIndexOf(indexOf, placeholders, elementVariable),
@@ -223,6 +224,7 @@ internal static partial class MongoAggregationExpressionRenderer
                 => CanRender(conditional.Test) && !IsUnsafeConditionTest(conditional.Test) && CanRender(conditional.IfTrue) && CanRender(conditional.IfFalse),
             MongoCoalesceExpression coalesce => CanRender(coalesce.Left) && CanRender(coalesce.Right),
             MongoDateTimeOffsetLocalExpression local => CanRender(local.Operand),
+            MongoClockExpression => true,
             MongoDatePartExpression datePart => CanRender(datePart.Operand),
             MongoDateAddExpression dateAdd => CanRender(dateAdd.StartDate) && CanRender(dateAdd.Amount),
             MongoStringIndexOfExpression indexOf => CanRender(indexOf.Haystack) && CanRender(indexOf.Needle)
@@ -341,6 +343,9 @@ internal static partial class MongoAggregationExpressionRenderer
         }
 
         var operand = Render(node.Operand, placeholders, elementVariable);
+        if (node.TimeZone is not null && node.Part is not (MongoDatePart.Date or MongoDatePart.TimeOfDay))
+            operand = new BsonDocument { { "date", operand }, { "timezone", node.TimeZone } };
+
         return node.Part switch
         {
             MongoDatePart.Year => new BsonDocument("$year", operand),
@@ -353,7 +358,12 @@ internal static partial class MongoAggregationExpressionRenderer
             MongoDatePart.DayOfYear => new BsonDocument("$dayOfYear", operand),
             MongoDatePart.DayOfWeek
                 => new BsonDocument("$subtract", new BsonArray { new BsonDocument("$dayOfWeek", operand), 1 }),
-            MongoDatePart.Date => new BsonDocument("$dateTrunc", new BsonDocument { { "date", operand }, { "unit", "day" } }),
+            MongoDatePart.Date => new BsonDocument("$dateTrunc", new BsonDocument
+            {
+                { "date", operand },
+                { "unit", "day" },
+                { "timezone", node.TimeZone, node.TimeZone is not null }
+            }),
             // The driver's shape: milliseconds since midnight, read back through
             // BsonSerializerFactory.TimeOfDayMillisecondsSerializer.
             MongoDatePart.TimeOfDay => new BsonDocument("$dateDiff", new BsonDocument
@@ -557,7 +567,8 @@ internal static partial class MongoAggregationExpressionRenderer
         {
             { "startDate", Render(node.StartDate, placeholders, elementVariable) },
             { "unit", UnitName(node.Unit) },
-            { "amount", Render(node.Amount, placeholders, elementVariable) }
+            { "amount", Render(node.Amount, placeholders, elementVariable) },
+            { "timezone", node.TimeZone, node.TimeZone is not null }
         });
 
     private static string UnitName(MongoDateAddUnit unit)

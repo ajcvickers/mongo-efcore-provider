@@ -124,7 +124,7 @@ internal sealed class MongoGroupElementTranslator
         => node switch
         {
             MongoFieldExpression or MongoElementRefExpression or MongoOuterFieldExpression
-                or MongoConstantExpression or MongoParameterExpression => true,
+                or MongoConstantExpression or MongoParameterExpression or MongoClockExpression => true,
             MongoBinaryExpression
             {
                 Operator: MongoBinaryOperator.Add or MongoBinaryOperator.Subtract or MongoBinaryOperator.Multiply

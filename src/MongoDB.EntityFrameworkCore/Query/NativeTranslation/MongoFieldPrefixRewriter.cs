@@ -95,9 +95,9 @@ internal static class MongoFieldPrefixRewriter
                 Rewrite(c2.Test, prefix), Rewrite(c2.IfTrue, prefix), Rewrite(c2.IfFalse, prefix)),
             MongoCoalesceExpression co => new MongoCoalesceExpression(
                 Rewrite(co.Left, prefix), Rewrite(co.Right, prefix)),
-            MongoDatePartExpression dp => new MongoDatePartExpression(Rewrite(dp.Operand, prefix), dp.Part),
+            MongoDatePartExpression dp => new MongoDatePartExpression(Rewrite(dp.Operand, prefix), dp.Part, dp.TimeZone),
             MongoDateAddExpression da => new MongoDateAddExpression(
-                Rewrite(da.StartDate, prefix), da.Unit, Rewrite(da.Amount, prefix)),
+                Rewrite(da.StartDate, prefix), da.Unit, Rewrite(da.Amount, prefix), da.TimeZone),
             MongoStringIndexOfExpression io => new MongoStringIndexOfExpression(
                 Rewrite(io.Haystack, prefix), Rewrite(io.Needle, prefix),
                 io.Start is null ? null : Rewrite(io.Start, prefix)),
@@ -124,7 +124,7 @@ internal static class MongoFieldPrefixRewriter
             MongoOuterFieldExpression => expr,
             MongoConcatExpression concat => new MongoConcatExpression(
                 concat.Operands.Select(o => Rewrite(o, prefix)).ToList()),
-            MongoConstantExpression or MongoParameterExpression => expr,
+            MongoConstantExpression or MongoParameterExpression or MongoClockExpression => expr,
             // Elements are constants/parameters today; recursion is for consistency.
             MongoValueListExpression list => new MongoValueListExpression(
                 list.Elements.Select(el => Rewrite(el, prefix)).ToList()),

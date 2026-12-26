@@ -1601,7 +1601,7 @@ internal static class NativeProjectionBinder
             && (value is MongoSizeExpression or MongoFilteredSizeExpression or MongoArrayReduceExpression or MongoMappedArrayReduceExpression
                     or MongoConvertExpression
                     or MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression
-                    or MongoElementRefExpression or MongoDateAddExpression or MongoCoalesceExpression
+                    or MongoElementRefExpression or MongoDateAddExpression or MongoCoalesceExpression or MongoClockExpression
                     or MongoMathExpression or MongoTrimExpression or MongoSubstringExpression or MongoReplaceExpression
                     or MongoStringFirstOrLastExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression
                 // Predicate/string-scalar leaves only render in $project via the aggregation dialect: decline a shape it can't render rather than fail at render time.
@@ -2475,7 +2475,7 @@ internal static class NativeProjectionBinder
                 break;
 
             // Gate 1c: conditional/date-part (`x.Flag ? x.Posts.Count : 0` needs the same subtree check).
-            case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression
+            case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression or MongoClockExpression
                 when IsArrayFreeComputedSubtree(leaf):
                 break;
 
@@ -2620,7 +2620,7 @@ internal static class NativeProjectionBinder
             MongoInExpression { Values: MongoConstantExpression } contains => IsArrayFreeComputedSubtree(contains.Field),
             // A regex Field can be a Distinct alias ref; an element ref is a plain path read (never $size), so it can't abort a fallback on a missing array.
             MongoElementRefExpression => true,
-            MongoFieldExpression or MongoConstantExpression or MongoParameterExpression => true,
+            MongoFieldExpression or MongoConstantExpression or MongoParameterExpression or MongoClockExpression => true,
             MongoNumericTypeBracketExpression => true,
             // A null/missing test of a stored element (a complex value): a plain path read.
             MongoElementNullCheckExpression => true,

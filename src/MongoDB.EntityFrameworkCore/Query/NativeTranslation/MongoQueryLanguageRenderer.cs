@@ -662,6 +662,8 @@ internal sealed partial class MongoQueryLanguageRenderer
             MongoConvertExpression => false,
             MongoConditionalExpression => false,
             MongoCoalesceExpression => false,
+            // "$$NOW" is an ordinary string in the query dialect.
+            MongoClockExpression => false,
             MongoDatePartExpression => false,
             MongoDateAddExpression => false,
             MongoStringIndexOfExpression => false,
