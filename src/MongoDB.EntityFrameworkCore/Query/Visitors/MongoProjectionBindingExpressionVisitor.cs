@@ -151,11 +151,14 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                 return BindArrayValueLeaf(expression);
 
             // `DateTime.Now` and what is computed from it: the server's clock gives the instant, and C# expects the local time.
-            case MemberExpression or MethodCallExpression or BinaryExpression
-                when QueryExpression.Select.Route == NativeRoute.Projection
-                     && expression.Type == typeof(DateTime)
-                     && RuntimeClock.IsLocalDateTime(expression):
-                return Expression.Call(BindWholeLeaf(expression), nameof(DateTime.ToLocalTime), null);
+            case MemberExpression or MethodCallExpression or BinaryExpression or UnaryExpression or ConditionalExpression
+                when QueryExpression.Select.Route == NativeRoute.Projection && RuntimeClock.IsLocalDateTime(expression):
+                return RuntimeClock.ReadAsLocalTime(expression, BindWholeLeaf(expression));
+
+            // Any other date computed from the clock is what C# expects as it is.
+            case MemberExpression or MethodCallExpression or BinaryExpression or UnaryExpression or NewExpression
+                when QueryExpression.Select.Route == NativeRoute.Projection && RuntimeClock.IsClockDate(expression):
+                return BindWholeLeaf(expression);
 
             // A row-independent Convert/member-of-constant leaf left on the shaper (HasClientEvaluatedProjectionLeaf,
             // IsRowIndependentLeaf). Nothing is projected for it, so the arms below would bind an alias $project never

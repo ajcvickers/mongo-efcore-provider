@@ -51,14 +51,11 @@ internal enum MongoDatePart
 /// <see cref="MongoDateTimeOffsetLocalExpression"/>) via the matching MQL date operator. Aggregation dialect only;
 /// must never be admitted by <c>MongoQueryLanguageRenderer.IsQueryDialectRenderable</c>.
 /// </summary>
-internal sealed class MongoDatePartExpression(MongoExpression operand, MongoDatePart part, string? timeZone = null) : MongoExpression
+internal sealed class MongoDatePartExpression(MongoExpression operand, MongoDatePart part) : MongoExpression
 {
     public MongoExpression Operand { get; } = operand;
 
     public MongoDatePart Part { get; } = part;
-
-    /// <summary>The time zone the part is taken in, or <see langword="null"/> for UTC.</summary>
-    public string? TimeZone { get; } = timeZone;
 
     /// <summary>
     /// Whether <paramref name="node"/> is a <see cref="MongoDatePart.TimeOfDay"/> leaf (milliseconds, not a

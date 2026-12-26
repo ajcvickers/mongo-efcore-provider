@@ -112,8 +112,38 @@ public class MongoClockExpressionTests
     {
         Assert.Null(Translate(r => DateTime.UtcNow.ToString() == "x"));
         Assert.Null(Translate(r => r.Created < DateTimeOffset.Now.DateTime));
-        Assert.Null(Translate(r => DateTime.Now.Ticks > 0));
     }
+
+    private static string Zone
+        => ClientTimeZone.GetServerName(TimeZoneInfo.Local)!;
+
+    private const string DateAndTime = "'%Y-%m-%dT%H:%M:%S.%L'";
+
+    // A clock time has no time zone, so adding to it and taking its parts are the operations for UTC.
+    [Fact]
+    public void Local_time_is_moved_as_a_clock_time()
+        => Assert.Equal(
+            "{ '$expr' : { '$gt' : ['$Created', { '$dateFromString' : { 'dateString' : { '$dateToString' : { 'date' : { '$dateAdd' : { 'startDate' : "
+            + "{ '$dateFromString' : { 'dateString' : { '$dateToString' : { 'date' : '$$NOW', 'format' : " + DateAndTime + ", 'timezone' : '" + Zone + "' } } } }, "
+            + "'unit' : 'hour', 'amount' : -7 } }, 'format' : " + DateAndTime + " } }, 'timezone' : '" + Zone + "' } }] } }",
+            Render(r => r.Created > DateTime.Now.AddHours(-7)));
+
+    [Fact]
+    public void Local_time_that_is_not_moved_needs_no_conversion()
+        => Assert.Equal("{ '$expr' : { '$gt' : ['$Created', '$$NOW'] } }", Render(r => r.Created > DateTime.Now));
+
+    [Fact]
+    public void Today_is_midnight_in_the_time_zone()
+        => Assert.Equal(
+            "{ '$expr' : { '$gt' : ['$Created', { '$dateTrunc' : { 'date' : '$$NOW', 'unit' : 'day', 'timezone' : '" + Zone + "' } }] } }",
+            Render(r => r.Created > DateTime.Today));
+
+    [Fact]
+    public void Months_of_a_DateTimeOffset_are_those_of_its_own_clock()
+        => Assert.Equal(
+            "{ '$expr' : { '$gt' : ['$Sent.DateTime', { '$dateAdd' : { 'startDate' : { '$dateAdd' : { 'startDate' : { '$dateAdd' : { 'startDate' : '$$NOW', "
+            + "'unit' : 'minute', 'amount' : 330 } }, 'unit' : 'month', 'amount' : 1 } }, 'unit' : 'minute', 'amount' : { '$multiply' : [330, -1] } } }] } }",
+            Render(r => r.Sent > DateTimeOffset.UtcNow.ToOffset(new TimeSpan(5, 30, 0)).AddMonths(1)));
 
     [Theory]
     [InlineData("Europe/London", "Europe/London")]

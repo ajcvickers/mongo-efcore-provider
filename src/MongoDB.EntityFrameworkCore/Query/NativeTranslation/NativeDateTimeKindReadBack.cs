@@ -324,6 +324,7 @@ internal static class NativeDateTimeKindReadBack
             MongoDatePartExpression { Part: MongoDatePart.Date } datePart
                 => ReferencesKindSensitiveDate(datePart.Operand, select, level),
             MongoConvertExpression convert => ReferencesKindSensitiveDate(convert.Operand, select, level),
+            MongoTimeZoneExpression timeZone => ReferencesKindSensitiveDate(timeZone.Operand, select, level),
             MongoConditionalExpression conditional
                 => ReferencesKindSensitiveDate(conditional.IfTrue, select, level)
                    || ReferencesKindSensitiveDate(conditional.IfFalse, select, level),

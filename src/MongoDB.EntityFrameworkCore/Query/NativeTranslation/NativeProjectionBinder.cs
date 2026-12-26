@@ -137,7 +137,8 @@ internal static class NativeProjectionBinder
 
                 // Single-argument ctor-only DTO (`x => new CustomerDtoWithEntityInCtor(x)`; Members is null for a named-type construction). The read side
                 // (MongoProjectionBindingExpressionVisitor.VisitNew) resolves every Members-null argument under one ambient ProjectionMember, safe only with one argument.
-                case NewExpression { Members: null, Arguments: { Count: 1 } ctorArguments }:
+                // `new DateTimeOffset(DateTime.Now)` is a value that the server computes whole.
+                case NewExpression { Members: null, Arguments: { Count: 1 } ctorArguments } when !RuntimeClock.IsClockDate(_selector.Body):
                     return TryBindSingleCtorArgument(ctorArguments[0]);
 
                 // Multi-argument ctor-only DTO (`new CustomerListItem(x.CustomerID, x.City)`): like the wrapped arm with positional member names, committed via
@@ -1609,6 +1610,7 @@ internal static class NativeProjectionBinder
                     or MongoConvertExpression
                     or MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression
                     or MongoElementRefExpression or MongoDateAddExpression or MongoCoalesceExpression or MongoClockExpression
+                    or MongoTimeZoneExpression
                     or MongoMathExpression or MongoTrimExpression or MongoSubstringExpression or MongoReplaceExpression
                     or MongoStringFirstOrLastExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression
                 // Predicate/string-scalar leaves only render in $project via the aggregation dialect: decline a shape it can't render rather than fail at render time.
@@ -2483,6 +2485,7 @@ internal static class NativeProjectionBinder
 
             // Gate 1c: conditional/date-part (`x.Flag ? x.Posts.Count : 0` needs the same subtree check).
             case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression or MongoClockExpression
+                    or MongoTimeZoneExpression
                 when IsArrayFreeComputedSubtree(leaf):
                 break;
 
@@ -2613,6 +2616,8 @@ internal static class NativeProjectionBinder
             MongoCoalesceExpression coalesce
                 => IsArrayFreeComputedSubtree(coalesce.Left) && IsArrayFreeComputedSubtree(coalesce.Right),
             MongoDatePartExpression datePart => IsArrayFreeComputedSubtree(datePart.Operand),
+            MongoTimeZoneExpression timeZone => IsArrayFreeComputedSubtree(timeZone.Operand),
+            MongoDateAddExpression when MongoClockExpression.IsOnlySourceOf(expression) => true,
             MongoDateTimeOffsetLocalExpression local => IsArrayFreeComputedSubtree(local.Operand),
             MongoMathExpression math => math.Operands.All(IsArrayFreeComputedSubtree),
             MongoTrimExpression trim

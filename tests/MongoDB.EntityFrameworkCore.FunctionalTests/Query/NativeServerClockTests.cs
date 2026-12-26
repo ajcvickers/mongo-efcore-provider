@@ -94,7 +94,8 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
         ["Now"] = q => q.Where(x => x.At < DateTime.Now),
         ["Today"] = q => q.Where(x => x.At < DateTime.Today),
         ["Today range"] = q => q.Where(x => x.At >= DateTime.Today.AddDays(-11) && x.At < DateTime.Today.AddDays(1)),
-        ["UtcNow.Date"] = q => q.Where(x => x.At.Date == DateTime.UtcNow.Date.AddDays(-10)),
+        // Midnight can pass between Start and the query.
+        ["UtcNow.Date"] = q => q.Where(x => x.At.Date == DateTime.UtcNow.Date.AddDays(-10) || x.At.Date == DateTime.UtcNow.Date.AddDays(-11)),
         ["not equal"] = q => q.Where(x => x.At != DateTime.UtcNow),
         ["Equals"] = q => q.Where(x => !x.At.Equals(DateTime.UtcNow)),
         ["CompareTo"] = q => q.Where(x => x.At.CompareTo(DateTime.UtcNow) < 0),
@@ -116,7 +117,9 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
         ["plus captured TimeSpan"] = q => { var span = -Span; return q.Where(x => x.At > DateTime.UtcNow + span); },
         ["added to the row"] = q => q.Where(x => x.At.AddDays(30) < DateTime.UtcNow),
         ["year"] = q => q.Where(x => x.At.Year < DateTime.UtcNow.Year),
-        ["local hour"] = q => q.Where(x => DateTime.Now.Hour >= 0),
+        ["local date"] = q => { var today = DateTime.Today; return q.Where(x => DateTime.Now.Date == today); },
+        ["local year"] = q => { var year = DateTime.Now.Year; return q.Where(x => DateTime.Now.Year == year); },
+        ["local ticks"] = q => { var ticks = DateTime.Today.Ticks; return q.Where(x => DateTime.Today.Ticks == ticks); },
         ["day of week"] = q => q.Where(x => DateTime.Now.DayOfWeek >= DayOfWeek.Sunday),
         ["ticks"] = q => q.Where(x => DateTime.UtcNow.Ticks > 630822816000000000),
         ["captured date"] = q => { var past = Start.AddYears(-1); return q.Where(x => DateTime.UtcNow > past && x.Days > 0); },
@@ -181,7 +184,60 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
         ["year"] = q => q.Select(x => DateTime.UtcNow.Year).ToList().Cast<object>(),
         ["DateTimeOffset.UtcNow"] = q => q.Select(x => DateTimeOffset.UtcNow).ToList().Select(v => (object)(Hours(v.UtcDateTime), v.Offset)),
         ["DateTimeOffset.Now"] = q => q.Select(x => new { x.Id, Now = DateTimeOffset.Now }).ToList().Select(v => (object)(Hours(v.Now.UtcDateTime), v.Now.Offset)),
+        ["DateTimeOffset.Now, days"] = q => q.Select(x => DateTimeOffset.Now.AddDays(200)).ToList().Select(Offset),
+        ["DateTimeOffset.Now, months"] = q => q.Select(x => new { x.Id, Next = DateTimeOffset.Now.AddMonths(7) }).ToList().Select(v => Offset(v.Next)),
+        ["DateTimeOffset, ToOffset"] = q => q.Select(x => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(345))).ToList().Select(Offset),
+        ["DateTimeOffset, ToOffset and months"]
+            = q => { var offset = TimeSpan.FromHours(-9); return q.Select(x => DateTimeOffset.UtcNow.ToOffset(offset).AddMonths(7)).ToList().Select(Offset); },
+        ["DateTimeOffset, ToLocalTime"] = q => q.Select(x => DateTimeOffset.UtcNow.AddDays(200).ToLocalTime()).ToList().Select(Offset),
+        ["DateTimeOffset, ToUniversalTime"] = q => q.Select(x => DateTimeOffset.Now.AddDays(200).ToUniversalTime()).ToList().Select(Offset),
+        ["DateTimeOffset, constructor"] = q => q.Select(x => new DateTimeOffset(DateTime.UtcNow)).ToList().Select(Offset),
+        ["DateTimeOffset, constructor and local time"] = q => q.Select(x => new DateTimeOffset(DateTime.Now.AddDays(200))).ToList().Select(Offset),
+        ["DateTimeOffset, hour"] = q => q.Select(x => new DateTimeOffset(DateTime.Today).AddDays(200).Hour).ToList().Cast<object>(),
+        ["DateTimeOffset, hour with an offset"]
+            = q => q.Select(x => new DateTimeOffset(DateTime.UtcNow.Date).ToOffset(TimeSpan.FromHours(3)).Hour).ToList().Cast<object>(),
         ["DateOnly"] = q => q.Select(x => DateOnly.FromDateTime(DateTime.Now)).ToList().Cast<object>(),
+        ["DateOnly, member"] = q => q.Select(x => new { x.Id, Day = DateOnly.FromDateTime(DateTime.Today) }).ToList().Select(v => (object)v.Day),
+        ["DateOnly, days"] = q => q.Select(x => DateOnly.FromDateTime(DateTime.Now).AddDays(200)).ToList().Cast<object>(),
+        ["DateOnly of a moved time"] = q => q.Select(x => DateOnly.FromDateTime(DateTime.Today.AddDays(200))).ToList().Cast<object>(),
+        ["DateOnly, UTC"] = q => q.Select(x => DateOnly.FromDateTime(DateTime.UtcNow)).ToList().Cast<object>(),
+        ["local hour"] = q => q.Select(x => DateTime.Now.Hour).ToList().Cast<object>(),
+        ["local hour of a moved date"] = q => q.Select(x => new { x.Id, DateTime.Today.AddDays(200).Hour }).ToList(),
+        ["local hour in a calculation"] = q => q.Select(x => DateTime.Now.Hour + 1).ToList().Cast<object>(),
+        ["local day of week"] = q => q.Select(x => DateTime.Now.DayOfWeek).ToList().Cast<object>(),
+        ["Today, days"] = q => q.Select(x => DateTime.Today.AddDays(200)).ToList().Select(Local),
+        ["Today, nullable"] = q => q.Select(x => (DateTime?)DateTime.Today).ToList().Select(v => Local(v!.Value)),
+        ["Today, ToUniversalTime"] = q => q.Select(x => DateTime.Today.ToUniversalTime()).ToList().Select(Local),
+        ["Today, array"] = q => q.Select(x => new[] { DateTime.Today, DateTime.Today.AddDays(200) }).ToList().SelectMany(v => v).Select(Local),
+        ["Today, constructor"] = q => q.Select(x => new Holder(DateTime.Today.AddDays(200))).ToList().Select(v => Local(v.Date)),
+        ["Today, constructor with several arguments"]
+            = q => q.Select(x => new Period(DateTime.Today, DateTime.Today.AddDays(200))).ToList().SelectMany(v => new[] { Local(v.From), Local(v.To) }),
+        ["Today, SelectMany"] = q => q.SelectMany(x => x.Items, (x, i) => new { i.N, DateTime.Today }).ToList().Select(v => Local(v.Today)),
+        ["Today, SelectMany of a value"] = q => q.SelectMany(x => x.Items, (x, i) => DateTime.Today).ToList().Select(Local),
+        ["Today, join"]
+            = q => q.Join(q, x => x.Id, y => y.Days, (x, y) => new { x.Id, DateTime.Today }).ToList().Select(v => Local(v.Today)).DefaultIfEmpty("none"),
+        ["Today, group"] = q => q.GroupBy(x => x.Days).Select(g => new { g.Key, DateTime.Today }).ToList().Select(v => Local(v.Today)),
+        ["Today, group key"] = q => q.GroupBy(x => DateTime.Today).Select(g => new { g.Key, Count = g.Count() }).ToList().Select(v => Local(v.Key)),
+        ["Today, Distinct"] = q => q.Select(x => DateTime.Today).Distinct().ToList().Select(Local),
+        ["Today, Concat"] = q => q.Select(x => DateTime.Today).Concat(q.Select(x => DateTime.Today.AddDays(200))).ToList().Order().Select(Local),
+        ["Today, First"] = q => [Local(q.Select(x => DateTime.Today.AddDays(200)).First())],
+        ["Today, Max"] = q => [Local(q.Max(x => DateTime.Today))],
+        ["Today, conditional over objects"]
+            = q => q.OrderBy(x => x.Id).Select(x => x.Days > 0 ? new Named { Id = x.Id, Date = DateTime.Today } : new Named { Id = x.Id }).ToList()
+                .Select(v => Local(v.Date)),
+        ["DateTimeOffset, constructor member"]
+            = q => q.Select(x => new { x.Id, At = new DateTimeOffset(DateTime.Now.AddDays(200)) }).ToList().Select(v => Offset(v.At)),
+        ["Today, member of a class"]
+            = q => q.Select(x => new Named { Id = x.Id, Date = DateTime.Today.AddDays(200) }).ToList().Select(v => Local(v.Date)),
+        ["Today, nested"] = q => q.Select(x => new { x.Id, Inner = new { DateTime.Today } }).ToList().Select(v => Local(v.Inner.Today)),
+        ["Today, conditional"]
+            = q => q.OrderBy(x => x.Id).Select(x => x.Days > 0 ? DateTime.Today : DateTime.Today.AddDays(200)).ToList().Select(Local),
+        ["Today, conditional member"]
+            = q => q.OrderBy(x => x.Id).Select(x => new { x.Id, Date = x.Days > 0 ? DateTime.Today : DateTime.Today.AddDays(200) }).ToList()
+                .Select(v => Local(v.Date)),
+        // A stored date is read as UTC, and the server's part of the values takes the same form.
+        ["Today or a stored date"] = q => q.OrderBy(x => x.Id).Select(x => x.Days > 0 ? DateTime.Today : x.At).ToList().Select(v => (object)v.ToUniversalTime()),
+        ["stored date or Today"] = q => q.OrderBy(x => x.Id).Select(x => x.Maybe ?? DateTime.Today).ToList().Select(v => (object)v.ToUniversalTime()),
         ["comparison"] = q => q.OrderBy(x => x.Id).Select(x => x.At < DateTime.UtcNow).ToList().Cast<object>(),
         ["conditional"] = q => q.OrderBy(x => x.Id).Select(x => x.At < DateTime.UtcNow ? "past" : "next").ToList(),
         ["coalesce"] = q => q.OrderBy(x => x.Id).Select(x => x.Maybe ?? DateTime.UtcNow).ToList().Select(Hours),
@@ -190,6 +246,46 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
         ["All"] = q => [q.All(x => x.At > DateTime.UtcNow.AddDays(-500))],
         ["Any"] = q => [q.Any(x => x.At > DateTime.UtcNow.AddDays(500))]
     };
+
+    // Computed from Today, which is the same for the expected and the actual value (except at midnight).
+    private static readonly Dictionary<string, Func<IQueryable<Row>, int, IQueryable<DateTime>>> Moves = new()
+    {
+        ["AddDays"] = (q, days) => q.Select(x => DateTime.Today.AddDays(days)),
+        ["AddDays, fraction"] = (q, days) => q.Select(x => DateTime.Today.AddDays(days + 0.25)),
+        ["AddMonths"] = (q, days) => q.Select(x => DateTime.Today.AddMonths(days / 30)),
+        ["AddHours"] = (q, days) => q.Select(x => DateTime.Today.AddHours(days * 24)),
+        ["AddMinutes"] = (q, days) => q.Select(x => DateTime.Today.AddMinutes(days * 24 * 60)),
+        ["AddMilliseconds"] = (q, days) => q.Select(x => DateTime.Today.AddMilliseconds(days * 24 * 3_600_000d)),
+        ["Add"] = (q, days) => q.Select(x => DateTime.Today.Add(TimeSpan.FromDays(days))),
+        ["Subtract"] = (q, days) => q.Select(x => DateTime.Today.Subtract(TimeSpan.FromDays(days))),
+        ["plus"] = (q, days) => q.Select(x => DateTime.Today + TimeSpan.FromDays(days)),
+        ["minus"] = (q, days) => q.Select(x => DateTime.Today - TimeSpan.FromDays(days)),
+        ["several"] = (q, days) => q.Select(x => DateTime.Today.AddDays(days).AddHours(5).AddMonths(6).AddMinutes(30)),
+        ["Date"] = (q, days) => q.Select(x => DateTime.Today.AddHours(days * 24 + 5).Date),
+        ["first of the month, DateTimeOffset"] = (q, days) =>
+        {
+            var toFirst = 1 - DateTime.Today.Day;
+            return q.Select(x => new DateTimeOffset(DateTime.Today.AddDays(toFirst)).AddMonths(days / 30).UtcDateTime);
+        },
+        ["DateTimeOffset, days"] = (q, days) => q.Select(x => new DateTimeOffset(DateTime.Today).AddDays(days).UtcDateTime),
+        ["to a DateTimeOffset"] = (q, days) => q.Select(x => new DateTimeOffset(DateTime.Today.AddDays(days)).UtcDateTime)
+    };
+
+    public record Holder(DateTime Date);
+
+    public record Period(DateTime From, DateTime To);
+
+    public class Named
+    {
+        public int Id { get; set; }
+        public DateTime Date { get; set; }
+    }
+
+    private static object Local(DateTime date)
+        => (date, date.Kind);
+
+    private static object Offset(DateTimeOffset date)
+        => (Hours(date.UtcDateTime), date.Offset);
 
     // Rounded, because the clock moves on between the expected and the actual value.
     private static object Hours(DateTime date)
@@ -222,6 +318,27 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
         Assert.Equal(Projections[name](Rows.AsQueryable()), Projections[name](db.Entities));
         Assert.Contains("$$NOW", Assert.Single(mql));
         Assert.DoesNotContain("$date\"", mql[0]);
+    }
+
+    public static TheoryData<string> MoveNames => [.. Moves.Keys];
+
+    // DateTime.Now is a clock time, and .NET adds to it without looking at the time zone. The clocks change between now and some of these days, if the
+    // time zone has daylight saving time; an instant plus the same number of hours is an hour off then.
+    [Theory, MemberData(nameof(MoveNames))]
+    public void Local_time_moves_by_the_clock_and_not_by_elapsed_time(string name)
+    {
+        using var db = CreateContext(Seed());
+        var move = Moves[name];
+        int[] days = [.. Enumerable.Range(1, 12).SelectMany(m => new[] { m * 30, m * -30 })];
+
+        var expected = days.Select(d => (d, Local(move(Rows.AsQueryable(), d).First()))).ToList();
+        Assert.Equal(expected, days.Select(d => (d, Local(move(db.Entities, d).First()))).ToList());
+
+        Assert.All(days, d =>
+        {
+            var date = move(Rows.AsQueryable(), d).First();
+            Assert.Equal(Rows.Count, move(db.Entities, d).Count(v => v == date));
+        });
     }
 
     // The query dialect compares a field with a date only if the document has a date there. $expr sorts a missing field below every date.
@@ -299,6 +416,27 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
 
         void AssertNow(DateTime actual)
             => Assert.InRange(actual, now.AddMinutes(-5), now.AddMinutes(5));
+    }
+
+    [Fact]
+    public void ExecuteUpdate_stores_the_offset_of_the_value()
+    {
+        using var db = CreateContext(Seed());
+        var row = db.Entities.Where(x => x.Id == 1);
+
+        AssertStored(DateTimeOffset.Now.AddDays(200), row.ExecuteUpdate(s => s.SetProperty(x => x.Offset, x => DateTimeOffset.Now.AddDays(200))));
+        AssertStored(DateTimeOffset.Now.AddMonths(7), row.ExecuteUpdate(s => s.SetProperty(x => x.Offset, x => DateTimeOffset.Now.AddMonths(7))));
+        AssertStored(DateTimeOffset.UtcNow.ToOffset(Span / 48), row.ExecuteUpdate(s => s.SetProperty(x => x.Offset, x => DateTimeOffset.UtcNow.ToOffset(Span / 48))));
+        AssertStored(DateTime.Today.AddDays(200), row.ExecuteUpdate(s => s.SetProperty(x => x.Offset, x => DateTime.Today.AddHours(200 * 24))));
+        AssertStored(DateTimeOffset.UtcNow, row.ExecuteUpdate(s => s.SetProperty(x => x.Offset, x => new DateTimeOffset(DateTime.UtcNow))));
+
+        void AssertStored(DateTimeOffset expected, int updated)
+        {
+            Assert.Equal(1, updated);
+            var actual = row.AsNoTracking().Single().Offset;
+            Assert.Equal(expected.Offset, actual.Offset);
+            Assert.InRange(actual, expected.AddMinutes(-5), expected.AddMinutes(5));
+        }
     }
 
     [Fact]

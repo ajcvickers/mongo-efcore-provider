@@ -41,8 +41,7 @@ internal enum MongoDateAddUnit
 /// Both operands are general expressions, so chained <c>.AddDays(...).AddMinutes(...)</c> nests.
 /// Value-only: must never be admitted by <c>MongoQueryLanguageRenderer.IsQueryDialectRenderable</c>.
 /// </remarks>
-internal sealed class MongoDateAddExpression(
-    MongoExpression startDate, MongoDateAddUnit unit, MongoExpression amount, string? timeZone = null)
+internal sealed class MongoDateAddExpression(MongoExpression startDate, MongoDateAddUnit unit, MongoExpression amount)
     : MongoExpression
 {
     public MongoExpression StartDate { get; } = startDate;
@@ -50,9 +49,6 @@ internal sealed class MongoDateAddExpression(
     public MongoDateAddUnit Unit { get; } = unit;
 
     public MongoExpression Amount { get; } = amount;
-
-    /// <summary>The time zone whose calendar a day, month or year is taken from, or <see langword="null"/> for UTC.</summary>
-    public string? TimeZone { get; } = timeZone;
 
     /// <inheritdoc />
     public override Type Type { get; } = startDate.Type;

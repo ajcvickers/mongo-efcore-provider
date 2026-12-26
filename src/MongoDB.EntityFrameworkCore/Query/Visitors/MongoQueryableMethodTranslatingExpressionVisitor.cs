@@ -1143,7 +1143,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
 
         var receiver = NativeCaseMapping.PeelResultMemberCaseMapping(valueExpression);
         var index = mongoQueryExpression.AddToProjection(receiver, alias);
-        var boundReceiver = new ProjectionBindingExpression(mongoQueryExpression, index, receiver.Type);
+        var boundReceiver = RuntimeClock.ReadAsLocalTime(receiver, new ProjectionBindingExpression(mongoQueryExpression, index, receiver.Type));
         return ReapplyCaseMapping(valueExpression, receiver, boundReceiver);
     }
 
@@ -1192,7 +1192,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         var receiver = NativeCaseMapping.PeelCaseMapping(valueExpression);
         var index = mongoQueryExpression.AddToProjection(receiver, alias);
         return ReapplyCaseMapping(
-            valueExpression, receiver, new ProjectionBindingExpression(mongoQueryExpression, index, receiver.Type));
+            valueExpression, receiver,
+            RuntimeClock.ReadAsLocalTime(receiver, new ProjectionBindingExpression(mongoQueryExpression, index, receiver.Type)));
     }
 
     /// <summary>
@@ -1928,7 +1929,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         }
 
         var index = mongoQueryExpression.AddToProjection(valueExpression, alias);
-        return new ProjectionBindingExpression(mongoQueryExpression, index, valueExpression.Type);
+        return RuntimeClock.ReadAsLocalTime(
+            valueExpression, new ProjectionBindingExpression(mongoQueryExpression, index, valueExpression.Type));
     }
 
     // BindProjectionByAlias for join results (EF-444). When the folded leaf (the join's shaper substituted in) is a whole-entity

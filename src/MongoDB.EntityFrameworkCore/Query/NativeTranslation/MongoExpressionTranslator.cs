@@ -657,6 +657,7 @@ internal sealed partial class MongoExpressionTranslator
             MongoRegexExpression regex => AllFieldsDefaultSerialized(regex.Field) && AllFieldsDefaultSerialized(regex.Term),
             MongoTupleExpression tuple => tuple.Elements.All(AllFieldsDefaultSerialized),
             MongoClockOffsetExpression clockOffset => AllFieldsDefaultSerialized(clockOffset.Instant),
+            MongoTimeZoneExpression timeZone => AllFieldsDefaultSerialized(timeZone.Operand),
             MongoMappedArrayReduceExpression mappedReduce => AllFieldsDefaultSerialized(mappedReduce.ElementExpression)
                 && (mappedReduce.ResultExpression is null || AllFieldsDefaultSerialized(mappedReduce.ResultExpression)),
             // The predicate of a filter compares its fields with values serialized as they are.

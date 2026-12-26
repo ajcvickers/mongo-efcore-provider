@@ -59,9 +59,47 @@ internal static class RuntimeClock
                MemberExpression { Member.Name: nameof(DateTime.Date), Expression: { } date } => IsLocalDateTime(date),
                MethodCallExpression { Method.Name: nameof(DateTime.ToLocalTime), Object: { } converted } => ContainsClock(converted),
                MethodCallExpression { Method.Name: not nameof(DateTime.ToUniversalTime), Object: { } moved } => IsLocalDateTime(moved),
+               BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce => IsLocalDateTime(coalesce.Left) && IsLocalDateTime(coalesce.Right),
                BinaryExpression sum => IsLocalDateTime(sum.Left),
+               ConditionalExpression conditional
+                   => IsLocalDateTime(conditional.IfTrue) && IsLocalOrNull(conditional.IfFalse)
+                      || IsLocalDateTime(conditional.IfFalse) && IsLocalOrNull(conditional.IfTrue),
                _ => false
            };
+
+    private static bool IsLocalOrNull(Expression node)
+        => node is ConstantExpression { Value: null } or DefaultExpression || IsLocalDateTime(node);
+
+    /// <summary>
+    /// Whether <paramref name="node"/> is a date computed from the clock and nothing else: <c>DateTimeOffset.UtcNow.ToOffset(o)</c>,
+    /// <c>DateOnly.FromDateTime(DateTime.Now)</c>. The server computes it whole, so no part of it is left to the reader.
+    /// </summary>
+    public static bool IsClockDate(Expression node)
+        => node.Type.UnwrapNullableType() is var type
+           && (type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(DateOnly))
+           && node switch
+           {
+               MemberExpression member => IsClockMember(member) || (member.Expression is { } receiver && IsClockDate(receiver)),
+               UnaryExpression { NodeType: ExpressionType.Convert } convert => IsClockDate(convert.Operand),
+               MethodCallExpression { Object: { } receiver } => IsClockDate(receiver),
+               MethodCallExpression { Method.Name: nameof(DateOnly.FromDateTime), Arguments: [{ } date] } => IsClockDate(date),
+               NewExpression { Arguments: [{ } date] } => IsClockDate(date),
+               BinaryExpression { NodeType: ExpressionType.Add or ExpressionType.Subtract } sum => IsClockDate(sum.Left),
+               _ => false
+           };
+
+    /// <summary>
+    /// Reads <paramref name="bound"/>, the value the server sent for <paramref name="leaf"/>, as a local time if that is what the leaf is
+    /// (<see cref="IsLocalDateTime"/>). Everything that binds a projected value has to call this.
+    /// </summary>
+    public static Expression ReadAsLocalTime(Expression leaf, Expression bound)
+        => IsLocalDateTime(leaf)
+            ? Expression.Convert(
+                Expression.Call(typeof(RuntimeClock), nameof(ToLocalTime), null, Expression.Convert(bound, typeof(DateTime?))), bound.Type)
+            : bound;
+
+    private static DateTime? ToLocalTime(DateTime? instant)
+        => instant?.ToLocalTime();
 
     /// <summary>
     /// Whether the value of <paramref name="node"/> is known before the query is sent: it reads no lambda parameter, no extension node other than

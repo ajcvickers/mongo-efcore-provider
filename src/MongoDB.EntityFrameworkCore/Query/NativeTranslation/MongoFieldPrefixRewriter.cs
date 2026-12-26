@@ -95,9 +95,9 @@ internal static class MongoFieldPrefixRewriter
                 Rewrite(c2.Test, prefix), Rewrite(c2.IfTrue, prefix), Rewrite(c2.IfFalse, prefix)),
             MongoCoalesceExpression co => new MongoCoalesceExpression(
                 Rewrite(co.Left, prefix), Rewrite(co.Right, prefix)),
-            MongoDatePartExpression dp => new MongoDatePartExpression(Rewrite(dp.Operand, prefix), dp.Part, dp.TimeZone),
+            MongoDatePartExpression dp => new MongoDatePartExpression(Rewrite(dp.Operand, prefix), dp.Part),
             MongoDateAddExpression da => new MongoDateAddExpression(
-                Rewrite(da.StartDate, prefix), da.Unit, Rewrite(da.Amount, prefix), da.TimeZone),
+                Rewrite(da.StartDate, prefix), da.Unit, Rewrite(da.Amount, prefix)),
             MongoStringIndexOfExpression io => new MongoStringIndexOfExpression(
                 Rewrite(io.Haystack, prefix), Rewrite(io.Needle, prefix),
                 io.Start is null ? null : Rewrite(io.Start, prefix)),
@@ -122,7 +122,9 @@ internal static class MongoFieldPrefixRewriter
             MongoElementNullCheckExpression nc => new MongoElementNullCheckExpression(prefix + "." + nc.Path, nc.IsNotNull),
             // Root-anchored by definition, so prefixing would be wrong.
             MongoOuterFieldExpression => expr,
-            MongoClockOffsetExpression co2 => new MongoClockOffsetExpression(Rewrite(co2.Instant, prefix), co2.TimeZone),
+            MongoClockOffsetExpression co2 => new MongoClockOffsetExpression(
+                Rewrite(co2.Instant, prefix), co2.OffsetMinutes is null ? null : Rewrite(co2.OffsetMinutes, prefix)),
+            MongoTimeZoneExpression tz => new MongoTimeZoneExpression(Rewrite(tz.Operand, prefix), tz.Operation, tz.TimeZone),
             MongoConcatExpression concat => new MongoConcatExpression(
                 concat.Operands.Select(o => Rewrite(o, prefix)).ToList()),
             MongoConstantExpression or MongoParameterExpression or MongoClockExpression => expr,

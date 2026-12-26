@@ -35,6 +35,7 @@ internal sealed class MongoClockExpression : MongoExpression
         => node switch
         {
             MongoClockExpression or MongoClockOffsetExpression => true,
+            MongoTimeZoneExpression timeZone => IsReadBy(timeZone.Operand),
             MongoDatePartExpression datePart => IsReadBy(datePart.Operand),
             MongoDateAddExpression dateAdd => IsReadBy(dateAdd.StartDate) || IsReadBy(dateAdd.Amount),
             MongoConvertExpression convert => IsReadBy(convert.Operand),
@@ -52,10 +53,19 @@ internal sealed class MongoClockExpression : MongoExpression
         => node switch
         {
             MongoClockExpression => true,
+            MongoTimeZoneExpression timeZone => IsOnlySourceOf(timeZone.Operand),
             MongoDatePartExpression datePart => IsOnlySourceOf(datePart.Operand),
-            MongoDateAddExpression { Amount: MongoConstantExpression or MongoParameterExpression } dateAdd => IsOnlySourceOf(dateAdd.StartDate),
+            MongoDateAddExpression dateAdd => IsOnlySourceOf(dateAdd.StartDate) && IsKnown(dateAdd.Amount),
             MongoConvertExpression convert => IsOnlySourceOf(convert.Operand),
-            MongoBinaryExpression { IsArithmetic: true, Right: MongoConstantExpression } arithmetic => IsOnlySourceOf(arithmetic.Left),
+            MongoBinaryExpression { IsArithmetic: true } arithmetic => IsOnlySourceOf(arithmetic.Left) && IsKnown(arithmetic.Right),
             _ => false
+        };
+
+    private static bool IsKnown(MongoExpression node)
+        => node switch
+        {
+            MongoConstantExpression or MongoParameterExpression => true,
+            MongoBinaryExpression { IsArithmetic: true } arithmetic => IsKnown(arithmetic.Left) && IsKnown(arithmetic.Right),
+            _ => IsOnlySourceOf(node)
         };
 }

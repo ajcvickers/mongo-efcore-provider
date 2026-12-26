@@ -25,12 +25,12 @@ namespace MongoDB.EntityFrameworkCore.Query.Expressions;
 /// Only a whole projection leaf or a bulk update value. A comparison reads the instants instead, because equal instants can be stored with
 /// different offsets. Aggregation dialect only.
 /// </remarks>
-internal sealed class MongoClockOffsetExpression(MongoExpression instant, string? timeZone) : MongoExpression
+internal sealed class MongoClockOffsetExpression(MongoExpression instant, MongoExpression? offsetMinutes) : MongoExpression
 {
     public MongoExpression Instant { get; } = instant;
 
-    /// <summary>The time zone that gives the offset, or <see langword="null"/> for no offset.</summary>
-    public string? TimeZone { get; } = timeZone;
+    /// <summary>The offset in minutes, or <see langword="null"/> for none.</summary>
+    public MongoExpression? OffsetMinutes { get; } = offsetMinutes;
 
     /// <inheritdoc />
     public override Type Type
