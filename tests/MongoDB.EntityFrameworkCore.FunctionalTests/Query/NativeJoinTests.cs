@@ -506,23 +506,13 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
     // Paging on BOTH sides of a 1:N join records both into one PipelineOps snapshot, which can be neither kept ahead
     // of the $lookup nor deferred past it. Declines: throws under NativeOnly, correct rows via fallback under Native.
     [Fact]
-    public void Paging_on_both_sides_of_a_one_to_many_join_declines_and_falls_back_correctly()
+    public void Paging_on_both_sides_of_a_one_to_many_join_goes_native()
     {
         var (owners, orderLines) = SeedTwoOwnersSharingThreeMatchingLines();
         var seed = new Seed(owners, [], orderLines);
 
-        using (var nativeOnly = CreateContext(seed, MongoQueryProvider.NativeOnly,
-                   nameof(Paging_on_both_sides_of_a_one_to_many_join_declines_and_falls_back_correctly) + "_nativeOnly"))
-        {
-            Assert.Throws<NativeTranslationNotSupportedException>(() =>
-                nativeOnly.Owners.OrderBy(o => o.Name).Take(1)
-                    .Join(nativeOnly.OrderLines, o => o.Region, ol => ol.Sku, (o, ol) => new { o.Name, ol.Quantity })
-                    .Take(2)
-                    .ToList());
-        }
-
-        using var native = CreateContext(seed, MongoQueryProvider.Native,
-            nameof(Paging_on_both_sides_of_a_one_to_many_join_declines_and_falls_back_correctly) + "_native");
+        using var native = CreateContext(seed, MongoQueryProvider.NativeOnly,
+            nameof(Paging_on_both_sides_of_a_one_to_many_join_goes_native));
 
         var actual = native.Owners.OrderBy(o => o.Name).Take(1)
             .Join(native.OrderLines, o => o.Region, ol => ol.Sku, (o, ol) => new { o.Name, ol.Quantity })
@@ -2049,24 +2039,18 @@ public class NativeJoinTests(TemporaryDatabaseFixture database) : IClassFixture<
     [Theory]
     [InlineData("ReferenceThenReference")]
     [InlineData("ReferenceThenCollection")]
-    public void Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data(string shape)
+    public void Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_goes_native(string shape)
     {
-        // A ThenInclude off the reference Include's target isn't admitted (TryResolveReferenceIncludeLevel requires a
-        // join-scope Inner leaf): declines under NativeOnly; Native falls back and must fully populate the chain.
         var seed = SeedOwnersOrdersAndLines();
         using var nativeOnly = CreateContext(seed, MongoQueryProvider.NativeOnly,
-            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data) + shape + "_nativeOnly");
-        Assert.Throws<NativeTranslationNotSupportedException>(() => RunReferenceIncludeShape(nativeOnly, shape));
-
-        using var native = CreateContext(seed, MongoQueryProvider.Native,
-            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data) + shape + "_native");
+            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_goes_native) + shape + "_nativeOnly");
         using var driverLinq = CreateContext(seed, MongoQueryProvider.DriverLinq,
-            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_falls_back_with_correct_data) + shape + "_driverLinq");
+            nameof(Reference_Include_with_a_ThenInclude_on_a_join_scope_leaf_goes_native) + shape + "_driverLinq");
 
         var expected = ExpectedReferenceIncludeShape(seed, shape);
         Assert.NotEmpty(expected);
 
-        Assert.Equal(expected, RunReferenceIncludeShape(native, shape));
+        Assert.Equal(expected, RunReferenceIncludeShape(nativeOnly, shape));
         Assert.Equal(expected, RunReferenceIncludeShape(driverLinq, shape));
     }
 

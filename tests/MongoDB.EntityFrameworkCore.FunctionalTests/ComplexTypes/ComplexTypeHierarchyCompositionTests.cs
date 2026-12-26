@@ -227,19 +227,11 @@ public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture datab
         Native(Run(db => [.. db.B.Where(x => x.Where.City == "Paris").Select(x => x.Name)]));
         PerMode(Run(db => [.. db.A.Select(x => x.Where.City).Union(db.B.Select(x => x.Where.City)).ToList().Order()]),
             ["Oslo", "Paris", "Rome"], Serves, Serves, Throws<InvalidOperationException>("cross-DbSet"));
-        // KNOWN PRE-EXISTING WRONG READ (not complex-specific; Jira candidate, not filed): in a join between two shared-type
-        // entity types of ONE CLR type (A joined to B, both Bag), the driver-LINQ path can't attribute a member of the inner
-        // side by CLR type and reads it through A's element names: B's `y.Where.City` answers A's decoy `Where.City`
-        // ("Paris") instead of `at.c` ("Oslo"), in Native and DriverLinq. A renamed SCALAR of B read on the same path is
-        // misread the same way (measured: `a1:Paris` for `y.City` stored as `c`); it only reads right when the join goes
-        // native. Not fixed here: the bridge needs per-parameter entity-type tracking. Pinned so a fix is noticed.
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
-        {
-            Assert.Equal(["a1:Paris", "a2:Paris"], Run(db => [.. db.A.Join(db.B, x => x.Where.Code, y => y.Where.Code, (x, y) => x.Name + ":" + y.Where.City).ToList().Order()])(mode));
-        }
-
-        Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(
-            () => Run(db => [.. db.A.Join(db.B, x => x.Where.Code, y => y.Where.Code, (x, y) => x.Name + ":" + y.Where.City)])(MongoQueryProvider.NativeOnly));
+        // A join between two shared-type entity types of one CLR type: each side is read through its own element names (#286), not B's
+        // `y.Where.City` through those of A, which answers the decoy.
+        Native(
+            Run(db => [.. db.A.Join(db.B, x => x.Where.Code, y => y.Where.Code, (x, y) => x.Name + ":" + y.Where.City).ToList().Order()]),
+            "a1:Oslo", "a2:Oslo");
     }
 
     // ── Owned types containing complex properties ─────────────────────────────────────────────────────────────

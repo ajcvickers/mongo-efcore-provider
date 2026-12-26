@@ -437,8 +437,8 @@ public class NativeJoinFilteredInnerTests(TemporaryDatabaseFixture database) : I
             ["A1:Rex", "B1:Fido"]);
 
     [Fact]
-    public void ThenInclude_on_the_inner_reference_Include_with_a_filtered_inner_declines_cleanly()
-        => AssertDeclinesNeverUnfiltered(
+    public void ThenInclude_on_the_inner_reference_Include_with_a_filtered_inner_keeps_the_filter()
+        => AssertModes(
             db => (from c in db.Set<Cust>()
                    join o in db.Set<Ord>().Where(o => o.Total < 500).Include(o => o.Cust).ThenInclude(c => c!.Region) on c.Id equals o.CustId
                    select new { c, o }).AsNoTracking().AsEnumerable()
