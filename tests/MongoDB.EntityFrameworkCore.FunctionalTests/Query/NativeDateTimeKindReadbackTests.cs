@@ -189,6 +189,17 @@ public class NativeDateTimeKindReadbackTests(TemporaryDatabaseFixture database) 
         Assert.Contains("Local", Assert.Throws<InvalidOperationException>(() => Execute(seed, MongoQueryProvider.DriverLinq, query)).Message);
     }
 
+    // The same in a final Select: the client evaluates it over the Local-kind value.
+    private void AssertEvaluatedOnTheClient(Func<IQueryable<Order>, IQueryable<Owner>, List<string>> query)
+    {
+        var seed = Seed();
+        var reference = Reference(seed, query);
+        Assert.NotEmpty(reference);
+        Assert.Equal(reference, Execute(seed, MongoQueryProvider.NativeOnly, query));
+        Assert.Equal(reference, Execute(seed, MongoQueryProvider.Native, query));
+        Assert.Contains("Local", Assert.Throws<InvalidOperationException>(() => Execute(seed, MongoQueryProvider.DriverLinq, query)).Message);
+    }
+
     private void AssertDeclines(Func<IQueryable<Order>, IQueryable<Owner>, List<string>> query)
     {
         var seed = Seed();
@@ -507,22 +518,22 @@ public class NativeDateTimeKindReadbackTests(TemporaryDatabaseFixture database) 
                 .AsEnumerable().Select(x => x.Key.Country + F(x.Key.D)).ToList());
 
     [Fact]
-    public void Computed_date_projection_over_a_local_kind_property_declines()
-        => AssertDeclinesLoudly((q, _) => q.Select(o => new { D = o.LocalDate.AddDays(1) }).AsEnumerable().Select(x => F(x.D)).ToList());
+    public void Computed_date_projection_over_a_local_kind_property_is_local()
+        => AssertEvaluatedOnTheClient((q, _) => q.Select(o => new { D = o.LocalDate.AddDays(1) }).AsEnumerable().Select(x => F(x.D)).ToList());
 
     [Fact]
-    public void Date_component_projection_over_a_local_kind_property_declines()
-        => AssertDeclinesLoudly((q, _) => q.Select(o => new { D = o.LocalDate.Date }).AsEnumerable().Select(x => F(x.D)).ToList());
+    public void Date_component_projection_over_a_local_kind_property_is_local()
+        => AssertEvaluatedOnTheClient((q, _) => q.Select(o => new { D = o.LocalDate.Date }).AsEnumerable().Select(x => F(x.D)).ToList());
 
     // The server computes TimeOfDay from the UTC instant, where C# reads the Local-kind value's local time of day
-    // (EF-459): native declines, and the driver-LINQ fallback refuses it like the other Local-kind date parts.
+    // (EF-459): the client evaluates it, and driver-LINQ refuses it like the other Local-kind date parts.
     [Fact]
-    public void TimeOfDay_projection_over_a_local_kind_property_declines()
-        => AssertDeclinesLoudly((q, _) => q.Select(o => new { T = o.LocalDate.TimeOfDay }).AsEnumerable().Select(x => x.T.Ticks.ToString()).ToList());
+    public void TimeOfDay_projection_over_a_local_kind_property_is_local()
+        => AssertEvaluatedOnTheClient((q, _) => q.Select(o => new { T = o.LocalDate.TimeOfDay }).AsEnumerable().Select(x => x.T.Ticks.ToString()).ToList());
 
     [Fact]
-    public void Bare_TimeOfDay_projection_over_a_local_kind_property_declines()
-        => AssertDeclinesLoudly((q, _) => q.Select(o => o.LocalDate.TimeOfDay).AsEnumerable().Select(t => t.Ticks.ToString()).ToList());
+    public void Bare_TimeOfDay_projection_over_a_local_kind_property_is_local()
+        => AssertEvaluatedOnTheClient((q, _) => q.Select(o => o.LocalDate.TimeOfDay).AsEnumerable().Select(t => t.Ticks.ToString()).ToList());
 
     [Fact]
     public void TimeOfDay_projection_over_a_utc_kind_property_stays_native()
@@ -686,13 +697,22 @@ public class NativeDateTimeKindReadbackTests(TemporaryDatabaseFixture database) 
         }
     }
 
-    // The outcome this fix chooses (D2): decline, not render. Native falls back to driver-LINQ, which throws.
+    // The shapes whose date part is only in the final Select.
+    private static readonly HashSet<string> EvaluatedOnTheClient =
+        ["Select_Hour", "Select_Date", "Select_Year_Month_Day", "Select_AddDays", "Nullable_Hour", "Anonymous_Select_Hour", "Owned_Hour"];
+
+    // The outcome this fix chooses (D2): decline, not render. The client evaluates a final Select; for the others, Native falls back to driver-LINQ, which throws.
     [Theory]
     [MemberData(nameof(LocalShapeNames))]
-    public void Date_part_over_a_local_kind_property_throws_in_every_mode(string shape)
+    public void Date_part_over_a_local_kind_property_is_local_in_a_final_Select_and_throws_elsewhere(string shape)
     {
         var seed = Seed();
         var query = LocalShape(shape);
+        if (EvaluatedOnTheClient.Contains(shape))
+        {
+            AssertEvaluatedOnTheClient((o, _) => query(o));
+            return;
+        }
 
         var ex = Assert.Throws<InvalidOperationException>(() => Execute(seed, MongoQueryProvider.Native, (o, _) => query(o)));
         Assert.Contains("Local", ex.Message);
