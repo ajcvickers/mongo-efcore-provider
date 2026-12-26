@@ -1574,7 +1574,10 @@ OrderDetails.{ "$match" : { "$expr" : { "$gt" : [{ "$pow" : ["$Discount", 2.0] }
     {
         await base.Select_mathf_round2(async);
 
-        AssertMql();
+        AssertMql(
+            """
+OrderDetails.{ "$match" : { "Quantity" : { "$lt" : 5 } } }
+""");
     }
 
     public override async Task Where_mathf_truncate(bool async)
@@ -1593,7 +1596,10 @@ OrderDetails.{ "$match" : { "$expr" : { "$gt" : [{ "$pow" : ["$Discount", 2.0] }
     {
         await base.Select_mathf_truncate(async);
 
-        AssertMql();
+        AssertMql(
+            """
+OrderDetails.{ "$match" : { "Quantity" : { "$lt" : 5 } } }
+""");
     }
 
     public override async Task Where_mathf_exp(bool async)

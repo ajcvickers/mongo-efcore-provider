@@ -5704,7 +5704,7 @@ Missions.
 
         AssertMql(
             """
-Tags.{ "$project" : { "A" : "$GearNickName", "B" : { "$toString" : "$_id" }, "_id" : 0 } }
+Tags.
 """);
     }
 #endif
@@ -6209,7 +6209,10 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
     {
         await base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_coalesce_result4(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Weapons", "localField" : "_lookup_Gear.FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "OwnerFullName" : { "$ne" : null } } }], "as" : "_lookup_Gear._lookup_Weapons" } }
+""");
     }
 #endif
 
@@ -6242,7 +6245,10 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
     {
         await base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_complex_projection_result(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Weapons", "localField" : "_lookup_Gear.FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "OwnerFullName" : { "$ne" : null } } }], "as" : "_lookup_Gear._lookup_Weapons" } }
+""");
     }
 #endif
 
@@ -6561,7 +6567,10 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
     {
         await base.DateTimeOffset_DateAdd_AddYears(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -6570,7 +6579,10 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
     {
         await base.DateTimeOffset_DateAdd_AddMonths(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -6579,7 +6591,10 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
     {
         await base.DateTimeOffset_DateAdd_AddDays(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -6588,7 +6603,10 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
     {
         await base.DateTimeOffset_DateAdd_AddHours(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -6597,7 +6615,10 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
     {
         await base.DateTimeOffset_DateAdd_AddMinutes(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -6606,7 +6627,10 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
     {
         await base.DateTimeOffset_DateAdd_AddSeconds(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -6615,7 +6639,10 @@ Missions.{ "$match" : { "$expr" : { "$eq" : [{ "$millisecond" : { "$dateAdd" : {
     {
         await base.DateTimeOffset_DateAdd_AddMilliseconds(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -7222,7 +7249,7 @@ Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$Co
 
         AssertMql(
             """
-Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$match" : { "_lookup_Commander._id" : { "$ne" : "Bar" } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" }, "_lookup_Commander._id" : { "$ne" : "Bar" } } }
 """);
     }
 #endif
@@ -7420,7 +7447,10 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
     {
         await base.TimeSpan_Hours(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -7429,7 +7459,10 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
     {
         await base.TimeSpan_Minutes(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -7438,7 +7471,10 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
     {
         await base.TimeSpan_Seconds(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -7447,7 +7483,10 @@ Weapons.{ "$lookup" : { "from" : "Weapons", "localField" : "SynergyWithId", "for
     {
         await base.TimeSpan_Milliseconds(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
@@ -7922,7 +7961,7 @@ Weapons.{ "$match" : { "$and" : [{ "AmmunitionType" : 1 }, { "$expr" : { "$ifNul
 
         AssertMql(
             """
-Weapons.{ "$project" : { "_v" : { "$and" : [{ "$eq" : ["$AmmunitionType", 1] }, { "$ifNull" : ["$IsAutomatic", false] }] }, "_id" : 0 } }
+Weapons.
 """);
     }
 #endif
@@ -7932,7 +7971,10 @@ Weapons.{ "$project" : { "_v" : { "$and" : [{ "$eq" : ["$AmmunitionType", 1] }, 
     {
         await base.Enum_ToString_is_client_eval(async);
 
-        AssertMql();
+        AssertMql(
+            """
+Gears.{ "$sort" : { "_id.SquadId" : 1, "_id.Nickname" : 1 } }
+""");
     }
 #endif
 
