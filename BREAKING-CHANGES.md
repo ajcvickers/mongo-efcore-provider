@@ -385,13 +385,16 @@ db.Sessions.Where(s => s.Expires < now);                                        
 
 `Today`, parts such as `DateTime.Now.Hour`, and `DateTime.Now.AddDays(1)` still use the time zone of the client. `DateTime.Now.AddHours(1)` and smaller units now add elapsed time, which differs by the change of the offset if daylight saving time begins or ends in between.
 
-A query throws if it needs a form of the current date and time that the server doesn't compute:
+In a `Select`, `DateTime.Now` and `DateTime.Today` now have the kind `Local`, as in .NET. They were returned as UTC values.
 
-* a comparison with a property that is stored in another form than a date, for example with `HasConversion` or `HasBsonRepresentation`
-* `ExecuteUpdate` of such a property
-* `ToString()` in a filter or an `ExecuteUpdate`, and `TimeOnly.FromDateTime`
+`ExecuteUpdate` throws if the value lambda uses the current date and time for a property that is stored in another form than a date, for example with `HasConversion` or `HasBsonRepresentation`.
 
-With `MongoQueryProvider.Native`, the default, some of these still run through the driver's LINQ provider, which uses the client's clock. So does the filter of a vector search, where the server doesn't accept its own clock.
+The server doesn't compute every form. These still run through the driver's LINQ provider, and **use the clock of the client**:
+
+* a comparison with a property that is stored in another form than a date
+* `ToString()` in a filter or an `ExecuteUpdate`, `TimeOnly.FromDateTime`, `TimeOfDay`, and `DateTimeOffset.UtcNow.DateTime` and `.Date`
+* a method of your own in a `Select`, such as `Select(s => Format(DateTime.UtcNow))`
+* the filter of a vector search, where the server doesn't accept its own clock
 
 #### Why
 
@@ -399,7 +402,7 @@ All clients of a database get the same time, whatever their own clocks say. EF C
 
 #### Mitigations
 
-To use the time of the client, or if a query throws, read the date and time into a variable before the query.
+To use the time of the client, read the date and time into a variable before the query. Do the same if an `ExecuteUpdate` throws.
 
 ## Breaking changes in 8.5.0 / 9.2.0 / 10.1.0
 

@@ -171,7 +171,12 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
     {
         ["UtcNow"] = q => q.Select(x => DateTime.UtcNow).ToList().Select(Hours),
         ["member"] = q => q.Select(x => new { x.Id, Now = DateTime.UtcNow }).ToList().Select(v => Hours(v.Now)),
-        ["Now"] = q => q.Select(x => DateTime.Now).ToList().Select(v => Hours(v.ToUniversalTime())),
+        ["Now"] = q => q.Select(x => DateTime.Now).ToList().Select(v => (object)(Hours(v.ToUniversalTime()), v.Kind)),
+        ["Today"] = q => q.Select(x => new { x.Id, DateTime.Today }).ToList().Select(v => (object)(v.Today, v.Today.Kind)),
+        ["Now, days"] = q => q.Select(x => DateTime.Now.AddDays(200)).ToList().Select(v => (object)(v.Date, v.Kind)),
+        ["LocalDateTime"] = q => q.Select(x => DateTimeOffset.UtcNow.LocalDateTime).ToList().Select(v => (object)(v.Date, v.Kind)),
+        ["Now, text"] = q => q.Select(x => DateTime.Now.ToString("yyyy-MM-dd HH K")).ToList(),
+        ["UtcNow, text"] = q => q.Select(x => DateTime.UtcNow.ToString("yyyy-MM-dd HH K")).ToList(),
         ["captured hours"] = q => { var hours = 1.5; return q.Select(x => DateTime.UtcNow.AddHours(hours)).ToList().Select(Hours); },
         ["year"] = q => q.Select(x => DateTime.UtcNow.Year).ToList().Cast<object>(),
         ["DateTimeOffset.UtcNow"] = q => q.Select(x => DateTimeOffset.UtcNow).ToList().Select(v => (object)(Hours(v.UtcDateTime), v.Offset)),

@@ -212,8 +212,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
             => db.Entities.Count(r => DateTime.UtcNow > threshold);
     }
 
-    // A projected closed clock subtree is a per-execution value too (it was baked, or fell back). Like driver-LINQ, it
-    // round-trips as a BSON date, so Local `Now` reads back as its UTC instant.
+    // A projected clock is a per-execution value too. It round-trips as a BSON date, which the native reader converts back to a local time for `Now`;
+    // driver LINQ returns the UTC instant.
     private static (DateTime Shifted, DateTime Now) ProjectClock(SingleEntityDbContext<Row> db)
         => db.Entities.Select(r => new { r.Foo, Shifted = DateTime.UtcNow.AddDays(1), Now = DateTime.Now })
             .AsEnumerable().Select(x => (x.Shifted, x.Now)).Single();
@@ -236,8 +236,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
         Assert.Equal(1, compilations);
         Assert.True(second.Shifted - first.Shifted >= TimeSpan.FromSeconds(1), $"{first.Shifted:o} -> {second.Shifted:o}");
         Assert.InRange(first.Shifted, before.AddDays(1).AddMilliseconds(-1), after.AddDays(1));
-        Assert.Equal(DateTimeKind.Utc, first.Now.Kind);
-        Assert.InRange(second.Now, before.AddMilliseconds(-1), after.AddMilliseconds(1));
+        Assert.Equal(mode == MongoQueryProvider.DriverLinq ? DateTimeKind.Utc : DateTimeKind.Local, first.Now.Kind);
+        Assert.InRange(second.Now.ToUniversalTime(), before.AddMilliseconds(-1), after.AddMilliseconds(1));
     }
 
     // The clock is read straight from DateTime.UtcNow inside the compiled per-execution evaluator (RuntimeClock), so it

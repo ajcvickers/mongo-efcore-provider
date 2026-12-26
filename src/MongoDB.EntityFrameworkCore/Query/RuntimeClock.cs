@@ -46,6 +46,24 @@ internal static class RuntimeClock
     }
 
     /// <summary>
+    /// Whether <paramref name="node"/> is a local <see cref="DateTime"/> computed from the clock: <c>DateTime.Now</c>, <c>DateTime.Today.AddDays(1)</c>,
+    /// <c>DateTimeOffset.UtcNow.LocalDateTime</c>. The server sends the instant, which the reader has to convert back.
+    /// </summary>
+    public static bool IsLocalDateTime(Expression node)
+        => node.Type.UnwrapNullableType() == typeof(DateTime)
+           && node switch
+           {
+               UnaryExpression { NodeType: ExpressionType.Convert } convert => IsLocalDateTime(convert.Operand),
+               MemberExpression member when IsClockMember(member) => member.Member.Name != nameof(DateTime.UtcNow),
+               MemberExpression { Member.Name: nameof(DateTimeOffset.LocalDateTime), Expression: { } offset } => ContainsClock(offset),
+               MemberExpression { Member.Name: nameof(DateTime.Date), Expression: { } date } => IsLocalDateTime(date),
+               MethodCallExpression { Method.Name: nameof(DateTime.ToLocalTime), Object: { } converted } => ContainsClock(converted),
+               MethodCallExpression { Method.Name: not nameof(DateTime.ToUniversalTime), Object: { } moved } => IsLocalDateTime(moved),
+               BinaryExpression sum => IsLocalDateTime(sum.Left),
+               _ => false
+           };
+
+    /// <summary>
     /// Whether the value of <paramref name="node"/> is known before the query is sent: it reads no lambda parameter, no extension node other than
     /// EF query parameters and no clock, and makes no non-deterministic call (<see cref="NonDeterministicCalls"/>).
     /// </summary>

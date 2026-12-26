@@ -150,6 +150,13 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                      && ExpressionEqualityComparer.Instance.Equals(arrayValueSource, expression):
                 return BindArrayValueLeaf(expression);
 
+            // `DateTime.Now` and what is computed from it: the server's clock gives the instant, and C# expects the local time.
+            case MemberExpression or MethodCallExpression or BinaryExpression
+                when QueryExpression.Select.Route == NativeRoute.Projection
+                     && expression.Type == typeof(DateTime)
+                     && RuntimeClock.IsLocalDateTime(expression):
+                return Expression.Call(BindWholeLeaf(expression), nameof(DateTime.ToLocalTime), null);
+
             // A row-independent Convert/member-of-constant leaf left on the shaper (HasClientEvaluatedProjectionLeaf,
             // IsRowIndependentLeaf). Nothing is projected for it, so the arms below would bind an alias $project never
             // emits: evaluate in place.
