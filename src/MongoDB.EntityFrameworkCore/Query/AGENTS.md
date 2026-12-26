@@ -610,7 +610,11 @@ Rendering (null/missing/dialect semantics):
     `IsSimpleValue`, an element predicate that reads it becomes a `MongoQuantifierExpression` instead of `$elemMatch` (`_readsClock`), and a vector search filter declines.
   - `$expr` sorts a missing field below every date, which the query dialect leaves out. `MissingComparesWithClock` guards every `<` with the clock, also for a required property;
     without it `ExecuteDelete(x => x.Created < DateTime.UtcNow)` deletes documents that don't have the field.
-  - Calendar operations on a local clock send the client's time zone by its IANA name (`ClientTimeZone`; the server rejects Windows names).
+  - A local `DateTime` (`Now`, `Today`) is held as a clock time, so parts and every `Add` work on it without a time zone, as in .NET. It becomes an instant only where it is
+    compared, stored or sent (`ToInstant`, `MongoTimeZoneExpression`), with the client's time zone by its IANA name (`ClientTimeZone`; the server rejects Windows names).
+    A `DateTimeOffset` is an instant and an offset in minutes.
+  - The server sends an instant, so everything that binds a projected value calls `RuntimeClock.ReadAsLocalTime` (a scalar `Max`/`Min` picks a local serializer, and a
+    group key is resolved back to what the key selector wrote). Where the value is read through a class map (a whole composite key), the query is declined.
   - `$dateAdd` takes whole amounts, so a fractional or captured `AddDays`, or a `TimeSpan`, is sent in milliseconds.
   - A `DateTimeOffset` clock compares the stored `DateTime`, the instant. `MongoClockOffsetExpression` builds the stored document, for a projection or a setter.
   - In `ExecuteUpdate` a value lambda (`x => DateTime.UtcNow`) is the server's; a value that isn't a lambda is the client's, as for `Guid.NewGuid()`.

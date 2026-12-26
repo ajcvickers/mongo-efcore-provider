@@ -57,6 +57,9 @@ internal static class RuntimeClock
                MemberExpression member when IsClockMember(member) => member.Member.Name != nameof(DateTime.UtcNow),
                MemberExpression { Member.Name: nameof(DateTimeOffset.LocalDateTime), Expression: { } offset } => ContainsClock(offset),
                MemberExpression { Member.Name: nameof(DateTime.Date), Expression: { } date } => IsLocalDateTime(date),
+               // The greatest or least of local times is one: `g.Max(x => DateTime.Today)`.
+               MethodCallExpression { Method.Name: "Max" or "Min", Object: null, Arguments: [_, { } selector] }
+                   => selector.UnwrapLambdaFromQuote() is { } lambda && IsLocalDateTime(lambda.Body),
                MethodCallExpression { Method.Name: nameof(DateTime.ToLocalTime), Object: { } converted } => ContainsClock(converted),
                MethodCallExpression { Method.Name: not nameof(DateTime.ToUniversalTime), Object: { } moved } => IsLocalDateTime(moved),
                BinaryExpression { NodeType: ExpressionType.Coalesce } coalesce => IsLocalDateTime(coalesce.Left) && IsLocalDateTime(coalesce.Right),
@@ -93,10 +96,17 @@ internal static class RuntimeClock
     /// (<see cref="IsLocalDateTime"/>). Everything that binds a projected value has to call this.
     /// </summary>
     public static Expression ReadAsLocalTime(Expression leaf, Expression bound)
-        => IsLocalDateTime(leaf)
-            ? Expression.Convert(
-                Expression.Call(typeof(RuntimeClock), nameof(ToLocalTime), null, Expression.Convert(bound, typeof(DateTime?))), bound.Type)
-            : bound;
+        => IsLocalDateTime(leaf) ? ToLocalTimeRead(bound) : bound;
+
+    /// <summary>Reads <paramref name="bound"/>, a value the server sent as an instant, as a local time.</summary>
+    public static Expression ToLocalTimeRead(Expression bound)
+        => Expression.Convert(
+            Expression.Call(typeof(RuntimeClock), nameof(ToLocalTime), null, Expression.Convert(bound, typeof(DateTime?))), bound.Type);
+
+    /// <summary>Whether <paramref name="shaper"/> is the result of <see cref="ToLocalTimeRead"/>.</summary>
+    public static bool IsReadAsLocalTime(Expression shaper)
+        => shaper is UnaryExpression { Operand: MethodCallExpression { Method: { Name: nameof(ToLocalTime) } method } }
+           && method.DeclaringType == typeof(RuntimeClock);
 
     private static DateTime? ToLocalTime(DateTime? instant)
         => instant?.ToLocalTime();

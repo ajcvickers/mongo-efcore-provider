@@ -114,7 +114,6 @@ or pass. About 700 version-cases moved from "asserts a failure" to passing, incl
 
 | Ticket | Comment subject | Description |
 | --- | --- | --- |
-| [CSHARP-5296](https://jira.mongodb.org/browse/CSHARP-5296) | `DateTimeOffset issue CSHARP-5296` | Driver-level: component access (`.Year`, `.Hour`, etc.) on the static `DateTimeOffset.Now` / `UtcNow` is not translated by the LINQ provider. Members of a stored `DateTimeOffset` property are handled by the provider itself (EF-218). |
 | [CSHARP-5836](https://jira.mongodb.org/browse/CSHARP-5836) | `Reverse not supported CSHARP-5836` | Driver-level: `Queryable.Reverse()` is not implemented in the driver's LINQ provider. |
 
 ## Upstream EF Core tickets — `dotnet/efcore#NNNNN`

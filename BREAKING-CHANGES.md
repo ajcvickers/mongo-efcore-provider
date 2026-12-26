@@ -383,7 +383,7 @@ var now = DateTime.UtcNow;
 db.Sessions.Where(s => s.Expires < now);                                        // the client's clock, as before
 ```
 
-`Today`, parts such as `DateTime.Now.Hour`, and `DateTime.Now.AddDays(1)` still use the time zone of the client. `DateTime.Now.AddHours(1)` and smaller units now add elapsed time, which differs by the change of the offset if daylight saving time begins or ends in between.
+`Now` and `Today` still use the time zone of the client. As in .NET, adding to them moves the time on the clock, also where daylight saving time begins or ends in between.
 
 In a `Select`, `DateTime.Now` and `DateTime.Today` now have the kind `Local`, as in .NET. They were returned as UTC values.
 
@@ -394,6 +394,9 @@ The server doesn't compute every form. These still run through the driver's LINQ
 * a comparison with a property that is stored in another form than a date
 * `ToString()` in a filter or an `ExecuteUpdate`, `TimeOnly.FromDateTime`, `TimeOfDay`, and `DateTimeOffset.UtcNow.DateTime` and `.Date`
 * a method of your own in a `Select`, such as `Select(s => Format(DateTime.UtcNow))`
+* a `Select` of nothing but the current time followed by `Max` or `Min`, such as `Select(s => DateTime.Today).Max()`
+* a ternary between two objects where one holds the current time
+* a `GroupBy` with a composite key that holds `Now` or `Today`, when the whole key is projected (`g.Key`)
 * the filter of a vector search, where the server doesn't accept its own clock
 
 #### Why

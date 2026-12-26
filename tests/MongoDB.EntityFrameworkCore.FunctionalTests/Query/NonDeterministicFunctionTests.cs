@@ -138,8 +138,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
         Assert.Equal(2, db.Entities.Where(o => o.Created < DateTimeOffset.UtcNow.AddDays(-1).UtcDateTime).Count());
     }
 
-    // F2: a closed clock subtree must be evaluated per EXECUTION. The native plan is compiled and cached once, so
-    // evaluating the clock at translation time bakes the first reading into every later execution.
+    // F2: a clock must be read at each EXECUTION. The native plan is compiled and cached once, so evaluating the clock
+    // at translation time would bake the first reading into every later execution.
     // One helper method => one lambda => one EF compiled-query cache entry.
     private static int CountRecent(SingleEntityDbContext<Row> db)
         => db.Entities.Count(r => r.Created <= DateTime.UtcNow.AddMilliseconds(0));
@@ -188,8 +188,8 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
             .Select(r => r.Foo).ToList());
     }
 
-    // A row-independent predicate holding a clock (the spec Where_datetime_* shape) goes native as a per-execution
-    // boolean, and is re-evaluated on the cached plan's second execution.
+    // A row-independent predicate holding a clock (the spec Where_datetime_* shape) is evaluated by the server, from
+    // its own clock, on the cached plan's second execution too.
     [Theory, InlineData(MongoQueryProvider.Native), InlineData(MongoQueryProvider.NativeOnly), InlineData(MongoQueryProvider.DriverLinq)]
     public async Task Closed_clock_predicate_is_evaluated_per_execution(MongoQueryProvider mode)
     {
@@ -240,8 +240,7 @@ public class NonDeterministicFunctionTests(TemporaryDatabaseFixture database)
         Assert.InRange(second.Now.ToUniversalTime(), before.AddMilliseconds(-1), after.AddMilliseconds(1));
     }
 
-    // The clock is read straight from DateTime.UtcNow inside the compiled per-execution evaluator (RuntimeClock), so it
-    // cannot be faked. Instead of fixed sleeps, the tests re-execute until the real clock passes a point
+    // The clock is the server's (the client's under DriverLinq), so it cannot be faked. Instead of fixed sleeps, the tests re-execute until the real clock passes a point
     // FutureSeconds ahead (typically ~FutureSeconds of wall time), and only assert the "not yet" state when the
     // clock was provably still before that point after the query returned (a slow machine skips that half rather than
     // flaking). A baked plan never changes its answer, so the poll times out and the test fails.

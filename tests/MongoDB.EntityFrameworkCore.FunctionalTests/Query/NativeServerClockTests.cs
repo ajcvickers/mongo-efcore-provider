@@ -1,4 +1,4 @@
-/* Copyright 2023-present MongoDB Inc.
+﻿/* Copyright 2023-present MongoDB Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -215,16 +215,16 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
         ["Today, SelectMany"] = q => q.SelectMany(x => x.Items, (x, i) => new { i.N, DateTime.Today }).ToList().Select(v => Local(v.Today)),
         ["Today, SelectMany of a value"] = q => q.SelectMany(x => x.Items, (x, i) => DateTime.Today).ToList().Select(Local),
         ["Today, join"]
-            = q => q.Join(q, x => x.Id, y => y.Days, (x, y) => new { x.Id, DateTime.Today }).ToList().Select(v => Local(v.Today)).DefaultIfEmpty("none"),
+            = q => q.Join(q, x => x.Id, y => y.Id, (x, y) => new { x.Id, DateTime.Today }).ToList().Select(v => Local(v.Today)).DefaultIfEmpty("none"),
         ["Today, group"] = q => q.GroupBy(x => x.Days).Select(g => new { g.Key, DateTime.Today }).ToList().Select(v => Local(v.Today)),
         ["Today, group key"] = q => q.GroupBy(x => DateTime.Today).Select(g => new { g.Key, Count = g.Count() }).ToList().Select(v => Local(v.Key)),
         ["Today, Distinct"] = q => q.Select(x => DateTime.Today).Distinct().ToList().Select(Local),
         ["Today, Concat"] = q => q.Select(x => DateTime.Today).Concat(q.Select(x => DateTime.Today.AddDays(200))).ToList().Order().Select(Local),
         ["Today, First"] = q => [Local(q.Select(x => DateTime.Today.AddDays(200)).First())],
         ["Today, Max"] = q => [Local(q.Max(x => DateTime.Today))],
-        ["Today, conditional over objects"]
-            = q => q.OrderBy(x => x.Id).Select(x => x.Days > 0 ? new Named { Id = x.Id, Date = DateTime.Today } : new Named { Id = x.Id }).ToList()
-                .Select(v => Local(v.Date)),
+        ["Today, Min"] = q => [Local(q.Min(x => DateTime.Today.AddDays(200)))],
+        ["Today, group Max"] = q => q.GroupBy(x => x.Days).Select(g => new { g.Key, Max = g.Max(x => DateTime.Today) }).ToList().Select(v => Local(v.Max)),
+        ["Today, group key part"] = q => q.GroupBy(x => new { x.Days, DateTime.Today }).Select(g => new { g.Key.Days, g.Key.Today }).ToList().Select(v => Local(v.Today)),
         ["DateTimeOffset, constructor member"]
             = q => q.Select(x => new { x.Id, At = new DateTimeOffset(DateTime.Now.AddDays(200)) }).ToList().Select(v => Offset(v.At)),
         ["Today, member of a class"]
@@ -465,8 +465,16 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
         AssertRefused(q => q.Where(x => x.Time < TimeOnly.FromDateTime(DateTime.UtcNow)));
         AssertRefused(q => q.Where(x => x.At < DateTimeOffset.Now.DateTime));
 
-        void AssertRefused(Func<IQueryable<Row>, IQueryable<Row>> query)
-            => Assert.Throws<NativeTranslationNotSupportedException>(() => query(db.Entities).ToList());
+        AssertRefused(q => q.Select(x => DateTime.Today).Max());
+        AssertRefused(q => q.Select(x => x.Days > 0 ? new Named { Id = x.Id, Date = DateTime.Today } : new Named { Id = x.Id }));
+        AssertRefused(q => q.GroupBy(x => new { x.Days, DateTime.Today }).Select(g => new { g.Key, Count = g.Count() }));
+
+        void AssertRefused<T>(Func<IQueryable<Row>, T> query)
+            => Assert.Throws<NativeTranslationNotSupportedException>(() =>
+            {
+                if (query(db.Entities) is System.Collections.IEnumerable rows)
+                    _ = rows.Cast<object>().ToList();
+            });
     }
 
     private static List<int> Ids(IQueryable<Row> rows)

@@ -723,11 +723,12 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
                     : BindProjectionByAlias(
                         mongoQueryExpression, NativeProjectionBinder.SyntheticBareProjectionAlias, selector.Body));
 
-        if (source.ShaperExpression is GroupByShaperExpression)
+        if (source.ShaperExpression is GroupByShaperExpression grouped)
         {
             // Bind the accumulators and finalize Grouping for a supported shape, else mark non-native. Either way the
             // rewritten shaper reads top-level aliases with no entity reference, so driver-LINQ can still push GroupBy down.
-            if (!NativeGroupByBinder.TryBindGroupProjection(mongoQueryExpression, selector, out var bareGroupLeafAlias))
+            if (!NativeGroupByBinder.TryBindGroupProjection(mongoQueryExpression, selector, out var bareGroupLeafAlias)
+                || ReadsWholeKeyWithLocalTime(selector, grouped.KeySelector))
             {
                 mongoQueryExpression.Select.MarkNotNativelyRepresentable();
             }
@@ -738,8 +739,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
             var groupShaper = mongoQueryExpression.Select.GroupsToWholeDocument
                 ? ((GroupByShaperExpression)source.ShaperExpression).GroupingEnumerable.ShaperExpression
                 : bareGroupLeafAlias != null
-                ? BindGroupMember(mongoQueryExpression, bareGroupLeafAlias, selector.Body)
-                : TryBuildGroupResultShaper(mongoQueryExpression, selector);
+                ? BindGroupMember(mongoQueryExpression, bareGroupLeafAlias, selector.Body, selector.Parameters[0], grouped.KeySelector)
+                : TryBuildGroupResultShaper(mongoQueryExpression, selector, grouped.KeySelector);
 
             // A shape we cannot rewrite keeps the placeholder GroupByShaperExpression; the gate rejects it under
             // NativeOnly and the driver reports it under Native.
@@ -1112,7 +1113,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     /// Builds the <c>GroupBy(key).Select(aggregate)</c> result shaper, rebinding each member to its top-level alias in the
     /// flattened <c>$group</c> output. <see langword="null"/> for a non-construction body.
     /// </summary>
-    private static Expression? TryBuildGroupResultShaper(MongoQueryExpression mongoQueryExpression, LambdaExpression selector)
+    private static Expression? TryBuildGroupResultShaper(
+        MongoQueryExpression mongoQueryExpression, LambdaExpression selector, Expression key)
     {
         // Decide admissibility fully before any BindGroupMember call, so a decline never leaves the query
         // half-populated. Bare bodies (e.g. `g.Sum(...)`) are bound by the caller's bareGroupLeafAlias branch.
@@ -1122,7 +1124,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         var boundValues = new Expression[members.Count];
         for (var i = 0; i < boundValues.Length; i++)
         {
-            boundValues[i] = BindGroupMember(mongoQueryExpression, members[i].MemberName, members[i].Value);
+            boundValues[i] = BindGroupMember(
+                mongoQueryExpression, members[i].MemberName, members[i].Value, selector.Parameters[0], key);
         }
 
         return selector.Body.RebuildProjectionMembers(boundValues);
@@ -1134,7 +1137,8 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
     // which must be registered instead of the raw MemberInitExpression (else a plain alias read of the whole nested type
     // misreads members; same carve-out as BindResultMember). A client case mapping (`K = g.Key.ToUpper()`) staged only its
     // receiver, which is read and the call re-applied client-side, null propagated.
-    private static Expression BindGroupMember(MongoQueryExpression mongoQueryExpression, string alias, Expression valueExpression)
+    private static Expression BindGroupMember(
+        MongoQueryExpression mongoQueryExpression, string alias, Expression valueExpression, ParameterExpression grouping, Expression key)
     {
         if (TryBindDocumentConstruction(mongoQueryExpression, alias, valueExpression, out var boundConstruction))
         {
@@ -1143,8 +1147,46 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
 
         var receiver = NativeCaseMapping.PeelResultMemberCaseMapping(valueExpression);
         var index = mongoQueryExpression.AddToProjection(receiver, alias);
-        var boundReceiver = RuntimeClock.ReadAsLocalTime(receiver, new ProjectionBindingExpression(mongoQueryExpression, index, receiver.Type));
+        var boundReceiver = RuntimeClock.ReadAsLocalTime(
+            ResolveGroupKey(receiver, grouping, key), new ProjectionBindingExpression(mongoQueryExpression, index, receiver.Type));
         return ReapplyCaseMapping(valueExpression, receiver, boundReceiver);
+    }
+
+    // A whole composite key is read through its class map, which can't know that a member of it is a local time.
+    private static bool ReadsWholeKeyWithLocalTime(LambdaExpression selector, Expression key)
+        => key.TryGetProjectionMembers(out var parts, allowPositionalConstructorArguments: true)
+           && parts.Any(p => RuntimeClock.IsLocalDateTime(p.Value))
+           && selector.Body.TryGetProjectionMembers(out var members, allowPositionalConstructorArguments: true)
+           && members.Any(m => m.Value is MemberExpression { Member.Name: "Key" } read && read.Expression == selector.Parameters[0]);
+
+    // What `g.Key` or `g.Key.Sub` was written as in the key selector, which is what says whether it is a local time.
+    private static Expression ResolveGroupKey(Expression value, ParameterExpression grouping, Expression key)
+    {
+        if (value is not MemberExpression member)
+        {
+            return value;
+        }
+
+        if (member.Member.Name == "Key" && member.Expression == grouping)
+        {
+            return key;
+        }
+
+        if (member.Expression is not MemberExpression { Member.Name: "Key" } inner || inner.Expression != grouping
+            || !key.TryGetProjectionMembers(out var parts, allowPositionalConstructorArguments: true))
+        {
+            return value;
+        }
+
+        foreach (var (name, part) in parts)
+        {
+            if (name == member.Member.Name)
+            {
+                return part;
+            }
+        }
+
+        return value;
     }
 
     // Re-applies the case-mapping chain peeled off `original` down to `receiver` over `boundReceiver`, null propagated as
@@ -1638,9 +1680,19 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         var bareSource = selector is null && predicate is null
             ? NativeCardinalityBinder.TryGetBareServerValueProjection(mongoQ, source.ShaperExpression)
             : null;
+        var reshaped = ReshapeShaperExpression(source, resultType);
         if (!NativeCardinalityBinder.TryBindAggregate(mongoQ, op, selector, predicate, resultType, bareSource))
+        {
             mongoQ.Select.MarkNotNativelyRepresentable();
-        return ReshapeShaperExpression(source, resultType);
+        }
+        // The greatest or least of local times is read back as one.
+        else if (op is MongoAggregateOperator.Max or MongoAggregateOperator.Min
+                 && (selector is null ? RuntimeClock.IsReadAsLocalTime(source.ShaperExpression) : RuntimeClock.IsLocalDateTime(selector.Body)))
+        {
+            return reshaped.UpdateShaperExpression(RuntimeClock.ToLocalTimeRead(reshaped.ShaperExpression));
+        }
+
+        return reshaped;
     }
 
     private static ShapedQueryExpression ReshapeShaperExpression(ShapedQueryExpression source, Type returnType)
