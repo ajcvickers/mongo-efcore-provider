@@ -582,8 +582,8 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
         // TryCreateEmptyCollection can't build the `??` substitute and the driver would render a bare
         // {"$size": "$Posts"} — aborting with "The argument to $size must be an array, but was of type: missing"
         // under explicit DriverLinq and on both late-decline routes. The gate asks the rewrite
-        // (IsFallbackSafeBareSizeLeaf -> TryMatchRewritableBareCountBody), so the server doesn't count. The
-        // native pipeline returns whole documents, and the client counts.
+        // (IsFallbackSafeBareSizeLeaf -> TryMatchRewritableBareCountBody), so that rewrite doesn't apply. The
+        // native $size is over $ifNull.
         var collection = SeedSet(nameof(Set_typed_collection_navigation_bare_count_reads_a_missing_array_as_empty));
         var prefix = "p";
 
@@ -890,7 +890,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
         // be rooted directly at the selector parameter, so `b.Home.Notes.Count` is never coalesced and the driver
         // would render a bare {"$size": "$Home.Notes"}, aborting with "The argument to $size must be an array, but
         // was of type: missing" under explicit DriverLinq and both late-decline routes. The gate declines a dotted
-        // array path, and the client counts.
+        // array path for the driver; the native $size is over $ifNull.
         var (collection, _) = SeedHop(nameof(Bare_count_leaf_through_an_owned_reference_HOP_reads_a_missing_array_as_empty));
         var prefix = "h";
 
@@ -931,7 +931,7 @@ public class NativeComputedBareProjectionTests(TemporaryDatabaseFixture database
     public void Bare_FILTERED_count_leaf_through_an_owned_reference_HOP_reads_a_missing_array_as_empty()
     {
         // Hop navigation, filtered kind. It would be safe (the driver's $map tolerates a missing array), but the
-        // dotted-path rule declines both size kinds so there is one rule to check, and the client counts.
+        // dotted-path rule declines both size kinds so there is one rule to check for the driver; natively both are counted by the server.
         var (collection, _) =
             SeedHop(nameof(Bare_FILTERED_count_leaf_through_an_owned_reference_HOP_reads_a_missing_array_as_empty));
         var prefix = "h";

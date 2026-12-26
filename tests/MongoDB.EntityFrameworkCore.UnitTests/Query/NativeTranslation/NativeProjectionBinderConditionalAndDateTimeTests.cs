@@ -112,9 +112,10 @@ public class NativeProjectionBinderConditionalAndDateTimeTests
     }
 
     [Fact]
-    public void Bare_conditional_over_an_owned_collection_count_is_declined_by_the_subtree_check()
+    public void Bare_conditional_over_an_owned_collection_count_is_admitted_only_if_it_runs_natively()
     {
         var mongoQ = TestQueryWithOwnedCollection();
+        mongoQ.AllowsComputedLeafBesideDocument = false;
         Expression<Func<Row, int>> selector = x => x.Flag ? x.Items.Count : 0;
 
         // A conditional top node passes the node-kind gate, but its IfTrue is a MongoSizeExpression; a fallback
@@ -123,5 +124,12 @@ public class NativeProjectionBinderConditionalAndDateTimeTests
         Assert.False(NativeProjectionBinder.TryPopulateNativeProjection(mongoQ, selector));
         Assert.Empty(mongoQ.Select.Projection);
         Assert.False(mongoQ.Select.IsBareProjection);
+
+        // The native pipeline reads a missing array as an empty one.
+        var native = TestQueryWithOwnedCollection();
+        native.AllowsComputedLeafBesideDocument = true;
+        Assert.True(NativeProjectionBinder.TryPopulateNativeProjection(native, selector));
+        Assert.Single(native.Select.Projection);
+        Assert.True(native.Select.IsBareProjection);
     }
 }

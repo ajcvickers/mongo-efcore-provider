@@ -2578,7 +2578,7 @@ internal static class NativeProjectionBinder
     /// <summary>
     /// Whether a bare size leaf's un-stripped driver fallback cannot abort on a missing or null array (gate 1a's precondition). The unfiltered arm asks the rewrite's own matcher
     /// (<see cref="TryMatchRewritableBareCountBody"/>) rather than restating it (restatements have drifted before), which covers navigation rooting (non-dotted path) and empty-collection constructibility
-    /// (an <c>ISet&lt;Post&gt;</c> navigation declines: <c>NativeComputedBareProjectionTests.Set_typed_collection_navigation_bare_count_is_declined_and_answers_correctly</c>). The captured-chain shape can't be
+    /// (an <c>ISet&lt;Post&gt;</c> navigation declines: <c>NativeComputedBareProjectionTests.Set_typed_collection_navigation_bare_count_reads_a_missing_array_as_empty</c>). The captured-chain shape can't be
     /// checked at bind time, so read the result as "safe as far as the selector can tell".
     /// </summary>
     /// <remarks>

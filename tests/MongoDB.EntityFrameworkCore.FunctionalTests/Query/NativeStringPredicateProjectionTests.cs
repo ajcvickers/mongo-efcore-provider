@@ -121,14 +121,13 @@ public class NativeStringPredicateProjectionTests(TemporaryDatabaseFixture datab
     }
 
     [Fact]
-    public void Lifted_relational_comparison_projection_declines()
+    public void Lifted_relational_comparison_projection_is_false_for_null()
     {
-        // .NET answers false for null < 5, but $lt orders null/missing below every number.
-        var (context, _) = Seed(nameof(Lifted_relational_comparison_projection_declines));
+        // .NET answers false for null < 5, but $lt orders null/missing below every number, so the client compares. Rank is null or missing in every row.
+        var (context, _) = Seed(nameof(Lifted_relational_comparison_projection_is_false_for_null));
         using (context)
         {
-            Assert.Throws<NativeTranslationNotSupportedException>(
-                () => context.Entities.Select(x => x.Rank < 5).ToList());
+            Assert.Equal([false, false, false, false], context.Entities.Select(x => x.Rank < 5).ToList());
         }
     }
 

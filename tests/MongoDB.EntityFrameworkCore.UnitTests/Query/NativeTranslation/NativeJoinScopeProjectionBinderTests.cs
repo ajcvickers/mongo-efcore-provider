@@ -357,17 +357,18 @@ public class NativeJoinScopeProjectionBinderTests
     }
 
     [Fact]
-    public void Declines_when_a_sibling_leaf_reached_through_the_whole_entity_reference_is_untranslatable()
+    public void An_untranslatable_sibling_leaf_reached_through_the_whole_entity_reference_leaves_the_projection_to_the_client()
     {
         // `new { o, Foo = o.Name.ToUpper() }`: the whole Outer leaf is native but the ToUpper sibling isn't.
-        // One untranslatable sibling must decline the whole projection — no partial commit.
+        // One untranslatable sibling must decline the whole $project — no partial commit.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, Foo = o.Name.ToUpper() }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
         Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Single(mongoQ.Lookups);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQ.Select.Route);
+        Assert.True(mongoQ.Select.EvaluatesProjectionOnClient);
     }
 
     [Fact]
@@ -411,17 +412,18 @@ public class NativeJoinScopeProjectionBinderTests
     }
 
     [Fact]
-    public void Declines_a_shape_outside_this_chunks_scope()
+    public void An_untranslatable_leaf_over_a_join_leaves_the_projection_to_the_client()
     {
-        // A method call over a join-scope member is untranslatable; it declines the whole projection, including
+        // A method call over a join-scope member is untranslatable; it declines the whole $project, including
         // the sibling that would have translated.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { Upper = o.Name.ToUpper(), r.Total }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
         Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Single(mongoQ.Lookups);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQ.Select.Route);
+        Assert.True(mongoQ.Select.EvaluatesProjectionOnClient);
     }
 
     /// <summary>
@@ -438,19 +440,20 @@ public class NativeJoinScopeProjectionBinderTests
     }
 
     [Fact]
-    public void Declines_a_leaf_whose_alias_collides_with_the_joins_own_lookup_alias()
+    public void A_leaf_whose_alias_collides_with_the_joins_own_lookup_alias_is_left_to_the_client()
     {
         // AddToProjection uniquifies aliases by appending a counter, and the join already holds "_lookup_<Nav>".
         // Unguarded, the shaper would read "_lookup_Orders0" while $project wrote "_lookup_Orders" — a silently
-        // dropped value. Both leaves translate, so only the alias-collision check can decline this.
+        // dropped value. Both leaves translate, so only the alias-collision check can decline the $project.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId,
                 (o, r) => new CollidingAliasDto { Name = o.Name, _lookup_Orders = r.Total }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
         Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Single(mongoQ.Lookups);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQ.Select.Route);
+        Assert.True(mongoQ.Select.EvaluatesProjectionOnClient);
     }
 
     [Fact]

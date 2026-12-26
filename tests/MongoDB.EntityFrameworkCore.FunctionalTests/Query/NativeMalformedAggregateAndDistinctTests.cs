@@ -248,50 +248,53 @@ public class NativeMalformedAggregateAndDistinctTests(TemporaryDatabaseFixture d
     }
 
     /// <summary>
-    /// A byte-backed enum's cast to its underlying type (<c>(byte)x.EB</c>) isn't relabeled natively: it declines under
-    /// NativeOnly, and Native falls back to main's answers (probe on upstream/main dec7e26f, EF10). A coverage gap, not
-    /// wrong data.
+    /// A byte-backed enum's cast to its underlying type (<c>(byte)x.EB</c>) isn't relabeled natively. In a final Select the client casts the
+    /// value it reads from the whole document, so a missing or null element answers as it does when the entity is loaded, where the driver
+    /// answers as for a projected member. Under <c>Distinct</c> it declines.
     /// </summary>
     [Fact]
-    public void Underlying_cast_of_a_byte_backed_enum_declines_and_falls_back_to_main()
+    public void Underlying_cast_of_a_byte_backed_enum_is_evaluated_on_the_client_and_declines_under_Distinct()
     {
-        var collection = Seed(nameof(Underlying_cast_of_a_byte_backed_enum_declines_and_falls_back_to_main));
+        var collection = Seed(nameof(Underlying_cast_of_a_byte_backed_enum_is_evaluated_on_the_client_and_declines_under_Distinct));
         Func<IQueryable<Item>, string>[] shapes =
         [
             q => Sorted(q.Select(x => (byte)x.EB)),
             q => Sorted(q.Select(x => new { V = (byte)x.EB }).AsEnumerable().Select(a => a.V)),
-            q => Sorted(q.Select(x => (byte)x.EB).Distinct()),
         ];
         string[] main = ["0", Throws, "0,1,2", Throws, Throws];
+        string[] entities = [Throws, "0", Throws, "0,1,2", Throws];
 
+        Assert.Equal(entities, RunPerRowSet(collection, MongoQueryProvider.NativeOnly, q => Sorted(q.AsEnumerable().Select(x => (byte)x.EB)), entities));
         foreach (var run in shapes)
         {
-            using (var db = CreateContext(collection, MongoQueryProvider.NativeOnly))
-            {
-                Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(
-                    () => run(db.Entities.AsNoTracking()));
-            }
-
-            Assert.Equal(main, RunPerRowSet(collection, MongoQueryProvider.Native, run, main));
+            Assert.Equal(entities, RunPerRowSet(collection, MongoQueryProvider.NativeOnly, run, entities));
+            Assert.Equal(entities, RunPerRowSet(collection, MongoQueryProvider.Native, run, entities));
             Assert.Equal(main, RunPerRowSet(collection, MongoQueryProvider.DriverLinq, run, main));
         }
+
+        using (var db = CreateContext(collection, MongoQueryProvider.NativeOnly))
+        {
+            Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(
+                () => db.Entities.AsNoTracking().Select(x => (byte)x.EB).Distinct().ToList());
+        }
+
+        Assert.Equal(main, RunPerRowSet(collection, MongoQueryProvider.Native, q => Sorted(q.Select(x => (byte)x.EB).Distinct()), main));
     }
 
     /// <summary>
-    /// An enum stored as a string isn't relabeled bare (its stored value isn't the integer): the cast still declines natively.
+    /// An enum stored as a string isn't relabeled bare (its stored value isn't the integer): the client casts it, and where the server would need the number the query declines.
     /// </summary>
     [Fact]
-    public void Underlying_cast_of_a_string_stored_enum_still_declines()
+    public void Underlying_cast_of_a_string_stored_enum_is_evaluated_on_the_client_and_declines_under_Distinct()
     {
-        var collection = Seed(nameof(Underlying_cast_of_a_string_stored_enum_still_declines));
+        var collection = Seed(nameof(Underlying_cast_of_a_string_stored_enum_is_evaluated_on_the_client_and_declines_under_Distinct));
 
-        foreach (var distinct in new[] { false, true })
-        {
-            using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
-            var q = db.Entities.AsNoTracking().Where(x => x.Title == "a").Select(x => (int)x.EStr);
-            Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(
-                () => (distinct ? q.Distinct() : q).ToList());
-        }
+        using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
+        var rows = db.Entities.AsNoTracking().Where(x => x.Title == "a");
+        var value = Assert.Single(rows.Select(x => (int)x.EStr).ToList());
+        Assert.Equal((int)rows.Single().EStr, value);
+        Assert.NotEqual(0, value);
+        Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(() => rows.Select(x => (int)x.EStr).Distinct().ToList());
     }
 
     public class Labelled

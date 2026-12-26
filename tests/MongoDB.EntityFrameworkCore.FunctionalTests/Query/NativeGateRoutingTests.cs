@@ -430,15 +430,15 @@ public class NativeGateRoutingTests(TemporaryDatabaseFixture database)
     }
 
     [Fact]
-    public void D_string_computed_projection_throws_under_NativeOnly()
+    public void D_string_computed_projection_without_a_translation_is_evaluated_on_the_client()
     {
         // Only numeric arithmetic and string concatenation (see NativeStringConcatTests) computed leaves go native;
-        // PadLeft has no native translation, so NativeOnly throws.
-        var collection = SeedCustomer(nameof(D_string_computed_projection_throws_under_NativeOnly));
+        // PadLeft has no native translation, so the client evaluates it.
+        var collection = SeedCustomer(nameof(D_string_computed_projection_without_a_translation_is_evaluated_on_the_client));
 
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.Select(c => new { Greeting = c.Name.PadLeft(10) }).ToList());
+        Assert.Equal(["       Bob", "     Alice", "     Carol"],
+            db.Entities.Select(c => new { Greeting = c.Name.PadLeft(10) }).ToList().Select(r => r.Greeting).Order(StringComparer.Ordinal));
     }
 
     [Fact]

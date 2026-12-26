@@ -167,18 +167,27 @@ public class ComplexTypeDerivedShaperJoinTests(TemporaryDatabaseFixture database
     }
 
     [Fact]
-    public void Explicit_join_to_an_OfType_set_is_not_served()
+    public void Explicit_join_to_an_OfType_set_reads_the_derived_type_only()
     {
-        // PRE-EXISTING (not caused by this slice): a Join whose inner source is OfType<TDerived>() is neither native nor
-        // expressible by the driver ("Expression not supported"). Jira candidate (not filed): support
-        // a discriminator-narrowed join inner. Pinned so it never returns rows unnoticed.
-        var collection = Seed(nameof(Explicit_join_to_an_OfType_set_is_not_served));
-        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        // The driver can't express a Join whose inner source is OfType<TDerived>() ("Expression not supported").
+        var collection = Seed(nameof(Explicit_join_to_an_OfType_set_reads_the_derived_type_only));
+        var expected = Outcome(collection, MongoQueryProvider.NativeOnly, db =>
         {
-            Assert.ThrowsAny<Exception>(() => Outcome(collection, mode,
-                db => db.People.Join(db.People.OfType<Employee>(), p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
-                    .Select(x => new { x.p, x.e.Level }).ToList().Select(x => x.p.Name + x.Level)));
+            var people = db.People.AsNoTracking().ToList();
+            return people.Join(people.OfType<Employee>(), p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => p.Name + e.Level);
+        });
+        Assert.Equal(2, expected.Count);
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            Assert.Equal(expected.Order(), Run(mode).Order());
         }
+
+        Assert.ThrowsAny<Exception>(() => Run(MongoQueryProvider.DriverLinq));
+
+        List<string> Run(MongoQueryProvider mode)
+            => Outcome(collection, mode,
+                db => db.People.Join(db.People.OfType<Employee>(), p => p.ReferrerId, e => (ObjectId?)e.Id, (p, e) => new { p, e })
+                    .Select(x => new { x.p, x.e.Level }).ToList().Select(x => x.p.Name + x.Level));
     }
 
     [Fact]

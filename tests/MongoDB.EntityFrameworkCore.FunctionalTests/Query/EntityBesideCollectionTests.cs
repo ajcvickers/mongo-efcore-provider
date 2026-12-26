@@ -238,18 +238,12 @@ public class EntityBesideCollectionTests(TemporaryDatabaseFixture database) : IC
         }
     }
 
-    [Theory] // NativeOnly refuses a conditional entity (#288).
+    [Theory]
     [MemberData(nameof(Modes))]
     public void Collection_is_loaded_when_the_entity_before_it_is_not(MongoQueryProvider mode, QueryTrackingBehavior tracking)
     {
         using var db = CreateContext(mode, tracking);
         var query = db.Parents.OrderBy(p => p.Id).Select(p => new { Parent = p.Id > 1 ? p : null, Kids = p.Kids.ToList() });
-        if (mode == MongoQueryProvider.NativeOnly)
-        {
-            Assert.Throws<NativeTranslationNotSupportedException>(() => query.ToList());
-            return;
-        }
-
         Assert.Equal([$"- [{Ann} {Bob}]", $"{Quinn} []"], query.ToList().Select(r => $"{Describe(r.Parent)} {Describe(r.Kids)}"));
     }
 

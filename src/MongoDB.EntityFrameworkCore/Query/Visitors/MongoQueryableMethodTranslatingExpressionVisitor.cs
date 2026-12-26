@@ -1051,7 +1051,9 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
            && mongoQueryExpression.Select is { Route: NativeRoute.WholeEntity, HasComputedLeafBesideDocument: false, EvaluatesProjectionOnClient: false } select
            && select.JoinScope is null
            && select.UnwindSource is null
-           && !mongoQueryExpression.IsJoinQuery;
+           && !mongoQueryExpression.IsJoinQuery
+           // An owned type in a collection of its own isn't in the document, and would be read as null.
+           && !mongoQueryExpression.CollectionExpression.EntityType.GetNavigations().Any(n => n.TargetEntityType.IsOwned() && !n.IsOnDependent && !n.IsEmbedded());
 
     // The same for the rows of a join, whose documents hold the joined ones.
     private static bool CanEvaluateJoinedProjectionOnClient(MongoQueryExpression mongoQueryExpression, LambdaExpression selector)

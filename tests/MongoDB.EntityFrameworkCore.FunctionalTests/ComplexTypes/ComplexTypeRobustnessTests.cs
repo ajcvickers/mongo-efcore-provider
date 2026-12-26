@@ -1710,18 +1710,27 @@ public class ComplexTypeRobustnessTests(TemporaryDatabaseFixture database) : ICl
                 Assert.All(outcomes[1..], o => Assert.Contains(fallback, o));
             }
         }
+        else if (RefusedByTheDriver.TryGetValue(shape, out var refusal))
+        {
+            Assert.Equal(served[..2], outcomes[..2]);
+            Assert.Contains(refusal, outcomes[2]);
+        }
         else
         {
             Assert.Equal(served, outcomes.ToArray());
         }
     }
 
+    // Shapes the client evaluates natively and explicit DriverLinq refuses.
+    private static readonly Dictionary<string, string> RefusedByTheDriver = new()
+    {
+        ["nullable_getvalueordefault"] = "GetValueOrDefault()) because unable to determine which serializer to use for the result."
+    };
+
     // Measured: shapes that decline natively (null = the fallback serves the hand-written rows; otherwise the fallback
     // fails loudly with this fragment). None returns default rows; the rest are native and right in every mode.
     private static readonly Dictionary<string, string?> DecliningAuditShapes = new()
     {
         ["efprop_unmapped_leaf"] = null,
-        ["method_over_leaf"] = null,
-        ["nullable_getvalueordefault"] = "GetValueOrDefault()) because unable to determine which serializer to use for the result."
     };
 }

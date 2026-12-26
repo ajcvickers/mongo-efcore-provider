@@ -300,24 +300,19 @@ public class NativeNullableMemberTests(TemporaryDatabaseFixture database) : ICla
     }
 
     [Fact]
-    public void HasValue_as_a_projection_leaf_still_declines_and_is_unchanged_by_this_slice()
+    public void HasValue_as_a_projection_leaf_is_false_for_a_missing_element()
     {
-        var collection = SeedRagged(nameof(HasValue_as_a_projection_leaf_still_declines_and_is_unchanged_by_this_slice));
+        var collection = SeedRagged(nameof(HasValue_as_a_projection_leaf_is_false_for_a_missing_element));
 
-        // HasValue is only handled in predicate position (TranslateNode), so as a projection leaf it declines.
-        // Deliberate: for a missing element DriverLinq answers True while CLR semantics (and, by $expr semantics,
-        // a native rendering) answer False, so going native would diverge from the DriverLinq oracle — though it
-        // would move toward CLR semantics. Pinned so a widening flips this tripwire.
-        using (var db = CreateContext(collection, MongoQueryProvider.NativeOnly))
+        // HasValue is only handled in predicate position (TranslateNode), so as a projection leaf the client evaluates it.
+        // For a missing element DriverLinq answers True, where C# answers False.
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
-            Assert.Throws<NativeTranslationNotSupportedException>(() =>
-                db.Entities.AsNoTracking().OrderBy(x => x.Title)
-                    .Select(x => new {x.Title, H = x.Score.HasValue}).ToList());
+            using var db = CreateContext(collection, mode);
+            Assert.Equal(["r1_ten=True", "r2_null=False", $"r3_missing={mode == MongoQueryProvider.DriverLinq}", "r4_three=True"],
+                db.Entities.AsNoTracking().OrderBy(x => x.Title).Select(x => new {x.Title, H = x.Score.HasValue})
+                    .ToList().Select(a => $"{a.Title}={a.H}"));
         }
-
-        AssertParity(collection, db => db.Entities.AsNoTracking().OrderBy(x => x.Title)
-            .Select(x => new {x.Title, H = x.Score.HasValue})
-            .ToList().Select(a => $"{a.Title}={a.H}").ToList());
     }
 
     /// <summary>

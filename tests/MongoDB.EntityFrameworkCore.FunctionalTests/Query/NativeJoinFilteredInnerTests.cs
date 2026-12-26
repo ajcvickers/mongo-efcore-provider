@@ -417,12 +417,10 @@ public class NativeJoinFilteredInnerTests(TemporaryDatabaseFixture database) : I
                    select new { c, d }).AsNoTracking().AsEnumerable().Select(x => $"{x.c.Id}:{x.d.Name}").OrderBy(s => s).ToList(),
             ["A1:Rex", "A1:Zed", "B1:Fido"]);
 
-    // Projecting only scalars off a derived join inner is a separate native limitation (the inner scope is the root type,
-    // the member's is the derived type) and declines. It is the silent case: without the narrowing, Tom the Cat comes back
-    // as a Dog named Tom.
+    // Without the narrowing, Tom the Cat would come back as a Dog named Tom.
     [Fact]
     public void Derived_entity_set_as_a_join_inner_projected_to_scalars_never_returns_the_sibling_type()
-        => AssertDeclinesNeverUnfiltered(
+        => AssertModes(
             db => (from c in db.Set<Cust>()
                    join d in db.Set<Dog>() on c.Id equals d.OwnerId
                    select new { c.Id, d.Name }).AsEnumerable().Select(x => $"{x.Id}:{x.Name}").OrderBy(s => s).ToList(),

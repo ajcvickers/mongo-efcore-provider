@@ -405,9 +405,10 @@ public class NativeProjectionBinderBareBodyTests
     }
 
     [Fact]
-    public void Bare_collection_count_leaf_through_an_owned_reference_HOP_is_declined()
+    public void Bare_collection_count_leaf_through_an_owned_reference_HOP_is_admitted_only_if_it_runs_natively()
     {
         var mongoQ = TestQuery();
+        mongoQ.AllowsComputedLeafBesideDocument = false;
 
         // Lowered spelling so the hop is declined by the rewrite matcher's IsNavigationOnParameter check (receiver
         // is `o.Address`) rather than at its first test.
@@ -418,17 +419,25 @@ public class NativeProjectionBinderBareBodyTests
         // rewrite's matcher, which accepts only a navigation on the selector parameter. Admitting it would commit
         // a projection the rewrite can't coalesce, and the driver's un-stripped push-down would abort on a
         // missing/null array. End-to-end:
-        // NativeComputedBareProjectionTests.Bare_count_leaf_through_an_owned_reference_HOP_is_declined_and_answers_correctly.
+        // NativeComputedBareProjectionTests.Bare_count_leaf_through_an_owned_reference_HOP_reads_a_missing_array_as_empty.
         Assert.False(NativeProjectionBinder.TryPopulateNativeProjection(mongoQ, selector));
         Assert.Empty(mongoQ.Select.Projection);
         Assert.False(mongoQ.Select.IsBareProjection);
+
+        // The native pipeline reads a missing array as an empty one.
+        var native = TestQuery();
+        native.AllowsComputedLeafBesideDocument = true;
+        Assert.True(NativeProjectionBinder.TryPopulateNativeProjection(native, selector));
+        Assert.Single(native.Select.Projection);
+        Assert.True(native.Select.IsBareProjection);
         Assert.Null(mongoQ.Select.BareProjectionTier);
     }
 
     [Fact]
-    public void Bare_FILTERED_collection_count_leaf_through_an_owned_reference_HOP_is_declined_too()
+    public void Bare_FILTERED_collection_count_leaf_through_an_owned_reference_HOP_is_admitted_only_if_it_runs_natively()
     {
         var mongoQ = TestQuery();
+        mongoQ.AllowsComputedLeafBesideDocument = false;
         Expression<Func<Order, int>> selector = o => o.Address.Notes.Count(n => n.Text == "x");
 
         // Held to the same dotted-path rule for uniformity, although $map would tolerate a missing array: one rule
@@ -436,23 +445,38 @@ public class NativeProjectionBinderBareBodyTests
         Assert.False(NativeProjectionBinder.TryPopulateNativeProjection(mongoQ, selector));
         Assert.Empty(mongoQ.Select.Projection);
         Assert.False(mongoQ.Select.IsBareProjection);
+
+        // The native pipeline reads a missing array as an empty one.
+        var native = TestQuery();
+        native.AllowsComputedLeafBesideDocument = true;
+        Assert.True(NativeProjectionBinder.TryPopulateNativeProjection(native, selector));
+        Assert.Single(native.Select.Projection);
+        Assert.True(native.Select.IsBareProjection);
     }
 
     [Fact]
-    public void Bare_collection_count_leaf_over_a_navigation_type_the_rewrite_cannot_build_an_empty_for_is_declined()
+    public void Bare_collection_count_leaf_over_a_navigation_type_the_rewrite_cannot_build_an_empty_for_is_admitted_only_if_it_runs_natively()
     {
         // A non-dotted path ("Lines"), but List<Line> is not assignable to ISet<Line>, so the rewrite can't build
         // the `??` substitute and the driver's push-down would render a bare {"$size": "$Lines"} that aborts on a
         // missing/null array. IsFallbackSafeBareSizeLeaf calls the rewrite's own matcher, so the gate knows every
         // dimension the rewrite does. End-to-end:
-        // NativeComputedBareProjectionTests.Set_typed_collection_navigation_bare_count_is_declined_and_answers_correctly.
+        // NativeComputedBareProjectionTests.Set_typed_collection_navigation_bare_count_reads_a_missing_array_as_empty.
         var mongoQ = TestSetQuery();
+        mongoQ.AllowsComputedLeafBesideDocument = false;
         Expression<Func<SetOrder, int>> selector =
             o => EF.Property<ISet<Line>>(o, "Lines").AsQueryable().Count();
 
         Assert.False(NativeProjectionBinder.TryPopulateNativeProjection(mongoQ, selector));
         Assert.Empty(mongoQ.Select.Projection);
         Assert.False(mongoQ.Select.IsBareProjection);
+
+        // The native pipeline reads a missing array as an empty one.
+        var native = TestSetQuery();
+        native.AllowsComputedLeafBesideDocument = true;
+        Assert.True(NativeProjectionBinder.TryPopulateNativeProjection(native, selector));
+        Assert.Single(native.Select.Projection);
+        Assert.True(native.Select.IsBareProjection);
         Assert.Null(mongoQ.Select.BareProjectionTier);
 
         // Control on the same model: a plain bare leaf still binds, so the decline isn't a broken fixture.
@@ -463,24 +487,33 @@ public class NativeProjectionBinderBareBodyTests
     }
 
     [Fact]
-    public void Bare_arithmetic_OVER_a_collection_count_is_declined_by_the_subtree_check()
+    public void Bare_arithmetic_OVER_a_collection_count_is_admitted_only_if_it_runs_natively()
     {
         var mongoQ = TestQuery();
+        mongoQ.AllowsComputedLeafBesideDocument = false;
         Expression<Func<Order, int>> selector = o => o.Lines.Count * 2;
 
         // The top node is arithmetic, so gate 1 admits it, but its operand is a MongoSizeExpression: the driver's
         // push-down renders a bare `$size` that aborts on a missing/null array (late decline under Native, or
         // DriverLinq). End-to-end:
-        // NativeComputedBareProjectionTests.Bare_arithmetic_over_a_collection_count_is_declined_and_answers_correctly.
+        // NativeComputedBareProjectionTests.Bare_arithmetic_over_a_collection_count_reads_a_missing_array_as_empty.
         Assert.False(NativeProjectionBinder.TryPopulateNativeProjection(mongoQ, selector));
         Assert.Empty(mongoQ.Select.Projection);
         Assert.False(mongoQ.Select.IsBareProjection);
+
+        // The native pipeline reads a missing array as an empty one.
+        var native = TestQuery();
+        native.AllowsComputedLeafBesideDocument = true;
+        Assert.True(NativeProjectionBinder.TryPopulateNativeProjection(native, selector));
+        Assert.Single(native.Select.Projection);
+        Assert.True(native.Select.IsBareProjection);
     }
 
     [Fact]
-    public void Bare_cast_OVER_a_collection_count_is_declined_by_the_subtree_check()
+    public void Bare_cast_OVER_a_collection_count_is_admitted_only_if_it_runs_natively()
     {
         var mongoQ = TestQuery();
+        mongoQ.AllowsComputedLeafBesideDocument = false;
         Expression<Func<Order, long>> selector = o => (long)(o.Lines.Count / 2.0);
 
         // Same hole through the cast arm; gate 1 has two admitting shapes and both need the subtree check. The
@@ -488,12 +521,20 @@ public class NativeProjectionBinderBareBodyTests
         Assert.False(NativeProjectionBinder.TryPopulateNativeProjection(mongoQ, selector));
         Assert.Empty(mongoQ.Select.Projection);
         Assert.False(mongoQ.Select.IsBareProjection);
+
+        // The native pipeline reads a missing array as an empty one.
+        var native = TestQuery();
+        native.AllowsComputedLeafBesideDocument = true;
+        Assert.True(NativeProjectionBinder.TryPopulateNativeProjection(native, selector));
+        Assert.Single(native.Select.Projection);
+        Assert.True(native.Select.IsBareProjection);
     }
 
     [Fact]
-    public void Bare_arithmetic_over_a_FILTERED_collection_count_is_declined_by_the_subtree_check()
+    public void Bare_arithmetic_over_a_FILTERED_collection_count_is_admitted_only_if_it_runs_natively()
     {
         var mongoQ = TestQuery();
+        mongoQ.AllowsComputedLeafBesideDocument = false;
         Expression<Func<Order, int>> selector = o => o.Lines.Count(l => l.Quantity > 0) * 2;
 
         // IsArrayFreeComputedSubtree is an allow-list containing neither size kind; this proves the filtered kind
@@ -501,6 +542,13 @@ public class NativeProjectionBinderBareBodyTests
         Assert.False(NativeProjectionBinder.TryPopulateNativeProjection(mongoQ, selector));
         Assert.Empty(mongoQ.Select.Projection);
         Assert.False(mongoQ.Select.IsBareProjection);
+
+        // The native pipeline reads a missing array as an empty one.
+        var native = TestQuery();
+        native.AllowsComputedLeafBesideDocument = true;
+        Assert.True(NativeProjectionBinder.TryPopulateNativeProjection(native, selector));
+        Assert.Single(native.Select.Projection);
+        Assert.True(native.Select.IsBareProjection);
     }
 
     [Fact]
@@ -709,7 +757,7 @@ public class NativeProjectionBinderBareBodyTests
     {
         // ISet<T>/IReadOnlySet<T> are EF-supported types List<T> isn't assignable to, so the rewrite declines —
         // and so does IsFallbackSafeBareSizeLeaf, which keeps the un-rewritten bare $size from being committed
-        // (see Bare_collection_count_leaf_over_a_navigation_type_the_rewrite_cannot_build_an_empty_for_is_declined).
+        // (see Bare_collection_count_leaf_over_a_navigation_type_the_rewrite_cannot_build_an_empty_for_is_admitted_only_if_it_runs_natively).
         var captured = CapturedSelectOfType(navigationType);
         var mongoQ = SyntheticBareQuery(captured);
 

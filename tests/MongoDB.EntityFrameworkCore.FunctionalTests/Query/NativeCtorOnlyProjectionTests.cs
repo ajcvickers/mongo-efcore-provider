@@ -329,18 +329,19 @@ public class NativeCtorOnlyProjectionTests(TemporaryDatabaseFixture database) : 
     }
 
     // An owned-reference operand beside the whole entity is not a whole-entity operand (after nav-expansion it is not a
-    // member chain off the selector parameter), so the binder declines. Only the NativeOnly decline is asserted: the
-    // Native/DriverLinq fallback for this shape throws NullReferenceException in BsonBinding.GetBsonDocument, as it
-    // did before this shape rule existed.
+    // member chain off the selector parameter), so the binder declines and the client evaluates the
+    // selector. DriverLinq throws NullReferenceException in BsonBinding.GetBsonDocument for this shape.
     [Fact]
-    public void Whole_entity_and_its_owned_reference_into_object_array_declines_under_native_only()
+    public void Whole_entity_and_its_owned_reference_into_object_array_is_evaluated_on_the_client()
     {
         var collection = SeedBlogWithAddress(
-            nameof(Whole_entity_and_its_owned_reference_into_object_array_declines_under_native_only));
+            nameof(Whole_entity_and_its_owned_reference_into_object_array_is_evaluated_on_the_client));
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel);
 
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.Select(b => new object[] { b, b.Address }).ToList());
+        var row = Assert.Single(db.Entities.Select(b => new object[] { b, b.Address }).ToList());
+        Assert.Equal("Alpha", Assert.IsType<Blog>(row[0]).Title);
+        Assert.Equal("NYC", Assert.IsAssignableFrom<Blog>(row[0]).Address.City);
+        Assert.Same(((Blog)row[0]).Address, row[1]);
     }
 
     // Control: no whole-entity operand, so this must not switch to whole-document fetching. It is the scalar container

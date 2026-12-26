@@ -120,21 +120,17 @@ public class NativeUntranslatableLeafDeclineTests(TemporaryDatabaseFixture datab
     }
 
     [Fact]
-    public void Narrowing_cast_over_an_EF_Property_chain_fails_loudly_in_every_mode()
+    public void Narrowing_cast_over_an_EF_Property_chain_is_evaluated_on_the_client()
     {
-        // `(float)EF.Property<double>(...)`: natively a narrowing cast declines; driver-LINQ then refuses the expression.
-        // Before the fix the binder threw ArgumentNullException (a null operand under Convert). Loud, never null rows.
-        var collection = Seed(nameof(Narrowing_cast_over_an_EF_Property_chain_fails_loudly_in_every_mode));
+        // `(float)EF.Property<double>(...)`: the server doesn't do a narrowing cast, so the client does; driver-LINQ refuses the expression.
+        var collection = Seed(nameof(Narrowing_cast_over_an_EF_Property_chain_is_evaluated_on_the_client));
         Func<IQueryable<House>, IEnumerable<float>> run = q => q.OrderBy(h => h.Title)
             .Select(h => new { V = (float)EF.Property<double>(EF.Property<Spot>(EF.Property<Home>(h, "Home"), "Spot"), "Lat") }).ToList()
             .Select(x => x.V);
-        Assert.Throws<MongoDB.EntityFrameworkCore.Query.NativeTranslation.NativeTranslationNotSupportedException>(
-            () => Run(collection, MongoQueryProvider.NativeOnly, run));
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
-        {
-            var ex = Assert.ThrowsAny<Exception>(() => Run(collection, mode, run));
-            Assert.Contains("Expression not supported", ex.Message);
-        }
+        Assert.Equal([1.5f, 2.5f], Run(collection, MongoQueryProvider.NativeOnly, run));
+        Assert.Equal([1.5f, 2.5f], Run(collection, MongoQueryProvider.Native, run));
+        var ex = Assert.ThrowsAny<Exception>(() => Run(collection, MongoQueryProvider.DriverLinq, run));
+        Assert.Contains("Expression not supported", ex.Message);
     }
     [Fact]
     public void EF_Property_of_an_unmapped_member_declines_and_falls_back_to_driver_linq()
