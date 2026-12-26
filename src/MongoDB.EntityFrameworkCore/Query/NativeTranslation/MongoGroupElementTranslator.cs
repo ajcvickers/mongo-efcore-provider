@@ -124,7 +124,7 @@ internal sealed class MongoGroupElementTranslator
         => node switch
         {
             MongoFieldExpression or MongoElementRefExpression or MongoOuterFieldExpression
-                or MongoConstantExpression or MongoParameterExpression => true,
+                or MongoConstantExpression or MongoParameterExpression or MongoClockExpression => true,
             MongoBinaryExpression
             {
                 Operator: MongoBinaryOperator.Add or MongoBinaryOperator.Subtract or MongoBinaryOperator.Multiply
@@ -133,6 +133,7 @@ internal sealed class MongoGroupElementTranslator
             MongoConvertExpression convert => PropagatesMissingAsNull(convert.Operand),
             MongoMathExpression math => IsNullPropagatingMathFunction(math.Function) && math.Operands.All(PropagatesMissingAsNull),
             MongoDatePartExpression datePart => PropagatesMissingAsNull(datePart.Operand),
+            MongoTimeZoneExpression timeZone => PropagatesMissingAsNull(timeZone.Operand),
             MongoCoalesceExpression coalesce => PropagatesMissingAsNull(coalesce.Left) && PropagatesMissingAsNull(coalesce.Right),
             MongoTrimExpression trim => PropagatesMissingAsNull(trim.Source) && (trim.Chars is null || PropagatesMissingAsNull(trim.Chars)),
             MongoReplaceExpression replace

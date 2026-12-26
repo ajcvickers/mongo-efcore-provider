@@ -1013,7 +1013,7 @@ internal sealed partial class MongoExpressionTranslator
         => operand is MongoArrayItemExpression or MongoCurrentElementExpression or MongoArrayAggregateExpression;
 
     // A constant or parameter in the stored form of an array's element.
-    private static MongoExpression? TranslateElementValue(Expression value, MongoArrayElementInfo element)
+    private MongoExpression? TranslateElementValue(Expression value, MongoArrayElementInfo element)
     {
         if (element.Serializer is null)
             return null;
@@ -1024,13 +1024,9 @@ internal sealed partial class MongoExpressionTranslator
                 name, forSerialization: null, valueType: value.Type, explicitSerializer: element.Serializer);
         }
 
-        // A clock is converted to its UTC instant, as a stored DateTime is.
-        if (RuntimeClock.IsRuntimeEvaluable(value))
-        {
-            return element.IsDefaultSerialized && value.Type.UnwrapNullableType() == typeof(DateTime)
-                ? TryCreateRuntimeClockParameter(value, forSerialization: null)
-                : null;
-        }
+        // A clock is an instant, as a stored DateTime is.
+        if (RuntimeClock.ContainsClock(value))
+            return element.IsDefaultSerialized ? TranslateClock(value) : null;
 
         if (!TryEvaluateClosedValue(value, out var constant))
             return null;

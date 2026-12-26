@@ -138,7 +138,8 @@ internal static class NativeProjectionBinder
 
                 // Single-argument ctor-only DTO (`x => new CustomerDtoWithEntityInCtor(x)`; Members is null for a named-type construction). The read side
                 // (MongoProjectionBindingExpressionVisitor.VisitNew) resolves every Members-null argument under one ambient ProjectionMember, safe only with one argument.
-                case NewExpression { Members: null, Arguments: { Count: 1 } ctorArguments }:
+                // `new DateTimeOffset(DateTime.Now)` is a value that the server computes whole.
+                case NewExpression { Members: null, Arguments: { Count: 1 } ctorArguments } when !RuntimeClock.IsClockDate(_selector.Body):
                     return TryBindSingleCtorArgument(ctorArguments[0]);
 
                 // Multi-argument ctor-only DTO (`new CustomerListItem(x.CustomerID, x.City)`): like the wrapped arm with positional member names, committed via
@@ -1580,6 +1581,13 @@ internal static class NativeProjectionBinder
             return true;
         }
 
+        // `DateTimeOffset.UtcNow`: a document in the stored form, which the shaper reads as a DateTimeOffset.
+        if (translator.TryTranslateClockOffset(leafExpression, out var clockOffset))
+        {
+            result = clockOffset;
+            return true;
+        }
+
         // Computed leaves are admitted by resulting node kind, not by "TryTranslateValue succeeded": a bare value in $project is read as an inclusion/exclusion flag (0/false aborts with "Cannot do
         // exclusion on field ... in inclusion projection"), while these kinds all render as documents.
         //
@@ -1611,7 +1619,8 @@ internal static class NativeProjectionBinder
             && (value is MongoSizeExpression or MongoFilteredSizeExpression or MongoArrayReduceExpression or MongoMappedArrayReduceExpression
                     or MongoConvertExpression
                     or MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression
-                    or MongoElementRefExpression or MongoDateAddExpression or MongoCoalesceExpression
+                    or MongoElementRefExpression or MongoDateAddExpression or MongoCoalesceExpression or MongoClockExpression
+                    or MongoTimeZoneExpression
                     or MongoMathExpression or MongoTrimExpression or MongoSubstringExpression or MongoReplaceExpression
                     or MongoStringFirstOrLastExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression
                 // Predicate/string-scalar leaves only render in $project via the aggregation dialect: decline a shape it can't render rather than fail at render time.
@@ -2490,8 +2499,13 @@ internal static class NativeProjectionBinder
                 break;
 
             // Gate 1c: conditional/date-part (`x.Flag ? x.Posts.Count : 0` needs the same subtree check).
-            case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression
+            case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression or MongoClockExpression
+                    or MongoTimeZoneExpression
                 when IsSafeSubtree(leaf):
+                break;
+
+            case MongoClockOffsetExpression:
+            case MongoDateAddExpression when MongoClockExpression.IsOnlySourceOf(leaf):
                 break;
 
             case MongoMathExpression when IsSafeSubtree(leaf):
@@ -2618,6 +2632,8 @@ internal static class NativeProjectionBinder
             MongoCoalesceExpression coalesce
                 => IsArrayFreeComputedSubtree(coalesce.Left, allowSizes) && IsArrayFreeComputedSubtree(coalesce.Right, allowSizes),
             MongoDatePartExpression datePart => IsArrayFreeComputedSubtree(datePart.Operand, allowSizes),
+            MongoTimeZoneExpression timeZone => IsArrayFreeComputedSubtree(timeZone.Operand, allowSizes),
+            MongoDateAddExpression when MongoClockExpression.IsOnlySourceOf(expression) => true,
             MongoDateTimeOffsetLocalExpression local => IsArrayFreeComputedSubtree(local.Operand, allowSizes),
             MongoMathExpression math => math.Operands.All(operand => IsArrayFreeComputedSubtree(operand, allowSizes)),
             MongoTrimExpression trim
@@ -2636,7 +2652,7 @@ internal static class NativeProjectionBinder
             MongoInExpression { Values: MongoConstantExpression } contains => IsArrayFreeComputedSubtree(contains.Field, allowSizes),
             // A regex Field can be a Distinct alias ref; an element ref is a plain path read (never $size), so it can't abort a fallback on a missing array.
             MongoElementRefExpression => true,
-            MongoFieldExpression or MongoConstantExpression or MongoParameterExpression => true,
+            MongoFieldExpression or MongoConstantExpression or MongoParameterExpression or MongoClockExpression => true,
             MongoNumericTypeBracketExpression => true,
             // A null/missing test of a stored element (a complex value): a plain path read.
             MongoElementNullCheckExpression => true,

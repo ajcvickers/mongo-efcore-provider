@@ -18,6 +18,7 @@ using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.TestModels.Northwind;
 using Microsoft.EntityFrameworkCore.TestUtilities;
 using MongoDB.Driver.Linq;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 #if !EF11
 using Xunit.Abstractions;
 #endif
@@ -2427,13 +2428,17 @@ Customers.{ "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$eq" : [{ 
 """);
     }
 
+    // An Unspecified date is taken as a local time, so its instant depends on the time zone of the computer.
+    private static string ToUtcText(DateTime local)
+        => local.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+
     public override async Task Where_datetime_now(bool async)
     {
         await base.Where_datetime_now(async);
 
         AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : true } }
+            $$$"""
+Customers.{ "$match" : { "$expr" : { "$ne" : ["$$NOW", { "$literal" : { "$date" : "{{{ToUtcText(new DateTime(2015, 4, 10))}}}" } }] } } }
 """);
     }
 
@@ -2442,8 +2447,8 @@ Customers.{ "$match" : { "$expr" : true } }
         await base.Where_datetime_utcnow(async);
 
         AssertMql(
-            """
-Customers.{ "$match" : { "$expr" : true } }
+            $$$"""
+Customers.{ "$match" : { "$expr" : { "$ne" : ["$$NOW", { "$literal" : { "$date" : "{{{ToUtcText(new DateTime(2015, 4, 10))}}}" } }] } } }
 """);
     }
 
@@ -2453,7 +2458,7 @@ Customers.{ "$match" : { "$expr" : true } }
 
         AssertMql(
             """
-Customers.{ "$match" : { "$expr" : true } }
+Customers.{ "$match" : { "$expr" : { "$ne" : ["$$NOW", { "$literal" : { "$date" : "2015-04-10T08:00:00Z" } }] } } }
 """);
     }
 
@@ -2462,8 +2467,8 @@ Customers.{ "$match" : { "$expr" : true } }
         await base.Where_datetime_today(async);
 
         AssertMql(
-            """
-Employees.{ "$match" : { "$expr" : true } }
+            $$$"""
+Employees.{ "$match" : { "$expr" : { "$eq" : [{ "$dateTrunc" : { "date" : "$$NOW", "unit" : "day", "timezone" : "{{{ClientTimeZone.GetServerName(TimeZoneInfo.Local)}}}" } }, { "$dateTrunc" : { "date" : "$$NOW", "unit" : "day", "timezone" : "{{{ClientTimeZone.GetServerName(TimeZoneInfo.Local)}}}" } }] } } }
 """);
     }
 
@@ -2574,26 +2579,22 @@ Orders.{ "$match" : { "$expr" : { "$eq" : [{ "$dateTrunc" : { "date" : "$OrderDa
 
     public override async Task Where_datetimeoffset_now_component(bool async)
     {
-        // Fails: DateTimeOffset issue CSHARP-5296
-        await AssertTranslationFailed(() =>
-            base.Where_datetimeoffset_now_component(async));
+        await base.Where_datetimeoffset_now_component(async);
 
-        AssertMqlLoggedByFallback(
+        AssertMql(
             """
-            Orders.
-            """);
+Orders.{ "$match" : { "$expr" : { "$and" : [{ "$gt" : ["$OrderDate", null] }, { "$lt" : ["$OrderDate", "$$NOW"] }] } } }
+""");
     }
 
     public override async Task Where_datetimeoffset_utcnow_component(bool async)
     {
-        // Fails: DateTimeOffset issue CSHARP-5296
-        await AssertTranslationFailed(() =>
-            base.Where_datetimeoffset_utcnow_component(async));
+        await base.Where_datetimeoffset_utcnow_component(async);
 
-        AssertMqlLoggedByFallback(
+        AssertMql(
             """
-            Orders.
-            """);
+Orders.{ "$match" : { "$expr" : { "$ne" : ["$OrderDate", "$$NOW"] } } }
+""");
     }
 
     public override async Task Where_concat_string_int_comparison1(bool async)

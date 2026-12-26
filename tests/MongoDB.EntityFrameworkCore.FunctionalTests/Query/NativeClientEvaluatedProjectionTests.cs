@@ -22,6 +22,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 using MongoDB.EntityFrameworkCore.Infrastructure;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 using Xunit;
 
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
@@ -221,5 +222,17 @@ public class NativeClientEvaluatedProjectionTests(TemporaryDatabaseFixture datab
         using var db = CreateContext();
 
         Assert.Equal(["a", "c"], db.Entities.OrderBy(g => g.Order).Select(g => g.Posts.First().Heading).ToList());
+    }
+
+    // The current date and time is the server's (#281), so what the server can't compute from it is refused, not evaluated here.
+    [Fact]
+    public void Selector_that_reads_the_clock_is_not_evaluated_on_the_client()
+    {
+        using var db = CreateContext();
+
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => Gears(db).Select(g => ClientMethod(g, g.Nickname + DateTime.UtcNow)).ToList());
+        Assert.Throws<NativeTranslationNotSupportedException>(
+            () => Gears(db).Select(g => new { N = ClientMethod(g, g.Nickname), At = DateTime.UtcNow }).ToList());
     }
 }

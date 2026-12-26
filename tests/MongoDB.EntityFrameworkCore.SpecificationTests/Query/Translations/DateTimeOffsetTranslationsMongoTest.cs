@@ -217,7 +217,10 @@ BasicTypesEntities.{ "$match" : { "DateTimeOffset" : { "$eq" : { "DateTime" : { 
     {
         await base.Now();
 
-        // The MQL contains the current time, so it is not asserted.
+        AssertMql(
+            """
+BasicTypesEntities.{ "$match" : { "$expr" : { "$ne" : ["$DateTimeOffset.DateTime", "$$NOW"] } } }
+""");
     }
 
     public override async Task Second()
@@ -252,7 +255,10 @@ BasicTypesEntities.{ "$match" : { "DateTimeOffset" : { "$eq" : { "DateTime" : { 
     {
         await base.UtcNow();
 
-        // The MQL contains the current time, so it is not asserted.
+        AssertMql(
+            """
+BasicTypesEntities.{ "$match" : { "$expr" : { "$ne" : ["$DateTimeOffset.DateTime", "$$NOW"] } } }
+""");
     }
 
     public override async Task Year()

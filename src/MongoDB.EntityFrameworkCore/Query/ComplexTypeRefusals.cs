@@ -121,6 +121,10 @@ internal static class ComplexTypeRefusals
            + "Evaluate the call before the update and pass the result in as a variable if one value for all documents is intended; "
            + "a distinct value per document needs SaveChanges or one update per document.";
 
+    internal static string BulkSetterClockValue(string setterTarget)
+        => $"The setter for '{setterTarget}' uses the current date and time, which the server supplies, but the property is stored in another "
+           + "form than the server's date. Read the date and time into a variable before the update and use the variable.";
+
     internal static string BulkSelfReferencingComplexValue(string complexPropertyName)
         => $"ExecuteUpdate cannot set the complex property '{complexPropertyName}' "
            + "from a value that reads the entity being updated. Set its scalar properties individually "

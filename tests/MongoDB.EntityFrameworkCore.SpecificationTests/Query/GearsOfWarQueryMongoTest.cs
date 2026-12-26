@@ -3910,7 +3910,10 @@ Gears.{ "$limit" : 25 }, { "$lookup" : { "from" : "Weapons", "localField" : "Ful
     {
         await base.DateTimeOffsetNow_minus_timespan(async);
 
-        // No AssertMql: the query embeds the current time, so the MQL changes on every run.
+        AssertMql(
+            """
+Missions.{ "$match" : { "$expr" : { "$gt" : ["$Timeline.DateTime", { "$dateAdd" : { "startDate" : "$$NOW", "unit" : "millisecond", "amount" : 0 } }] } } }
+""");
     }
 
 #if (EF10 || EF11)
@@ -4099,7 +4102,10 @@ LocustLeaders.
     {
         await base.Select_datetimeoffset_comparison_in_projection(async);
 
-        // No AssertMql: the query embeds the current time, so the MQL changes on every run.
+        AssertMql(
+            """
+Missions.{ "$project" : { "_v" : { "$gt" : ["$Timeline.DateTime", "$$NOW"] }, "_id" : 0 } }
+""");
     }
 
     public override async Task OfType_in_subquery_works(bool async)
@@ -6441,7 +6447,10 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
     {
         await base.Where_datetimeoffset_now(async);
 
-        // No AssertMql: the query embeds the current time, so the MQL changes on every run.
+        AssertMql(
+            """
+Missions.{ "$match" : { "$expr" : { "$ne" : ["$Timeline.DateTime", "$$NOW"] } } }
+""");
     }
 #endif
 
@@ -6450,7 +6459,10 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
     {
         await base.Where_datetimeoffset_utcnow(async);
 
-        // No AssertMql: the query embeds the current time, so the MQL changes on every run.
+        AssertMql(
+            """
+Missions.{ "$match" : { "$expr" : { "$ne" : ["$Timeline.DateTime", "$$NOW"] } } }
+""");
     }
 #endif
 

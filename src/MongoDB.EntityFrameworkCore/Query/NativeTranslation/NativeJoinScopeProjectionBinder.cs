@@ -921,6 +921,15 @@ internal static class NativeJoinScopeProjectionBinder
         MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoExpression? value)
     {
         value = null;
+
+        // `DateTime.Today` beside the columns of a join or SelectMany reads no row, only the server's clock.
+        if (RuntimeClock.IsClockDate(body))
+        {
+            var translator = new MongoExpressionTranslator(mongoQ.CollectionExpression.EntityType);
+            return (translator.TryTranslateClockOffset(body, out value) || translator.TryTranslateValue(body, out value))
+                   && MongoAggregationExpressionRenderer.CanRender(value);
+        }
+
         if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined))
         {
             return false;

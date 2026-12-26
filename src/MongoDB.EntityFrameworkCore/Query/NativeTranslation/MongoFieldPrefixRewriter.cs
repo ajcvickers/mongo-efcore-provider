@@ -122,9 +122,12 @@ internal static class MongoFieldPrefixRewriter
             MongoElementNullCheckExpression nc => new MongoElementNullCheckExpression(prefix + "." + nc.Path, nc.IsNotNull),
             // Root-anchored by definition, so prefixing would be wrong.
             MongoOuterFieldExpression => expr,
+            MongoClockOffsetExpression co2 => new MongoClockOffsetExpression(
+                Rewrite(co2.Instant, prefix), co2.OffsetMinutes is null ? null : Rewrite(co2.OffsetMinutes, prefix)),
+            MongoTimeZoneExpression tz => new MongoTimeZoneExpression(Rewrite(tz.Operand, prefix), tz.Operation, tz.TimeZone),
             MongoConcatExpression concat => new MongoConcatExpression(
                 concat.Operands.Select(o => Rewrite(o, prefix)).ToList()),
-            MongoConstantExpression or MongoParameterExpression => expr,
+            MongoConstantExpression or MongoParameterExpression or MongoClockExpression => expr,
             // Elements are constants/parameters today; recursion is for consistency.
             MongoValueListExpression list => new MongoValueListExpression(
                 list.Elements.Select(el => Rewrite(el, prefix)).ToList()),

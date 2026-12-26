@@ -345,7 +345,13 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                 var dateTimeKindSource = readProperty == null && minMaxOperand != null
                     ? NativeDateTimeKindReadBack.FindForAggregateOperand(mongoQueryExpression.Select, minMaxOperand)
                     : null;
-                var scalarSerializer = readProperty != null
+                // The greatest or least of local clock values has no property to read through, and is a local time.
+                var scalarSerializer = RuntimeClock.IsReadAsLocalTime(shapedQueryExpression.ShaperExpression)
+                    ? cardinality.ResultType == typeof(DateTime?)
+                        ? new MongoDB.Bson.Serialization.Serializers.NullableSerializer<DateTime>(
+                            MongoDB.Bson.Serialization.Serializers.DateTimeSerializer.LocalInstance)
+                        : (IBsonSerializer)MongoDB.Bson.Serialization.Serializers.DateTimeSerializer.LocalInstance
+                    : readProperty != null
                     ? BsonSerializerFactory.CreateTypeSerializer(readProperty)
                     : dateTimeKindSource != null
                         ? BsonSerializerFactory.CreateTypeSerializer(cardinality.ResultType, dateTimeKindSource)

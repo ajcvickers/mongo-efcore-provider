@@ -20,6 +20,7 @@ using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Query.Translations;
 using Microsoft.EntityFrameworkCore.TestUtilities;
 using Microsoft.EntityFrameworkCore.Query.Translations.Temporal;
+using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 namespace MongoDB.EntityFrameworkCore.SpecificationTests.Query.Translations;
 
 public class DateTimeTranslationsMongoTest : DateTimeTranslationsTestBase<MongoPinnedBasicTypesQueryFixture>
@@ -119,7 +120,10 @@ public class DateTimeTranslationsMongoTest : DateTimeTranslationsTestBase<MongoP
     {
         await base.Now();
 
-        // The translated MQL embeds the current time, so it is not asserted.
+        AssertMql(
+            $$$"""
+BasicTypesEntities.{ "$match" : { "$expr" : { "$ne" : ["$$NOW", { "$literal" : { "$date" : "{{{ToUtcText(new DateTime(2015, 4, 10))}}}" } }] } } }
+""");
     }
 
     // Fails (some data rows): Unspecified-kind DateTime constants/parameters are shifted by the local offset (timezone dependent) EF-X006
@@ -150,18 +154,28 @@ public class DateTimeTranslationsMongoTest : DateTimeTranslationsTestBase<MongoP
     """);
     }
 
+    // An Unspecified date is taken as a local time, so its instant depends on the time zone of the computer.
+    private static string ToUtcText(DateTime local)
+        => local.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+
     public override async Task Today()
     {
         await base.Today();
 
-        // The translated MQL embeds today's date, so it is not asserted.
+        AssertMql(
+            $$$"""
+BasicTypesEntities.{ "$match" : { "$expr" : { "$eq" : ["$DateTime", { "$dateTrunc" : { "date" : "$$NOW", "unit" : "day", "timezone" : "{{{ClientTimeZone.GetServerName(TimeZoneInfo.Local)}}}" } }] } } }
+""");
     }
 
     public override async Task UtcNow()
     {
         await base.UtcNow();
 
-        // The translated MQL embeds the current time, so it is not asserted.
+        AssertMql(
+            $$$"""
+BasicTypesEntities.{ "$match" : { "$expr" : { "$ne" : ["$$NOW", { "$literal" : { "$date" : "{{{ToUtcText(new DateTime(2015, 4, 10))}}}" } }] } } }
+""");
     }
 
     public override async Task Year()
