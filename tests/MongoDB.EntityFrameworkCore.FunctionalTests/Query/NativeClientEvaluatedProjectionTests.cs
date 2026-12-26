@@ -70,6 +70,8 @@ public class NativeClientEvaluatedProjectionTests(TemporaryDatabaseFixture datab
 
     private static string ClientMethod(Gear gear, string name) => gear.Nickname + ":" + name;
 
+    private static Gear MakeGear(string? leader, string name) => new() { LeaderNickname = leader, FullName = name };
+
     private SingleEntityDbContext<Gear> CreateContext()
     {
         var name = TemporaryDatabaseFixtureBase.CreateCollectionName("ClientProjection") + Guid.NewGuid().ToString("N")[..8];
@@ -199,5 +201,25 @@ public class NativeClientEvaluatedProjectionTests(TemporaryDatabaseFixture datab
             Gears(db).Select(g => new Gear { FullName = ClientMethod(g, g.Nickname) }).ToList().Select(g => g.FullName));
         Assert.Equal(["1", "2"],
             Gears(db).Select(g => new Gear { Nickname = g.Order.ToString("X") }).ToList().Select(g => g.Nickname));
+    }
+
+    // The result type is the entity's own, and the selector is a method call: the values are still read for its arguments.
+    [Fact]
+    public void Entity_that_a_client_method_constructs()
+    {
+        using var db = CreateContext();
+
+        Assert.Equal([("Marcus", "x"), (null, "x")],
+            Gears(db).Select(g => MakeGear(g.LeaderNickname, "x")).ToList().Select(g => (g.LeaderNickname, g.FullName)));
+        Assert.Equal([("Marcus", "Cole"), (null, "Dom")],
+            Gears(db).Select(g => MakeGear(g.LeaderNickname, g.Nickname)).ToList().Select(g => (g.LeaderNickname, g.FullName)));
+    }
+
+    [Fact]
+    public void Member_of_the_first_element_in_a_tracking_query()
+    {
+        using var db = CreateContext();
+
+        Assert.Equal(["a", "c"], db.Entities.OrderBy(g => g.Order).Select(g => g.Posts.First().Heading).ToList());
     }
 }
