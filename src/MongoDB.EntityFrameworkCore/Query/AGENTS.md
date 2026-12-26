@@ -842,6 +842,12 @@ Rendering (null/missing/dialect semantics):
 
 Shapers and projections:
 
+- **A final `Select` the server can't evaluate as a whole runs on the client (#288)**: the pipeline returns whole documents and the mixed reader evaluates the
+  selector over them (`MongoSelectDefinition.EvaluatesProjectionOnClient`, set in `TranslateSelectCore` under `CanEvaluateProjectionOnClient` or
+  `CanEvaluateJoinedProjectionOnClient`). Any later operator that reads the rows is refused. Each value has a member of its own (`_cd<N>`): under one shared
+  member, two branches of a conditional read the last value bound. The reader is strict (`refusesUnresolvedLeaves`), so a value it can't find in a document
+  goes to the driver (`Native`) or is refused (`NativeOnly`). A count of a list inside a bare computed value is computed by the server, so only if the query
+  runs natively (`allowSizes`).
 - **The mixed reader reads a computed scalar leaf whole** (`IsClientComputedLeaf`, `TryBindClientComputedLeaf`);
   operand-by-operand binding makes every operand read as the last one bound. Ambiguous member-less construction arguments
   are recorded in `AliasedConstructionMembers` and the mixed reader declines them loudly.
