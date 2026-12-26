@@ -45,21 +45,29 @@ internal static class NativeCardinalityBinder
             && !select.IsUnwindTerminalOnly)
             return false;
 
-        // The $limit of a reducer after a confirmed two-sided join goes after the join: one in PipelineOps would be ahead of the $lookup/$unwind, so
-        // First() would limit to the first outer row and drop it if it has no match. It makes no difference if every join keeps the row count (a
-        // left-outer reference-navigation $lookup), whose $unwind neither drops nor multiplies rows. An operator that read the joined side has
-        // already moved what follows it past the join (MongoSelectDefinition.PostJoinOps).
-        var isAfterJoins = select is { HasConfirmedJoinLookup: true, RecordsPastLookups: false }
+        // The $limit of a reducer after a join goes after the join: one in PipelineOps would be ahead of the $lookup/$unwind, so First() would limit to
+        // the first outer row and drop it if it has no match. That holds for the query's own joins and for the join of an Include alike: EF puts both
+        // ahead of the reducer. It makes no difference if every join keeps the row count (a left-outer reference-navigation $lookup), whose $unwind
+        // neither drops nor multiplies rows. An operator that read the joined side has already moved what follows it past the join
+        // (MongoSelectDefinition.PostJoinOps).
+        var isAfterJoins = (select.HasConfirmedJoinLookup || select.ConfirmedReferenceIncludeCount > 0)
+                           && !select.RecordsPastLookups
                            && select.SetOperation is null && !isPostDistinctReducer
                            && !mongoQ.AreAllJoinsRowCountPreserving();
 
+        // Whether Last can flip the sort ahead of the joins of the Includes: only if none of them can repeat a row. A lookup by `_id` can't; one by an
+        // alternate key can, since the server doesn't enforce that the key is unique.
+        var isSortUsable = !isAfterJoins
+                           || !select.HasConfirmedJoinLookup
+                           && mongoQ.Joins.All(join => join.IsRowCountPreserving || join.Lookup is { MatchesAtMostOneDocument: true });
+
         // No HasLimit guard: consecutive $limits narrow monotonically (Take(3).First() emits [$limit 3, $limit 1]).
 
-        // Last/LastOrDefault: with a prior sort, flip it and reuse the First path. Without one, or if the sort is ahead of the joins, mark MongoCardinality.UnorderedLastRow, rendered as
+        // Last/LastOrDefault: with a prior sort, flip it and reuse the First path. Without one, or if the sort is ahead of joins that can repeat a row, mark MongoCardinality.UnorderedLastRow, rendered as
         // $group{_id:null,_last:{$last:"$$ROOT"}} + $replaceRoot. That collapses the whole input so must run after any $lookup, and has no slot
         // beside a projected Distinct's PostGroupOps, so that combination declines.
         var isUnorderedLast = kind is MongoReducerKind.Last or MongoReducerKind.LastOrDefault
-            && (isAfterJoins || !select.TryFlipTrailingSortDirection());
+            && !(isSortUsable && select.TryFlipTrailingSortDirection());
 
         if (isUnorderedLast && select.Grouping != null)
             return false;
