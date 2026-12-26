@@ -63,6 +63,23 @@ internal sealed partial class MongoExpressionTranslator
         if (node.Type == typeof(DateTime))
             return TranslateClockValue(node)?.Instant;
 
+        if (node.Type == typeof(DateOnly))
+            return TranslateClockDate(node);
+
+        // The ticks of a local time include its offset.
+        if (node is MemberExpression { Member.Name: nameof(DateTime.Ticks), Expression: { } ticksOf })
+        {
+            return IsDateType(ticksOf.Type) && TranslateClockValue(ticksOf) is { Kind: ClockKind.Utc or ClockKind.UtcOffset } utc
+                ? new MongoBinaryExpression(
+                    MongoBinaryOperator.Add,
+                    new MongoBinaryExpression(
+                        MongoBinaryOperator.Multiply,
+                        new MongoConvertExpression(utc.Instant, typeof(long)),
+                        new MongoConstantExpression(TimeSpan.TicksPerMillisecond, forSerialization: null)),
+                    new MongoConstantExpression(DateTime.UnixEpoch.Ticks, forSerialization: null))
+                : null;
+        }
+
         if (node is not MemberExpression { Expression: { } receiver } member
             || !DatePartsByMemberName.TryGetValue(member.Member.Name, out var part)
             || TranslateClockValue(receiver) is not { } clock)
@@ -71,6 +88,30 @@ internal sealed partial class MongoExpressionTranslator
         }
 
         return TranslateClockPart(clock, part);
+    }
+
+    // `DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-7)`
+    private MongoExpression? TranslateClockDate(Expression node)
+    {
+        if (node is not MethodCallExpression call || call.Method.DeclaringType != typeof(DateOnly))
+            return null;
+
+        if (call.Method.Name == nameof(DateOnly.FromDateTime))
+            return TranslateClockValue(call.Arguments[0]) is { } clock ? TranslateClockPart(clock, MongoDatePart.CalendarDate) : null;
+
+        if (call.Object is null
+            || !DateAddUnitsByMethodName.TryGetValue(call.Method.Name, out var unit)
+            || !RuntimeClock.IsClosed(call.Arguments[0])
+            || TranslateClockDate(call.Object) is not { } date)
+        {
+            return null;
+        }
+
+        return new MongoDateAddExpression(
+            date, unit,
+            TryEvaluateClosedValue(call.Arguments[0], out var amount)
+                ? new MongoConstantExpression(amount, forSerialization: null)
+                : CreateRuntimeParameter(call.Arguments[0], forSerialization: null));
     }
 
     private static MongoExpression? TranslateClockPart(ClockValue clock, MongoDatePart part)
@@ -239,6 +280,25 @@ internal sealed partial class MongoExpressionTranslator
                 TryEvaluateClosedValue(milliseconds, out var constant)
                     ? new MongoConstantExpression(constant, forSerialization: null)
                     : CreateRuntimeParameter(milliseconds, forSerialization: null)));
+
+    /// <summary>
+    /// Translates <c>DateTimeOffset.UtcNow</c>, or one computed from it, to the document it is stored as, for a projection leaf or the value of a
+    /// bulk update.
+    /// </summary>
+    public bool TryTranslateClockOffset(Expression expression, [NotNullWhen(true)] out MongoExpression? result)
+    {
+        result = null;
+        if (expression.Type.UnwrapNullableType() != typeof(DateTimeOffset)
+            || !RuntimeClock.ContainsClock(expression)
+            || TranslateClockValue(expression) is not { Kind: ClockKind.UtcOffset or ClockKind.LocalOffset } clock
+            || !TryGetTimeZone(clock.IsLocal, out var timeZone))
+        {
+            return false;
+        }
+
+        result = new MongoClockOffsetExpression(clock.Instant, timeZone);
+        return true;
+    }
 
     // `x.Created < DateTimeOffset.UtcNow`. Two DateTimeOffset values compare by their instants, and the stored form holds that as its DateTime.
     // True if a side reads the clock; the result is then final, and null if the other side has no instant the server can read.

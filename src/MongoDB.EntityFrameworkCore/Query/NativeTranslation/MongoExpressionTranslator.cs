@@ -656,6 +656,7 @@ internal sealed partial class MongoExpressionTranslator
             // which errors for a non-string stored representation.
             MongoRegexExpression regex => AllFieldsDefaultSerialized(regex.Field) && AllFieldsDefaultSerialized(regex.Term),
             MongoTupleExpression tuple => tuple.Elements.All(AllFieldsDefaultSerialized),
+            MongoClockOffsetExpression clockOffset => AllFieldsDefaultSerialized(clockOffset.Instant),
             MongoMappedArrayReduceExpression mappedReduce => AllFieldsDefaultSerialized(mappedReduce.ElementExpression)
                 && (mappedReduce.ResultExpression is null || AllFieldsDefaultSerialized(mappedReduce.ResultExpression)),
             // The predicate of a filter compares its fields with values serialized as they are.

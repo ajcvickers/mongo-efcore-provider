@@ -125,6 +125,7 @@ internal static partial class MongoAggregationExpressionRenderer
                     { "amount", FieldRef(local.Operand.ElementName + ".Offset", elementVariable) }
                 }),
             MongoClockExpression => "$$NOW",
+            MongoClockOffsetExpression clockOffset => RenderClockOffset(clockOffset, placeholders, elementVariable),
             MongoDatePartExpression datePart => RenderDatePart(datePart, placeholders, elementVariable),
             MongoDateAddExpression dateAdd => RenderDateAdd(dateAdd, placeholders, elementVariable),
             MongoStringIndexOfExpression indexOf => RenderIndexOf(indexOf, placeholders, elementVariable),
@@ -225,6 +226,7 @@ internal static partial class MongoAggregationExpressionRenderer
             MongoCoalesceExpression coalesce => CanRender(coalesce.Left) && CanRender(coalesce.Right),
             MongoDateTimeOffsetLocalExpression local => CanRender(local.Operand),
             MongoClockExpression => true,
+            MongoClockOffsetExpression clockOffset => CanRender(clockOffset.Instant),
             MongoDatePartExpression datePart => CanRender(datePart.Operand),
             MongoDateAddExpression dateAdd => CanRender(dateAdd.StartDate) && CanRender(dateAdd.Amount),
             MongoStringIndexOfExpression indexOf => CanRender(indexOf.Haystack) && CanRender(indexOf.Needle)
@@ -343,7 +345,7 @@ internal static partial class MongoAggregationExpressionRenderer
         }
 
         var operand = Render(node.Operand, placeholders, elementVariable);
-        if (node.TimeZone is not null && node.Part is not (MongoDatePart.Date or MongoDatePart.TimeOfDay))
+        if (node.TimeZone is not null && node.Part is not (MongoDatePart.Date or MongoDatePart.CalendarDate or MongoDatePart.TimeOfDay))
             operand = new BsonDocument { { "date", operand }, { "timezone", node.TimeZone } };
 
         return node.Part switch
@@ -364,6 +366,16 @@ internal static partial class MongoAggregationExpressionRenderer
                 { "unit", "day" },
                 { "timezone", node.TimeZone, node.TimeZone is not null }
             }),
+            // A DateOnly is stored as midnight UTC, whatever the time zone it was taken in.
+            MongoDatePart.CalendarDate when node.TimeZone is null
+                => new BsonDocument("$dateTrunc", new BsonDocument { { "date", operand }, { "unit", "day" } }),
+            MongoDatePart.CalendarDate
+                => new BsonDocument("$dateFromString", new BsonDocument(
+                    "dateString",
+                    new BsonDocument("$dateToString", new BsonDocument
+                    {
+                        { "date", operand }, { "format", "%Y-%m-%d" }, { "timezone", node.TimeZone }
+                    }))),
             // The driver's shape: milliseconds since midnight, read back through
             // BsonSerializerFactory.TimeOfDayMillisecondsSerializer.
             MongoDatePart.TimeOfDay => new BsonDocument("$dateDiff", new BsonDocument
@@ -560,6 +572,35 @@ internal static partial class MongoAggregationExpressionRenderer
         });
 
         return nullForNullSource ? NullPropagating(rendered, (node.Source, rawSource)) : rendered;
+    }
+
+    // As DateTimeOffsetSerializer writes it: the UTC instant, the ticks of the local time and the offset in minutes.
+    private static BsonValue RenderClockOffset(MongoClockOffsetExpression node, PlaceholderTable placeholders, string? elementVariable)
+    {
+        var instant = Render(node.Instant, placeholders, elementVariable);
+        // A bare 0 in a $project means that the field is left out.
+        BsonValue offset = node.TimeZone is null
+            ? new BsonDocument("$literal", 0)
+            : new BsonDocument("$toInt", new BsonDocument("$dateToString", new BsonDocument
+            {
+                { "date", instant.DeepClone() },
+                { "format", "%Z" },
+                { "timezone", node.TimeZone }
+            }));
+
+        var ticks = new BsonArray
+        {
+            new BsonDocument("$multiply", new BsonArray
+            {
+                new BsonDocument("$toLong", instant.DeepClone()), new BsonInt64(TimeSpan.TicksPerMillisecond)
+            }),
+            new BsonInt64(DateTime.UnixEpoch.Ticks)
+        };
+
+        if (node.TimeZone is not null)
+            ticks.Add(new BsonDocument("$multiply", new BsonArray { offset.DeepClone(), new BsonInt64(TimeSpan.TicksPerMinute) }));
+
+        return new BsonDocument { { "DateTime", instant }, { "Ticks", new BsonDocument("$add", ticks) }, { "Offset", offset } };
     }
 
     private static BsonValue RenderDateAdd(MongoDateAddExpression node, PlaceholderTable placeholders, string? elementVariable)
@@ -988,7 +1029,7 @@ internal static partial class MongoAggregationExpressionRenderer
 
         // Relational null-ordering guard (see LowerRelationalOperand), also applied in element scopes. Reuses the
         // operand's rendered value (cloned) rather than re-rendering, so a parameter keeps a single placeholder entry.
-        return LowerRelationalOperand(binary) is { } lower && MayBeNull(lower)
+        return LowerRelationalOperand(binary) is { } lower && (MayBeNull(lower) || MissingComparesWithClock(binary, lower))
             ? new BsonDocument("$and", new BsonArray
             {
                 new BsonDocument("$gt", new BsonArray
@@ -1025,6 +1066,12 @@ internal static partial class MongoAggregationExpressionRenderer
                or MongoElementRefExpression { NullSafe: false, Path: not MongoElementRefExpression.WholeRootDocumentPath }
             ? IfNull(rendered, BsonNull.Value)
             : rendered;
+
+    // A document without the field sorts below every date, also where the property is required. The query dialect, which compares a field with any
+    // other value, leaves such a document out; a comparison with the clock has to do so itself, or `x.Created < DateTime.UtcNow` would delete it.
+    private static bool MissingComparesWithClock(MongoBinaryExpression comparison, MongoExpression lower)
+        => (MongoClockExpression.IsReadBy(comparison.Left) || MongoClockExpression.IsReadBy(comparison.Right))
+           && !MongoClockExpression.IsOnlySourceOf(lower);
 
     // The "less" side of a relational comparison: Left of </<=, Right of >/>=; null for any other operator.
     // The aggregation dialect orders null/missing below every value, so `$lt: [null, 5]` and `$gte: [null, null]` are

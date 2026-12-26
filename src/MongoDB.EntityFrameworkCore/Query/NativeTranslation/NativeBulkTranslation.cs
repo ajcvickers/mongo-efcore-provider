@@ -109,7 +109,8 @@ internal sealed class NativeBulkTranslation
 
                 var entityParameter = Expression.Parameter(entityType.ClrType, "e");
                 var body = MongoBulkPlanBuilder.RebindSetterValueParameters(setter.ValueExpression, entityParameter, setter.Property);
-                if (!new MongoExpressionTranslator(entityType, entityParameter).TryTranslateValue(body, out var value))
+                var translator = new MongoExpressionTranslator(entityType, entityParameter);
+                if (!translator.TryTranslateClockOffset(body, out var value) && !translator.TryTranslateValue(body, out value))
                 {
                     declined = $"the value of the setter for '{setter.Property.Name}' ({ExpressionShapePrinter.Print(body)}) is not natively representable";
                     return null;

@@ -25,6 +25,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Storage;
+using MongoDB.EntityFrameworkCore.Infrastructure;
 using MongoDB.EntityFrameworkCore.Extensions;
 using MongoDB.EntityFrameworkCore.Query.Expressions;
 using MongoDB.EntityFrameworkCore.Query.NativeTranslation;
@@ -255,6 +256,24 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
                     $"{nonDeterministicCall.Method.DeclaringType!.Name}.{nonDeterministicCall.Method.Name}"));
             throw MongoBulkPlanBuilder.NonQueryTranslationFailed(
                 ExpressionShapePrinter.PrintQuery(mongoQueryExpression.CapturedExpression), TranslationErrorDetails);
+        }
+
+        // The current date and time in a value lambda (`o => DateTime.UtcNow`) is the server's, so the server computes the value, as it does one that
+        // reads the document. As above, a value that isn't a lambda is one the client has computed.
+        if (!isSelfReferencing
+            && IsQuotedLambda(valueExpression)
+            && RuntimeClock.ContainsClock(value)
+            && ((MongoQueryCompilationContext)QueryCompilationContext).QueryProvider != MongoQueryProvider.DriverLinq)
+        {
+            if (property is not IProperty clockTarget || !StoredOrdering.PreservesClrValueForComputation(clockTarget))
+            {
+                AddTranslationErrorDetails(
+                    ComplexTypeRefusals.BulkSetterClockValue($"{property.DeclaringType.DisplayName()}.{property.Name}"));
+                throw MongoBulkPlanBuilder.NonQueryTranslationFailed(
+                    ExpressionShapePrinter.PrintQuery(mongoQueryExpression.CapturedExpression), TranslationErrorDetails);
+            }
+
+            return new MongoNonQueryExpression.Setter(property, value, isSelfReferencing: true, complexElementPath);
         }
 
         // A self-referencing value over an OfType<TDerived>() source: EF types the setter's lambda parameter as TDerived, but the value is

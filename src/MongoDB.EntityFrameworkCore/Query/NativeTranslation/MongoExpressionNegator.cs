@@ -120,6 +120,10 @@ internal static class MongoExpressionNegator
                 => IsNegatable(junction.Left) && IsNegatable(junction.Right),
             MongoBinaryExpression { Left: MongoSizeExpression { CountSource: not null } } sizeComparison
                 => IsInvertibleSizeComparison(sizeComparison),
+            // Only the aggregation dialect reads the clock. Its comparisons answer true or false, so a $not is their complement.
+            MongoBinaryExpression { IsComparison: true } or MongoQuantifierExpression when MongoClockExpression.IsReadBy(node)
+                => MongoAggregationExpressionRenderer.CanRender(node),
+            MongoArrayAnyExpression any => MongoAggregationExpressionRenderer.CanRender(any),
             _ => MongoQueryLanguageRenderer.IsQueryDialectRenderable(node)
         };
 
@@ -224,6 +228,9 @@ internal static class MongoExpressionNegator
                 when MongoQueryLanguageRenderer.IsQueryNativeComparison(comparison)
                      || MongoQueryLanguageRenderer.IsArrayFieldComparison(comparison):
                 return TryNegateComparison(comparison, out negated);
+
+            case MongoBinaryExpression { IsComparison: true } clockComparison when MongoClockExpression.IsReadBy(clockComparison):
+                return TryNegateComparison(clockComparison, out negated);
 
             // Array-count comparison: inverted, not wrapped, because it renders as $exists
             // (MongoQueryLanguageRenderer.TryRenderSizeComparison), which partitions.

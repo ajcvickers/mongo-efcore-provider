@@ -1570,6 +1570,13 @@ internal static class NativeProjectionBinder
             return true;
         }
 
+        // `DateTimeOffset.UtcNow`: a document in the stored form, which the shaper reads as a DateTimeOffset.
+        if (translator.TryTranslateClockOffset(leafExpression, out var clockOffset))
+        {
+            result = clockOffset;
+            return true;
+        }
+
         // Computed leaves are admitted by resulting node kind, not by "TryTranslateValue succeeded": a bare value in $project is read as an inclusion/exclusion flag (0/false aborts with "Cannot do
         // exclusion on field ... in inclusion projection"), while these kinds all render as documents.
         //
@@ -2477,6 +2484,10 @@ internal static class NativeProjectionBinder
             // Gate 1c: conditional/date-part (`x.Flag ? x.Posts.Count : 0` needs the same subtree check).
             case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression or MongoClockExpression
                 when IsArrayFreeComputedSubtree(leaf):
+                break;
+
+            case MongoClockOffsetExpression:
+            case MongoDateAddExpression when MongoClockExpression.IsOnlySourceOf(leaf):
                 break;
 
             case MongoMathExpression when IsArrayFreeComputedSubtree(leaf):

@@ -40,7 +40,10 @@ internal enum MongoDatePart
     DayOfYear,
     Date,
     TimeOfDay,
-    TimeOfDayTicks
+    TimeOfDayTicks,
+
+    /// <summary>The date as a <see cref="DateOnly"/>. Only of the clock.</summary>
+    CalendarDate
 }
 
 /// <summary>
@@ -68,6 +71,7 @@ internal sealed class MongoDatePartExpression(MongoExpression operand, MongoDate
     public override Type Type { get; } = part switch
     {
         MongoDatePart.Date => typeof(DateTime),
+        MongoDatePart.CalendarDate => typeof(DateOnly),
         MongoDatePart.DayOfWeek => typeof(DayOfWeek),
         MongoDatePart.TimeOfDay or MongoDatePart.TimeOfDayTicks => typeof(TimeSpan),
         _ => typeof(int)

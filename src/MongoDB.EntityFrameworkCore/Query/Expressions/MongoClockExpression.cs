@@ -29,4 +29,33 @@ internal sealed class MongoClockExpression : MongoExpression
     /// <inheritdoc />
     public override Type Type
         => typeof(DateTime);
+
+    /// <summary>Whether <paramref name="node"/>, or a value or condition in it, is computed from the clock.</summary>
+    internal static bool IsReadBy(MongoExpression node)
+        => node switch
+        {
+            MongoClockExpression or MongoClockOffsetExpression => true,
+            MongoDatePartExpression datePart => IsReadBy(datePart.Operand),
+            MongoDateAddExpression dateAdd => IsReadBy(dateAdd.StartDate) || IsReadBy(dateAdd.Amount),
+            MongoConvertExpression convert => IsReadBy(convert.Operand),
+            MongoBinaryExpression binary => IsReadBy(binary.Left) || IsReadBy(binary.Right),
+            MongoUnaryExpression unary => IsReadBy(unary.Operand),
+            MongoCoalesceExpression coalesce => IsReadBy(coalesce.Left) || IsReadBy(coalesce.Right),
+            MongoConditionalExpression conditional
+                => IsReadBy(conditional.Test) || IsReadBy(conditional.IfTrue) || IsReadBy(conditional.IfFalse),
+            MongoQuantifierExpression quantifier => IsReadBy(quantifier.ElementPredicate),
+            _ => false
+        };
+
+    /// <summary>Whether <paramref name="node"/> is computed from the clock and values that are known, so that it is never null.</summary>
+    internal static bool IsOnlySourceOf(MongoExpression node)
+        => node switch
+        {
+            MongoClockExpression => true,
+            MongoDatePartExpression datePart => IsOnlySourceOf(datePart.Operand),
+            MongoDateAddExpression { Amount: MongoConstantExpression or MongoParameterExpression } dateAdd => IsOnlySourceOf(dateAdd.StartDate),
+            MongoConvertExpression convert => IsOnlySourceOf(convert.Operand),
+            MongoBinaryExpression { IsArithmetic: true, Right: MongoConstantExpression } arithmetic => IsOnlySourceOf(arithmetic.Left),
+            _ => false
+        };
 }
