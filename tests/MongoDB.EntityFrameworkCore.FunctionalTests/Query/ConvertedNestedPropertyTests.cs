@@ -117,12 +117,8 @@ public class ConvertedNestedPropertyTests(TemporaryDatabaseFixture database) : I
         "Max",
         "Max scaled",
         "Sum scaled",
-        "second Select computed",
         "GroupBy",
         "Concat plain",
-        "computed",
-        "conditional",
-        "enum as number",
     ];
 
     public static TheoryData<Storage, string> Names

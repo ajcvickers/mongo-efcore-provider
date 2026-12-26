@@ -1185,10 +1185,9 @@ public class ComplexCollectionNativeQueryTests(TemporaryDatabaseFixture database
         Native(m => Run(collection, m, Configure, q => N(q.Where(x => !x.Profile.Tags.Any()))), "m2");
         Native(m => Run(collection, m, Configure, q => N(q.Where(x => x.Membership.Badges.Any(b => b.Code == "gold")))), "m1");
         Native(m => Run(collection, m, Configure, q => N(q.Where(x => x.Membership.Badges.Count == 0))), "m2");
-        // A count PROJECTION through an owned hop is refused in every mode (pre-existing: an owned-hop count leaf,
-        // `b.Home.Notes.Count`, is declined for owned collections too and the fallback can't bind it).
+        // A count PROJECTION through an owned hop reads a missing or null array as empty; explicit DriverLinq can't bind it.
         PerMode(m => Run(collection, m, Configure, q => q.OrderBy(x => x.Name).Select(x => x.Membership.Badges.Count).ToList().Select(n => n.ToString())),
-            [], NotTranslated, NotTranslated, NotTranslated);
+            ["1", "0"], Serves, Serves, NotTranslated);
     }
 
     // ── Joins / Include alongside an entity with a complex collection (smoke) ───────────────────────────────────

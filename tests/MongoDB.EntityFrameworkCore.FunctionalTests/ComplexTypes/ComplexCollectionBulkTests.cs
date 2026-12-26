@@ -521,7 +521,7 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
     [Fact]
     public void Collection_null_checks_are_refused_in_every_query_shape_the_native_path_declines()
     {
-        // Per shape. Every shape below is declined by the native path
+        // Per shape. The server would have to do every check below except the two in a final Select. The native path declines those
         // (NativeOnly throws), so the default mode would serve the DRIVER's rows, pinned under explicit DriverLinq as
         // known driver behaviour (the opt-in). C# answers in the comments.
         var store = Seed();
@@ -535,15 +535,16 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
             "Route.Detours", ["r-empty", "r-emptyelem", "r-missing", "r-mixed", "r-null", "r-nullarr"]);
         // C#: 5.
         RefusedCollectionNullCheck(store, db => [db.Entities.Count(r => r.Detours == null).ToString()], "Route.Detours", ["6"]);
-        // C#: r-full and r-null false, every other row true.
-        RefusedCollectionNullCheck(store,
+        // In the final Select the client evaluates the check, over the collection as it is read. C#: r-full and r-null false, every other row true.
+        ServedCollectionNullCheck(store,
             db => db.Entities.AsNoTracking().Select(r => new { r.Name, B = r.Detours == null }).ToList().Select(x => $"{x.Name}:{x.B}"),
-            "Route.Detours",
+            ["r-empty:True", "r-emptyelem:True", "r-full:False", "r-missing:True", "r-mixed:True", "r-null:False", "r-nullarr:True"],
             ["r-empty:True", "r-emptyelem:True", "r-full:False", "r-missing:True", "r-mixed:True", "r-null:False", "r-nullarr:True"]);
         // C#: 0 for the five null rows; the driver treats a MISSING array as present (only r-nullarr answers 0).
-        RefusedCollectionNullCheck(store,
+        ServedCollectionNullCheck(store,
             db => db.Entities.AsNoTracking().Select(r => new { r.Name, B = r.Detours == null ? 0 : 1 }).ToList().Select(x => $"{x.Name}:{x.B}"),
-            "Route.Detours", ["r-empty:1", "r-emptyelem:1", "r-full:1", "r-missing:1", "r-mixed:1", "r-null:1", "r-nullarr:0"]);
+            ["r-empty:0", "r-emptyelem:0", "r-full:1", "r-missing:0", "r-mixed:0", "r-null:1", "r-nullarr:0"],
+            ["r-empty:1", "r-emptyelem:1", "r-full:1", "r-missing:1", "r-mixed:1", "r-null:1", "r-nullarr:0"]);
         RefusedCollectionNullCheck(store,
             db => db.Entities.AsNoTracking().OrderBy(r => r.Detours == null).ThenBy(r => r.Name).Select(r => r.Name).ToList(),
             "Route.Detours", ["r-empty", "r-emptyelem", "r-full", "r-missing", "r-mixed", "r-null", "r-nullarr"]);
@@ -566,6 +567,17 @@ public class ComplexCollectionBulkTests(TemporaryDatabaseFixture database) : ICl
 
     private static List<string> Names(IQueryable<Route> query)
         => [.. query.AsNoTracking().Select(r => r.Name).ToList().Order(StringComparer.Ordinal)];
+
+    /// <summary>The native modes answer as C# does (<paramref name="expected"/>), and explicit DriverLinq gives <paramref name="driverRows"/>.</summary>
+    private static void ServedCollectionNullCheck(
+        Store store, Func<SingleEntityDbContext<Route>, IEnumerable<string>> query, string[] expected, string[] driverRows)
+    {
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
+        {
+            using var db = store.Context(mode);
+            Assert.Equal(mode == MongoQueryProvider.DriverLinq ? driverRows : expected, query(db).Order(StringComparer.Ordinal));
+        }
+    }
 
     /// <summary>
     /// The shape is declined natively (NativeOnly throws), refused under the default Native mode with a message naming

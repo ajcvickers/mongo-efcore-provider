@@ -1240,10 +1240,10 @@ public class NativeCastTests(TemporaryDatabaseFixture database) : IClassFixture<
         mb => mb.Entity<ConvertedWeightRow>().Property(e => e.Weight).HasConversion(v => v * 2, v => v / 2);
 
     [Fact]
-    public void Cast_over_a_value_converted_property_declines_instead_of_reading_the_raw_stored_value()
+    public void Cast_over_a_value_converted_property_casts_the_converted_value()
     {
         var name = UniqueCollectionName(
-            nameof(Cast_over_a_value_converted_property_declines_instead_of_reading_the_raw_stored_value));
+            nameof(Cast_over_a_value_converted_property_casts_the_converted_value));
 
         // Model Weight = 3.5, stored 7.0: (int)3.5 = 3, while a raw-stored read would give 7.
         database.MongoDatabase.GetCollection<BsonDocument>(name).InsertMany(
@@ -1258,13 +1258,11 @@ public class NativeCastTests(TemporaryDatabaseFixture database) : IClassFixture<
                 .Select(x => new { x.Label, X = (int)x.Weight }).AsEnumerable()
                 .Select(r => (r.Label, r.X)).ToList(),
             r => $"{r.Label}={r.X}");
-        Assert.Equal("threw NativeTranslationNotSupportedException", outcome);
+        Assert.Equal("returned p=3", outcome);
 
-        // No driver-LINQ oracle: the ValueConverterSerializer limitation from cases 12/13 fires here too, under
-        // Native's fallback and DriverLinq. Asserted as "threw", not by type.
+        // No driver-LINQ oracle: the ValueConverterSerializer limitation from cases 12/13 fires here too. Asserted as "threw", not by type.
         using var native = CreateConvertedWeightContext(collection, MongoQueryProvider.Native);
-        Assert.NotNull(Record.Exception(() => native.Entities.AsNoTracking()
-            .Select(x => new { x.Label, X = (int)x.Weight }).ToList()));
+        Assert.Equal(3, Assert.Single(native.Entities.AsNoTracking().Select(x => new { x.Label, X = (int)x.Weight }).ToList()).X);
 
         using var driverLinq = CreateConvertedWeightContext(collection, MongoQueryProvider.DriverLinq);
         Assert.NotNull(Record.Exception(() => driverLinq.Entities.AsNoTracking()

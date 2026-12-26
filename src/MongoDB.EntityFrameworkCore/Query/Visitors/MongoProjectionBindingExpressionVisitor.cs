@@ -2038,9 +2038,19 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
     private ProjectionBindingExpression BindWholeLeaf(Expression leaf)
     {
         var projectionMember = GetCurrentProjectionMember();
-        _projectionMapping[projectionMember] = QueryExpression.Select.Route == NativeRoute.Projection
+        var value = QueryExpression.Select.Route == NativeRoute.Projection
             ? leaf
             : ResolveJoinedEntities(QueryExpression, leaf);
+        if (QueryExpression.Select.EvaluatesProjectionOnClient)
+        {
+            // The shaper evaluates the selector as it is written, so a result member can read several values (`x.A ? x.B : x.C`). Each has a member of
+            // its own: registered under the result member, all of them would read as the last one.
+            projectionMember = _projectionMapping.FirstOrDefault(
+                    m => m.Key.Last is ClientOperandMemberInfo && ExpressionEqualityComparer.Instance.Equals(m.Value, value)).Key
+                ?? projectionMember.Append(new ClientOperandMemberInfo("_cd" + _projectionMapping.Count));
+        }
+
+        _projectionMapping[projectionMember] = value;
         return new ProjectionBindingExpression(QueryExpression, projectionMember, leaf.Type);
     }
 
@@ -2085,11 +2095,12 @@ internal sealed partial class MongoProjectionBindingExpressionVisitor : Expressi
                 _ => null
             };
 
+            // An access has the type of the joined collection, which the side of a join may be derived from (`db.Dogs`).
             return bound is EntityProjectionExpression
                 { ParentAccessExpression: ObjectAccessExpression { AccessExpression: RootReferenceExpression } access }
-                && access.Type == node.Type
+                && access.Type.IsAssignableFrom(node.Type)
                 && access.Navigation?.IsEmbedded() != true
-                    ? access
+                    ? access.ConvertIfRequired(node.Type)
                     : node;
         }
     }

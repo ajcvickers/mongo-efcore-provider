@@ -170,20 +170,20 @@ public class NativeBoolBitwiseTests(TemporaryDatabaseFixture database) : IClassF
     // projected value must also decline rather than render a two-valued $or/$and. Driver-LINQ has no oracle for
     // these projections (it throws on the bool? result serializer), so only the native decline is asserted.
     [Fact]
-    public void Select_or_with_a_nullable_bool_operand_declines()
+    public void Select_or_with_a_nullable_bool_operand_has_three_values()
     {
-        var collection = Seed(nameof(Select_or_with_a_nullable_bool_operand_declines));
+        var collection = Seed(nameof(Select_or_with_a_nullable_bool_operand_has_three_values));
         using var db = Create(collection, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
+        Assert.Equal([true, true, null, true, false],
             db.Entities.AsNoTracking().OrderBy(x => x.Label).Select(x => x.NullableFlag | x.Flag).ToList());
     }
 
     [Fact]
-    public void Select_and_with_a_nullable_bool_operand_declines()
+    public void Select_and_with_a_nullable_bool_operand_has_three_values()
     {
-        var collection = Seed(nameof(Select_and_with_a_nullable_bool_operand_declines));
+        var collection = Seed(nameof(Select_and_with_a_nullable_bool_operand_has_three_values));
         using var db = Create(collection, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() =>
+        Assert.Equal([true, false, null, false, false],
             db.Entities.AsNoTracking().OrderBy(x => x.Label).Select(x => x.NullableFlag & x.Other).ToList());
     }
 

@@ -148,43 +148,43 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
     [Fact]
     public void Record_of_two_same_type_values()
         => PerMode(Run(db => Sites(db).Select(s => new P(s.Home, s.Work)).ToList().Select(p => F(p.A) + "|" + F(p.B))),
-            ["H2/-|W2/ws2", "H1/hs1|W1/ws1"], NotNative, Serves, Serves);
+            ["H2/-|W2/ws2", "H1/hs1|W1/ws1"], Serves, Serves, Serves);
 
     [Fact]
     public void Record_of_two_same_type_values_in_swapped_order()
         => PerMode(Run(db => Sites(db).Select(s => new P(s.Work, s.Home)).ToList().Select(p => F(p.A) + "|" + F(p.B))),
-            ["W2/ws2|H2/-", "W1/ws1|H1/hs1"], NotNative, Serves, Serves);
+            ["W2/ws2|H2/-", "W1/ws1|H1/hs1"], Serves, Serves, Serves);
 
     [Fact]
     public void Record_of_three_same_type_values()
         => PerMode(Run(db => Sites(db).Select(s => new P3(s.Home, s.Work, s.Alt)).ToList().Select(p => F(p.A) + "|" + F(p.B) + "|" + F(p.C))),
-            ["H2/-|W2/ws2|A2/as2", "H1/hs1|W1/ws1|A1/as1"], NotNative, Serves, Serves);
+            ["H2/-|W2/ws2|A2/as2", "H1/hs1|W1/ws1|A1/as1"], Serves, Serves, Serves);
 
     [Fact]
     public void Constructor_with_renamed_members_of_two_same_type_values()
         => PerMode(Run(db => Sites(db).Select(s => new PCtor(s.Home, s.Work)).ToList().Select(p => F(p.First) + "|" + F(p.Second))),
-            ["H2/-|W2/ws2", "H1/hs1|W1/ws1"], NotNative, Serves, Serves);
+            ["H2/-|W2/ws2", "H1/hs1|W1/ws1"], Serves, Serves, Serves);
 
     [Fact]
     public void Record_of_two_same_type_struct_values()
         => PerMode(Run(db => Sites(db).Select(s => new PPt(s.HomePt, s.WorkPt)).ToList().Select(p => F(p.A) + "|" + F(p.B))),
-            ["5,6|7,8", "1,2|3,4"], NotNative, Serves, Serves);
+            ["5,6|7,8", "1,2|3,4"], Serves, Serves, Serves);
 
     [Fact]
     public void Tuple_create_of_two_same_type_values()
         => PerMode(Run(db => Sites(db).Select(s => Tuple.Create(s.Home, s.Work)).ToList().Select(p => F(p.Item1) + "|" + F(p.Item2))),
-            ["H2/-|W2/ws2", "H1/hs1|W1/ws1"], NotNative, Serves, Serves);
+            ["H2/-|W2/ws2", "H1/hs1|W1/ws1"], Serves, Serves, Serves);
 
-    // Out of scope of limitation 29, and loud: the scalar argument shares the construction's projection member, so the
-    // fallback's member-less construction refusal fires (in either argument order).
+    // Under explicit DriverLinq the scalar argument shares the construction's projection member, so its
+    // member-less construction refusal fires (in either argument order). A native query gives each argument a member of its own.
     [Fact]
-    public void Record_of_a_complex_value_and_a_scalar_fails_loudly()
+    public void Record_of_a_complex_value_and_a_scalar()
     {
         PerMode(Run(db => Sites(db).Select(s => new PMixed(s.Home, s.Name)).ToList().Select(p => F(p.A) + "|" + p.N)),
-            [], NotNative, Throws<InvalidOperationException>("The projection constructs 'PMixed' from arguments that can't each be read"),
+            ["H2/-|Leaf", "H1/hs1|Root"], Serves, Serves,
             Throws<InvalidOperationException>("The projection constructs 'PMixed' from arguments that can't each be read"));
         PerMode(Run(db => Sites(db).Select(s => new PMixedReversed(s.Name, s.Home)).ToList().Select(p => p.N + "|" + F(p.A)), "Reversed"),
-            [], NotNative, Throws<InvalidOperationException>("The projection constructs 'PMixedReversed' from arguments that can't each be read"),
+            ["Leaf|H2/-", "Root|H1/hs1"], Serves, Serves,
             Throws<InvalidOperationException>("The projection constructs 'PMixedReversed' from arguments that can't each be read"));
     }
 
@@ -209,7 +209,7 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
     [Fact]
     public void Record_of_an_optional_and_a_required_same_type_value()
         => PerMode(Run(db => Sites(db).Select(s => new P(s.Opt!, s.Work)).ToList().Select(p => F(p.A) + "|" + F(p.B))),
-            ["null|W2/ws2", "O1/os1|W1/ws1"], NotNative, Serves, Serves);
+            ["null|W2/ws2", "O1/os1|W1/ws1"], Serves, Serves, Serves);
 
     [Fact]
     public void Anonymous_type_of_an_optional_and_a_required_same_type_value()
@@ -223,7 +223,7 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
     public void Record_of_own_and_referrer_value_of_the_same_type()
         => PerMode(Run(db => Sites(db).Where(s => s.ReferrerId != null).Select(s => new P(s.Home, s.Referrer!.Home)).ToList()
                 .Select(p => F(p.A) + "|" + F(p.B))),
-            ["H2/-|H1/hs1"], NotNative, Serves, Serves);
+            ["H2/-|H1/hs1"], Serves, Serves, Serves);
 
     // ── Through a join ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -231,7 +231,7 @@ public class ComplexValueSameTypeArgumentTests(TemporaryDatabaseFixture database
     public void Record_of_outer_and_inner_value_of_the_same_type_through_a_join()
         => PerMode(Run(db => db.Sites.Join(db.Sites, l => l.ReferrerId, r => (ObjectId?)r.Id, (l, r) => new P(l.Work, r.Work)).ToList()
                 .Select(p => F(p.A) + "|" + F(p.B))),
-            ["W2/ws2|W1/ws1"], NotNative, Serves, Serves);
+            ["W2/ws2|W1/ws1"], Serves, Serves, Serves);
 
     [Fact]
     public void Anonymous_type_of_outer_and_inner_value_of_the_same_type_through_a_join()

@@ -326,10 +326,10 @@ public class ComplexTypeHierarchyCompositionTests(TemporaryDatabaseFixture datab
     public void Complex_leaves_inside_owned_collection_elements()
     {
         PerMode(Owners(db => [.. db.Owners.Where(o => o.Lots.Any(l => l.Plate.Row > 2)).Select(o => o.Name)]), ["Ann"], Serves, Serves, Serves);
-        // A filtered Count over an owned collection in a PROJECTION is refused by EF in every mode, for a scalar element
-        // member too (pre-existing). Never rows.
+        // A filtered Count over an owned collection in a PROJECTION is refused by explicit DriverLinq, for a scalar element
+        // member too.
         PerMode(Owners(db => [.. db.Owners.OrderBy(o => o.Name).Select(o => o.Lots.Count(l => l.Plate.Label != "L2").ToString())]), ["1", "1"],
-            Throws<InvalidOperationException>("could not be translated"), Throws<InvalidOperationException>("could not be translated"), Throws<InvalidOperationException>("could not be translated"));
+            Serves, Serves, Throws<InvalidOperationException>("could not be translated"));
         PerMode(Owners(db => [.. db.Owners.SelectMany(o => o.Lots, (o, l) => new { o.Name, l.Sku, l.Plate.Label }).ToList()
                 .Select(x => $"{x.Name}|{x.Sku}|{x.Label}").Order()]),
             ["Ann|x|L1", "Ann|y|L2", "Bob|z|L3"], Serves, Serves, Serves);

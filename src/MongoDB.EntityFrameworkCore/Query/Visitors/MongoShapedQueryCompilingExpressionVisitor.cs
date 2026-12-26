@@ -248,11 +248,13 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
         // it is bound and read as one, not materialized from the document. So is one of several joined entities (`Select(ti => ti.Inner ?? ti.Outer)`).
         // An owned entity (`Select(x => x.Address)`) is only ever a part of the root document; the lookup by CLR type finds it when the model uses the
         // type once (#224).
+        // So is whatever the client evaluates, whatever the shape of its body (`Select(o => Make(o.Code))`): its values are not the document's.
         // A whole joined entity whose type is only mapped as a shared-type entity isn't found by its CLR type, but is an entity result all the same.
         if ((projectedEntityType == null
                 && !(mongoQueryExpression.Select.HasBareJoinInnerEntityLeaf
                     && shapedQueryExpression.ShaperExpression.UnwrapIncludes() is StructuralTypeShaperExpression))
             || projectedEntityType?.IsOwned() == true
+            || mongoQueryExpression.Select.EvaluatesProjectionOnClient
             || (mongoQueryExpression.Select.Route == NativeRoute.Projection
                 && shapedQueryExpression.ShaperExpression is MemberInitExpression or NewExpression or BinaryExpression or ConditionalExpression)
             || MongoQueryableMethodTranslatingExpressionVisitor.IsCastEntityShaper(shapedQueryExpression.ShaperExpression))
@@ -398,6 +400,24 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                 allowStreaming: false,
                 allowProjectionStreaming: true,
                 allowWrappedEntityStreaming: true);
+        }
+
+        // A selector the server can't evaluate as a whole: the pipeline returns whole documents, and the mixed reader evaluates the selector over them.
+        if (queryProvider != MongoQueryProvider.DriverLinq
+            && mongoQueryExpression.Select is { EvaluatesProjectionOnClient: true, Route: NativeRoute.WholeEntity }
+            && TryBuildNativeFactory(queryProvider, mongoQueryExpression) != null)
+        {
+            try
+            {
+                return CompileShapedQuery(shapedQueryExpression, mongoQueryExpression, rootEntityType,
+                    (bsonDoc, behavior) => new MongoMixedProjectionBindingRemovingExpressionVisitor(
+                        rootEntityType, mongoQueryExpression, bsonDoc, behavior, refusesUnresolvedLeaves: true),
+                    allowStreaming: false);
+            }
+            catch (NativeTranslationNotSupportedException) when (queryProvider != MongoQueryProvider.NativeOnly)
+            {
+                // The driver may translate the value that the reader can't find in a document.
+            }
         }
 
         // Any other projected query runs through driver-LINQ push-down or the mixed client-side shaper, so it is

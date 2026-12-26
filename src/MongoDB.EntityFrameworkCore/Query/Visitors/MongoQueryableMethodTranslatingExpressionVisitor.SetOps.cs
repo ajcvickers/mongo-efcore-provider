@@ -158,6 +158,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
            && !mongo.IsJoinQuery
            && mongo.Lookups.Count == 0
            && !mongo.Select.HasClientWrappedWholeEntityShaper
+           && !mongo.Select.EvaluatesProjectionOnClient
            && !mongo.CapturedExpression.ContainsVectorSearch();
 
     // Recursive: a whole-entity Concat/Union tree the lowerer can emit as a self-contained sub-pipeline; a plain whole-entity
@@ -192,6 +193,7 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor
            && !mongo.IsJoinQuery
            && mongo.Lookups.Count == 0
            && !mongo.Select.HasClientWrappedWholeEntityShaper
+           && !mongo.Select.EvaluatesProjectionOnClient
            && !mongo.CapturedExpression.ContainsVectorSearch();
 
     // The projected analogue of IsPlainWholeEntitySelect: a terminal anonymous/DTO Select is the only thing done.

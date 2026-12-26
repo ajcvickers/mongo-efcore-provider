@@ -61,7 +61,7 @@ public class NativeProjectionShapeTests(TemporaryDatabaseFixture database) : ICl
     }
 
     [Fact]
-    public void Two_members_sharing_a_last_name_at_different_levels_decline_the_projection()
+    public void Two_members_sharing_a_last_name_at_different_levels_read_their_own_values()
     {
         var collection = Seed();
         List<string> Run(MongoQueryProvider mode)
@@ -74,8 +74,8 @@ public class NativeProjectionShapeTests(TemporaryDatabaseFixture database) : ICl
                 .ToList();
         }
 
-        // Both leaves would be aliased "A"; the read side would rename one, so native declines and the fallback answers.
-        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(MongoQueryProvider.NativeOnly));
+        // Both leaves would be aliased "A"; the read side would rename one, so there is no server projection.
+        Assert.Equal(["1:3", "3:5"], Run(MongoQueryProvider.NativeOnly));
         Assert.Equal(["1:3", "3:5"], Run(MongoQueryProvider.Native));
         Assert.Equal(["1:3", "3:5"], Run(MongoQueryProvider.DriverLinq));
     }

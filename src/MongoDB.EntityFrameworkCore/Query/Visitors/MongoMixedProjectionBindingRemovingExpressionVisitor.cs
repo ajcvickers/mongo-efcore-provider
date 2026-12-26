@@ -47,6 +47,7 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
 
     private readonly bool _ownerKeyMayBeAbsent;
     private readonly bool _pushedDownSelectRetained;
+    private readonly bool _refusesUnresolvedLeaves;
 
     /// <param name="rootEntityType">The root entity type being materialized.</param>
     /// <param name="queryExpression">The query being materialized.</param>
@@ -57,12 +58,17 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
     /// result (<c>Distinct</c>, <c>Union</c>, ...). The driver then returns projected documents keyed by member name, which
     /// carry an owned-reference leaf's sub-document but not its owner's key.
     /// </param>
+    /// <param name="refusesUnresolvedLeaves">
+    /// <see langword="true"/> to throw <see cref="NativeTranslationNotSupportedException"/> for a value that can't be found in a whole document. Otherwise it is
+    /// read from an element with the name of the result member, which only projected documents have.
+    /// </param>
     public MongoMixedProjectionBindingRemovingExpressionVisitor(
         IEntityType rootEntityType,
         MongoQueryExpression queryExpression,
         ParameterExpression docParameter,
         QueryTrackingBehavior trackingBehavior,
-        bool pushedDownSelectRetained = false)
+        bool pushedDownSelectRetained = false,
+        bool refusesUnresolvedLeaves = false)
         : base(rootEntityType, queryExpression, docParameter, trackingBehavior)
     {
         _queryExpression = queryExpression;
@@ -73,6 +79,7 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
         // entity projected without its owner), but identity resolution would merge every row onto the placeholder.
         _ownerKeyMayBeAbsent = pushedDownSelectRetained && trackingBehavior == QueryTrackingBehavior.NoTracking;
         _pushedDownSelectRetained = pushedDownSelectRetained;
+        _refusesUnresolvedLeaves = refusesUnresolvedLeaves;
     }
 
     /// <inheritdoc />
@@ -353,8 +360,14 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
                     return stringSequenceRead;
                 }
 
-                ThrowIfComputedMember(sourceExpression);
                 var fieldAccess = TryResolveFieldAccess(sourceExpression);
+                if (_refusesUnresolvedLeaves && fieldAccess.Property == null)
+                {
+                    throw new NativeTranslationNotSupportedException(
+                        $"The projected value '{sourceExpression?.Print()}' can't be read from a whole document.");
+                }
+
+                ThrowIfComputedMember(sourceExpression);
 
                 // A case mapping the driver's retained Select evaluates server-side answers "" for a null source where C# (and EF's null
                 // propagation) answers null; the projected document no longer holds the raw value to re-apply it to (EF-469). Fail loudly.
@@ -691,11 +704,29 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
     }
 
     // `receiver == null ? null : receiver.M(args)` for every string instance call with a nullable result, evaluating the
-    // receiver once. Document reads are left alone.
+    // receiver once. The Length of a null string throws what a native read of it throws. Document reads are left alone.
     private sealed class NullPropagatingReceiverRewriter(IReadOnlySet<Expression> reads) : ExpressionVisitor
     {
         public override Expression? Visit(Expression? node)
             => node is not null && reads.Contains(node) ? node : base.Visit(node);
+
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            if (!IsStringLength(node) || node.Expression is not { } source)
+            {
+                return base.VisitMember(node);
+            }
+
+            var value = Expression.Variable(typeof(string), "receiver");
+            return Expression.Block(
+                node.Type,
+                [value],
+                Expression.Assign(value, Visit(source)!),
+                Expression.Condition(
+                    Expression.Equal(value, Expression.Constant(null, typeof(string))),
+                    Expression.Property(Expression.Constant(null, typeof(int?)), nameof(Nullable<int>.Value)),
+                    node.Update(value)));
+        }
 
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {

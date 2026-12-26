@@ -408,7 +408,8 @@ internal static class NativeProjectionBinder
                 derivedAlias = documentPathAlias;
                 _bareProjectionTier = ProjectionAliasTier.DocumentPath;
             }
-            else if (TryDeriveSyntheticAlias(bareLeaf, _selector, _staged, out var syntheticAlias))
+            else if (TryDeriveSyntheticAlias(
+                         bareLeaf, _selector, _staged, _mongoQ.AllowsComputedLeafBesideDocument, out var syntheticAlias))
             {
                 derivedAlias = syntheticAlias;
                 _bareProjectionTier = ProjectionAliasTier.Synthetic;
@@ -2458,15 +2459,20 @@ internal static class NativeProjectionBinder
         MongoExpression leaf,
         LambdaExpression selector,
         PendingProjectionStaging staged,
+        bool runsNatively,
         [NotNullWhen(true)] out string? alias)
     {
         alias = null;
+
+        // The native pipeline reads a missing array as an empty one. The driver's fails.
+        bool IsSafeSubtree(MongoExpression expression)
+            => IsArrayFreeComputedSubtree(expression, allowSizes: runsNatively);
 
         switch (leaf)
         {
             // Gate 1a: a size node as the top node whose un-stripped fallback cannot abort (IsFallbackSafeBareSizeLeaf).
             case MongoSizeExpression or MongoFilteredSizeExpression
-                when IsFallbackSafeBareSizeLeaf(leaf, selector, staged):
+                when runsNatively || IsFallbackSafeBareSizeLeaf(leaf, selector, staged):
                 break;
 
             // Gate 1a2: a comparison of a reference-collection size (a $lookup output, always an array, so the fallback's bare $size cannot abort) against a constant: `c.Orders.Count > 0`.
@@ -2489,24 +2495,24 @@ internal static class NativeProjectionBinder
                     or MongoBinaryOperator.BitAnd or MongoBinaryOperator.BitOr or MongoBinaryOperator.BitXor
                 }
                 or MongoUnaryExpression { Operator: MongoUnaryOperator.BitNot }
-                when IsArrayFreeComputedSubtree(leaf):
+                when IsSafeSubtree(leaf):
                 break;
 
             // Gate 1c: conditional/date-part (`x.Flag ? x.Posts.Count : 0` needs the same subtree check).
             case MongoConditionalExpression or MongoDatePartExpression or MongoDateTimeOffsetLocalExpression or MongoClockExpression
                     or MongoTimeZoneExpression
-                when IsArrayFreeComputedSubtree(leaf):
+                when IsSafeSubtree(leaf):
                 break;
 
             case MongoClockOffsetExpression:
             case MongoDateAddExpression when MongoClockExpression.IsOnlySourceOf(leaf):
                 break;
 
-            case MongoMathExpression when IsArrayFreeComputedSubtree(leaf):
+            case MongoMathExpression when IsSafeSubtree(leaf):
                 break;
 
             case MongoTrimExpression or MongoSubstringExpression or MongoReplaceExpression or MongoStringFirstOrLastExpression
-                when IsArrayFreeComputedSubtree(leaf):
+                when IsSafeSubtree(leaf):
                 break;
 
             // Gate 1c4: string predicates, Length/IndexOf, comparisons, logical and/or/not, rendered as operator documents; CanRender because a predicate node can hold shapes the aggregation dialect declines.
@@ -2514,7 +2520,7 @@ internal static class NativeProjectionBinder
                     or MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression or MongoInExpression
                 when (leaf is not (MongoBinaryExpression or MongoUnaryExpression or MongoElementNullCheckExpression or MongoInExpression)
                       || IsProjectablePredicate(leaf))
-                     && IsArrayFreeComputedSubtree(leaf) && MongoAggregationExpressionRenderer.CanRender(leaf):
+                     && IsSafeSubtree(leaf) && MongoAggregationExpressionRenderer.CanRender(leaf):
                 break;
 
             // Gate 1c5: an item, reduction, quantifier or slice of a stored array, each rendered as an operator document.
@@ -2522,7 +2528,7 @@ internal static class NativeProjectionBinder
                 break;
 
             // Gate 1d: coalesce (`??`, rendered as $ifNull); the subtree check covers the whole right-nested chain.
-            case MongoCoalesceExpression when IsArrayFreeComputedSubtree(leaf):
+            case MongoCoalesceExpression when IsSafeSubtree(leaf):
                 break;
 
             // Gate 1e: constant/parameter. No subtree, and RenderProject $literal-wraps it.
@@ -2586,7 +2592,7 @@ internal static class NativeProjectionBinder
     /// <summary>
     /// Whether a bare size leaf's un-stripped driver fallback cannot abort on a missing or null array (gate 1a's precondition). The unfiltered arm asks the rewrite's own matcher
     /// (<see cref="TryMatchRewritableBareCountBody"/>) rather than restating it (restatements have drifted before), which covers navigation rooting (non-dotted path) and empty-collection constructibility
-    /// (an <c>ISet&lt;Post&gt;</c> navigation declines: <c>NativeComputedBareProjectionTests.Set_typed_collection_navigation_bare_count_is_declined_and_answers_correctly</c>). The captured-chain shape can't be
+    /// (an <c>ISet&lt;Post&gt;</c> navigation declines: <c>NativeComputedBareProjectionTests.Set_typed_collection_navigation_bare_count_reads_a_missing_array_as_empty</c>). The captured-chain shape can't be
     /// checked at bind time, so read the result as "safe as far as the selector can tell".
     /// </summary>
     /// <remarks>
@@ -2610,39 +2616,40 @@ internal static class NativeProjectionBinder
     /// <summary>
     /// Whether every node renders without touching an array. An allow-list, so unknown node kinds and the size kinds fail closed. Needed because a top-node gate isn't enough: <c>b.Posts.Count * 2</c> has an
     /// arithmetic top node, but its un-stripped driver fallback renders a bare <c>$size</c> that aborts on a missing/null array, and <see cref="NullCoalesceSyntheticBareCountBody"/> only rewrites a body that is the count.
+    /// <paramref name="allowSizes"/> is for a query that runs natively, whose <c>$size</c> doesn't abort.
     /// </summary>
-    internal static bool IsArrayFreeComputedSubtree(MongoExpression expression)
+    internal static bool IsArrayFreeComputedSubtree(MongoExpression expression, bool allowSizes = false)
         => expression switch
         {
             MongoBinaryExpression binary
-                => IsArrayFreeComputedSubtree(binary.Left) && IsArrayFreeComputedSubtree(binary.Right),
-            MongoConvertExpression convert => IsArrayFreeComputedSubtree(convert.Operand),
-            MongoConcatExpression concat => concat.Operands.All(IsArrayFreeComputedSubtree),
+                => IsArrayFreeComputedSubtree(binary.Left, allowSizes) && IsArrayFreeComputedSubtree(binary.Right, allowSizes),
+            MongoConvertExpression convert => IsArrayFreeComputedSubtree(convert.Operand, allowSizes),
+            MongoConcatExpression concat => concat.Operands.All(operand => IsArrayFreeComputedSubtree(operand, allowSizes)),
             MongoConditionalExpression conditional
-                => IsArrayFreeComputedSubtree(conditional.Test)
-                    && IsArrayFreeComputedSubtree(conditional.IfTrue)
-                    && IsArrayFreeComputedSubtree(conditional.IfFalse),
+                => IsArrayFreeComputedSubtree(conditional.Test, allowSizes)
+                    && IsArrayFreeComputedSubtree(conditional.IfTrue, allowSizes)
+                    && IsArrayFreeComputedSubtree(conditional.IfFalse, allowSizes),
             MongoCoalesceExpression coalesce
-                => IsArrayFreeComputedSubtree(coalesce.Left) && IsArrayFreeComputedSubtree(coalesce.Right),
-            MongoDatePartExpression datePart => IsArrayFreeComputedSubtree(datePart.Operand),
-            MongoTimeZoneExpression timeZone => IsArrayFreeComputedSubtree(timeZone.Operand),
+                => IsArrayFreeComputedSubtree(coalesce.Left, allowSizes) && IsArrayFreeComputedSubtree(coalesce.Right, allowSizes),
+            MongoDatePartExpression datePart => IsArrayFreeComputedSubtree(datePart.Operand, allowSizes),
+            MongoTimeZoneExpression timeZone => IsArrayFreeComputedSubtree(timeZone.Operand, allowSizes),
             MongoDateAddExpression when MongoClockExpression.IsOnlySourceOf(expression) => true,
-            MongoDateTimeOffsetLocalExpression local => IsArrayFreeComputedSubtree(local.Operand),
-            MongoMathExpression math => math.Operands.All(IsArrayFreeComputedSubtree),
+            MongoDateTimeOffsetLocalExpression local => IsArrayFreeComputedSubtree(local.Operand, allowSizes),
+            MongoMathExpression math => math.Operands.All(operand => IsArrayFreeComputedSubtree(operand, allowSizes)),
             MongoTrimExpression trim
-                => IsArrayFreeComputedSubtree(trim.Source) && (trim.Chars is null || IsArrayFreeComputedSubtree(trim.Chars)),
-            MongoSubstringExpression s => IsArrayFreeComputedSubtree(s.Source) && IsArrayFreeComputedSubtree(s.Start)
-                && (s.Length is null || IsArrayFreeComputedSubtree(s.Length)),
-            MongoReplaceExpression r => IsArrayFreeComputedSubtree(r.Input) && IsArrayFreeComputedSubtree(r.Find)
-                && IsArrayFreeComputedSubtree(r.Replacement),
-            MongoStringCompareExpression cmp => IsArrayFreeComputedSubtree(cmp.Left) && IsArrayFreeComputedSubtree(cmp.Right),
-            MongoStringFirstOrLastExpression firstOrLast => IsArrayFreeComputedSubtree(firstOrLast.Source),
-            MongoRegexExpression r => IsArrayFreeComputedSubtree(r.Field) && IsArrayFreeComputedSubtree(r.Term),
-            MongoStringLengthExpression l => IsArrayFreeComputedSubtree(l.Operand),
-            MongoStringIndexOfExpression io => IsArrayFreeComputedSubtree(io.Haystack) && IsArrayFreeComputedSubtree(io.Needle)
-                && (io.Start is null || IsArrayFreeComputedSubtree(io.Start)),
-            MongoUnaryExpression u => IsArrayFreeComputedSubtree(u.Operand),
-            MongoInExpression { Values: MongoConstantExpression } contains => IsArrayFreeComputedSubtree(contains.Field),
+                => IsArrayFreeComputedSubtree(trim.Source, allowSizes) && (trim.Chars is null || IsArrayFreeComputedSubtree(trim.Chars, allowSizes)),
+            MongoSubstringExpression s => IsArrayFreeComputedSubtree(s.Source, allowSizes) && IsArrayFreeComputedSubtree(s.Start, allowSizes)
+                && (s.Length is null || IsArrayFreeComputedSubtree(s.Length, allowSizes)),
+            MongoReplaceExpression r => IsArrayFreeComputedSubtree(r.Input, allowSizes) && IsArrayFreeComputedSubtree(r.Find, allowSizes)
+                && IsArrayFreeComputedSubtree(r.Replacement, allowSizes),
+            MongoStringCompareExpression cmp => IsArrayFreeComputedSubtree(cmp.Left, allowSizes) && IsArrayFreeComputedSubtree(cmp.Right, allowSizes),
+            MongoStringFirstOrLastExpression firstOrLast => IsArrayFreeComputedSubtree(firstOrLast.Source, allowSizes),
+            MongoRegexExpression r => IsArrayFreeComputedSubtree(r.Field, allowSizes) && IsArrayFreeComputedSubtree(r.Term, allowSizes),
+            MongoStringLengthExpression l => IsArrayFreeComputedSubtree(l.Operand, allowSizes),
+            MongoStringIndexOfExpression io => IsArrayFreeComputedSubtree(io.Haystack, allowSizes) && IsArrayFreeComputedSubtree(io.Needle, allowSizes)
+                && (io.Start is null || IsArrayFreeComputedSubtree(io.Start, allowSizes)),
+            MongoUnaryExpression u => IsArrayFreeComputedSubtree(u.Operand, allowSizes),
+            MongoInExpression { Values: MongoConstantExpression } contains => IsArrayFreeComputedSubtree(contains.Field, allowSizes),
             // A regex Field can be a Distinct alias ref; an element ref is a plain path read (never $size), so it can't abort a fallback on a missing array.
             MongoElementRefExpression => true,
             MongoFieldExpression or MongoConstantExpression or MongoParameterExpression or MongoClockExpression => true,
@@ -2651,6 +2658,7 @@ internal static class NativeProjectionBinder
             MongoElementNullCheckExpression => true,
             // These do read an array, but none of them can abort on a missing one.
             MongoArrayExpression or MongoArrayItemExpression or MongoArrayAggregateExpression or MongoArrayAnyExpression => true,
+            MongoSizeExpression or MongoFilteredSizeExpression => allowSizes && MongoAggregationExpressionRenderer.CanRender(expression),
             _ => false
         };
 

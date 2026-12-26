@@ -63,6 +63,7 @@ public class NativeOwnedSelectConstructorArgumentTests(TemporaryDatabaseFixture 
     }
 
     [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
     [InlineData(MongoQueryProvider.DriverLinq)]
     public void A_computing_owned_select_as_a_constructor_argument_runs_the_selector(MongoQueryProvider mode)
@@ -77,6 +78,7 @@ public class NativeOwnedSelectConstructorArgumentTests(TemporaryDatabaseFixture 
     }
 
     [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
     [InlineData(MongoQueryProvider.DriverLinq)]
     public void A_computing_owned_select_in_a_tuple_runs_the_selector(MongoQueryProvider mode)
@@ -88,17 +90,6 @@ public class NativeOwnedSelectConstructorArgumentTests(TemporaryDatabaseFixture 
             .ToList();
 
         Assert.Equal(["x:103,101", "y:"], rows.Select(r => r.Item1 + ":" + string.Join(",", r.Item2)));
-    }
-
-    [Fact]
-    public void NativeOnly_refuses_a_computing_owned_select_as_a_constructor_argument()
-    {
-        using var db = Create(Seed(), MongoQueryProvider.NativeOnly);
-
-        Assert.ThrowsAny<Exception>(
-            () => db.Entities
-                .Select(r => new Holder(r.Name, r.Kids.Select(k => new Info { W = k.W + 100, Label = k.Label + "!" }).ToList()))
-                .ToList());
     }
 
     [Fact]

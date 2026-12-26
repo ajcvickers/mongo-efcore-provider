@@ -257,18 +257,19 @@ public class MixedReaderClientLeafTests(TemporaryDatabaseFixture database) : ICl
 
     // The constructor's `name` parameter and the initializer both name the Name member, so the arguments can't be
     // bound per member; bound under the one enclosing member, each would read as the last one bound (Len as the
-    // length of T, or the Compare result read as a string). The mixed reader declines instead, for every row.
+    // length of T, or the Compare result read as a string). A native query gives each value a member of its own; the driver's declines, for every row.
     [Theory]
     [InlineData(nameof(MongoQueryProvider.DriverLinq))]
     [InlineData(nameof(MongoQueryProvider.Native))]
+    [InlineData(nameof(MongoQueryProvider.NativeOnly))]
     public void Constructor_argument_and_initializer_naming_the_same_member(string mode)
     {
-        AssertEveryRowDeclinesConstruction(mode, q => q.Select(x => new CtorDto(x.S!.ToUpper(), string.Compare(x.S, x.T)) { Name = x.T })
+        AssertRowsOrDriverDeclines(mode, q => q.Select(x => new CtorDto(x.S!.ToUpper(), string.Compare(x.S, x.T)) { Name = x.T })
                 .AsEnumerable().Select(x => x.Len + ":" + x.N + ":" + Show(x.Name)),
-            nameof(CtorDto));
-        AssertEveryRowDeclinesConstruction(mode, q => q.Select(x => new { R = x, D = new CtorDto(x.S!.ToUpper(), string.Compare(x.S, x.T)) { Name = x.T } })
+            ["-1:0:<null>", "-1:0:<null>", "-1:-1:b", "3:1:<null>", "3:-1:b"], nameof(CtorDto));
+        AssertRowsOrDriverDeclines(mode, q => q.Select(x => new { R = x, D = new CtorDto(x.S!.ToUpper(), string.Compare(x.S, x.T)) { Name = x.T } })
                 .AsEnumerable().Select(x => x.D.Len + ":" + x.D.N + ":" + Show(x.D.Name)),
-            nameof(CtorDto));
+            ["-1:0:<null>", "-1:0:<null>", "-1:-1:b", "3:1:<null>", "3:-1:b"], nameof(CtorDto));
     }
 
     // Same-typed arguments: bound under the one enclosing member, First would silently read T.ToUpper() ("B" where C#
@@ -276,14 +277,15 @@ public class MixedReaderClientLeafTests(TemporaryDatabaseFixture database) : ICl
     [Theory]
     [InlineData(nameof(MongoQueryProvider.DriverLinq))]
     [InlineData(nameof(MongoQueryProvider.Native))]
+    [InlineData(nameof(MongoQueryProvider.NativeOnly))]
     public void Same_typed_constructor_arguments_and_initializer_naming_the_same_member(string mode)
     {
-        AssertEveryRowDeclinesConstruction(mode, q => q.Select(x => new NameDto(x.S!.ToUpper(), x.T!.ToUpper()) { Name = x.T })
+        AssertRowsOrDriverDeclines(mode, q => q.Select(x => new NameDto(x.S!.ToUpper(), x.T!.ToUpper()) { Name = x.T })
                 .AsEnumerable().Select(x => Show(x.First) + ":" + Show(x.Name) + ":" + Show(x.Other)),
-            nameof(NameDto));
-        AssertEveryRowDeclinesConstruction(mode, q => q.Select(x => new { R = x, D = new NameDto(x.S!.ToUpper(), x.T!.ToUpper()) { Name = x.T } })
+            ["<null>:<null>:<null>", "<null>:<null>:<null>", "<null>:b:B", "ABC:<null>:<null>", "ABC:b:B"], nameof(NameDto));
+        AssertRowsOrDriverDeclines(mode, q => q.Select(x => new { R = x, D = new NameDto(x.S!.ToUpper(), x.T!.ToUpper()) { Name = x.T } })
                 .AsEnumerable().Select(x => Show(x.D.First) + ":" + Show(x.D.Name) + ":" + Show(x.D.Other)),
-            nameof(NameDto));
+            ["<null>:<null>:<null>", "<null>:<null>:<null>", "<null>:b:B", "ABC:<null>:<null>", "ABC:b:B"], nameof(NameDto));
     }
 
     // A Select that an operator composes over (Distinct, Union) is retained, so the driver returns projected documents
@@ -413,6 +415,23 @@ public class MixedReaderClientLeafTests(TemporaryDatabaseFixture database) : ICl
         }
 
         Assert.Equal(expected, actual);
+    }
+
+    private void AssertRowsOrDriverDeclines(
+        string mode,
+        Func<IQueryable<Row>, IEnumerable<string>> query,
+        string[] expected,
+        string constructedTypeName,
+        [System.Runtime.CompilerServices.CallerMemberName] string name = "")
+    {
+        if (mode == nameof(MongoQueryProvider.DriverLinq))
+        {
+            AssertEveryRowDeclinesConstruction(mode, query, constructedTypeName, name);
+        }
+        else
+        {
+            AssertRows(mode, query, expected, name + Guid.NewGuid().ToString("N")[..4]);
+        }
     }
 
     // Every row must throw the mixed reader's decline for a construction whose arguments can't be bound per member.

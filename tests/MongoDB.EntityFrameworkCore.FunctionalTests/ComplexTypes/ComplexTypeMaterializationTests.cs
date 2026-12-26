@@ -418,25 +418,23 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
     }
 
     [Fact]
-    public void Positional_constructor_with_a_complex_argument_is_refused_clearly_in_every_mode()
+    public void Positional_constructor_with_a_complex_argument_is_built_on_the_client()
     {
         // The native positional-ctor shaper reads arguments by index through a driver class map, which would misread a
         // complex value (model element names ignored; FormatException on unmapped elements), so the positional arm declines
-        // a complex argument (NativeProjectionBinder.IsScalarPositionalConstruction). The fallback then refuses the
-        // memberless construction with its existing clear message. Never rows. Follow-up: positional ctors over complex values.
-        var collection = SeedCustomers(nameof(Positional_constructor_with_a_complex_argument_is_refused_clearly_in_every_mode));
+        // a complex argument (NativeProjectionBinder.IsScalarPositionalConstruction). The client then reads each argument from the whole
+        // document. DriverLinq refuses the memberless construction with its existing clear message.
+        var collection = SeedCustomers(nameof(Positional_constructor_with_a_complex_argument_is_built_on_the_client));
         foreach (var run in new Func<MongoQueryProvider, List<string>>[]
                  {
-                     m => Customers(collection, m, q => q.Select(c => new PairCtor(c.Name, c.Address)).ToList().Select(x => x.Name)),
-                     m => Customers(collection, m, q => q.Select(c => new PairRecord(c.Name, c.Address)).ToList().Select(x => x.Name))
+                     m => Customers(collection, m, q => q.Select(c => new PairCtor(c.Name, c.Address)).ToList().Select(x => x.Name + "|" + x.Address.City).Order()),
+                     m => Customers(collection, m, q => q.Select(c => new PairRecord(c.Name, c.Address)).ToList().Select(x => x.Name + "|" + x.Address.City).Order())
                  })
         {
-            Assert.Throws<NativeTranslationNotSupportedException>(() => run(MongoQueryProvider.NativeOnly));
-            foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
-            {
-                var ex = Assert.Throws<InvalidOperationException>(() => run(mode));
-                Assert.Contains("from arguments that can't each be read from the document", ex.Message);
-            }
+            Assert.Equal(["Ann|Paris", "Bob|London", "Cid|Rome"], run(MongoQueryProvider.NativeOnly));
+            Assert.Equal(["Ann|Paris", "Bob|London", "Cid|Rome"], run(MongoQueryProvider.Native));
+            var ex = Assert.Throws<InvalidOperationException>(() => run(MongoQueryProvider.DriverLinq));
+            Assert.Contains("from arguments that can't each be read from the document", ex.Message);
         }
     }
 
@@ -662,10 +660,11 @@ public class ComplexTypeMaterializationTests(TemporaryDatabaseFixture database) 
             mb.Entity<MCustomer>().ComplexProperty(c => c.Pin);
         }
 
-        // A client method beside the entity is never native (NativeOnly declines it); Native and DriverLinq run the mixed
-        // shaper, which reads the complex leaf and the entity's complex values off the whole document by element name.
-        Assert.Equal(["<Paris>|Ann|Main|Paris|1,2|2|-|Bronze|pin:5,6"], NativeModeAssert.DeclinesCleanly(
-            m => Run(collection, m, q => q.Select(c => new { c, T = Tag(c.Address.City) }).ToList().Select(x => x.T + "|" + Fmt(x.c)), Configure)));
+        // A client method beside the entity: the pipeline returns whole documents, and the mixed shaper reads the complex leaf and the
+        // entity's complex values off them by element name.
+        NativeModeAssert.NativeAndExpected(
+            m => Run(collection, m, q => q.Select(c => new { c, T = Tag(c.Address.City) }).ToList().Select(x => x.T + "|" + Fmt(x.c)), Configure),
+            ["<Paris>|Ann|Main|Paris|1,2|2|-|Bronze|pin:5,6"]);
 
         NativeModeAssert.NativeAndExpected(
             m => Run(collection, m, q => q.Select(c => c.Address).ToList().Select(Fmt), Configure),

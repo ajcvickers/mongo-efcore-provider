@@ -126,7 +126,7 @@ public class ConvertedPropertyPairTests(TemporaryDatabaseFixture database) : ICl
     };
 
     // The server would compare the names, or a name with a number.
-    private static readonly HashSet<string> Refused = ["<", "projected <", ">= nullable", "joined <", "== a plain enum", "!= a plain enum"];
+    private static readonly HashSet<string> Refused = ["<", ">= nullable", "joined <", "== a plain enum", "!= a plain enum"];
 
     // Two members of the same element can't be compared, however they are stored (#282).
     private static readonly HashSet<string> NotTranslated = ["element == element", "plain element == element"];

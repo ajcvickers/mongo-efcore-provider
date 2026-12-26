@@ -1508,8 +1508,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if (EF10 || EF11)
     public override async Task GroupJoin_client_method_on_outer(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.GroupJoin_client_method_on_outer(async), "Expression not supported");
+        await base.GroupJoin_client_method_on_outer(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_OneToOne_Optional_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK1", "preserveNullAndEmptyArrays" : true } }
+""");
     }
 #endif
 
@@ -2092,8 +2096,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if (EF10 || EF11)
     public override async Task Include18_3_2(bool async)
     {
-        // Fails: Skip/Take/Distinct between two cross-collection joins (Include/ThenInclude) not supported EF-X535
-        await SpecFails.TranslationFailedAsync(() => base.Include18_3_2(async));
+        await base.Include18_3_2(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_OneToOne_Optional_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_OneToOne_Required_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK1", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_OneToOne_Required_FK1.Name" : 1 } }, { "$limit" : 10 }
+""");
     }
 #endif
 
@@ -3593,8 +3601,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if EF8 || EF9
     public override async Task GroupJoin_client_method_on_outer(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.TranslationFailedAsync(() => base.GroupJoin_client_method_on_outer(async));
+        await base.GroupJoin_client_method_on_outer(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_OneToOne_Optional_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK1", "preserveNullAndEmptyArrays" : true } }
+""");
     }
 #endif
 
@@ -3957,8 +3969,12 @@ LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignFiel
 #if EF8 || EF9
     public override async Task Include18_3_2(bool async)
     {
-        // Fails: Query shape (navigation/projection/set operation) not translated EF-X526
-        await SpecFails.ThrowsAsync(() => base.Include18_3_2(async), "could not be translated");
+        await base.Include18_3_2(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_OneToOne_Optional_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "LevelTwo", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_OneToOne_Required_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK1", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_OneToOne_Required_FK1.Name" : 1 } }, { "$limit" : 10 }
+""");
     }
 #endif
 

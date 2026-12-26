@@ -249,11 +249,12 @@ public class SlotPopulationTests
     // Uses a narrowing cast with no MQL conversion operator ($toShort doesn't exist; see
     // MongoConvertExpression.ToOperatorFor), which the binder still declines.
     [Fact]
-    public void A_declined_projecting_Select_is_not_native_representable()
+    public void A_declined_projecting_Select_is_left_to_the_client()
     {
         var mongoQ = TranslateToMongoQuery<Customer>(q => q.Select(c => (short)c.Age));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQ.Select.Route);
+        Assert.True(mongoQ.Select.EvaluatesProjectionOnClient);
         Assert.Empty(mongoQ.Select.Projection);
     }
 
@@ -459,22 +460,24 @@ public class SlotPopulationTests
     }
 
     [Fact]
-    // A narrowing cast with no MQL conversion operator ($toShort doesn't exist) still declines; widening casts
+    // A narrowing cast with no MQL conversion operator ($toShort doesn't exist) is left to the client; widening casts
     // are native (NativeCastTests).
-    public void Cast_member_projection_is_not_native()
+    public void Cast_member_projection_is_left_to_the_client()
     {
         var mongoQuery = TranslateToMongoQuery<Customer>(q => q.Select(c => new { Position = (short)c.Age }));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQuery.Select.Route);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQuery.Select.Route);
+        Assert.True(mongoQuery.Select.EvaluatesProjectionOnClient);
         Assert.Empty(mongoQuery.Select.Projection);
     }
 
     [Fact]
-    public void Case_insensitively_colliding_projection_aliases_are_not_native()
+    public void Case_insensitively_colliding_projection_aliases_are_left_to_the_client()
     {
         var mongoQuery = TranslateToMongoQuery<Customer>(q => q.Select(c => new { Name = c.Name, name = c.Age }));
 
-        Assert.Equal(NativeRoute.Fallback, mongoQuery.Select.Route);
+        Assert.Equal(NativeRoute.WholeEntity, mongoQuery.Select.Route);
+        Assert.True(mongoQuery.Select.EvaluatesProjectionOnClient);
         Assert.Empty(mongoQuery.Select.Projection);
     }
 

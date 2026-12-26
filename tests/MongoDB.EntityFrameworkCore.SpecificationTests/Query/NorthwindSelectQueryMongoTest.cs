@@ -565,24 +565,14 @@ Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$sort" : { "_id
 """);
     }
 
-    public override async Task Select_non_matching_value_types_from_binary_expression_nested_introduces_top_level_explicit_cast(
-        bool async)
+    public override async Task Select_non_matching_value_types_from_binary_expression_nested_introduces_top_level_explicit_cast(bool async)
     {
-        // Fails: Unsupported by driver EF-X003
-        await AssertTranslationFailed(() =>
-            base.Select_non_matching_value_types_from_binary_expression_nested_introduces_top_level_explicit_cast(async));
+        await base.Select_non_matching_value_types_from_binary_expression_nested_introduces_top_level_explicit_cast(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Orders.
-            """);
-        }
+        AssertMql(
+            """
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$sort" : { "_id" : 1 } }
+""");
     }
 
     public override async Task Select_non_matching_value_types_from_unary_expression_introduces_explicit_cast1(bool async)
@@ -627,21 +617,12 @@ Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$sort" : { "_id
 
     public override async Task Select_non_matching_value_types_from_anonymous_type_introduces_explicit_cast(bool async)
     {
-        // Fails: Unsupported by driver EF-X003
-        await AssertTranslationFailed(() =>
-            base.Select_non_matching_value_types_from_anonymous_type_introduces_explicit_cast(async));
+        await base.Select_non_matching_value_types_from_anonymous_type_introduces_explicit_cast(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Orders.
-            """);
-        }
+        AssertMql(
+            """
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$sort" : { "_id" : 1 } }
+""");
     }
 
     public override async Task Select_conditional_with_null_comparison_in_test(bool async)
@@ -709,40 +690,22 @@ Orders.{ "$project" : { "_v" : { "$cond" : { "if" : { "$cond" : { "if" : { "$eq"
 
     public override async Task Projection_in_a_subquery_should_be_liftable(bool async)
     {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() =>
-            base.Projection_in_a_subquery_should_be_liftable(async));
+        await base.Projection_in_a_subquery_should_be_liftable(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Employees.
-            """);
-        }
+        AssertMql(
+            """
+Employees.{ "$sort" : { "_id" : 1 } }, { "$skip" : 1 }
+""");
     }
 
     public override async Task Projection_containing_DateTime_subtraction(bool async)
     {
-        // Fails: Unsupported by driver EF-X003
-        await AssertTranslationFailed(() =>
-            base.Projection_containing_DateTime_subtraction(async));
+        await base.Projection_containing_DateTime_subtraction(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Orders.
-            """);
-        }
+        AssertMql(
+            """
+Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }
+""");
     }
 
     public override async Task Project_single_element_from_collection_with_OrderBy_Take_and_FirstOrDefault(bool async)
@@ -995,41 +958,22 @@ Orders.{ "$sort" : { "CustomerID" : 1 } }, { "$lookup" : { "from" : "Customers",
 
     public override async Task Select_GetValueOrDefault_on_DateTime(bool async)
     {
-        // Fails: Unsupported by driver EF-X003
-        await AssertTranslationFailed(() =>
-            base.Select_GetValueOrDefault_on_DateTime(async));
+        await base.Select_GetValueOrDefault_on_DateTime(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Orders.
-            """);
-        }
+        AssertMql(
+            """
+Orders.
+""");
     }
 
     public override async Task Select_GetValueOrDefault_on_DateTime_with_null_values(bool async)
     {
-        // Fails: Unsupported by driver EF-X003. All EF versions reach the driver identically, so they share
-        // this partial capture.
-        await AssertTranslationFailed(() =>
-            base.Select_GetValueOrDefault_on_DateTime_with_null_values(async));
+        await base.Select_GetValueOrDefault_on_DateTime_with_null_values(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-Customers.
+        AssertMql(
+            """
+Customers.{ "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : true } }
 """);
-        }
     }
 
     public override async Task Cast_on_top_level_projection_brings_explicit_Cast(bool async)
@@ -1398,40 +1342,22 @@ Customers.{ "$lookup" : { "from" : "Customers", "localField" : "CompanyName", "f
 
     public override async Task Reverse_changes_asc_order_to_desc(bool async)
     {
-        // Fails: Subquery selection EF-X001
-        await AssertTranslationFailed(() =>
-            base.Reverse_changes_asc_order_to_desc(async));
+        await base.Reverse_changes_asc_order_to_desc(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Employees.
-            """);
-        }
+        AssertMql(
+            """
+Employees.{ "$sort" : { "_id" : -1 } }
+""");
     }
 
     public override async Task Reverse_changes_desc_order_to_asc(bool async)
     {
-        // Fails: Reverse not supported CSHARP-5836
-        await AssertTranslationFailed(() =>
-            base.Reverse_changes_desc_order_to_asc(async));
+        await base.Reverse_changes_desc_order_to_asc(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Employees.
-            """);
-        }
+        AssertMql(
+            """
+Employees.{ "$sort" : { "_id" : 1 } }
+""");
     }
 
     public override async Task Reverse_after_multiple_orderbys(bool async)
@@ -1735,21 +1661,12 @@ Customers.{ "$sort" : { "_id" : 1 } }, { "$limit" : 10 }, { "$match" : { "_id" :
 
     public override async Task Ternary_in_client_eval_assigns_correct_types(bool async)
     {
-        // Fails: Limited support on client evaluation EF-X003
-        await AssertTranslationFailed(() =>
-            base.Ternary_in_client_eval_assigns_correct_types(async));
+        await base.Ternary_in_client_eval_assigns_correct_types(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Orders.
-            """);
-        }
+        AssertMql(
+            """
+Orders.{ "$match" : { "_id" : { "$lt" : 10300 } } }, { "$sort" : { "_id" : 1 } }
+""");
     }
 
     public override async Task Projecting_after_navigation_and_distinct(bool async)
@@ -1909,21 +1826,12 @@ Customers.{ "$project" : { "X" : { "$literal" : 10 }, "_id" : 0 } }
 
     public override async Task Select_datetime_Ticks_component(bool async)
     {
-        // Fails: Unsupported by driver EF-X003
-        await AssertTranslationFailed(() =>
-            base.Select_datetime_Ticks_component(async));
+        await base.Select_datetime_Ticks_component(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-    """
-            Orders.
-            """);
-        }
+        AssertMql(
+            """
+Orders.
+""");
     }
 
     public override async Task Select_datetime_TimeOfDay_component(bool async)

@@ -1033,6 +1033,13 @@ internal sealed class MongoSelectDefinition
     internal bool HasClientWrappedWholeEntityShaper { get; set; }
 
     /// <summary>
+    /// <see langword="true"/> when the last <c>Select</c> has no <c>$project</c>: the pipeline returns whole documents, and the shaper evaluates the
+    /// selector over them on the client. Like <see cref="HasClientWrappedWholeEntityShaper"/>, the rows are not entities, so an operator that
+    /// reads them can't run natively.
+    /// </summary>
+    internal bool EvaluatesProjectionOnClient { get; set; }
+
+    /// <summary>
     /// <see langword="true"/> for a multi-argument positional-ctor DTO projection (<c>new Item(x.A, x.B)</c>;
     /// <c>NewExpression.Members</c> is null). <c>TranslateSelect</c> then builds an index-based shaper, because
     /// <c>VisitNew</c> only enters a projection member per argument when <c>Members</c> is non-null, so every argument

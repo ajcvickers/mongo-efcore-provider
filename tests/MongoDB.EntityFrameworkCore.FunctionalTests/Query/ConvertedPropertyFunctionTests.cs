@@ -143,9 +143,16 @@ public class ConvertedPropertyFunctionTests(TemporaryDatabaseFixture database) :
 
     [Theory]
     [MemberData(nameof(RefusedCases))]
-    public void Function_over_converted_property_is_refused(string query, MongoQueryProvider mode)
+    public void Function_over_converted_property_is_refused_on_the_server(string query, MongoQueryProvider mode)
     {
         var (oracle, run) = Arrange(query, RefusedQueries[query], mode);
+
+        if (query.StartsWith("Select", StringComparison.Ordinal) && mode != MongoQueryProvider.DriverLinq)
+        {
+            // The client evaluates it over the value as the converter reads it.
+            Assert.Equal(oracle, run());
+            return;
+        }
 
         var ex = Record.Exception(run);
         if (ex is null)

@@ -244,17 +244,16 @@ public class NativeOwnedReferenceProjectionTests(TemporaryDatabaseFixture databa
         Assert.Same(results[0].A!.Geo, results[0].Geo);
     }
 
-    // A scalar member named as the owned element can't be projected together with a path inside that element.
+    // The server can't project a scalar member named as the owned element together with a path inside that element, so the client evaluates both.
     [Fact]
-    public void Member_named_as_the_owned_element_declines()
+    public void Member_named_as_the_owned_element()
     {
-        using var nativeOnly = CreateContext(MongoQueryProvider.NativeOnly, usedTwice: false);
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => nativeOnly.Set<Customer>().AsNoTracking().Select(c => new { Address = c.Name, c.Address!.Geo }).ToList());
-
-        using var db = CreateContext(MongoQueryProvider.Native, usedTwice: false);
-        var results = db.Set<Customer>().AsNoTracking().OrderBy(c => c.Id).Select(c => new { Address = c.Name, c.Address!.Geo }).ToList();
-        Assert.Equal([("a", 7), ("b", null), ("c", null), ("d", null)], results.Select(r => (r.Address, r.Geo?.Lat)));
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            using var db = CreateContext(mode, usedTwice: false);
+            var results = db.Set<Customer>().AsNoTracking().OrderBy(c => c.Id).Select(c => new { Address = c.Name, c.Address!.Geo }).ToList();
+            Assert.Equal([("a", 7), ("b", null), ("c", null), ("d", null)], results.Select(r => (r.Address, r.Geo?.Lat)));
+        }
     }
 
     // A required owned reference that is not stored is an error, as it is when the owner is read.
@@ -317,7 +316,7 @@ public class NativeOwnedReferenceProjectionTests(TemporaryDatabaseFixture databa
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
     [InlineData(MongoQueryProvider.DriverLinq)]
-    public void Different_values_under_one_name_in_two_constructions_decline(MongoQueryProvider mode)
+    public void Different_values_under_one_name_in_two_constructions(MongoQueryProvider mode)
     {
         using var db = CreateContext(mode, usedTwice: true);
         var customers = db.Set<Customer>().AsNoTracking().Where(c => c.Id == 1);
@@ -333,22 +332,12 @@ public class NativeOwnedReferenceProjectionTests(TemporaryDatabaseFixture databa
             r => Assert.Equal(("Oslo 7 x,y", "Rome 9"), (Show(r.P.Address), Show(r.Q.Address))));
         AssertRow(
             () => customers.Select(c => new { P = new { Name = c.Address }, Q = new { c.Name, c.Id } }).Single(),
-            r => Assert.Equal(("Oslo 7 x,y", "a"), (Show(r.P.Name), r.Q.Name)), runsNatively: true);
+            r => Assert.Equal(("Oslo 7 x,y", "a"), (Show(r.P.Name), r.Q.Name)));
         AssertRow(
             () => customers.Select(c => new { P = new { c.Name, c.Id }, Q = new { Name = c.Address!.Geo } }).Single(),
-            r => Assert.Equal(("a", 7), (r.P.Name, r.Q.Name!.Lat)), runsNatively: true);
+            r => Assert.Equal(("a", 7), (r.P.Name, r.Q.Name!.Lat)));
 
-        void AssertRow<T>(Func<T> query, Action<T> assert, bool runsNatively = false)
-        {
-            if (mode == MongoQueryProvider.NativeOnly && !runsNatively)
-            {
-                Assert.ThrowsAny<NativeTranslationNotSupportedException>(() => query());
-            }
-            else
-            {
-                assert(query());
-            }
-        }
+        static void AssertRow<T>(Func<T> query, Action<T> assert) => assert(query());
     }
 
     public class Dto

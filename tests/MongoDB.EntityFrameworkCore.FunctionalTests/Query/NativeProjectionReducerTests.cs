@@ -156,14 +156,12 @@ public class NativeProjectionReducerTests(TemporaryDatabaseFixture database) : I
     }
 
     [Fact]
-    public void Filtered_count_as_operand_of_arithmetic_no_longer_hard_fails()
+    public void Filtered_count_as_operand_of_arithmetic()
     {
         // The Count call is an operand of `*`, not the selector body, so the fallback shaper must reach it through
-        // the arithmetic spine. It still isn't native: NativeProjectionBinder's IsArrayFreeComputedSubtree declines
-        // any arithmetic subtree containing a filtered count, so Route stays Fallback (NativeOnly throws), like the
-        // unfiltered `b.Posts.Count * 2`.
+        // the arithmetic spine. Natively it is one computed value, like the unfiltered `b.Posts.Count * 2`.
         var collection = Seed(
-            nameof(Filtered_count_as_operand_of_arithmetic_no_longer_hard_fails),
+            nameof(Filtered_count_as_operand_of_arithmetic),
             Row("none", PostDoc(-1, "a")),
             Row("one", PostDoc(1, "a"), PostDoc(-1, "b")),
             Row("two", PostDoc(1, "a"), PostDoc(2, "b")));
@@ -188,10 +186,10 @@ public class NativeProjectionReducerTests(TemporaryDatabaseFixture database) : I
 
         using (var db = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel))
         {
-            Assert.Throws<NativeTranslationNotSupportedException>(
-                () => db.Entities.AsNoTracking().OrderBy(b => b.Title)
-                    .Select(b => b.Posts.Count(p => p.Rank > 0) * 2)
-                    .ToList());
+            var results = db.Entities.AsNoTracking().OrderBy(b => b.Title)
+                .Select(b => b.Posts.Count(p => p.Rank > 0) * 2)
+                .ToList();
+            Assert.Equal(expected, results);
         }
     }
 }

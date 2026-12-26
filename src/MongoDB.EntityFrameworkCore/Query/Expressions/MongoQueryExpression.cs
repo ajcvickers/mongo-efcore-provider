@@ -130,12 +130,12 @@ internal sealed partial class MongoQueryExpression : Expression
         // ordinary _projectionMapping entries unflattened, and GetProjectionIndex then throws on the non-constant entry:
         //  - Route == Projection (a reference-collection-nav list leaf registers its own array shaper; native
         //    wrapped-join projections build their shaper by index, so flattening is inert).
-        //  - HasClientWrappedWholeEntityShaper: a scalar sibling of the whole-entity operand still needs flattening.
+        //  - HasClientWrappedWholeEntityShaper, EvaluatesProjectionOnClient: a scalar sibling of the whole-entity operand still needs flattening.
         // Don't widen to other routes: under Fallback (e.g. Custom_projection_reference_navigation_PK_to_FK_
         // optimization) flattening lets a query that must fail translation silently succeed.
         if (Projection.Any()
             && (_projectionMapping.Count == 0
-                || (Select.Route != NativeRoute.Projection && !Select.HasClientWrappedWholeEntityShaper)))
+                || (Select.Route != NativeRoute.Projection && !Select.HasClientWrappedWholeEntityShaper && !Select.EvaluatesProjectionOnClient)))
         {
             return;
         }

@@ -1572,14 +1572,12 @@ OrderDetails.{ "$match" : { "$expr" : { "$gt" : [{ "$pow" : ["$Discount", 2.0] }
 
     public override async Task Select_mathf_round2(bool async)
     {
-        // Fails: MathF mapping issue EF-237
-        await AssertTranslationFailed(() =>
-            base.Select_mathf_round2(async));
+        await base.Select_mathf_round2(async);
 
-        AssertMqlLoggedByFallback(
+        AssertMql(
             """
-            OrderDetails.
-            """);
+OrderDetails.{ "$match" : { "Quantity" : { "$lt" : 5 } } }
+""");
     }
 
     public override async Task Where_mathf_truncate(bool async)
@@ -1596,14 +1594,12 @@ OrderDetails.{ "$match" : { "$expr" : { "$gt" : [{ "$pow" : ["$Discount", 2.0] }
 
     public override async Task Select_mathf_truncate(bool async)
     {
-        // Fails: MathF mapping issue EF-237
-        await AssertTranslationFailed(() =>
-            base.Select_mathf_truncate(async));
+        await base.Select_mathf_truncate(async);
 
-        AssertMqlLoggedByFallback(
+        AssertMql(
             """
-            OrderDetails.
-            """);
+OrderDetails.{ "$match" : { "Quantity" : { "$lt" : 5 } } }
+""");
     }
 
     public override async Task Where_mathf_exp(bool async)

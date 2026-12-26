@@ -120,19 +120,18 @@ public class NativeClientMethodProjectionTests(TemporaryDatabaseFixture database
         Assert.Contains("AROUT", results);
     }
 
-    // A second operand referencing the entity (e.g. a member read off it) is out of scope: the arm declines,
-    // and so does the bare-body default (falls back / throws under NativeOnly).
-    private static string TwoOperandClientMethod(Customer c, string id) => id;
+    // A second operand referencing the entity (e.g. a member read off it) is out of scope of that arm: the client evaluates the selector.
+    private static string TwoOperandClientMethod(Customer c, string id) => c.CustomerID + ":" + id;
 
     [Fact]
-    public void Select_with_client_method_referencing_entity_twice_still_declines_under_native_only()
+    public void Select_with_client_method_referencing_entity_twice_is_evaluated_on_the_client()
     {
         var collection = SeedCustomers(
-            nameof(Select_with_client_method_referencing_entity_twice_still_declines_under_native_only));
+            nameof(Select_with_client_method_referencing_entity_twice_is_evaluated_on_the_client));
         using var db = CreateContext(collection, MongoQueryProvider.NativeOnly);
 
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => db.Entities.Select(c => TwoOperandClientMethod(c, c.CustomerID)).ToList());
+        Assert.Equal(["ALFKI:ALFKI", "AROUT:AROUT"],
+            db.Entities.OrderBy(c => c.CustomerID).Select(c => TwoOperandClientMethod(c, c.CustomerID)).ToList());
     }
 
     [Fact]

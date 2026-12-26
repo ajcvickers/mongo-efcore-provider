@@ -82,9 +82,9 @@ public class ComplexValueConstructorProjectionTests(TemporaryDatabaseFixture dat
     // The scalar argument shares the construction's one projection member with the complex one, so the fallback's
     // member-less construction refusal names the type and the remedy.
     [Fact]
-    public void Two_argument_record_of_a_whole_complex_value_and_a_scalar_is_refused()
+    public void Two_argument_record_of_a_whole_complex_value_and_a_scalar_reads_each_argument()
         => PerMode(Run(db => db.Clients.OrderBy(c => c.Name).Select(c => new Two(c.Billing, c.Name)).ToList().Select(x => x.N + "|" + Composition.Fmt(x.A))),
-            [], NotNative, Throws<InvalidOperationException>("The projection constructs 'Two' from arguments that can't each be read"),
+            ["Ann|Paris/1/75/1", "Bob|Rome/3/-/2", "Cid|Oslo/1/-/3", "Hid|Hidden/5/-/4"], Serves, Serves,
             Throws<InvalidOperationException>("The projection constructs 'Two' from arguments that can't each be read"));
 
     // Two whole complex values of the same CLR type stored DIFFERENTLY (Shipping under renamed members): each argument is
@@ -93,7 +93,7 @@ public class ComplexValueConstructorProjectionTests(TemporaryDatabaseFixture dat
     [Fact]
     public void Two_argument_record_of_two_differently_stored_complex_values_reads_each_argument()
         => PerMode(Run(db => db.Clients.OrderBy(c => c.Name).Select(c => new TwoAddr(c.Billing, c.Shipping)).ToList().Select(x => Composition.Fmt(x.A) + "|" + Composition.Fmt(x.B))),
-            ["Paris/1/75/1|Rome/2/-/2", "Rome/3/-/2|Oslo/1/-/1", "Oslo/1/-/3|Paris/3/9/3", "Hidden/5/-/4|Paris/5/-/4"], NotNative, Serves, Serves);
+            ["Paris/1/75/1|Rome/2/-/2", "Rome/3/-/2|Oslo/1/-/1", "Oslo/1/-/3|Paris/3/9/3", "Hidden/5/-/4|Paris/5/-/4"], Serves, Serves, Serves);
 
     public class PA
     {
@@ -145,9 +145,9 @@ public class ComplexValueConstructorProjectionTests(TemporaryDatabaseFixture dat
     // like the owned control below.
     [Fact]
     public void Two_argument_record_of_two_alike_stored_complex_values_reads_each_argument()
-        => PerMode(Pair(owned: false), ["H|W"], NotNative, Serves, Serves);
+        => PerMode(Pair(owned: false), ["H|W"], Serves, Serves, Serves);
 
     [Fact]
     public void Owned_control_two_argument_record_of_two_owned_values_reads_each_argument()
-        => PerMode(Pair(owned: true), ["H|W"], NotNative, Serves, Serves);
+        => PerMode(Pair(owned: true), ["H|W"], Serves, Serves, Serves);
 }

@@ -412,17 +412,23 @@ public class NativeEnumFlagsTests(TemporaryDatabaseFixture database) : IClassFix
     [Theory]
     [InlineData(MongoQueryProvider.NativeOnly)]
     [InlineData(MongoQueryProvider.Native)]
-    public void An_enum_stored_as_a_string_is_refused(MongoQueryProvider mode)
+    public void An_enum_stored_as_a_string_is_refused_on_the_server(MongoQueryProvider mode)
     {
         var collection = Seed();
         using var db = Create(collection, mode);
         var messages = new List<string>
         {
             Assert.ThrowsAny<Exception>(() => db.Entities.Where(r => r.Text.HasFlag(F.B)).ToList()).Message,
-            Assert.ThrowsAny<Exception>(() => db.Entities.Where(r => (r.Text & F.B) == F.B).ToList()).Message,
-            Assert.ThrowsAny<Exception>(() => db.Entities.Select(r => new { V = r.Text & F.B }).ToList()).Message,
-            Assert.ThrowsAny<Exception>(() => db.Entities.Select(r => new { V = r.Text.HasFlag(F.B) }).ToList()).Message
+            Assert.ThrowsAny<Exception>(() => db.Entities.Where(r => (r.Text & F.B) == F.B).ToList()).Message
         };
+
+        // In the final Select the client evaluates it.
+        database.MongoDatabase.GetCollection<BsonDocument>(collection.CollectionNamespace.CollectionName)
+            .UpdateOne(new BsonDocument("_id", 3), new BsonDocument("$set", new BsonDocument("Text", "B, C")));
+        var rows = db.Entities.AsNoTracking().OrderBy(r => r.Id);
+        Assert.Contains(rows.AsEnumerable(), r => r.Text.HasFlag(F.B));
+        Assert.Equal(rows.AsEnumerable().Select(r => r.Text & F.B), rows.Select(r => new { V = r.Text & F.B }).ToList().Select(r => r.V));
+        Assert.Equal(rows.AsEnumerable().Select(r => r.Text.HasFlag(F.B)), rows.Select(r => new { V = r.Text.HasFlag(F.B) }).ToList().Select(r => r.V));
 
         // The default mode names the property. NativeOnly has only its general message.
         var expected = mode == MongoQueryProvider.Native ? "Text" : "NativeOnly";

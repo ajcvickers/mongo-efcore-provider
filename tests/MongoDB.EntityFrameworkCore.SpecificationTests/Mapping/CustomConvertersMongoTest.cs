@@ -370,13 +370,15 @@ public class CustomConvertersMongoTest(CustomConvertersMongoTest.CustomConverter
         => SpecFails.Sync<global::Xunit.Sdk.XunitException>(() => base.Composition_over_collection_of_complex_mapped_as_scalar(), "Assert.Equal() Failure: Strings differ");
 
 #if EF8
-    // Fails: Query translates natively but returns different data than the expected result EF-X600
     public override void Field_on_derived_type_retrieved_via_cast_applies_value_converter()
-        => SpecFails.Throws<global::Xunit.Sdk.EqualException>(() => base.Field_on_derived_type_retrieved_via_cast_applies_value_converter());
+    {
+        base.Field_on_derived_type_retrieved_via_cast_applies_value_converter();
+    }
 #else
-    // Fails: Query translates natively but returns different data than the expected result EF-X600
-    public override Task Field_on_derived_type_retrieved_via_cast_applies_value_converter()
-        => SpecFails.ThrowsAsync<global::Xunit.Sdk.EqualException>(() => base.Field_on_derived_type_retrieved_via_cast_applies_value_converter());
+    public override async Task Field_on_derived_type_retrieved_via_cast_applies_value_converter()
+    {
+        await base.Field_on_derived_type_retrieved_via_cast_applies_value_converter();
+    }
 #endif
 
 #if EF8 || EF9 || (EF10 || EF11)

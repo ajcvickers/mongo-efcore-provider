@@ -567,29 +567,19 @@ public class NativeComputedProjectionTests(TemporaryDatabaseFixture database)
                 .ToList().OrderBy(r => r.Name).Select(r => r.X).ToArray());
     }
 
-    // String-method leaf (Split) has no native translation: graceful fallback except under NativeOnly.
+    // String-method leaf (Split) has no native translation: the client evaluates it.
 
     [Fact]
-    public void String_method_call_projection_falls_back_gracefully_except_under_NativeOnly()
+    public void String_method_call_projection_is_evaluated_on_the_client()
     {
-        var (collection, logs) = SeedCustomers(nameof(String_method_call_projection_falls_back_gracefully_except_under_NativeOnly));
+        var (collection, logs) = SeedCustomers(nameof(String_method_call_projection_is_evaluated_on_the_client));
 
-        using (var nativeOnly = CreateContext(collection, logs, MongoQueryProvider.NativeOnly))
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq })
         {
-            var query = nativeOnly.Entities.Select(c => new { X = c.Name.Split('o', StringSplitOptions.None)[0] });
-            Assert.Throws<NativeTranslationNotSupportedException>(() => query.ToList());
+            using var db = CreateContext(collection, logs, mode);
+            Assert.Equal(["Alice", "B", "Car"],
+                db.Entities.OrderBy(c => c.Name).Select(c => new { X = c.Name.Split('o', StringSplitOptions.None)[0] }).ToList().Select(r => r.X));
         }
-
-        using var native = CreateContext(collection, [], MongoQueryProvider.Native);
-        using var driver = CreateContext(collection, [], MongoQueryProvider.DriverLinq);
-
-        var nativeResults = native.Entities.Select(c => new { X = c.Name.Split('o', StringSplitOptions.None)[0] })
-            .OrderBy(r => r.X).ToList();
-        var driverResults = driver.Entities.Select(c => new { X = c.Name.Split('o', StringSplitOptions.None)[0] })
-            .OrderBy(r => r.X).ToList();
-
-        Assert.Equal(driverResults, nativeResults);
-        Assert.Equal(["Alice", "B", "Car"], nativeResults.Select(r => r.X).ToArray());
     }
 
     // Mixed shaper: both operands of `c.Age * c.Score` once bound to the same projection member, so Total came out

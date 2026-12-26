@@ -773,23 +773,21 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
     }
 
     // `Address` (a scalar member) shares its name with the element the renamed leaf is staged under: the duplicate alias
-    // declines the whole projection rather than letting the read side rename one of them.
+    // declines the server projection, and the client reads both from the whole document.
     [Fact]
-    public void Renamed_owned_reference_entity_leaf_colliding_with_another_alias_declines()
+    public void Renamed_owned_reference_entity_leaf_colliding_with_another_alias()
     {
-        var collection = SeedBlogs(nameof(Renamed_owned_reference_entity_leaf_colliding_with_another_alias_declines));
+        var collection = SeedBlogs(nameof(Renamed_owned_reference_entity_leaf_colliding_with_another_alias));
 
-        using var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogModel);
-        Assert.Throws<NativeTranslationNotSupportedException>(
-            () => nativeOnly.Entities.AsNoTracking().Select(b => new { Address = b.Title, Addr = b.Address }).ToList());
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            using var db = CreateContext(collection, mode, BlogModel);
+            var results = db.Entities.AsNoTracking().OrderBy(b => b.Title).Select(b => new { Address = b.Title, Addr = b.Address }).ToList();
 
-        using var db = CreateContext(collection, MongoQueryProvider.Native, BlogModel);
-        var results = db.Entities.AsNoTracking().Select(b => new { Address = b.Title, Addr = b.Address })
-            .OrderBy(r => r.Address).ToList();
-
-        Assert.Equal(2, results.Count);
-        Assert.Equal("NYC", results[0].Addr.City);
-        Assert.Equal("LA", results[1].Addr.City);
+            Assert.Equal(2, results.Count);
+            Assert.Equal("NYC", results[0].Addr.City);
+            Assert.Equal("LA", results[1].Addr.City);
+        }
     }
 
     // A nav-entity leaf mixed with a computed leaf (no document path) declines the whole projection; there is no

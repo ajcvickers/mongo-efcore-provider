@@ -175,6 +175,7 @@ internal static class NativeCardinalityBinder
             || mongoQ.Joins.Count != 0
             || select.HasConfirmedJoinLookup
             || select.HasClientWrappedWholeEntityShaper
+            || select.EvaluatesProjectionOnClient
             || !mongoQ.CollectionExpression.EntityType.ClrType.IsAssignableFrom(elementType)
             || !elementType.IsAssignableFrom(item.Type))
         {
