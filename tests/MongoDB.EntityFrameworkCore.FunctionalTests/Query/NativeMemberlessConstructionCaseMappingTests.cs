@@ -95,10 +95,10 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
     {
         AssertRows(mode, q => q.Select(x => new KeyValuePair<string, string?>(x.S!.ToUpper(), x.T))
                 .AsEnumerable().Select(x => Show(x.Key) + ":" + Show(x.Value)),
-            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"], nativeOnlyThrows: true);
+            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"]);
         AssertRows(mode, q => q.Select(x => new KeyValuePair<string?, string>(x.T, x.S!.ToLowerInvariant()))
                 .AsEnumerable().Select(x => Show(x.Key) + ":" + Show(x.Value)),
-            ["b:abc", "<null>:<null>", "<null>:<null>", "é:école"], nativeOnlyThrows: true);
+            ["b:abc", "<null>:<null>", "<null>:<null>", "é:école"]);
     }
 
     [Theory]
@@ -106,14 +106,14 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
     public void Tuple_with_a_case_mapped_argument(string mode)
         => AssertRows(mode, q => q.Select(x => new Tuple<string, string?>(x.S!.ToUpperInvariant(), x.T))
                 .AsEnumerable().Select(x => Show(x.Item1) + ":" + Show(x.Item2)),
-            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"], nativeOnlyThrows: true);
+            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"]);
 
     [Theory]
     [MemberData(nameof(AllModes))]
     public void Positional_record_with_a_case_mapped_argument(string mode)
         => AssertRows(mode, q => q.Select(x => new PRec(x.S!.ToUpper(), x.T))
                 .AsEnumerable().Select(x => Show(x.S) + ":" + Show(x.T)),
-            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"], nativeOnlyThrows: true);
+            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"]);
 
     // The whole case-mapping chain is re-applied, over a receiver that may itself be server-computed (Trim).
     [Theory]
@@ -122,10 +122,10 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
     {
         AssertRows(mode, q => q.Select(x => new KeyValuePair<string, string>(x.S!.ToLower().ToUpper(), x.S!.ToLower()))
                 .AsEnumerable().Select(x => Show(x.Key) + ":" + Show(x.Value)),
-            ["ABC:abc", "<null>:<null>", "<null>:<null>", "ÉCOLE:école"], nativeOnlyThrows: true);
+            ["ABC:abc", "<null>:<null>", "<null>:<null>", "ÉCOLE:école"]);
         AssertRows(mode, q => q.Select(x => new KeyValuePair<string, string?>(x.S!.Trim().ToUpper(), x.T))
                 .AsEnumerable().Select(x => Show(x.Key) + ":" + Show(x.Value)),
-            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"], nativeOnlyThrows: true);
+            ["ABC:b", "<null>:<null>", "<null>:<null>", "ÉCOLE:é"]);
     }
 
     // Parameters that name no member: native in Native/NativeOnly; driver-LINQ pushes it down and the driver rejects
@@ -178,10 +178,10 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
         string[] expected = ["ABC:b:3", "<null>:<null>:3", "<null>:<null>:3", "ÉCOLE:é:3"];
         AssertRows(mode, q => q.Select(x => new { K = new KeyValuePair<string, string?>(x.S!.ToUpper(), x.T), x.N })
                 .AsEnumerable().Select(x => Show(x.K.Key) + ":" + Show(x.K.Value) + ":" + x.N),
-            expected, nativeOnlyThrows: true);
+            expected);
         AssertRows(mode, q => q.Select(x => new { R = new PRec(x.S!.ToUpper(), x.T), x.N })
                 .AsEnumerable().Select(x => Show(x.R.S) + ":" + Show(x.R.T) + ":" + x.N),
-            expected, nativeOnlyThrows: true);
+            expected);
     }
 
     private static string Show(string? value) => value ?? "<null>";
@@ -192,7 +192,6 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
         string mode,
         Func<IQueryable<Row>, IEnumerable<string>> query,
         string[] expected,
-        bool nativeOnlyThrows = false,
         bool driverLinqThrows = false,
         [System.Runtime.CompilerServices.CallerMemberName] string name = "")
     {
@@ -218,8 +217,7 @@ public class NativeMemberlessConstructionCaseMappingTests(TemporaryDatabaseFixtu
             }
         }
 
-        var throws = (nativeOnlyThrows && mode == nameof(MongoQueryProvider.NativeOnly))
-                     || (driverLinqThrows && mode == nameof(MongoQueryProvider.DriverLinq));
+        var throws = driverLinqThrows && mode == nameof(MongoQueryProvider.DriverLinq);
         Assert.Equal(throws ? labels.Select(_ => Throws) : expected, actual);
     }
 

@@ -63,6 +63,7 @@ public class NativeDateTimeKindReadbackTests(TemporaryDatabaseFixture database) 
         public ObjectId OwnerId { get; set; }
         public Owner Owner { get; set; } = null!;
         public Detail Detail { get; set; } = new();
+        public List<Detail> Details { get; set; } = [];
     }
 
     public class KeyDto
@@ -102,6 +103,7 @@ public class NativeDateTimeKindReadbackTests(TemporaryDatabaseFixture database) 
                 b.Property(o => o.NLocalDate).HasDateTimeKind(DateTimeKind.Local);
                 b.Property(o => o.UtcDate).HasDateTimeKind(DateTimeKind.Utc);
                 b.OwnsOne(o => o.Detail, d => d.Property(x => x.LocalDate).HasDateTimeKind(DateTimeKind.Local));
+                b.OwnsMany(o => o.Details, d => d.Property(x => x.LocalDate).HasDateTimeKind(DateTimeKind.Local));
             });
         }
 
@@ -135,17 +137,17 @@ public class NativeDateTimeKindReadbackTests(TemporaryDatabaseFixture database) 
             new Order
             {
                 Id = ObjectId.GenerateNewId(), Country = "UK", LocalDate = D1, NLocalDate = D1, UtcDate = D1, PlainDate = D1,
-                OwnerId = a.Id, Detail = new Detail { Note = "x", LocalDate = D1 }
+                OwnerId = a.Id, Detail = new Detail { Note = "x", LocalDate = D1 }, Details = [new Detail { Note = "x", LocalDate = D1 }]
             },
             new Order
             {
                 Id = ObjectId.GenerateNewId(), Country = "UK", LocalDate = D2, NLocalDate = null, UtcDate = D2, PlainDate = D2,
-                OwnerId = b.Id, Detail = new Detail { Note = "y", LocalDate = D2 }
+                OwnerId = b.Id, Detail = new Detail { Note = "y", LocalDate = D2 }, Details = [new Detail { Note = "y", LocalDate = D2 }]
             },
             new Order
             {
                 Id = ObjectId.GenerateNewId(), Country = "FR", LocalDate = D3, NLocalDate = D3, UtcDate = D3, PlainDate = D3,
-                OwnerId = a.Id, Detail = new Detail { Note = "z", LocalDate = D3 }
+                OwnerId = a.Id, Detail = new Detail { Note = "z", LocalDate = D3 }, Details = [new Detail { Note = "z", LocalDate = D3 }]
             });
         db.SaveChanges();
         return (owners, orders);
@@ -720,6 +722,79 @@ public class NativeDateTimeKindReadbackTests(TemporaryDatabaseFixture database) 
         Assert.Contains("Local", ex.Message);
         Assert.Throws<NativeTranslationNotSupportedException>(() => Execute(seed, MongoQueryProvider.NativeOnly, (o, _) => query(o)));
     }
+
+    // The hour of D1 is another one in UTC than in a time zone with an offset, so a server that extracted it in UTC would find other rows than the client shows.
+    private static readonly int LocalHour = D1.ToLocalTime().Hour;
+
+    private static readonly Dictionary<string, Func<IQueryable<Order>, IQueryable<Owner>, List<string>>> ServerSideDateParts = new()
+    {
+        ["the same part in the filter and the Select"] = (q, _) => q.Where(o => o.LocalDate.Hour == LocalHour).Select(o => o.LocalDate.Hour).AsEnumerable().Select(h => "" + h).ToList(),
+        ["filter on the selected part"] = (q, _) => q.Select(o => new { H = o.LocalDate.Hour }).Where(x => x.H == LocalHour).AsEnumerable().Select(x => "" + x.H).ToList(),
+        ["sort by the selected part"] = (q, _) => q.Select(o => new { H = o.LocalDate.Hour }).OrderBy(x => x.H).Take(1).AsEnumerable().Select(x => "" + x.H).ToList(),
+        ["sort before Take"] = (q, _) => q.OrderBy(o => o.LocalDate.Hour).Take(1).Select(o => o.LocalDate.Hour).AsEnumerable().Select(h => "" + h).ToList(),
+        ["Distinct"] = (q, _) => q.Select(o => o.LocalDate.Hour).Distinct().AsEnumerable().Select(h => "" + h).ToList(),
+        ["Union"] = (q, _) => q.Select(o => o.LocalDate.Hour).Union(q.Select(o => o.Detail.LocalDate.Hour)).AsEnumerable().Select(h => "" + h).ToList(),
+        ["Concat"] = (q, _) => q.Select(o => o.LocalDate.Hour).Concat(q.Select(o => o.Detail.LocalDate.Hour)).AsEnumerable().Select(h => "" + h).ToList(),
+        ["Max"] = (q, _) => ["" + q.Max(o => o.LocalDate.Hour)],
+        ["Max of the selected part"] = (q, _) => ["" + q.Select(o => o.LocalDate.Hour).Max()],
+        ["Sum"] = (q, _) => ["" + q.Sum(o => o.LocalDate.Hour)],
+        ["Count"] = (q, _) => ["" + q.Count(o => o.LocalDate.Hour == LocalHour)],
+        ["Any"] = (q, _) => ["" + q.Any(o => o.LocalDate.Hour == LocalHour)],
+        ["Contains"] = (q, _) => ["" + q.Select(o => o.LocalDate.Hour).Contains(LocalHour)],
+        ["aggregate of a group"] = (q, _) => q.GroupBy(o => o.Country).Select(g => new { g.Key, M = g.Max(o => o.LocalDate.Hour) }).AsEnumerable().Select(x => x.Key + x.M).ToList(),
+        ["element of an owned list in a filter"] = (q, _) => q.Where(o => o.Details.Any(d => d.LocalDate.Hour == LocalHour)).Select(o => o.Country).AsEnumerable().ToList(),
+        ["element of an owned list in a Select"] = (q, _) => q.Select(o => o.Details.Count(d => d.LocalDate.Hour == LocalHour)).AsEnumerable().Select(n => "" + n).ToList(),
+        ["aggregate of an owned list"] = (q, _) => q.Select(o => o.Details.Max(d => d.LocalDate.Hour)).AsEnumerable().Select(h => "" + h).ToList(),
+        ["SelectMany of an owned list"] = (q, _) => q.SelectMany(o => o.Details).Where(d => d.LocalDate.Hour == LocalHour).Select(d => d.Note).AsEnumerable().ToList(),
+        ["part of a referenced entity in a filter"] = (q, _) => q.Where(o => o.Owner.LocalDate.Hour == LocalHour).Select(o => o.Country).AsEnumerable().ToList(),
+        ["TimeOfDay in a filter"] = (q, _) => q.Where(o => o.LocalDate.TimeOfDay == D1.ToLocalTime().TimeOfDay).Select(o => o.Country).AsEnumerable().ToList(),
+        ["conditional on the part"] = (q, _) => q.Select(o => o.LocalDate.Hour == LocalHour ? "yes" : "no").AsEnumerable().ToList(),
+    };
+
+    public static TheoryData<string> ServerSideDatePartNames => [.. ServerSideDateParts.Keys];
+
+    /// <summary>A date part of a Local-kind property is the local one, in the filter as in the Select of a query, or the query is refused.</summary>
+    [Theory]
+    [MemberData(nameof(ServerSideDatePartNames))]
+    public void Date_part_over_a_local_kind_property_is_never_the_utc_part(string name)
+    {
+        var seed = Seed();
+        var query = ServerSideDateParts[name];
+        var reference = Reference(seed, query);
+        var outcomes = new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq }.Select(mode =>
+        {
+            try
+            {
+                var rows = Execute(seed, mode, query);
+                return rows.SequenceEqual(reference) ? "answered" : $"WRONG [{string.Join(",", rows)}] expected [{string.Join(",", reference)}]";
+            }
+            catch (Exception e)
+            {
+                return e is NativeTranslationNotSupportedException or InvalidOperationException ? "refused" : e.GetType().Name + ": " + e.Message;
+            }
+        }).ToList();
+
+        // Only a value of the final Select can be left to the client.
+        string[] expected = name == "conditional on the part" ? ["answered", "answered", "refused"] : ["refused", "refused", "refused"];
+        Assert.Equal(expected, outcomes);
+    }
+
+#if !EF8
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Bulk_operations_refuse_a_date_part_over_a_local_kind_property(MongoQueryProvider mode)
+    {
+        var seed = Seed();
+        using var db = new KindContext(database, seed.Owners, seed.Orders, mode);
+
+        Assert.ThrowsAny<InvalidOperationException>(() => db.Orders.Where(o => o.LocalDate.Hour == LocalHour).ExecuteDelete());
+        Assert.ThrowsAny<InvalidOperationException>(() => db.Orders.Where(o => o.LocalDate.Hour == LocalHour).ExecuteUpdate(s => s.SetProperty(o => o.Country, "XX")));
+        Assert.ThrowsAny<InvalidOperationException>(() => db.Orders.ExecuteUpdate(s => s.SetProperty(o => o.Country, o => o.LocalDate.Hour.ToString())));
+        Assert.Equal(["FR", "UK", "UK"], db.Orders.AsNoTracking().ToList().Select(o => o.Country).Order());
+    }
+#endif
 
     [Theory]
     [MemberData(nameof(UtcShapeNames))]
