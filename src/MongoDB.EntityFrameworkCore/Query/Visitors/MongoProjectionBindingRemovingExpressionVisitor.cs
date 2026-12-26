@@ -703,6 +703,9 @@ internal class MongoProjectionBindingRemovingExpressionVisitor : ExpressionVisit
                         innerAccessExpression = arrayProjectionExpression.AccessExpression;
                         _projectionBindings[projectionExpression] = parameterExpression;
 
+                        // Of the objects on the way to an array that is read on its own (`o.Home.Notes`): without one, the array is empty.
+                        fieldRequired = false;
+
                         // An alias-addressed array already has fieldName from projection.Alias. No current array kind reaches the
                         // throw; it guards a future node kind or route.
                         fieldName ??= arrayProjectionExpression.ArrayFieldName

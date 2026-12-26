@@ -24,7 +24,7 @@ using MongoDB.EntityFrameworkCore.Metadata;
 namespace MongoDB.EntityFrameworkCore.FunctionalTests.Query;
 
 /// <summary>
-/// Selecting an owned object, or a whole complex value, of a referenced or joined entity (#285). Every query is compared with LINQ over the same
+/// Selecting an owned object or list, or a whole complex value, of a referenced or joined entity (#285), or of the root beside one (#287). Every query is compared with LINQ over the same
 /// objects in memory: where the reference is missing the object is <see langword="null"/>, or <c>default</c> for a struct, as in EF Core's
 /// relational providers.
 /// </summary>
@@ -81,6 +81,7 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
         public Spot Desk { get; set; }
         public Home? Home { get; set; }
         public Badge Badge { get; set; } = new();
+        public List<Room> Offices { get; set; } = [];
         public int? RegionId { get; set; }
         public Region? Region { get; set; }
 #if !EF8 && !EF9
@@ -94,6 +95,8 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
         public int Id { get; set; }
         public string Label { get; set; } = "";
         public Place Place { get; set; } = new();
+        public Home? Depot { get; set; }
+        public List<Room> Offices { get; set; } = [];
         public int? CustomerId { get; set; }
         public Customer? Customer { get; set; }
         public int? BackupId { get; set; }
@@ -129,6 +132,7 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
                 });
                 b.OwnsOne(c => c.Badge);
                 b.Navigation(c => c.Badge).IsRequired();
+                b.OwnsMany(c => c.Offices);
                 b.HasOne(c => c.Region).WithMany().HasForeignKey(c => c.RegionId);
 #if !EF8 && !EF9
                 b.ComplexProperty(c => c.Spare, p => p.ComplexProperty(s => s.Spot));
@@ -140,16 +144,25 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
                 b.ToCollection("orders" + suffix);
                 b.Property(o => o.Id).ValueGeneratedNever();
                 b.ComplexProperty(o => o.Place, p => p.ComplexProperty(s => s.Spot));
+                b.OwnsOne(o => o.Depot, h =>
+                {
+                    h.OwnsOne(x => x.Garden);
+                    h.OwnsMany(x => x.Rooms);
+                });
+                b.OwnsMany(o => o.Offices);
                 b.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId);
                 b.HasOne(o => o.Backup).WithMany().HasForeignKey(o => o.BackupId);
             });
         }
     }
 
+    private static List<Room> Rooms(params string[] names) => names.Select(n => new Room { Name = n }).ToList();
+
     private static Place At(string city, int x) => new() { City = city, Spot = new Spot { X = x, Y = x + 1 } };
 
     // Region 2 has no park. Customer 2 has no home and no region, customer 3 a home without a garden and without rooms. Order 3 has no customer,
-    // order 4 one that is not there, and orders 1 and 2 have the same two customers the other way round.
+    // order 4 one that is not there, and orders 1 and 2 have the same two customers the other way round. Orders have offices like customers, and a
+    // depot of the type of their home.
     private static (Order[] Orders, Customer[] Customers, Region[] Regions) Data(bool linked)
     {
         Region[] regions =
@@ -161,13 +174,13 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
         [
             new()
             {
-                Id = 1, Name = "ann", Badge = new Badge { Code = "A1" }, Place = At("Bergen", 1), Desk = new Spot { X = 5, Y = 6 }, RegionId = 1,
+                Id = 1, Name = "ann", Badge = new Badge { Code = "A1" }, Offices = Rooms("a1", "a2"), Place = At("Bergen", 1), Desk = new Spot { X = 5, Y = 6 }, RegionId = 1,
                 Home = new Home { Street = "Main", Garden = new Garden { Trees = 3 }, Rooms = [new() { Name = "hall" }, new() { Name = "attic" }] }
             },
             new() { Id = 2, Name = "bob", Badge = new Badge { Code = "B2" }, Place = At("Turin", 2), Desk = new Spot { X = 7, Y = 8 } },
             new()
             {
-                Id = 3, Name = "cat", Badge = new Badge { Code = "C3" }, Place = At("Milan", 3), Desk = new Spot { X = 9, Y = 9 }, RegionId = 2, Home = new Home { Street = "Side" }
+                Id = 3, Name = "cat", Badge = new Badge { Code = "C3" }, Offices = Rooms("c1"), Place = At("Milan", 3), Desk = new Spot { X = 9, Y = 9 }, RegionId = 2, Home = new Home { Street = "Side" }
             }
         ];
 #if !EF8 && !EF9
@@ -177,9 +190,9 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
 #endif
         Order[] orders =
         [
-            new() { Id = 1, Label = "one", Place = At("o1", 11), CustomerId = 1, BackupId = 2 },
+            new() { Id = 1, Label = "one", Place = At("o1", 11), Offices = Rooms("x1"), Depot = new Home { Street = "Dock", Rooms = Rooms("bay") }, CustomerId = 1, BackupId = 2 },
             new() { Id = 2, Label = "two", Place = At("o2", 12), CustomerId = 2, BackupId = 1 },
-            new() { Id = 3, Label = "three", Place = At("o3", 13), BackupId = 3 },
+            new() { Id = 3, Label = "three", Place = At("o3", 13), Offices = Rooms("x3", "y3"), Depot = new Home { Street = "Pier", Garden = new Garden { Trees = 1 } }, BackupId = 3 },
             new() { Id = 4, Label = "four", Place = At("o4", 14), CustomerId = 99, BackupId = 3 },
             new() { Id = 5, Label = "five", Place = At("o5", 15), CustomerId = 3 }
         ];
@@ -205,6 +218,7 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
     private static string Show(Spot? s) => s is { } value ? Show(value) : "null";
     private static string Show(Garden? g) => g is null ? "null" : $"{g.Trees} trees";
     private static string Show(Home? h) => h is null ? "null" : $"{h.Street}[{Show(h.Garden)}|{string.Join(",", h.Rooms.Select(r => r.Name))}]";
+    private static string Show(IEnumerable<Room>? rs) => rs is null ? "null" : $"[{string.Join(",", rs.Select(r => r.Name))}]";
     private static string Show(IEnumerable<Place>? ps) => ps is null ? "null" : string.Join(",", ps.Select(Show));
 
     private sealed record Shape(Func<Db, IEnumerable<string>> Query, Func<Order[], Customer[], IEnumerable<string>> Expected);
@@ -357,7 +371,59 @@ public class ObjectsOfReferencesTests(TemporaryDatabaseFixture database) : IClas
             (os, _) => [Show(os.Last().Customer?.Home)]),
         ["Owned_paged"] = new(
             db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Label, o.Customer!.Home }).Skip(1).Take(3).AsEnumerable().Select(x => x.Label + Show(x.Home)),
-            (os, _) => os.Skip(1).Take(3).Select(o => o.Label + Show(o.Customer?.Home)))
+            (os, _) => os.Skip(1).Take(3).Select(o => o.Label + Show(o.Customer?.Home))),
+        ["Owned_of_the_root"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Depot, o.Customer!.Name, Other = o.Customer.Home }).AsEnumerable()
+                .Select(x => Show(x.Depot) + x.Name + Show(x.Other)),
+            (os, _) => os.Select(o => Show(o.Depot) + o.Customer?.Name + Show(o.Customer?.Home))),
+        ["Owned_of_the_root_alone"] = new(
+            db => db.Orders.Where(o => o.Customer!.Name != "bob").OrderBy(o => o.Id).Select(o => o.Depot).AsEnumerable().Select(Show),
+            (os, _) => os.Where(o => o.Customer?.Name != "bob").Select(o => Show(o.Depot))),
+        ["Owned_nested_of_the_root"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Depot!.Garden, o.Customer!.Name }).AsEnumerable().Select(x => Show(x.Garden) + x.Name),
+            (os, _) => os.Select(o => Show(o.Depot?.Garden) + o.Customer?.Name)),
+        ["Owned_of_the_root_beside_the_root"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o, o.Depot, o.Offices, o.Customer!.Name }).AsEnumerable()
+                .Select(x => x.o.Label + Show(x.o.Depot) + Show(x.o.Offices) + Show(x.Depot) + Show(x.Offices) + x.Name),
+            (os, _) => os.Select(o => o.Label + Show(o.Depot) + Show(o.Offices) + Show(o.Depot) + Show(o.Offices) + o.Customer?.Name)),
+        // Like a collection navigation, an owned list is empty where there is no object that has one.
+        ["Owned_list"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => o.Customer!.Offices).AsEnumerable().Select(Show),
+            (os, _) => os.Select(o => Show(o.Customer?.Offices ?? []))),
+        ["Owned_list_ToList"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Label, Rooms = o.Customer!.Offices.ToList() }).AsEnumerable().Select(x => x.Label + Show(x.Rooms)),
+            (os, _) => os.Select(o => o.Label + Show(o.Customer?.Offices ?? []))),
+        ["Owned_list_beside_its_entity"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Customer, o.Customer!.Offices }).AsEnumerable()
+                .Select(x => x.Customer?.Name + Show(x.Customer?.Offices) + Show(x.Offices)),
+            (os, _) => os.Select(o => o.Customer?.Name + Show(o.Customer?.Offices) + Show(o.Customer?.Offices ?? []))),
+        ["Owned_list_of_an_owned_object"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => o.Customer!.Home!.Rooms).AsEnumerable().Select(Show),
+            (os, _) => os.Select(o => Show(o.Customer?.Home?.Rooms ?? []))),
+        ["Owned_list_of_an_owned_object_beside_it"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Customer!.Home!.Rooms, o.Customer.Home }).AsEnumerable().Select(x => Show(x.Rooms) + Show(x.Home)),
+            (os, _) => os.Select(o => Show(o.Customer?.Home?.Rooms ?? []) + Show(o.Customer?.Home))),
+        ["Owned_list_of_the_root"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Offices, o.Customer!.Name }).AsEnumerable().Select(x => Show(x.Offices) + x.Name),
+            (os, _) => os.Select(o => Show(o.Offices) + o.Customer?.Name)),
+        ["Owned_list_of_the_root_alone"] = new(
+            db => db.Orders.Where(o => o.Customer!.Name != "bob").OrderBy(o => o.Id).Select(o => o.Offices).AsEnumerable().Select(Show),
+            (os, _) => os.Where(o => o.Customer?.Name != "bob").Select(o => Show(o.Offices))),
+        ["Owned_list_of_an_owned_object_of_the_root"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Depot!.Rooms, o.Customer!.Name }).AsEnumerable().Select(x => Show(x.Rooms) + x.Name),
+            (os, _) => os.Select(o => Show(o.Depot?.Rooms ?? []) + o.Customer?.Name)),
+        ["Owned_list_of_every_document"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { A = o.Offices, B = o.Customer!.Offices, C = o.Backup!.Offices }).AsEnumerable()
+                .Select(x => Show(x.A) + Show(x.B) + Show(x.C)),
+            (os, _) => os.Select(o => Show(o.Offices) + Show(o.Customer?.Offices ?? []) + Show(o.Backup?.Offices ?? []))),
+        ["Owned_list_of_a_join"] = new(
+            db => db.Orders.Join(db.Customers, o => o.CustomerId, c => (int?)c.Id, (o, c) => new { o.Label, A = o.Offices, B = c.Offices, C = c.Home!.Rooms })
+                .OrderBy(x => x.Label).AsEnumerable().Select(x => x.Label + Show(x.A) + Show(x.B) + Show(x.C)),
+            (os, cs) => os.Join(cs, o => o.CustomerId, c => (int?)c.Id, (o, c) => o.Label + Show(o.Offices) + Show(c.Offices) + Show(c.Home?.Rooms ?? []))
+                .Order(StringComparer.Ordinal)),
+        ["Owned_list_paged"] = new(
+            db => db.Orders.OrderBy(o => o.Id).Select(o => new { o.Label, o.Customer!.Offices }).Skip(1).Take(4).AsEnumerable().Select(x => x.Label + Show(x.Offices)),
+            (os, _) => os.Skip(1).Take(4).Select(o => o.Label + Show(o.Customer?.Offices ?? [])))
     };
 
     public static TheoryData<string> ShapeNames => new(Shapes.Keys);

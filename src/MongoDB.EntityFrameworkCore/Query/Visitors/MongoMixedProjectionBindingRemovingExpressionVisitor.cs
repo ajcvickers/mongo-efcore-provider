@@ -487,8 +487,24 @@ internal sealed class MongoMixedProjectionBindingRemovingExpressionVisitor
         ThrowIfAliasedTypeMismatch(fieldInfo.Property, projectionBindingExpression.Type);
 
         // No BsonArray/BsonDocument arms (unlike CreateGetValueExpression): a bare field leaf is always a scalar IProperty.
-        var valueExpression = BsonBinding.CreateGetPropertyValueAtPath(
+        Expression valueExpression = BsonBinding.CreateGetPropertyValueAtPath(
             _docParameter, fieldInfo.ElementName.Split('.'), fieldInfo.Property, projectionBindingExpression.Type);
+
+        // A document that only holds a looked up collection has no key, and is no entity.
+        if (projectionBindingExpression.Type.IsNullableType()
+            && _queryExpression.Select.JoinScope.Levels.FirstOrDefault(
+                l => l.IsLeftOuter && fieldInfo.ElementName.StartsWith(l.InnerPrefix + ".", StringComparison.Ordinal)) is { } level
+            && level.InnerEntityType.FindPrimaryKey() is { } key)
+        {
+            valueExpression = Expression.Condition(
+                Expression.Equal(
+                    BsonBinding.CreateReferenceDocumentOrNull(
+                        BsonBinding.CreateGetValueExpression(_docParameter, level.InnerPrefix, false, typeof(BsonDocument), level.InnerEntityType),
+                        key.Properties[0]),
+                    Expression.Constant(null, typeof(BsonDocument))),
+                Expression.Default(valueExpression.Type),
+                valueExpression);
+        }
 
         // Mandatory: a `.Value`-peeled leaf (`x.o.Rank.Value` over `int? Rank`) reads `int?` but the binding expects `int`
         // (shaper-compile type mismatch). Pinned by NativeJoinTests.Whole_entity_leaf_beside_a_renamed_or_dotted_scalar_leaf_reads_correctly.

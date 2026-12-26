@@ -219,6 +219,7 @@ public class CollectionIncludeOwnedDataTests(TemporaryDatabaseFixture database) 
 
     public static readonly TheoryData<MongoQueryProvider, bool> Modes = new()
     {
+        { MongoQueryProvider.NativeOnly, true }, { MongoQueryProvider.NativeOnly, false },
         { MongoQueryProvider.Native, true }, { MongoQueryProvider.Native, false },
         { MongoQueryProvider.DriverLinq, true }, { MongoQueryProvider.DriverLinq, false }
     };
