@@ -133,6 +133,20 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
             DateTimeOffset? past = new DateTimeOffset(Start.AddYears(-1)).ToOffset(TimeSpan.FromHours(3));
             return q.Where(x => past < DateTimeOffset.UtcNow && x.Days > 0);
         },
+        ["DateTime and DateTimeOffset.UtcNow"] = q => q.Where(x => x.At < DateTimeOffset.UtcNow),
+        ["DateTime and DateTimeOffset.Now, days"] = q => q.Where(x => x.At > DateTimeOffset.Now.AddDays(-20)),
+        ["optional DateTime and DateTimeOffset.UtcNow"] = q => q.Where(x => x.Maybe < DateTimeOffset.UtcNow),
+        ["local DateTime and DateTimeOffset.Now"] = q => q.Where(x => x.Local < DateTimeOffset.Now),
+        ["computed DateTime and DateTimeOffset.UtcNow"] = q => q.Where(x => x.At.AddDays(30) < DateTimeOffset.UtcNow),
+        ["DateTimeOffset and DateTime.UtcNow"] = q => q.Where(x => x.Offset < DateTime.UtcNow),
+        ["DateTimeOffset and DateTime.Now, days"] = q => q.Where(x => x.Offset > DateTime.Now.AddDays(-20)),
+        ["optional DateTimeOffset and DateTime.UtcNow"] = q => q.Where(x => x.MaybeOffset < DateTime.UtcNow),
+        ["owned DateTime and DateTimeOffset.UtcNow"] = q => q.Where(x => x.Items.Any(i => i.At < DateTimeOffset.UtcNow)),
+        ["captured DateTime and DateTimeOffset.UtcNow"] = q =>
+        {
+            var past = Start.AddYears(-1);
+            return q.Where(x => past < DateTimeOffset.UtcNow && x.Days > 0);
+        },
         ["UtcDateTime"] = q => q.Where(x => x.Offset.UtcDateTime < DateTimeOffset.UtcNow.UtcDateTime),
         ["DateOnly"] = q => q.Where(x => x.Day < DateOnly.FromDateTime(DateTime.UtcNow)),
         ["DateOnly, captured days"] = q => { var days = -20; return q.Where(x => x.Day > DateOnly.FromDateTime(DateTime.Today).AddDays(days)); },
@@ -222,15 +236,6 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
     }
 
     [Fact]
-    public void ExecuteDelete_keeps_documents_without_the_field()
-    {
-        using var db = CreateContext(SeedWithoutDatesInRow1());
-
-        Assert.Equal(2, db.Entities.Where(x => x.At < DateTime.UtcNow).ExecuteDelete());
-        Assert.Equal([1, 2, 5], Ids(db.Entities));
-    }
-
-    [Fact]
     public void Index_is_used()
     {
         var collection = Seed();
@@ -246,6 +251,15 @@ public class NativeServerClockTests(TemporaryDatabaseFixture database) : IClassF
     }
 
 #if !EF8
+    [Fact]
+    public void ExecuteDelete_keeps_documents_without_the_field()
+    {
+        using var db = CreateContext(SeedWithoutDatesInRow1());
+
+        Assert.Equal(2, db.Entities.Where(x => x.At < DateTime.UtcNow).ExecuteDelete());
+        Assert.Equal([1, 2, 5], Ids(db.Entities));
+    }
+
     [Fact]
     public void ExecuteUpdate_stores_the_clock_of_the_server()
     {

@@ -140,6 +140,16 @@ internal sealed partial class MongoExpressionTranslator
                 };
             }
 
+            // `x.Sent < DateTime.UtcNow`, where Sent is a DateTimeOffset: C# converts the DateTime, which keeps its instant.
+            case UnaryExpression { NodeType: ExpressionType.Convert } convert
+                when IsDateTimeToOffset(convert):
+                return TranslateClockValue(convert.Operand) switch
+                {
+                    { Kind: ClockKind.Utc } utc => utc with { Kind = ClockKind.UtcOffset },
+                    { Kind: ClockKind.Local } local => local with { Kind = ClockKind.LocalOffset },
+                    _ => null
+                };
+
             case MemberExpression { Expression: { } receiver } member when IsDateType(receiver.Type):
             {
                 if (TranslateClockValue(receiver) is not { } clock)
@@ -187,6 +197,9 @@ internal sealed partial class MongoExpressionTranslator
                 return null;
         }
     }
+
+    private static bool IsDateTimeToOffset(UnaryExpression convert)
+        => convert.Type.UnwrapNullableType() == typeof(DateTimeOffset) && convert.Operand.Type.UnwrapNullableType() == typeof(DateTime);
 
     private static bool IsDateType(Type type)
         => type == typeof(DateTime) || type == typeof(DateTimeOffset);
@@ -327,10 +340,19 @@ internal sealed partial class MongoExpressionTranslator
         if (RuntimeClock.ContainsClock(node))
             return TranslateClockValue(node)?.Instant;
 
-        node = Unwrap(node);
+        node = UnwrapNullableRelabel(node);
+
+        // `x.Created < DateTimeOffset.UtcNow`, where Created is a DateTime: what is stored is the instant.
+        if (node is UnaryExpression { NodeType: ExpressionType.Convert } convert && IsDateTimeToOffset(convert) && !RuntimeClock.IsClosed(node))
+        {
+            return TranslateOperand(convert.Operand) is { } date && AllFieldsDefaultSerialized(date) ? date : null;
+        }
+
         if (TryResolveMember(node, out var property, out var path, out var isOuter))
         {
-            return !isOuter && StoredSerialization.HasDefaultKeySerialization(property)
+            return !isOuter
+                   && property.ClrType.UnwrapNullableType() == typeof(DateTimeOffset)
+                   && StoredSerialization.HasDefaultKeySerialization(property)
                 ? new MongoElementRefExpression(
                     path + ".DateTime", property.IsNullable ? typeof(DateTime?) : typeof(DateTime),
                     nullSafe: ValueScopeField(property, path!, node).NullSafe, valueProperty: property)
