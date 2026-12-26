@@ -112,8 +112,9 @@ in behavior (including the test starting to pass) is detected.
   harvest-and-rebaseline pass splits the arms where it does.
 - **Remove a base from `MongoComplianceTest.IgnoredTestBases` when you port it.** A base that stays ignored for a concrete reason carries
   a comment naming the ticket.
-- **Do not put dates or times in MQL baselines.** `Today`/`Now`/`UtcNow` translations embed the current date or time, so those tests do
-  not assert MQL.
+- **Keep the current date and the computer's time zone out of MQL baselines.** `Now` and `UtcNow` translate to `$$NOW`, so those tests assert MQL, but
+  `Today` also sends the time zone, and an `Unspecified` date is sent as the instant of that local time. Compute those parts in the test
+  (`DateTimeTranslationsMongoTest`).
 - **Database names are limited to 63 characters.** `TestDatabaseNamer.GetUniqueDatabaseName` truncates the caller's part to fit and never
   truncates the unique counter, so a long fixture name cannot fail late in a long run.
 - **EF10 `NonShared*TestBase` classes** cache the first test's seeded store in a shared fixture. The ported classes no longer work

@@ -199,7 +199,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
     }
 
     // The setter value is compiled and evaluated by a fallback whose delegate is cached on the setter (the query is compiled once and the
-    // same node serves every execution). This shape (a value lambda that ignores its parameter and calls DateTime.UtcNow) is one that
+    // same node serves every execution). This shape (a value lambda that ignores its parameter and calls a method of the test) is one that
     // reaches that fallback on EF9 and EF10 alike. What is cached is the DELEGATE, so each execution must still evaluate afresh: a cache
     // that held the first VALUE would write the same string both times. (Guid.NewGuid/Random would show the same, but are refused in a
     // setter, see ExecuteUpdate_non_deterministic_setter_value_is_refused; the value is evaluated once per execution, not per document.)
@@ -210,7 +210,7 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
 
         string Run()
         {
-            db.Entities.Where(o => o.Quantity >= 20).ExecuteUpdate(s => s.SetProperty(o => o.Status, o => DateTime.UtcNow.ToString("O")));
+            db.Entities.Where(o => o.Quantity >= 20).ExecuteUpdate(s => s.SetProperty(o => o.Status, o => NextStatus()));
             return db.Entities.Where(o => o.Quantity == 20).Select(o => o.Status).Single();
         }
 
@@ -219,6 +219,11 @@ public class ExecuteUpdateTests(TemporaryDatabaseFixture database)
 
         Assert.NotEqual(first, second);
     }
+
+    private static int _statuses;
+
+    private static string NextStatus()
+        => "status " + System.Threading.Interlocked.Increment(ref _statuses);
 
     [Fact]
     public void ExecuteUpdate_self_referencing_increments_matched_docs()

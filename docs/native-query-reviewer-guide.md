@@ -82,7 +82,7 @@ Where compatibility with established behavior matters more than purity, the code
 2. **Recorded ops, not a rewritten tree.** Filter, sort and paging are appended to ordered op lists in arrival order instead of being merged into a normal form. Arrival order is emission order, which is how non-canonical sequences like `Skip().Take().Where()` stay correct.
 3. **Default-deny.** The route is derived from the IR state. Unconfirmed candidates and unsupported operators force `Fallback`. Nothing becomes native by omission.
 4. **Shared predicates, not restated ones.** Where emit and read sides, or gate and fix, must agree, both call the *same* predicate (`TryMatchOwnedArraySelectLeaf`, `StoredOrdering.PreservesClrOrdering`, `LookupExpression.IsJoinWithNativeOnlyInnerFilter`). A gate that restates a condition drifts, and drift means wrong rows.
-5. **Compile-time vs run-time split.** Constants are baked into the template. Parameters become placeholders. Clock members (`DateTime.UtcNow`) and non-deterministic calls are never baked (section 8).
+5. **Compile-time vs run-time split.** Constants are baked into the template. Parameters become placeholders. The clock (`DateTime.UtcNow`) is the server's, and non-deterministic calls are refused (section 8).
 
 ---
 
@@ -235,7 +235,7 @@ Select(o => cond ? o.OrderID : -o.OrderID)        // bare projection leaf
 
 - `FinalPredicateHoistingVisitor`: rewrites `Count(pred)`, `LongCount(pred)` and `Any(pred)` into `Where(pred).Count()` etc., so the predicate is translated like any other `Where`.
 - `EntityFrameworkDetourExpressionVisitor`: stops EF rewriting `e.Children == null` into `e == null`.
-- `LocalCollectionFilterFoldingVisitor`: folds a closed `Enumerable.Where(localList, ...)` feeding `Contains` into a plain list so it becomes an indexable `$in`. A parameter source is re-filtered per execution, and a clock or non-deterministic predicate is never folded at compile time.
+- `LocalCollectionFilterFoldingVisitor`: folds a closed `Enumerable.Where(localList, ...)` feeding `Contains` into a plain list so it becomes an indexable `$in`. A parameter source is re-filtered per execution, and a predicate that reads the clock or makes a non-deterministic call is not folded.
 - Vector search lift-out: removes the `VectorSearch` call before navigation expansion (which crashes on it) and re-inserts it afterwards. Re-check this if the passes are reordered.
 - `DerivedEntityRootNarrower`: rewrites `Set<Dog>()` to `Set<Animal>().OfType<Dog>()` so one discriminator predicate applies in every mode.
 
@@ -318,7 +318,7 @@ The lowerer is the single place that fixes stage *order*, where several wrong-ro
 
 **Factory.** `MongoPipelineFactory.Create` renders every stage once into a `StageSlot` (a ready `BsonDocument`, or a *deferred* builder for a stage whose shape depends on runtime state, such as `$vectorSearch`). A parameter renders as a **placeholder sentinel** `{ "__mongoef_param__": <index> }`, with the details (serializer, array/regex/entity-key flags) recorded in `PlaceholderTable`. Per execution:
 
-1. `Build(context)` first wraps the parameter values so runtime-evaluated parameters (clock) are computed now.
+1. `Build(context)` first wraps the parameter values so runtime-evaluated parameters are computed now.
 2. Each slot is deep-cloned (or its deferred builder is run).
 3. `SubstituteDocument` walks the clone replacing sentinels with serialized values. Entity-key, regex, array-element, composite-key and null-aware cases are handled in `SerializeParameter`.
 4. `NormalizePagingStages` rewrites `$limit: 0` to an always-false `$match` (the server rejects `$limit: 0`) and throws on negative `Skip`/`Take`, including inside `$lookup` and `$unionWith` sub-pipelines.
@@ -498,7 +498,7 @@ For a non-nullable value read from a field that is null or missing, native follo
 
 The template is built once and reused across executions with different parameter values, so anything that must vary per execution must be a placeholder, never baked.
 
-- Clock members (`DateTime.Now/UtcNow/Today`, `DateTimeOffset.Now/UtcNow`) become runtime-evaluated parameters (`RuntimeClock`).
+- Clock members (`DateTime.Now/UtcNow/Today`, `DateTimeOffset.Now/UtcNow`) become `$$NOW` (`MongoExpressionTranslator.Clock.cs`), only in the aggregation dialect. A `<` with the clock needs a guard against missing fields.
 - Non-deterministic calls (`Guid.NewGuid`, `Random`) throw at compile time in every mode (`NonDeterministicCalls`). Local-collection folding in the preprocessor also refuses to fold them.
 - `Skip`/`Take` values may be parameters. A zero or negative value is validated at `Build`, not compile.
 
@@ -668,5 +668,5 @@ From an earlier architecture review that is not part of the repository. Re-check
 | Lowering, rendering | `NativeTranslation/MongoSelectLowerer.cs`, `Stages/`, `MongoPipelineFactory.cs`, `PlaceholderTable.cs`, `MongoQueryLanguageRenderer.cs`, `MongoAggregationExpressionRenderer.cs` |
 | Read side | `Visitors/MongoProjectionBinding*.cs`, `MongoMixedProjectionBinding...cs`, `NativeTranslation/MongoStreamingEntityMaterializerRewriter.cs`, `StreamingEligibility.cs`, `NativeDateTimeKindReadBack.cs`, `NativeAggregateReadBack.cs` |
 | Fallback bridge | `Visitors/MongoEFToLinqTranslatingExpressionVisitor*.cs` |
-| Runtime values | `RuntimeClock.cs`, `NonDeterministicCalls.cs`, `NativeTranslation/RuntimeParameterValues.cs`, `NativeQueryParameter.cs` |
+| Runtime values | `RuntimeClock.cs`, `NativeTranslation/MongoExpressionTranslator.Clock.cs`, `NativeTranslation/ClientTimeZone.cs`, `NonDeterministicCalls.cs`, `NativeTranslation/RuntimeParameterValues.cs`, `NativeQueryParameter.cs` |
 | Docs | `Query/AGENTS.md` (invariants); `BREAKING-CHANGES.md`; `tests/.../SpecificationTests/AGENTS.md` |

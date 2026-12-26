@@ -175,6 +175,8 @@ public class MongoExpressionNodeCoverageTests
             new MongoDateAddExpression(
                 new MongoFieldExpression(when, "When", nullSafeOperands), MongoDateAddUnit.Minute, new MongoConstantExpression(5, null)),
             new MongoDateTimeOffsetLocalExpression(new MongoFieldExpression(stamp, "Stamp", nullSafeOperands)),
+            new MongoClockExpression(),
+            new MongoClockOffsetExpression(new MongoClockExpression(), "Europe/London"),
             new MongoConcatExpression([headingField, new MongoConstantExpression("x", heading)]),
             new MongoStringIndexOfExpression(headingField, new MongoConstantExpression("x", heading)),
             new MongoStringLengthExpression(headingField),
@@ -570,6 +572,25 @@ public class MongoExpressionNodeCoverageTests
         ["MongoCoalesceExpression|PrefixRewriter.Rewrite"] = "rendered",
         ["MongoCoalesceExpression|QL.IsQueryDialectRenderable"] = "false",
         ["MongoCoalesceExpression|QL.Render"] = "rendered",
+
+        // "$$NOW" is an ordinary string in the query dialect, so IsQueryDialectRenderable must stay false.
+        ["MongoClockExpression|Agg.CanRender"] = "true",
+        ["MongoClockExpression|Agg.Render"] = "rendered",
+        ["MongoClockExpression|AllFieldsDefaultSerialized"] = "true",
+        ["MongoClockExpression|AllFieldsDefaultSerialized(converted)"] = "true",
+        ["MongoClockExpression|Negator.TryNegate"] = "false",
+        ["MongoClockExpression|PrefixRewriter.Rewrite"] = "rendered",
+        ["MongoClockExpression|QL.IsQueryDialectRenderable"] = "false",
+        ["MongoClockExpression|QL.Render"] = "rendered",
+
+        ["MongoClockOffsetExpression|Agg.CanRender"] = "true",
+        ["MongoClockOffsetExpression|Agg.Render"] = "rendered",
+        ["MongoClockOffsetExpression|AllFieldsDefaultSerialized"] = "true",
+        ["MongoClockOffsetExpression|AllFieldsDefaultSerialized(converted)"] = "true",
+        ["MongoClockOffsetExpression|Negator.TryNegate"] = "false",
+        ["MongoClockOffsetExpression|PrefixRewriter.Rewrite"] = "rendered",
+        ["MongoClockOffsetExpression|QL.IsQueryDialectRenderable"] = "false",
+        ["MongoClockOffsetExpression|QL.Render"] = "rendered",
 
         ["MongoConstantExpression|Agg.CanRender"] = "true",
         ["MongoConstantExpression|Agg.Render"] = "rendered",

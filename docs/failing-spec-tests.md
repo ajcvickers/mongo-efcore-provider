@@ -69,8 +69,7 @@ failure, tagged `// Fails: REGRESSION vs main: ...`, so any change is noticed. W
 | EF-X705 | `GearsOfWar`: `Group_by_with_aggregate_max_on_entity_type`, `Nav_rewrite_Distinct_with_convert`, `_anonymous` | **Not a regression.** Only the exception type of an unsupported query changed (`FormatException` / `ArgumentException` instead of `InvalidOperationException`). `AGENTS.md` does not count this as a break, so the tests pin the type each one throws (`FormatException` for `Group_by_with_aggregate_max_on_entity_type`, `ArgumentException` for the rest) | 8, 9, 10 |
 | EF-X917 | **Fixed** ([#228](https://github.com/prolepsis-dotnet/mongo-efcore-provider/issues/228)). `NorthwindQueryFilters.Include_query` was refused with "could not be translated" after #212, because the query filter of the included collection reads a navigation. The filter is now applied, and the test calls `base`; regression tests `CollectionIncludeNavigationFilterTests` |
 
-Changes that are *not* regressions: baseline-only MQL differences where the results are still correct (`$count` field name; the
-`Today`/`Now`/`UtcNow` tests no longer assert MQL because it embeds the current date), and tests that failed on `main` and now fail differently
+Changes that are *not* regressions: baseline-only MQL differences where the results are still correct (`$count` field name), and tests that failed on `main` and now fail differently
 or pass. About 700 version-cases moved from "asserts a failure" to passing, including the `Find` discriminator bug (EF-X200).
 
 ## MongoDB EF Core provider tickets — `EF-NNN`
@@ -686,7 +685,7 @@ data rows (or depends on the machine time zone) the override uses `SpecFails.*So
   shifted by the local UTC offset; they use `SomeRows` because the result depends on the machine time zone).
 
 - **Test-data adjustments (not failures)**: the `Translations` fixture seeds `DateTime`/`DateTimeOffset` with UTC kind and millisecond precision (MongoDB `Date` has millisecond
-  precision and `Unspecified` kind is treated as local time), both for the stored and the expected data. `DateTimeOffset.Now/UtcNow` do not assert MQL because it embeds the current time.
+  precision and `Unspecified` kind is treated as local time), both for the stored and the expected data.
 
 - `ValueConvertersEndToEndTestBase` has non-public `[ConditionalFact]` helper methods that cannot be overridden, so that class has no `Check_all_tests_overridden`.
 ### EF-X200 — `Find`/derived-type set over a type hierarchy does not filter by discriminator
