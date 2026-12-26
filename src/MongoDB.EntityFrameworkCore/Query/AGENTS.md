@@ -257,7 +257,7 @@ Scope, joins, grouping:
   differently, or owning different navigations under one element name) stay on the DOM.
 - **A filtered join inner is carried on the join's own `$lookup`** (`LookupExpression.InnerPredicate`), set by
   `TryCarryInnerFilterOnLookup` only for `IsFilterOnlyCollectionScan` on an otherwise-eligible, single-pair, un-stamped
-  lookup. It renders in `MongoPipelineFactory.RenderLookup` through the placeholder table so parameters and clocks are
+  lookup. An inner's ordering without paging is ignored, as in the relational providers. It renders in `MongoPipelineFactory.RenderLookup` through the placeholder table so parameters and clocks are
   read per execution; never bake it into `PipelineStages`. The predicate is relative to the joined document: nothing is
   re-rooted (a translated predicate cannot be rebased).
   - **No non-native consumer may see such a lookup.** The driver-LINQ bridge drops a join's inner source and with it the
@@ -492,15 +492,15 @@ Scope, joins, grouping:
   (`JoinInfo.Lookup != null`); a non-simple key declines. Composite-PK components live at `_id.<Name>`
   (`LookupExpression.GetFieldPath`). "Simple" includes an anonymous key of scalar properties (same anonymous type both
   sides, `StoredAlike` per pair), rendered as `let` + `$and`.
-- **A join key is resolved by property NAME only if it is a direct read**, on BOTH sides (`IsDirectKeyRead`: the key
-  parameter or an `Outer`/`Inner` chain, no owned/complex hop): `x => x.Ship.City` shares the root `City`'s simple name, and
-  `a => a.Ref.Id` the PK's, so the raw-key `$lookup` and navigation matching silently joined on them. Hop keys decline
-  natively. Selector-addressed fields elsewhere (bridge left-join keys, filtered-Include sort keys) resolve the whole chain
+- **A join key is resolved by its whole path, on both sides** (`TryResolveJoinKeyField`: off the key parameter or an `Outer`/`Inner` chain, directly or
+  through owned and complex objects), never by its last name: `x => x.Ship.City` shares the root `City`'s simple name, and `a => a.Ref.Id` the
+  PK's. A navigation's `$lookup` implements only an inner key that is a direct read (`IsDirectKeyRead`). A key inside an object must be stored alike
+  on both sides, or the join declines. Selector-addressed fields elsewhere (bridge left-join keys, filtered-Include sort keys) resolve the whole chain
   (`StructuralPath.TryResolveSelectorLeaf`). On the bridge, join-result complex hops read through the complex
   serializer, and the mixed reader's `_outer` redirect applies to every hop's source (`ResolveWholeDocumentSource`).
 - **Paging vs. joins.** EF hoists `Skip`/`Take`/`Where`/`OrderBy` ahead of a join's result selector; recorded ops are
   deferred until after the join unless the join is a left-outer reference navigation. A reducer over a confirmed join that can change the row count
-  has its `$limit` after the joins (`NativeCardinalityBinder`, `AppendLimitAfterJoins`). Paging both before and after a join declines. Paging ahead
+  has its `$limit` after the joins (`NativeCardinalityBinder`, `AppendLimitAfterJoins`). With paging both before and after a join, only what was recorded after it moves (`_pagingBeforeJoinsEnd`). Paging ahead
   of the first operator that reads a joined document stays ahead of the `$lookup`s if it pages outer rows or no join changes the row count. Paging *between* joins:
   a later join that can drop or repeat rows is recorded among `PostJoinOps` (`MongoJoinOp`, `AppendJoin`), as is every join after it, and the
   lowerer emits its `$lookup` there; `MovePagingPastRecordedJoins` first moves paging that was recorded ahead of the earlier joins. Not after a

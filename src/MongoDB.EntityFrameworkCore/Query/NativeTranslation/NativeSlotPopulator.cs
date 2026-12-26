@@ -319,6 +319,12 @@ internal static class NativeSlotPopulator
             {
                 RecordJoinedConjuncts(mongoQ, joinedConjuncts);
             }
+            // The same over the root alone (`x.o.Ship.Geo.Lat < 5`), which doesn't need the joined documents: the arm above took every body that reads one.
+            else if (TryTranslateJoinedPredicate(
+                         mongoQ, predicate.Parameters[0], predicate.Body, onlyAcrossDocuments: false, out var rootConjuncts, needsJoined: false))
+            {
+                rootConjuncts.ForEach(mongoQ.Select.AddPredicateConjunct);
+            }
             // An unfiltered reference-collection-nav count compared to a value (`c.Orders.Count > 2`), which translator.TryTranslate always declines (embedded only).
             else if (NativeReferenceCollectionCountPredicateBinder.TryTranslate(
                          mongoQ, predicate.Parameters[0], predicate.Body, out var countPredicateNode))
@@ -453,7 +459,8 @@ internal static class NativeSlotPopulator
     /// <summary>
     /// Translates a <c>Where</c> body over any documents of a joined row, one <c>&amp;&amp;</c> operand at a time. Pure: every operand or none.
     /// <paramref name="onlyAcrossDocuments"/> admits it only if an operand reads more than one document, <paramref name="needsJoined"/> only if one
-    /// reads a document other than the root.
+    /// reads a document other than the root. An operand may read none (<c>&amp;&amp; flag</c>): refusing it here would leave the others to an arm that
+    /// reads a missing document differently, or takes them for conditions on the root.
     /// </summary>
     private static bool TryTranslateJoinedPredicate(
         MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, bool onlyAcrossDocuments,
@@ -465,7 +472,7 @@ internal static class NativeSlotPopulator
         var readsJoined = false;
         foreach (var node in body.FlattenAndAlso())
         {
-            if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, node, out var joined, allowRowIndependent: !needsJoined)
+            if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, node, out var joined, allowRowIndependent: true)
                 || !joined.Translator.TryTranslate(joined.Body, out var conjunct))
             {
                 return false;
@@ -712,6 +719,11 @@ internal static class NativeSlotPopulator
             mongoQ.Select.MarkJoinInnerAccessConfirmed();
             record(new MongoOrdering(joinedKey, ascending));
         }
+        // The same over the root alone. The arm above took every key that reads a joined document.
+        else if (TryTranslateJoinedSortKey(mongoQ, keySelector.Parameters[0], keySelector.Body, out var rootKey, needsJoined: false))
+        {
+            record(new MongoOrdering(rootKey, ascending));
+        }
         // Sort key through a positional-ctor DTO Select: nav-expansion composes `x => new CustomerListItem(x.CustomerID, x.City).City` before the Select; EF folds
         // `new T(...).Prop` only when NewExpression.Members is set. Translate the matching ctor argument directly (parameter name = property name, ignoring case).
         else if (keySelector.Body is MemberExpression { Expression: NewExpression { Members: null } ctorExpr, Member: PropertyInfo prop }
@@ -799,18 +811,18 @@ internal static class NativeSlotPopulator
     private static void PopulatePagingSlot(
         MongoQueryExpression mongoQ, MethodCallExpression call, Action<MongoExpression> record)
     {
-        // With no join recorded yet, this paging precedes any join and must not be deferred past a later one (HasPagingRecordedBeforeAnyJoin); the else arm
-        // records the opposite so the join gate can decline a snapshot holding paging from both sides of a join.
-        if (mongoQ.Joins.Count == 0)
-            mongoQ.Select.MarkPagingRecordedBeforeAnyJoin();
-        else
-            mongoQ.Select.MarkPagingRecordedAfterAJoin(mongoQ.Joins.Count);
-
         var count = NativeQueryParameter.TranslateConstantOrParameter(call.Arguments[1], forSerialization: null);
         if (count is null)
             mongoQ.Select.MarkNotNativelyRepresentable();
         else
             record(count);
+
+        // With no join recorded yet, this paging precedes any join and must not be deferred past a later one (HasPagingRecordedBeforeAnyJoin); the else arm
+        // records the opposite, so the join gate can tell the paging on the two sides of a join apart.
+        if (mongoQ.Joins.Count == 0)
+            mongoQ.Select.MarkPagingRecordedBeforeAnyJoin();
+        else
+            mongoQ.Select.MarkPagingRecordedAfterAJoin(mongoQ.Joins.Count);
     }
 
     // The slot operators whose native stage would be emitted before a $group or the $lookup/$unwind; both post-terminal guards in PopulateNativeSlots key off this.

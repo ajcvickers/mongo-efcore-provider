@@ -1124,8 +1124,12 @@ Tags.{ "$lookup" : { "from" : "Gears", "let" : { "k0" : { "$ifNull" : ["$GearNic
 
     public override async Task Join_with_order_by_without_skip_or_take(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Join_with_order_by_without_skip_or_take(async), "Expression not supported");
+        await base.Join_with_order_by_without_skip_or_take(async);
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$unwind" : { "path" : "$_lookup_Weapons", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "Name" : "$_lookup_Weapons.Name", "FullName" : "$FullName", "_id" : 0 } }
+""");
     }
 
     public override async Task Join_with_order_by_without_skip_or_take_nested(bool async)

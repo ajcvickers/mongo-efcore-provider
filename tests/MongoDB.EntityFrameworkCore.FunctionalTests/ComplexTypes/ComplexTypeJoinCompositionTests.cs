@@ -31,11 +31,8 @@ namespace MongoDB.EntityFrameworkCore.FunctionalTests.ComplexTypes;
 /// <see cref="Composition"/>; every shape is pinned per mode against a hand-written answer.
 /// </summary>
 /// <remarks>
-/// A complex leaf of a JOIN SCOPE (`x.c.Shipping.City`, a hop under `ti.Inner`/`ti.Outer`), of a reference navigation, or
-/// as a join key declines natively (NativeOnly refuses; the fallback serves): the native join-scope and key resolvers
-/// walk only one hop (`MongoExpressionTranslator.TryBeginOwnedHopWalk` refuses an inner-prefixed scope; join keys are
-/// resolved by simple property name). Owned-navigation hops decline identically (pre-existing); native join-scope hops
-/// are a follow-up. What these tests guard is that no mode reads the wrong document or the wrong field.
+/// A join key inside a complex or owned object is resolved by its whole path, never by its last name (#286). What these tests guard is
+/// that no mode reads the wrong document or the wrong field.
 /// </remarks>
 [XUnitCollection("QueryTests")]
 public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) : IClassFixture<TemporaryDatabaseFixture>
@@ -56,46 +53,43 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Join_on_a_complex_leaf_of_the_inner_side_against_an_outer_scalar()
         // o.City == c.Billing.City: o1 Paris->Ann, o3 Rome->Bob, o4 Oslo->Cid, o5 Hidden->Hid; o2 Lima has no match.
-        => Declines(Shop(db => [.. db.Orders.Join(db.Clients, o => o.City, c => c.Billing.City, (o, c) => new { o.Rank, c.Name })
+        => Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.City, c => c.Billing.City, (o, c) => new { o.Rank, c.Name })
                 .OrderBy(x => x.Rank).ToList().Select(x => $"{x.Rank}|{x.Name}")]),
             "1|Ann", "3|Cid", "4|Hid", "5|Bob");
 
     [Fact]
     public void Join_on_a_complex_leaf_of_the_outer_side_against_an_inner_complex_leaf_with_a_different_element_name()
         // c.Shipping.City (stored `ship.town`) == o.Ship.City: Ann Rome->o1 (rank 1); Bob Oslo->o3 (5); Cid and Hid Paris->o2 (2), o4 (3).
-        => Declines(Shop(db => [.. db.Clients.Join(db.Orders, c => c.Shipping.City, o => o.Ship.City, (c, o) => new { c.Name, o.Rank })
+        => Native(Shop(db => [.. db.Clients.Join(db.Orders, c => c.Shipping.City, o => o.Ship.City, (c, o) => new { c.Name, o.Rank })
                 .OrderBy(x => x.Name).ThenBy(x => x.Rank).ToList().Select(x => $"{x.Name}|{x.Rank}")]),
             "Ann|1", "Bob|5", "Cid|2", "Cid|3", "Hid|2", "Hid|3");
 
     [Fact]
     public void Join_on_a_struct_complex_leaf()
         // c.Billing.Geo.Lat == o.Ship.Geo.Lat: Ann 1->o1 (rank 1), Cid 1->o1, Bob 3->o3 (5), Hid 5->o5 (4).
-        => Declines(Shop(db => [.. db.Clients.Join(db.Orders, c => c.Billing.Geo.Lat, o => o.Ship.Geo.Lat, (c, o) => new { c.Name, o.Rank })
+        => Native(Shop(db => [.. db.Clients.Join(db.Orders, c => c.Billing.Geo.Lat, o => o.Ship.Geo.Lat, (c, o) => new { c.Name, o.Rank })
                 .OrderBy(x => x.Name).ToList().Select(x => $"{x.Name}|{x.Rank}")]),
             "Ann|1", "Bob|5", "Cid|1", "Hid|4");
 
     [Fact]
-    public void Join_on_an_anonymous_key_holding_complex_leaves_is_not_served()
-        // new { City, Rank } on both sides would answer o1 = Ann, o4 = Cid, o5 = Hid. The native anonymous-key join admits
-        // only one-hop members (TryResolveAnonymousKeyJoinProperties) and the driver can't translate an anonymous key, so it
-        // fails loudly in every mode, exactly like an owned-hop member (pre-existing). Never rows.
-        => PerMode(Shop(db => [.. db.Orders.Join(db.Clients, o => new { o.City, o.Rank }, c => new { c.Billing.City, c.Rank },
+    public void Join_on_an_anonymous_key_holding_complex_leaves()
+        // The driver can't translate an anonymous key, but the provider replaces the join with its own $lookup in every mode.
+        => Native(Shop(db => [.. db.Orders.Join(db.Clients, o => new { o.City, o.Rank }, c => new { c.Billing.City, c.Rank },
                     (o, c) => new { o.Rank, c.Name })
                 .OrderBy(x => x.Rank).ToList().Select(x => $"{x.Rank}|{x.Name}")]),
-            ["1|Ann", "3|Cid", "4|Hid"], NotNative, Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"), Throws<MongoDB.Driver.Linq.ExpressionNotSupportedException>("Expression not supported"));
+            "1|Ann", "3|Cid", "4|Hid");
 
     [Fact]
     public void Join_key_through_a_complex_hop_never_resolves_to_a_same_named_root_property()
     {
         // Order has a scalar City AND a complex Ship.City. A key `a => a.Ship.City` used to resolve by its simple name to
-        // the root's City (silent wrong rows in EVERY mode, NativeOnly included: `1|1; 2|2; ...`). Now only a direct read is
-        // resolved by name (IsDirectKeyRead), so the hop key declines natively and the fallback joins on Ship.City.
+        // the root's City (silent wrong rows in EVERY mode, NativeOnly included: `1|1; 2|2; ...`).
         // Ranks/City/Ship.City: o1 1/Paris/Rome, o2 2/Lima/Paris, o3 5/Rome/Oslo, o4 3/Oslo/Paris, o5 4/Hidden/Hidden.
-        Declines(Shop(db => [.. db.Orders.Join(db.Orders, a => a.Ship.City, b => b.City, (a, b) => a.Rank + "|" + b.Rank).ToList().Order()]),
+        Native(Shop(db => [.. db.Orders.Join(db.Orders, a => a.Ship.City, b => b.City, (a, b) => a.Rank + "|" + b.Rank).ToList().Order()]),
             "1|5", "2|1", "3|1", "4|4", "5|3");
-        Declines(Shop(db => [.. db.Orders.Join(db.Orders, a => a.City, b => b.Ship.City, (a, b) => a.Rank + "|" + b.Rank).ToList().Order()]),
+        Native(Shop(db => [.. db.Orders.Join(db.Orders, a => a.City, b => b.Ship.City, (a, b) => a.Rank + "|" + b.Rank).ToList().Order()]),
             "1|2", "1|3", "3|5", "4|4", "5|1");
-        Declines(Shop(db => [.. (from a in db.Orders
+        Native(Shop(db => [.. (from a in db.Orders
                     join b in db.Orders on a.Ship.City equals b.City into g
                     from b in g.DefaultIfEmpty()
                     select a.Rank + "|" + (b == null ? "-" : b.Rank.ToString())).ToList().Order()]),
@@ -140,8 +134,15 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     }
 
     [Fact]
+    public void Filter_and_order_after_a_join_by_complex_leaves_of_the_outer_side()
+        => Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+                .Where(x => x.o.Ship.Geo.Lat < 5).OrderByDescending(x => x.o.Ship.Geo.Lat).ThenBy(x => x.o.Ship.City)
+                .Select(x => new { x.o.Rank, x.c.Name }).ToList().Select(x => $"{x.Rank}|{x.Name}")]),
+            "5|Bob", "2|Ann", "1|Ann");
+
+    [Fact]
     public void Paging_after_a_join_ordered_by_complex_leaves()
-        => Declines(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
+        => Native(Shop(db => [.. db.Orders.Join(db.Clients, o => o.ClientId, c => (ObjectId?)c.Id, (o, c) => new { o, c })
                 .OrderBy(x => x.c.Billing.Geo.Lat).ThenBy(x => x.o.Ship.Geo.Lat).Skip(1).Take(2)
                 .Select(x => new { x.o.Rank, x.c.Name }).ToList().Select(x => $"{x.Rank}|{x.Name}")]),
             "2|Ann", "5|Bob");
@@ -188,7 +189,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Left_join_keyed_on_a_complex_leaf_with_a_predicate_on_the_inner_complex_leaf()
         // o.City == c.Shipping.City: Paris->Cid,Hid; Lima none; Rome->Ann; Oslo->Bob; Hidden none.
-        => Declines(Shop(db => [.. (from o in db.Orders
+        => Native(Shop(db => [.. (from o in db.Orders
                     join c in db.Clients on o.City equals c.Shipping.City into g
                     from c in g.DefaultIfEmpty()
                     orderby o.Rank, c!.Name
@@ -199,7 +200,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
 #if !EF8 && !EF9
     [Fact]
     public void LeftJoin_operator_on_complex_leaf_keys()
-        => Declines(Shop(db => [.. db.Orders.LeftJoin(db.Clients, o => o.Ship.City, c => c.Billing.City, (o, c) => new { o.Rank, N = c == null ? "<none>" : c.Name })
+        => Native(Shop(db => [.. db.Orders.LeftJoin(db.Clients, o => o.Ship.City, c => c.Billing.City, (o, c) => new { o.Rank, N = c == null ? "<none>" : c.Name })
                 .OrderBy(x => x.Rank).ThenBy(x => x.N).ToList().Select(x => $"{x.Rank}|{x.N}")]),
             // Ship cities: o1 Rome->Bob, o2 Paris->Ann, o3 Oslo->Cid, o4 Paris->Ann, o5 Hidden->Hid.
             "1|Bob", "2|Ann", "3|Ann", "4|Hid", "5|Cid");
@@ -341,9 +342,8 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     [Fact]
     public void Join_key_through_a_complex_hop_named_like_a_navigations_foreign_key_does_not_use_the_navigation()
         // `p.Delivery.ClientId` has the simple name of the Parcel.Client navigation's FK. Resolving the navigation by that
-        // name would build its $lookup on the ROOT ClientId (p1|Ann, p2|Bob): wrong rows. The hop key declines natively
-        // and the fallback joins on Delivery.ClientId.
-        => Declines(Parcels(db => [.. db.Parcels.Join(db.Clients, p => p.Delivery.ClientId, c => (ObjectId?)c.Id, (p, c) => p.Label + "|" + c.Name)
+        // name would build its $lookup on the ROOT ClientId (p1|Ann, p2|Bob): wrong rows.
+        => Native(Parcels(db => [.. db.Parcels.Join(db.Clients, p => p.Delivery.ClientId, c => (ObjectId?)c.Id, (p, c) => p.Label + "|" + c.Name)
                 .ToList().Order()]),
             "p1|Bob", "p2|Ann");
 
@@ -351,9 +351,9 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     public void Join_key_through_an_owned_hop_never_resolves_to_a_same_named_root_property()
         // NON-complex analogue (owner-visible correction): Courier has a root City AND an owned Home.City. At 1c616111 the
         // key `k => k.Home.City` resolved by simple name to the root City and NativeOnly served `k1|k1; k2|k2` (wrong rows,
-        // every mode: Rome|Rome, Oslo|Oslo). Now it declines natively and the fallback joins on Home.City: only k2's Home.City
+        // every mode: Rome|Rome, Oslo|Oslo). Only k2's Home.City
         // (Rome) equals a root City (k1's), so the one row is k2|k1.
-        => Declines(Parcels(db => [.. db.Couriers.Join(db.Couriers, a => a.Home.City, b => b.City, (a, b) => a.City + "|" + b.City).ToList()]),
+        => Native(Parcels(db => [.. db.Couriers.Join(db.Couriers, a => a.Home.City, b => b.City, (a, b) => a.City + "|" + b.City).ToList()]),
             "Oslo|Rome");
 
     [Fact]
@@ -369,7 +369,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     public void Whole_entity_LeftJoin_keyed_through_a_complex_hop_does_not_join_on_a_same_named_root_property()
         // Parcel has a root City AND Delivery.City. A whole-entity LeftJoin takes the bridge's own left-join $lookup builder,
         // which resolved keys by simple name: `p.Delivery.City` must not become the root `City`.
-        => Declines(Parcels(db => [.. db.Parcels.LeftJoin(db.Couriers, p => p.Delivery.City, k => k.City, (p, k) => new { p, k })
+        => Native(Parcels(db => [.. db.Parcels.LeftJoin(db.Couriers, p => p.Delivery.City, k => k.City, (p, k) => new { p, k })
                 .ToList().Select(x => x.p.Label + "|" + (x.k == null ? "-" : x.k.City)).Order()]),
             // p1 Delivery.City Oslo -> k2 (Oslo); p2 Delivery.City Paris -> none. Root cities would give p1 Paris -> none, p2 Oslo -> k2.
             "p1|Oslo", "p2|-");
@@ -474,7 +474,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
     [Theory]
     [MemberData(nameof(InnerHopKeyShapes))]
     public void Inner_hop_key_named_like_the_navigations_principal_key_does_not_use_the_navigation(string shape)
-        => Declines(Tickets(db => shape switch
+        => Native(Tickets(db => shape switch
             {
                 "complex" => [.. db.Tickets.Join(db.Accounts, t => t.AccountId, a => (ObjectId?)a.Ref.Id, (t, a) => t.Label + "|" + a.Name).ToList().Order()],
                 "complex_multi_hop" => [.. db.Tickets.Join(db.Accounts, t => t.AccountId, a => (ObjectId?)a.Ref.Inner.Id, (t, a) => t.Label + "|" + a.Name).ToList().Order()],
@@ -503,7 +503,7 @@ public class ComplexTypeJoinCompositionTests(TemporaryDatabaseFixture database) 
 #if !EF8 && !EF9
     [Fact]
     public void Inner_hop_key_LeftJoin_operator_does_not_use_the_navigation()
-        => Declines(Tickets(db => [.. db.Tickets.LeftJoin(db.Accounts, t => t.AccountId, a => (ObjectId?)a.Ref.Id, (t, a) => t.Label + "|" + (a == null ? "-" : a.Name))
+        => Native(Tickets(db => [.. db.Tickets.LeftJoin(db.Accounts, t => t.AccountId, a => (ObjectId?)a.Ref.Id, (t, a) => t.Label + "|" + (a == null ? "-" : a.Name))
                 .ToList().Order()]),
             "t1|Bob", "t2|Ann", "t3|-");
 #endif

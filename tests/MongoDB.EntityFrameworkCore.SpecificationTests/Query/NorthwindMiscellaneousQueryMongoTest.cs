@@ -4390,21 +4390,12 @@ Customers.{ "$match" : { "City" : { "$eq" : "London" } } }, { "$sort" : { "City"
 
     public override async Task OrderBy_Join(bool async)
     {
-        // Fails: Join/GroupJoin inner sub-query (filtered/ordered) not supported EF-X022
-        await AssertTranslationFailed(() =>
-            base.OrderBy_Join(async));
+        await base.OrderBy_Join(async);
 
-        if (MongoSpecTestHelpers.IsNativeOnly)
-        {
-            AssertMql();
-        }
-        else
-        {
-            AssertMql(
-                """
-                Customers.
-                """);
-        }
+        AssertMql(
+            """
+Customers.{ "$sort" : { "_id" : 1 } }, { "$lookup" : { "from" : "Orders", "localField" : "_id", "foreignField" : "CustomerID", "as" : "_lookup_Orders" } }, { "$unwind" : { "path" : "$_lookup_Orders", "preserveNullAndEmptyArrays" : false } }, { "$project" : { "CustomerID" : "$_id", "OrderID" : "$_lookup_Orders._id", "_id" : 0 } }
+""");
     }
 
     public override async Task Where_Property_shadow_closure(bool async)

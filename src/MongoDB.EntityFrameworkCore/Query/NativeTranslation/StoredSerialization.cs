@@ -27,7 +27,7 @@ namespace MongoDB.EntityFrameworkCore.Query.NativeTranslation;
 /// separately (<see cref="NativeDateTimeKindReadBack"/>), and BinaryVector storage isn't covered.
 /// </summary>
 /// <remarks>
-/// Shared by the anonymous-key join's per-member pairs (<c>TryResolveAnonymousKeyJoinProperties</c>) and the projected set
+/// Shared by the anonymous-key join's per-member pairs (<c>TryResolveAnonymousKeyJoinFields</c>) and the projected set
 /// op's per-alias operands (<c>OperandSerializationsMatch</c>); callers keep their own pre-checks. Mirrors what
 /// <see cref="Serializers.BsonSerializerFactory"/> builds: the type mapping's converter, then <c>BsonRepresentation</c>. An
 /// enum stored as a string on one side and an int on the other never matches in the database.

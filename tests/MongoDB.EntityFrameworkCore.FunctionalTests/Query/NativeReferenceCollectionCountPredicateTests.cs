@@ -240,11 +240,12 @@ public class NativeReferenceCollectionCountPredicateTests(TemporaryDatabaseFixtu
     }
 
     [Fact]
-    public void Count_predicate_before_a_later_Join_falls_back_to_correct_data_under_Native()
+    public void Count_predicate_before_a_later_Join_goes_native()
     {
         var seed = SeedThreeOwnersAndOrders();
-        using var native = CreateContext(seed, MongoQueryProvider.Native,
-            nameof(Count_predicate_before_a_later_Join_falls_back_to_correct_data_under_Native));
+        // The join and the count look up the same collection, so the join's lookup has an alias of its own.
+        using var native = CreateContext(seed, MongoQueryProvider.NativeOnly,
+            nameof(Count_predicate_before_a_later_Join_goes_native));
 
         var result = native.Owners.Where(o => o.Orders.Count > 1).OrderBy(o => o.Name).Take(1)
             .Join(native.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o.Name, r.Total })
@@ -257,20 +258,6 @@ public class NativeReferenceCollectionCountPredicateTests(TemporaryDatabaseFixtu
             .ToList();
 
         Assert.Equal(oracle, result.Select(r => (r.Name, r.Total)).OrderBy(x => x.Total).ToList());
-    }
-
-    [Fact]
-    public void Count_predicate_before_a_later_Join_declines_cleanly_under_NativeOnly()
-    {
-        var seed = SeedThreeOwnersAndOrders();
-        using var db = CreateContext(seed, MongoQueryProvider.NativeOnly,
-            nameof(Count_predicate_before_a_later_Join_declines_cleanly_under_NativeOnly));
-
-        // The exception type isn't contract; AssertDeclinesCleanly checks it isn't a deserializer crash.
-        AssertDeclinesCleanly(() =>
-            db.Owners.Where(o => o.Orders.Count > 1).OrderBy(o => o.Name).Take(1)
-                .Join(db.Orders, o => o.Id, r => r.OwnerId, (o, r) => new { o.Name, r.Total })
-                .ToList());
     }
 
     //

@@ -97,30 +97,11 @@ internal static class NativeJoinScopeProjectionBinder
             // A whole-entity leaf naming any scope: root (index 0) or a level's Inner side (1..N), resolved by parameter identity and member-name chain, never CLR
             // type. Root stages $$ROOT under its own alias; Inner under the level's fixed InnerPrefix (see "Alias space").
             //
-            // An Include/ThenInclude target arrives wrapped in IncludeExpression; unwrap to the outermost EntityExpression (a nested ThenInclude is left for the
-            // shaper). A reference Include is admitted only when its target is a whole-entity Inner leaf of this scope (its $lookup already is the Include's);
+            // An Include/ThenInclude target arrives wrapped in IncludeExpression; unwrap to the outermost EntityExpression. A reference Include is admitted only
+            // when its target is a whole-entity Inner leaf of this scope (its $lookup already is the Include's), which can have Includes of its own;
             // anything else declines, symmetric with BindResultMember.
-            var unwrappedLeafBody = leafBody;
-            var includesResolvableInLeaf = true;
             var referenceIncludeLevels = new List<MongoJoinScopeLevel>();
-            while (unwrappedLeafBody is IncludeExpression include)
-            {
-                // A collection or embedded (owned) Include needs nothing staged beyond the whole document.
-                if (include.Navigation is not { IsCollection: true }
-                    && !(include.Navigation is INavigation ownedNavigation && ownedNavigation.IsEmbedded()))
-                {
-                    if (TryResolveReferenceIncludeLevel(mongoQ, scope, rootParam, include, out var referenceLevel))
-                    {
-                        referenceIncludeLevels.Add(referenceLevel);
-                    }
-                    else
-                    {
-                        includesResolvableInLeaf = false;
-                    }
-                }
-
-                unwrappedLeafBody = include.EntityExpression;
-            }
+            var includesResolvableInLeaf = TryUnwrapIncludes(mongoQ, scope, rootParam, leafBody, referenceIncludeLevels, out var unwrappedLeafBody);
 
             if (includesResolvableInLeaf && MongoTransparentScopeResolver.TryResolveScopeDepth(
                     unwrappedLeafBody, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops,
@@ -193,7 +174,8 @@ internal static class NativeJoinScopeProjectionBinder
                 continue;
             }
 
-            // A nested wrapped leaf (`CustomerId = new { Id = o.Customer!.CustomerID }`), one level, depth-1 scope only; any unrecognized member declines. Separate from
+            // A nested wrapped leaf (`CustomerId = new { Id = o.Customer!.CustomerID }`), one level, depth-1 scope only, all of it fields of the joined document. The
+            // shaper constructs one with any other member from separate reads. Separate from
             // NativeProjectionBinder.TryGetDocumentConstructionLeaf, though it builds the same node.
             if (scope.Levels.Count == 1
                 && leafBody.TryGetProjectionMembers(out var nestedMembers))
@@ -204,8 +186,7 @@ internal static class NativeJoinScopeProjectionBinder
 
                 foreach (var (nestedMemberName, nestedValue) in nestedMembers)
                 {
-                    // Must be a MongoFieldExpression: ReadDocumentConstructionMemberTyped hard-casts to it, so a computed or outer-sourced member would be an
-                    // InvalidCastException at compile time in Native mode. Unlike TryGetDocumentConstructionLeaf, dotted ElementNames are fine (the Inner side lives under
+                    // Must be a MongoFieldExpression: ReadDocumentConstructionMemberTyped hard-casts to it. Unlike TryGetDocumentConstructionLeaf, dotted ElementNames are fine (the Inner side lives under
                     // "_lookup_<Nav>" and both read legs split the path) and no HasDefaultKeySerialization check is needed: the join-scope translator declines
                     // value-converted members, or converts a number stored as a string, which isn't a MongoFieldExpression, and reads are property-aware (NativeJoinScopeNestedProjectionTests.Nested_projection_with_value_converted_member_falls_back).
                     if (!NativeJoinScopeTranslator.TryTranslateValue(scope, rootParam, nestedValue, out var nestedLeaf)
@@ -220,7 +201,8 @@ internal static class NativeJoinScopeProjectionBinder
                 }
 
                 if (declined
-                    || !TryStage(alias, new MongoDocumentConstructionExpression(leafBody, translatedNestedMembers)))
+                        ? !TryStageClientMember(mongoQ, scope, rootParam, alias, leafBody, staged, seenAliases, clientMembers)
+                        : !TryStage(alias, new MongoDocumentConstructionExpression(leafBody, translatedNestedMembers)))
                 {
                     return false;
                 }
@@ -566,7 +548,7 @@ internal static class NativeJoinScopeProjectionBinder
                 when !underOperator && LevelsRead(scope, field).SingleOrDefault() is { } level && level.InnerPrefix != presentPrefix:
                 // A stored null reads false for a bool (MongoAggregationExpressionRenderer.DriverReadsNullAsDefault), so it must not look unmatched.
                 return NullWithoutKey(
-                    MongoAggregationExpressionRenderer.DriverReadsNullAsDefault(field.Type)
+                    MongoAggregationExpressionRenderer.DriverReadsNullAsDefault(field.Type) && StoredSerialization.HasDefaultKeySerialization(field.Property)
                         ? new MongoCoalesceExpression(field, new MongoConstantExpression(false, forSerialization: null))
                         : field,
                     level);
@@ -654,19 +636,54 @@ internal static class NativeJoinScopeProjectionBinder
     }
 
     /// <summary>
-    /// Resolves a reference <see cref="IncludeExpression"/> wrapping a whole-entity join-scope leaf to the level whose <c>$lookup</c> backs it
+    /// Removes the Includes around <paramref name="body"/>, and adds the level of each reference that they or a <c>ThenInclude</c> below them load to
+    /// <paramref name="levels"/>. A collection or an embedded (owned) object needs nothing beyond the document that it is in, but a reference of the
+    /// owned object does.
+    /// </summary>
+    private static bool TryUnwrapIncludes(
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, Expression body, List<MongoJoinScopeLevel> levels,
+        out Expression entity)
+    {
+        var resolved = true;
+        entity = body;
+        while (entity is IncludeExpression include)
+        {
+            if (include.Navigation is not { IsCollection: true })
+            {
+                resolved &= TryUnwrapIncludes(mongoQ, scope, rootParam, include.NavigationExpression, levels, out var target);
+                if (include.Navigation is not INavigation navigation || !navigation.IsEmbedded())
+                {
+                    if (TryResolveReferenceIncludeLevel(mongoQ, scope, rootParam, include, target, out var level))
+                    {
+                        levels.Add(level);
+                    }
+                    else
+                    {
+                        resolved = false;
+                    }
+                }
+            }
+
+            entity = include.EntityExpression;
+        }
+
+        return resolved;
+    }
+
+    /// <summary>
+    /// Resolves the target of a reference <see cref="IncludeExpression"/> to the level whose <c>$lookup</c> backs it
     /// (nav-expansion sets <see cref="IncludeExpression.NavigationExpression"/> to the join's <c>ti.Inner</c>). Admitted only for a non-embedded
-    /// reference whose NavigationExpression is exactly a whole-entity Inner leaf of a level joined on that navigation; a nested ThenInclude declines.
+    /// reference whose <paramref name="target"/> is exactly a whole-entity Inner leaf of a level joined on that navigation.
     /// </summary>
     private static bool TryResolveReferenceIncludeLevel(
-        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, IncludeExpression include,
+        MongoQueryExpression mongoQ, MongoJoinScope scope, ParameterExpression rootParam, IncludeExpression include, Expression target,
         [NotNullWhen(true)] out MongoJoinScopeLevel? level)
     {
         level = null;
         if (include.Navigation is not INavigation { IsCollection: false } navigation
             || navigation.IsEmbedded()
             || !MongoTransparentScopeResolver.TryResolveScopeDepth(
-                include.NavigationExpression, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops,
+                target, rootParam, MongoTransparentScopeResolver.TransparentIdentifierHops,
                 sourceCount: scope.Levels.Count, out var targetScopeIndex)
             || targetScopeIndex == 0
             || mongoQ.Joins[targetScopeIndex - 1].Navigation != navigation)
@@ -734,16 +751,32 @@ internal static class NativeJoinScopeProjectionBinder
 
     /// <summary>
     /// Translates a projected value over any documents of a joined row (<c>o.Label + o.Customer.Region.Name</c>). Not a construction: its members
-    /// have to be fields for the shaper to read them.
+    /// have to be fields for the shaper to read them. A member that isn't stored as its type's default BSON is only translated on its own; the shaper
+    /// reads it through its property (<see cref="MongoAggregationExpressionRenderer.ReadsJoinScopeBareScalarThroughProperty"/>).
     /// </summary>
     internal static bool TryTranslateJoinedValue(
         MongoQueryExpression mongoQ, ParameterExpression rootParam, Expression body, [NotNullWhen(true)] out MongoExpression? value)
     {
         value = null;
-        return NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined)
-               && joined.TryTranslateValue(out value)
-               && value is not MongoDocumentConstructionExpression
-               && MongoAggregationExpressionRenderer.CanRender(value);
+        if (!NativeJoinScopeTranslator.TryRewriteJoined(mongoQ, rootParam, body, out var joined))
+        {
+            return false;
+        }
+
+        if (joined.TryTranslateValue(out value))
+        {
+            return value is not MongoDocumentConstructionExpression && MongoAggregationExpressionRenderer.CanRender(value);
+        }
+
+        if (!joined.Translator.TryTranslateField(joined.Body, out var field)
+            || StoredSerialization.HasDefaultKeySerialization(field.Property)
+            || field.Property.ClrType.UnwrapNullableType() != body.Type.UnwrapNullableType())
+        {
+            return false;
+        }
+
+        value = new MongoFieldExpression(field.Property, field.ElementName);
+        return true;
     }
 
     /// <summary>

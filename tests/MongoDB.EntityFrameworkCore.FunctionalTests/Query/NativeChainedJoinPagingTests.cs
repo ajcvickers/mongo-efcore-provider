@@ -136,6 +136,143 @@ public class NativeChainedJoinPagingTests(TemporaryDatabaseFixture database)
         Assert.Equal(["Ann", "Ann"], result);
     }
 
+    // Paging before a join pages the outer rows, paging after it the joined ones, whatever else is written around them.
+    [Theory]
+    [InlineData("Both sides")]
+    [InlineData("Both sides, skip")]
+    [InlineData("Both sides, sorted in between")]
+    [InlineData("Both sides, sorted by the inner")]
+    [InlineData("Both sides, filtered on the outer after the join")]
+    [InlineData("Both sides, then filtered on the inner")]
+    [InlineData("Both sides, then sorted by the inner")]
+    [InlineData("Both sides, then first")]
+    [InlineData("Both sides, then filtered on the inner, first")]
+    [InlineData("Both sides, then count")]
+    [InlineData("Both sides, whole entities")]
+    [InlineData("Both sides, bare outer")]
+    [InlineData("Both sides, bare inner")]
+    [InlineData("Both sides, optional reference")]
+    [InlineData("Both sides, left join")]
+    [InlineData("After the join, then filtered on the inner")]
+    [InlineData("After the join, then sorted by the inner")]
+    [InlineData("Before the join, then filtered on the inner, first")]
+    [InlineData("Before, between and after two joins")]
+    [InlineData("Before and between two joins")]
+    [InlineData("Before and between two joins, bare outer")]
+    [InlineData("Before and after two joins")]
+    [InlineData("Twice before and twice after")]
+    [InlineData("Paged count before a join")]
+    [InlineData("Paged count before a join, paged after")]
+    [InlineData("Count before a join")]
+    [InlineData("Any before a join")]
+    [InlineData("Paged count before a join, whole entities")]
+    [InlineData("Paged count before two joins")]
+    public void Paging_around_joins_matches_LINQ_to_Objects(string shape)
+    {
+        var (owners, ords, lines) = CreateCollectionNames(nameof(Paging_around_joins_matches_LINQ_to_Objects));
+        using (var seed = new PagingDbContext(database, owners, ords, lines, MongoQueryProvider.NativeOnly))
+        {
+            seed.Owners.AddRange(Enumerable.Range(1, 5).Select(i => new Owner { Id = i, Name = "O" + i }));
+            // Owner 1 has no orders, owner 2 has one, and so on. Orders 4 and 8 have no lines, and some lines have no order.
+            seed.Ords.AddRange(
+                Enumerable.Range(1, 5).SelectMany(i => Enumerable.Repeat(i, i - 1)).Select((o, i) => new Ord { Id = i + 1, OwnerId = o, Total = 20 - i }));
+            seed.Lines.AddRange(
+                Enumerable.Range(1, 24).Where(i => (i - 1) % 12 % 4 != 3)
+                    .Select(i => new Line { Id = i, OrdId = (i - 1) % 12 + 1, Sku = i % 3 == 0 ? "A" : "B" }));
+            seed.SaveChanges();
+        }
+
+        using var all = new PagingDbContext(database, owners, ords, lines, MongoQueryProvider.NativeOnly);
+        all.Lines.Load();
+        all.Ords.Load();
+        all.Owners.Load();
+        var expected = PagingAroundJoins(all.Owners.Local.AsQueryable(), all.Ords.Local.AsQueryable(), all.Lines.Local.AsQueryable(), shape);
+        Assert.NotEmpty(expected);
+
+        using var db = new PagingDbContext(database, owners, ords, lines, MongoQueryProvider.NativeOnly);
+        Assert.Equal(expected, PagingAroundJoins(db.Owners, db.Ords, db.Lines, shape));
+    }
+
+    private static List<string> PagingAroundJoins(IQueryable<Owner> owners, IQueryable<Ord> ords, IQueryable<Line> lines, string shape)
+    {
+        var last = owners.OrderByDescending(o => o.Id);
+        var joined = last.Take(2).Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r });
+        var paged = joined.OrderBy(x => x.r.Id).Take(5);
+
+        return shape switch
+        {
+            "Both sides" => joined.OrderBy(x => x.r.Id).Take(3).Select(x => new { x.o.Name, x.r.Total })
+                .AsEnumerable().Select(x => x.Name + x.Total).ToList(),
+            "Both sides, skip" => last.Skip(1).Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r }).OrderBy(x => x.r.Id).Skip(2)
+                .Select(x => new { x.o.Name, x.r.Total }).AsEnumerable().Select(x => x.Name + x.Total).ToList(),
+            // Owner 4 has three orders.
+            "Both sides, sorted in between" => joined.OrderBy(x => x.o.Name).Take(3).Select(x => new { x.o.Name, x.r.OwnerId })
+                .AsEnumerable().Select(x => x.Name + x.OwnerId).ToList(),
+            "Both sides, sorted by the inner" => joined.OrderBy(x => x.r.Total).Skip(1).Take(3).Select(x => new { x.o.Name, x.r.Total })
+                .AsEnumerable().Select(x => x.Name + x.Total).ToList(),
+            "Both sides, filtered on the outer after the join" => joined.Where(x => x.o.Id != 5).OrderBy(x => x.o.Id).Take(2)
+                .Select(x => new { x.o.Name, x.r.OwnerId }).AsEnumerable().Select(x => x.Name + x.OwnerId).ToList(),
+            "Both sides, then filtered on the inner" => joined.OrderBy(x => x.o.Id).Take(3).Where(x => x.r.OwnerId > 4 || x.r.Total > 0)
+                .Select(x => new { x.o.Name, x.r.OwnerId }).AsEnumerable().Select(x => x.Name + x.OwnerId).ToList(),
+            "Both sides, then sorted by the inner" => joined.OrderBy(x => x.o.Id).Take(3).OrderBy(x => x.r.Total)
+                .Select(x => new { x.o.Name, x.r.Total }).AsEnumerable().Select(x => x.Name + x.Total).ToList(),
+            "Both sides, then first" => [joined.OrderBy(x => x.r.Id).Skip(3).Take(2).Select(x => x.o.Name + x.r.Id).First()],
+            "Both sides, then filtered on the inner, first" => [paged.Where(x => x.r.Total < 16).OrderBy(x => x.r.Total).Select(x => x.r.Id).First() + ""],
+            "Both sides, then count" => [paged.Count() + ""],
+            "Both sides, whole entities" => paged.AsEnumerable().Select(x => x.o.Name + x.r.Id).ToList(),
+            "Both sides, bare outer" => paged.Select(x => x.o).AsEnumerable().Select(o => o.Name).ToList(),
+            "Both sides, bare inner" => paged.Select(x => x.r).AsEnumerable().Select(r => r.Id + "").ToList(),
+            "Both sides, optional reference" => lines.OrderByDescending(l => l.Id).Take(6)
+                .Join(ords.Where(r => r.Total > 10), l => l.OrdId, r => r.Id, (l, r) => new { l, r }).OrderBy(x => x.l.Id).Take(2)
+                .Select(x => new { x.l.Id, x.r.Total }).AsEnumerable().Select(x => x.Id + ":" + x.Total).ToList(),
+            "Both sides, left join" => (from o in owners.OrderBy(o => o.Id).Take(3)
+                                        join r in ords on o.Id equals r.OwnerId into matches
+                                        from r in matches.DefaultIfEmpty()
+                                        orderby o.Id
+                                        select new { o.Name, Missing = r == null }).Take(3).AsEnumerable().Select(x => x.Name + x.Missing).ToList(),
+            "After the join, then filtered on the inner" => owners.Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
+                .OrderBy(x => x.o.Id).Take(3).Where(x => x.r.OwnerId == 3).Select(x => new { x.o.Name, x.r.OwnerId })
+                .AsEnumerable().Select(x => x.Name + x.OwnerId).ToList(),
+            "After the join, then sorted by the inner" => owners.Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
+                .OrderBy(x => x.o.Id).Take(3).OrderByDescending(x => x.r.Id).Select(x => new { x.o.Name, x.r.Id })
+                .AsEnumerable().Select(x => x.Name + x.Id).ToList(),
+            "Before the join, then filtered on the inner, first" => [joined.Where(x => x.r.Total > 12).OrderBy(x => x.r.Total).Select(x => x.r.Id).First() + ""],
+            "Before, between and after two joins" => paged.Join(lines, x => x.r.Id, l => l.OrdId, (x, l) => new { x.o, x.r, l })
+                .OrderByDescending(x => x.l.Id).Take(4).Select(x => new { x.o.Name, x.r.Total, x.l.Id })
+                .AsEnumerable().Select(x => x.Name + ":" + x.Total + ":" + x.Id).ToList(),
+            "Before and between two joins" => paged.Join(lines, x => x.r.Id, l => l.OrdId, (x, l) => new { x.o.Name, x.r.Total, l.Id })
+                .AsEnumerable().Select(x => x.Name + ":" + x.Total + ":" + x.Id).Order().ToList(),
+            "Before and between two joins, bare outer" => paged.Join(lines, x => x.r.Id, l => l.OrdId, (x, l) => new { x.o, x.r, l })
+                .Select(x => x.o).AsEnumerable().Select(o => o.Name).Order().ToList(),
+            "Before and after two joins" => joined.Join(lines, x => x.r.Id, l => l.OrdId, (x, l) => new { x.o, x.r, l })
+                .OrderBy(x => x.l.Id).Skip(1).Take(5).Select(x => new { x.o.Name, x.r.Total, x.l.Id })
+                .AsEnumerable().Select(x => x.Name + ":" + x.Total + ":" + x.Id).ToList(),
+            "Twice before and twice after" => last.Take(4).OrderBy(o => o.Id).Take(2).Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
+                .OrderBy(x => x.r.Id).Take(3).OrderByDescending(x => x.r.Id).Take(2).Select(x => new { x.o.Name, x.r.Id })
+                .AsEnumerable().Select(x => x.Name + x.Id).ToList(),
+            "Paged count before a join" => owners.Where(o => o.Ords.Count > 1).OrderBy(o => o.Name).Take(1)
+                .Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o.Name, r.Total })
+                .AsEnumerable().Select(x => x.Name + x.Total).Order().ToList(),
+            "Paged count before a join, paged after" => owners.Where(o => o.Ords.Count > 1).OrderBy(o => o.Name).Take(2)
+                .Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r }).OrderByDescending(x => x.r.Id).Take(4)
+                .Select(x => new { x.o.Name, x.r.Id }).AsEnumerable().Select(x => x.Name + x.Id).ToList(),
+            "Count before a join" => owners.Where(o => o.Ords.Count > 2)
+                .Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o.Name, r.Total })
+                .AsEnumerable().Select(x => x.Name + x.Total).Order().ToList(),
+            "Any before a join" => owners.Where(o => o.Ords.Any()).OrderBy(o => o.Name).Take(2)
+                .Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o.Name, r.Total })
+                .AsEnumerable().Select(x => x.Name + x.Total).Order().ToList(),
+            "Paged count before a join, whole entities" => owners.Where(o => o.Ords.Count > 1).OrderBy(o => o.Name).Take(1)
+                .Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r })
+                .AsEnumerable().Select(x => x.o.Name + x.r.Total).Order().ToList(),
+            "Paged count before two joins" => owners.Where(o => o.Ords.Count > 1).OrderBy(o => o.Name).Take(2)
+                .Join(ords, o => o.Id, r => r.OwnerId, (o, r) => new { o, r }).OrderBy(x => x.r.Id).Take(3)
+                .Join(lines, x => x.r.Id, l => l.OrdId, (x, l) => new { x.o.Name, l.Id })
+                .AsEnumerable().Select(x => x.Name + ":" + x.Id).Order().ToList(),
+            _ => throw new ArgumentOutOfRangeException(nameof(shape))
+        };
+    }
+
     private List<T> RunsNatively<T>(
         Func<PagingDbContext, List<T>> query, [System.Runtime.CompilerServices.CallerMemberName] string testName = "")
     {
