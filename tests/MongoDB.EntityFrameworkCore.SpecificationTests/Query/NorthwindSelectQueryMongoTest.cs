@@ -1259,7 +1259,7 @@ Customers.{ "$match" : { "_id" : { "$eq" : "ALFKI" } } }, { "$project" : { "_v" 
         await base.Select_entity_compared_to_null(async);
         AssertMql(
             """
-Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$set" : { "_lookup_Customer" : { "$arrayElemAt" : ["$_lookup_Customer", 0] } } }, { "$project" : { "_v" : { "$eq" : [{ "$ifNull" : ["$_lookup_Customer", null] }, null] }, "_id" : 0 } }
+Orders.{ "$match" : { "CustomerID" : { "$eq" : "ALFKI" } } }, { "$lookup" : { "from" : "Customers", "localField" : "CustomerID", "foreignField" : "_id", "as" : "_lookup_Customer" } }, { "$set" : { "_lookup_Customer" : { "$arrayElemAt" : ["$_lookup_Customer", 0] } } }, { "$project" : { "_v" : { "$eq" : [{ "$ifNull" : ["$_lookup_Customer._id", null] }, null] }, "_id" : 0 } }
 """);
     }
 

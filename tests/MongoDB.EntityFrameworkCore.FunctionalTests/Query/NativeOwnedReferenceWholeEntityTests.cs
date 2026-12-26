@@ -815,20 +815,16 @@ public class NativeOwnedReferenceWholeEntityTests(TemporaryDatabaseFixture datab
         return database.OpenCollection<BlogWithRank>(coll.CollectionNamespace.CollectionName);
     }
 
-    [Fact]
-    public void Owned_reference_entity_leaf_beside_computed_leaf_declines_but_still_reads_correct_values()
+    [Theory]
+    [InlineData(MongoQueryProvider.NativeOnly)]
+    [InlineData(MongoQueryProvider.Native)]
+    [InlineData(MongoQueryProvider.DriverLinq)]
+    public void Owned_reference_entity_leaf_beside_computed_leaf(MongoQueryProvider mode)
     {
         var collection = SeedBlogsWithRank(
-            nameof(Owned_reference_entity_leaf_beside_computed_leaf_declines_but_still_reads_correct_values));
+            nameof(Owned_reference_entity_leaf_beside_computed_leaf) + mode);
 
-        using (var nativeOnly = CreateContext(collection, MongoQueryProvider.NativeOnly, BlogWithRankModel))
-        {
-            Assert.Throws<NativeTranslationNotSupportedException>(
-                () => nativeOnly.Entities.AsNoTracking()
-                    .Select(b => new { b.Address, Total = b.Rank * b.Rank }).ToList());
-        }
-
-        using var db = CreateContext(collection, MongoQueryProvider.Native, BlogWithRankModel);
+        using var db = CreateContext(collection, mode, BlogWithRankModel);
         var result = Assert.Single(
             db.Entities.AsNoTracking().Select(b => new { b.Address, Total = b.Rank * b.Rank }).ToList());
         Assert.Equal("NYC", result.Address.City);

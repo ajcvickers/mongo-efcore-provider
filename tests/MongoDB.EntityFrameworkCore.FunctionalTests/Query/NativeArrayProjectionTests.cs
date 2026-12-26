@@ -559,9 +559,9 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
     // TryTranslateLeaf, so Route is already Fallback — and instead hits a pre-existing NullReferenceException
     // under Native and DriverLinq (see Query/AGENTS.md's array-valued-projections note).
     [Fact]
-    public void Array_leaf_alongside_a_count_leaf_declines_and_returns_correct_data_in_every_mode()
+    public void Array_leaf_alongside_a_count_leaf()
     {
-        var collection = SeedKeyed(nameof(Array_leaf_alongside_a_count_leaf_declines_and_returns_correct_data_in_every_mode));
+        var collection = SeedKeyed(nameof(Array_leaf_alongside_a_count_leaf));
 
         static List<(string Title, int N, int PostsCount)> Run(IQueryable<Blog> query)
             => query.OrderBy(b => b.Title)
@@ -570,7 +570,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 .Select(r => (r.Title, r.N, r.Posts.Count))
                 .ToList();
 
-        foreach (var mode in new[] {MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
+        foreach (var mode in new[] {MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
         {
             using var db = CreateContext(collection, KeyedModel, mode);
             var actual = Run(db.Entities.AsNoTracking());
@@ -579,15 +579,12 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             Assert.All(actual, r => Assert.Equal(r.PostsCount, r.N));
             Assert.Equal(new[] {0, 1, 2}, actual.Select(r => r.N));
         }
-
-        using var nativeOnly = CreateContext(collection, KeyedModel, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(nativeOnly.Entities.AsNoTracking()));
     }
 
     [Fact]
-    public void Array_leaf_alongside_an_arithmetic_leaf_declines_and_returns_correct_data_in_every_mode()
+    public void Array_leaf_alongside_an_arithmetic_leaf()
     {
-        var collection = SeedKeyedWithRank(nameof(Array_leaf_alongside_an_arithmetic_leaf_declines_and_returns_correct_data_in_every_mode));
+        var collection = SeedKeyedWithRank(nameof(Array_leaf_alongside_an_arithmetic_leaf));
 
         static List<(string Title, int X, int PostsCount)> Run(IQueryable<Blog> query)
             => query.OrderBy(b => b.Title)
@@ -596,7 +593,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 .Select(r => (r.Title, r.X, r.Posts.Count))
                 .ToList();
 
-        foreach (var mode in new[] {MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
+        foreach (var mode in new[] {MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
         {
             using var db = CreateContext(collection, KeyedModel, mode);
             var actual = Run(db.Entities.AsNoTracking());
@@ -604,18 +601,13 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             Assert.Equal(new[] {2, 4, 6}, actual.Select(r => r.X));
             Assert.Equal(new[] {0, 1, 2}, actual.Select(r => r.PostsCount));
         }
-
-        using var nativeOnly = CreateContext(collection, KeyedModel, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(nativeOnly.Entities.AsNoTracking()));
     }
 
-    // Computed-leaf alias "Rank" collides with a real stored element. If the sibling-readability check were
-    // skipped, the mixed shaper would read the raw stored Rank instead of Rank * 2 — silent wrong data. It
-    // declines at translation instead, in every mode.
+    // The computed value must come from its alias, not from the stored element of the same name.
     [Fact]
-    public void Array_leaf_alongside_an_arithmetic_leaf_whose_alias_collides_with_a_real_field_declines_and_returns_correct_data_in_every_mode()
+    public void Array_leaf_alongside_an_arithmetic_leaf_named_as_a_stored_field()
     {
-        var collection = SeedKeyedWithRank(nameof(Array_leaf_alongside_an_arithmetic_leaf_whose_alias_collides_with_a_real_field_declines_and_returns_correct_data_in_every_mode));
+        var collection = SeedKeyedWithRank(nameof(Array_leaf_alongside_an_arithmetic_leaf_named_as_a_stored_field));
 
         static List<(string Title, int Rank, int PostsCount)> Run(IQueryable<Blog> query)
             => query.OrderBy(b => b.Title)
@@ -624,7 +616,7 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
                 .Select(r => (r.Title, r.Rank, r.Posts.Count))
                 .ToList();
 
-        foreach (var mode in new[] {MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
+        foreach (var mode in new[] {MongoQueryProvider.NativeOnly, MongoQueryProvider.Native, MongoQueryProvider.DriverLinq})
         {
             using var db = CreateContext(collection, KeyedModel, mode);
             var actual = Run(db.Entities.AsNoTracking());
@@ -632,9 +624,6 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             Assert.Equal(new[] {2, 4, 6}, actual.Select(r => r.Rank));
             Assert.Equal(new[] {0, 1, 2}, actual.Select(r => r.PostsCount));
         }
-
-        using var nativeOnly = CreateContext(collection, KeyedModel, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(nativeOnly.Entities.AsNoTracking()));
     }
 
     [Fact]
@@ -1155,9 +1144,9 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
     }
 
     [Fact]
-    public void Computed_sibling_still_declines_alongside_an_array_leaf()
+    public void Computed_sibling_reads_the_array_of_an_array_leaf()
     {
-        var collection = SeedKeyed(nameof(Computed_sibling_still_declines_alongside_an_array_leaf));
+        var collection = SeedKeyed(nameof(Computed_sibling_reads_the_array_of_an_array_leaf));
 
         static List<(string Title, int PostCountPlusOne)> Run(SingleEntityDbContext<Blog> db)
             => db.Entities.AsNoTracking().OrderBy(b => b.Title)
@@ -1175,9 +1164,8 @@ public class NativeArrayProjectionTests(TemporaryDatabaseFixture database) : ICl
             Assert.Equal(expected, Run(driver));
         }
 
-        // A computed sibling (no backing IProperty) must still decline; if this flips, the rule went too far.
         using var nativeOnly = CreateContext(collection, KeyedModel, MongoQueryProvider.NativeOnly);
-        Assert.Throws<NativeTranslationNotSupportedException>(() => Run(nativeOnly));
+        Assert.Equal(expected, Run(nativeOnly));
     }
 
     private static SingleEntityDbContext<Blog> CreateContext(

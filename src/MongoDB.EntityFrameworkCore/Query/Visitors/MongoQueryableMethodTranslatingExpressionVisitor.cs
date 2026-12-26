@@ -713,6 +713,10 @@ internal sealed partial class MongoQueryableMethodTranslatingExpressionVisitor :
         // Join/LeftJoin/GroupJoin TransparentIdentifier selectors pass through; any other projecting Select
         // this method can't lower natively marks the query non-representable.
         var mongoQueryExpression = (MongoQueryExpression)source.QueryExpression;
+        mongoQueryExpression.AllowsComputedLeafBesideDocument
+            = ((MongoQueryCompilationContext)QueryCompilationContext).QueryProvider != Infrastructure.MongoQueryProvider.DriverLinq
+              && !mongoQueryExpression.Select.HasUnsupportedOperator
+              && !_selectorsReadByAnOperator.Contains(selector);
 
         // The join-scope bare-leaf arms below each stage one leaf under the synthetic "_v" alias and read it back whole.
         ShapedQueryExpression BindBareJoinScopeLeaf()

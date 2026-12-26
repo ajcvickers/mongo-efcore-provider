@@ -371,23 +371,17 @@ public class NativeJoinScopeProjectionBinderTests
     }
 
     [Fact]
-    public void Declines_a_computed_leaf_beside_a_whole_entity_leaf()
+    public void Binds_a_computed_leaf_beside_a_whole_entity_leaf()
     {
-        // `new { o, X = r.Total * 2 }`: the arithmetic leaf translates fine but is stopped by the whole-entity
-        // sibling readability guard before the commit block — a MongoBinaryExpression has no document path for
-        // the whole-document fallback legs the `o` leaf forces. Other decline tests here fail earlier, in
-        // TryTranslateValue. End-to-end read correctness:
-        // NativeJoinTests.Computed_leaf_beside_a_whole_entity_leaf_declines_and_still_reads_correctly.
+        // `new { o, X = r.Total * 2 }`. Read end to end in NativeJoinTests.Computed_leaf_beside_a_whole_entity_leaf.
         var mongoQ = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o, X = r.Total * 2 }));
 
         Assert.NotNull(mongoQ.Select.JoinScope);
-        Assert.Empty(mongoQ.Select.Projection);
-        Assert.Empty(mongoQ.Lookups);
-        Assert.Equal(NativeRoute.Fallback, mongoQ.Select.Route);
+        Assert.Equal(["o", "X"], mongoQ.Select.Projection.Select(p => p.Alias));
+        Assert.True(mongoQ.Select.HasComputedLeafBesideDocument);
+        Assert.Equal(NativeRoute.Projection, mongoQ.Select.Route);
 
-        // Control: the same computed leaf without the whole-entity sibling binds, so the decline above is due to
-        // the guard, not to the arithmetic being untranslatable.
         var computedOnly = TranslateJoinQuery((owners, orders) =>
             owners.Join(orders, o => o.Id, r => r.OwnerId, (o, r) => new { o.Name, X = r.Total * 2 }));
 

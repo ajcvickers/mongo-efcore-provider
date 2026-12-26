@@ -88,6 +88,7 @@ internal static class NativeProjectionBinder
         private bool _hasOwnedNavEntityLeaf;
         // A string-to-char-sequence call (`e.City.AsEnumerable()`/ToList/ToArray); committed to HasStringSequenceProjectionLeaf, which keeps the projection away from the
         // driver's LINQ v3 push-down (MongoShapedQueryCompilingExpressionVisitor.VisitProjectedQuery). Derived syntactically: only TryTranslateLeaf's string-sequence arm admits it.
+        private bool _hasComputedLeafBesideDocument;
         private bool _hasStringSequenceLeaf;
         private bool _hasCaseMappingLeaf;
         // A row-independent leaf evaluated client-side instead of projected (IsRowIndependentLeaf); committed to HasClientEvaluatedProjectionLeaf.
@@ -581,7 +582,13 @@ internal static class NativeProjectionBinder
                         continue;
                     }
 
-                    return false;
+                    // A value that the server computes is read by its alias, which only the native pipeline returns. The root's key is needed under its own name.
+                    if (!_mongoQ.AllowsComputedLeafBesideDocument
+                        || _projections[i].Expression is MongoFieldExpression
+                        || string.Equals(_projections[i].Alias, "_id", StringComparison.OrdinalIgnoreCase))
+                        return false;
+
+                    _hasComputedLeafBesideDocument = true;
                 }
 
                 // A leaf inside a projected owned reference (`new { b.Address, b.Address.Geo, b.Address.City }`) is read from that document, by its own path. Any other two paths where one
@@ -691,6 +698,8 @@ internal static class NativeProjectionBinder
             // An element leaf is read by its own alias, which a set operation cannot align across operands.
             if (_staged.ElementLeaves.Count > 0)
                 _mongoQ.Select.HasArrayProjectionLeaf = true;
+            if (_hasComputedLeafBesideDocument)
+                _mongoQ.Select.HasComputedLeafBesideDocument = true;
             if (_hasStringSequenceLeaf)
                 _mongoQ.Select.HasStringSequenceProjectionLeaf = true;
             if (_hasCaseMappingLeaf)

@@ -1047,7 +1047,7 @@ Gears.{ "$unionWith" : { "coll" : "Gears", "pipeline" : [] } }, { "$project" : {
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_AssignedCity", null] }, null] }, "then" : { "$ifNull" : ["$_lookup_AssignedCity._id", null] }, "else" : "$_lookup_CityOfBirth._id" } }, { "$literal" : "Ephyra" }] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$match" : { "$expr" : { "$ne" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_AssignedCity._id", null] }, null] }, "then" : { "$ifNull" : ["$_lookup_AssignedCity._id", null] }, "else" : "$_lookup_CityOfBirth._id" } }, { "$literal" : "Ephyra" }] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "_id" : 0 } }
 """);
     }
 #endif
@@ -1059,7 +1059,7 @@ Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "fore
 
         AssertMql(
             """
-Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_AssignedCity", null] }, null] }, "then" : { "$ifNull" : ["$_lookup_AssignedCity.Nation", null] }, "else" : { "$ifNull" : ["$_lookup_CityOfBirth.Nation", null] } } }, { "$literal" : "Tyrus" }] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "FullName" : "$FullName", "_id" : 0 } }
+Gears.{ "$lookup" : { "from" : "Cities", "localField" : "CityOfBirthName", "foreignField" : "_id", "as" : "_lookup_CityOfBirth" } }, { "$match" : { "_lookup_CityOfBirth.0" : { "$exists" : true } } }, { "$set" : { "_lookup_CityOfBirth" : { "$arrayElemAt" : ["$_lookup_CityOfBirth", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "AssignedCityName", "foreignField" : "_id", "as" : "_lookup_AssignedCity" } }, { "$set" : { "_lookup_AssignedCity" : { "$arrayElemAt" : ["$_lookup_AssignedCity", 0] } } }, { "$match" : { "$expr" : { "$eq" : [{ "$cond" : { "if" : { "$ne" : [{ "$ifNull" : ["$_lookup_AssignedCity._id", null] }, null] }, "then" : { "$ifNull" : ["$_lookup_AssignedCity.Nation", null] }, "else" : { "$ifNull" : ["$_lookup_CityOfBirth.Nation", null] } } }, { "$literal" : "Tyrus" }] } } }, { "$project" : { "Nickname" : "$_id.Nickname", "FullName" : "$FullName", "_id" : 0 } }
 """);
     }
 #endif
@@ -3995,7 +3995,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "_id.Nickname", "foreignF
 
         AssertMql(
             """
-Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander", null] }, null] }, "else" : { "$literal" : false } } } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "else" : { "$literal" : false } } } } }
 """);
     }
 #endif
@@ -7111,7 +7111,7 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 
         AssertMql(
             """
-Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander", null] }, null] }, "else" : { "$literal" : false } } } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$match" : { "$expr" : { "$cond" : { "if" : { "$eq" : ["$_t", { "$literal" : "LocustHorde" }] }, "then" : { "$ne" : [{ "$ifNull" : ["$_lookup_Commander._id", null] }, null] }, "else" : { "$literal" : false } } } } }
 """);
     }
 #endif

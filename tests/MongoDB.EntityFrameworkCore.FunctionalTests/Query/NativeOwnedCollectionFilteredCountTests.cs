@@ -742,21 +742,23 @@ public class NativeOwnedCollectionFilteredCountTests(TemporaryDatabaseFixture da
     }
 
     [Fact]
-    public void Owned_collection_array_leaf_sibling_of_a_filtered_count_still_declines_before_mutating_EF365()
+    public void Owned_collection_array_leaf_beside_a_filtered_count()
     {
-        // An owned collection navigation (`b.Posts`) forces IsWholeDocumentReadableLeaf on every sibling; a computed count
-        // has no document element, so the projection hard-fails. Tripwire for the alias-agreement invariant.
         var collection = Seed(
-            nameof(Owned_collection_array_leaf_sibling_of_a_filtered_count_still_declines_before_mutating_EF365),
+            nameof(Owned_collection_array_leaf_beside_a_filtered_count),
             TagsAndPostsRow("x", ["a"], matching: 2, nonMatching: 1));
 
-        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.DriverLinq, MongoQueryProvider.NativeOnly })
+        foreach (var mode in new[] { MongoQueryProvider.Native, MongoQueryProvider.NativeOnly })
         {
             using var db = CreateContext(collection, mode, BlogModel);
-            Assert.Throws<InvalidOperationException>(
-                () => db.Entities.AsNoTracking()
-                    .Select(b => new { b.Posts, N = b.Posts.Count(p => p.Heading!.StartsWith("m")) }).ToList());
+            var row = Assert.Single(db.Entities.AsNoTracking().Select(b => new { b.Posts, N = b.Posts.Count(p => p.Heading!.StartsWith("m")) }).ToList());
+            Assert.Equal((3, 2), (row.Posts.Count, row.N));
         }
+
+        // The driver returns whole documents, which don't have the count.
+        using var driver = CreateContext(collection, MongoQueryProvider.DriverLinq, BlogModel);
+        Assert.Throws<InvalidOperationException>(
+            () => driver.Entities.AsNoTracking().Select(b => new { b.Posts, N = b.Posts.Count(p => p.Heading!.StartsWith("m")) }).ToList());
     }
 
     [Fact]

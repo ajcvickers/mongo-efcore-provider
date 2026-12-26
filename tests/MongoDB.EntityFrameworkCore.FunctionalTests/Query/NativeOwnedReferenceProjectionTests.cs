@@ -333,14 +333,14 @@ public class NativeOwnedReferenceProjectionTests(TemporaryDatabaseFixture databa
             r => Assert.Equal(("Oslo 7 x,y", "Rome 9"), (Show(r.P.Address), Show(r.Q.Address))));
         AssertRow(
             () => customers.Select(c => new { P = new { Name = c.Address }, Q = new { c.Name, c.Id } }).Single(),
-            r => Assert.Equal(("Oslo 7 x,y", "a"), (Show(r.P.Name), r.Q.Name)));
+            r => Assert.Equal(("Oslo 7 x,y", "a"), (Show(r.P.Name), r.Q.Name)), runsNatively: true);
         AssertRow(
             () => customers.Select(c => new { P = new { c.Name, c.Id }, Q = new { Name = c.Address!.Geo } }).Single(),
-            r => Assert.Equal(("a", 7), (r.P.Name, r.Q.Name!.Lat)));
+            r => Assert.Equal(("a", 7), (r.P.Name, r.Q.Name!.Lat)), runsNatively: true);
 
-        void AssertRow<T>(Func<T> query, Action<T> assert)
+        void AssertRow<T>(Func<T> query, Action<T> assert, bool runsNatively = false)
         {
-            if (mode == MongoQueryProvider.NativeOnly)
+            if (mode == MongoQueryProvider.NativeOnly && !runsNatively)
             {
                 Assert.ThrowsAny<NativeTranslationNotSupportedException>(() => query());
             }

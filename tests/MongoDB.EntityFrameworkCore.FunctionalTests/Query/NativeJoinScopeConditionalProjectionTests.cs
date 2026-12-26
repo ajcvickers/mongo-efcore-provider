@@ -328,15 +328,13 @@ public class NativeJoinScopeConditionalProjectionTests(TemporaryDatabaseFixture 
         Assert.Equal(new[] { "1:False:False", "2:True:True", "3:True:True" }, actual);
     }
 
-    // Beside a whole-entity member the projection must be read from whole documents, which a computed null-check leaf
-    // is not; the binder declines the whole projection and the fallback answers.
     [Fact]
-    public void Wrapped_entity_null_check_beside_a_whole_entity_declines()
+    public void Wrapped_entity_null_check_beside_a_whole_entity()
     {
         var (ordersName, customersName, regionsName) = SeedNullCheckRows(
-            nameof(Wrapped_entity_null_check_beside_a_whole_entity_declines));
+            nameof(Wrapped_entity_null_check_beside_a_whole_entity));
 
-        var actual = NativeModeAssert.DeclinesCleanly(mode =>
+        var actual = NativeModeAssert.NativeAndParity(mode =>
         {
             using var db = new JoinScopeDbContext(database, ordersName, customersName, regionsName, mode);
             return db.Set<Order>().OrderBy(o => o.OrderNo)
