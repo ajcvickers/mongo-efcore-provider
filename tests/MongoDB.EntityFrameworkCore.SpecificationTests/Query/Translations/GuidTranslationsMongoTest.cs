@@ -63,8 +63,8 @@ BasicTypesEntities.{ "$match" : { "Guid" : { "$eq" : { "$binary" : { "base64" : 
 
         AssertMql(
     """
-    BasicTypesEntities.{ "$project" : { "_v" : { "$toString" : "$Guid" }, "_id" : 0 } }
-    """);
+BasicTypesEntities.
+""");
     }
     // </generated>
 

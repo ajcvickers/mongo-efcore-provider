@@ -55,33 +55,75 @@ public class DateTimeOffsetTranslationsMongoTest : DateTimeOffsetTranslationsTes
 #endif
 
     // <generated>
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task AddDays()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddDays(), "Expression not supported: b.DateTimeOffset.AddDays(1).");
+    public override async Task AddDays()
+    {
+        await base.AddDays();
 
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task AddHours()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddHours(), "Expression not supported: b.DateTimeOffset.AddHours(1).");
+        AssertMql(
+            """
+BasicTypesEntities.
+""");
+    }
 
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task AddMilliseconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddMilliseconds(), "Expression not supported: b.DateTimeOffset.AddMilliseconds(300).");
+    public override async Task AddHours()
+    {
+        await base.AddHours();
 
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task AddMinutes()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddMinutes(), "Expression not supported: b.DateTimeOffset.AddMinutes(1).");
+        AssertMql(
+            """
+BasicTypesEntities.
+""");
+    }
 
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task AddMonths()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddMonths(), "Expression not supported: b.DateTimeOffset.AddMonths(1).");
+    public override async Task AddMilliseconds()
+    {
+        await base.AddMilliseconds();
 
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task AddSeconds()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddSeconds(), "Expression not supported: b.DateTimeOffset.AddSeconds(1).");
+        AssertMql(
+            """
+BasicTypesEntities.
+""");
+    }
 
-    // Fails: DateOnly/TimeOnly/TimeSpan/DateTimeOffset members and methods are not translated by the driver EF-X321
-    public override Task AddYears()
-        => SpecFails.Async<global::MongoDB.Driver.Linq.ExpressionNotSupportedException>(() => base.AddYears(), "Expression not supported: b.DateTimeOffset.AddYears(1).");
+    public override async Task AddMinutes()
+    {
+        await base.AddMinutes();
+
+        AssertMql(
+            """
+BasicTypesEntities.
+""");
+    }
+
+    public override async Task AddMonths()
+    {
+        await base.AddMonths();
+
+        AssertMql(
+            """
+BasicTypesEntities.
+""");
+    }
+
+    public override async Task AddSeconds()
+    {
+        await base.AddSeconds();
+
+        AssertMql(
+            """
+BasicTypesEntities.
+""");
+    }
+
+    public override async Task AddYears()
+    {
+        await base.AddYears();
+
+        AssertMql(
+            """
+BasicTypesEntities.
+""");
+    }
 
     public override async Task Date()
     {

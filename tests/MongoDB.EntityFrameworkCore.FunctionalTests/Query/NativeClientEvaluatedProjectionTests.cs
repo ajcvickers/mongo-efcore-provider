@@ -188,4 +188,16 @@ public class NativeClientEvaluatedProjectionTests(TemporaryDatabaseFixture datab
 
         Assert.Equal(["Cole:Cole", "Dom:Dom"], Gears(db).Select(g => ClientMethod(g, g.Nickname)).ToList());
     }
+
+    // The constructed type is the entity's own: it is still a projection, not an entity to read from the document.
+    [Fact]
+    public void Entity_that_the_selector_constructs()
+    {
+        using var db = CreateContext();
+
+        Assert.Equal(["Cole:Cole", "Dom:Dom"],
+            Gears(db).Select(g => new Gear { FullName = ClientMethod(g, g.Nickname) }).ToList().Select(g => g.FullName));
+        Assert.Equal(["1", "2"],
+            Gears(db).Select(g => new Gear { Nickname = g.Order.ToString("X") }).ToList().Select(g => g.Nickname));
+    }
 }

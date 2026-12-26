@@ -76,9 +76,15 @@ GeoPointEntity.
     public override Task AsBinary(bool async)
         => SpecFails.ThrowsAsync(() => base.AsBinary(async));
 
-    // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
-    public override Task AsBinary_with_null_check(bool async)
-        => SpecFails.ThrowsAsync(() => base.AsBinary_with_null_check(async));
+    public override async Task AsBinary_with_null_check(bool async)
+    {
+        await base.AsBinary_with_null_check(async);
+
+        AssertMql(
+            """
+PointEntity.
+""");
+    }
 
     // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
     public override Task AsText(bool async)
@@ -152,9 +158,15 @@ GeoPointEntity.
     public override Task Disjoint_with_cast_to_nullable(bool async)
         => SpecFails.ThrowsAsync(() => base.Disjoint_with_cast_to_nullable(async));
 
-    // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
-    public override Task Disjoint_with_null_check(bool async)
-        => SpecFails.ThrowsAsync(() => base.Disjoint_with_null_check(async));
+    public override async Task Disjoint_with_null_check(bool async)
+    {
+        await base.Disjoint_with_null_check(async);
+
+        AssertMql(
+            """
+PolygonEntity.
+""");
+    }
 
     // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
     public override Task Distance_with_null_check(bool async)
@@ -180,21 +192,45 @@ GeoPointEntity.
     public override Task Distance_constant_lhs(bool async)
         => SpecFails.ThrowsAsync(() => base.Distance_constant_lhs(async));
 
-    // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
-    public override Task Distance_on_converted_geometry_type(bool async)
-        => SpecFails.ThrowsAsync(() => base.Distance_on_converted_geometry_type(async));
+    public override async Task Distance_on_converted_geometry_type(bool async)
+    {
+        await base.Distance_on_converted_geometry_type(async);
 
-    // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
-    public override Task Distance_on_converted_geometry_type_lhs(bool async)
-        => SpecFails.ThrowsAsync(() => base.Distance_on_converted_geometry_type_lhs(async));
+        AssertMql(
+            """
+GeoPointEntity.
+""");
+    }
 
-    // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
-    public override Task Distance_on_converted_geometry_type_constant(bool async)
-        => SpecFails.ThrowsAsync(() => base.Distance_on_converted_geometry_type_constant(async));
+    public override async Task Distance_on_converted_geometry_type_lhs(bool async)
+    {
+        await base.Distance_on_converted_geometry_type_lhs(async);
 
-    // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
-    public override Task Distance_on_converted_geometry_type_constant_lhs(bool async)
-        => SpecFails.ThrowsAsync(() => base.Distance_on_converted_geometry_type_constant_lhs(async));
+        AssertMql(
+            """
+GeoPointEntity.
+""");
+    }
+
+    public override async Task Distance_on_converted_geometry_type_constant(bool async)
+    {
+        await base.Distance_on_converted_geometry_type_constant(async);
+
+        AssertMql(
+            """
+GeoPointEntity.
+""");
+    }
+
+    public override async Task Distance_on_converted_geometry_type_constant_lhs(bool async)
+    {
+        await base.Distance_on_converted_geometry_type_constant_lhs(async);
+
+        AssertMql(
+            """
+GeoPointEntity.
+""");
+    }
 
     // Fails: NetTopologySuite types are stored as well-known binary through a value converter, so the spatial operation is not translated EF-X320
     public override Task EndPoint(bool async)

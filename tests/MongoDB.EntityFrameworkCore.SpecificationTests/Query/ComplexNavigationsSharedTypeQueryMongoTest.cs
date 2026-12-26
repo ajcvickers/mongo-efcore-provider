@@ -2153,8 +2153,12 @@ LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField"
 #if (EF10 || EF11)
     public override async Task Include18_3_2(bool async)
     {
-        // Fails: Skip/Take/Distinct between two cross-collection joins (Include/ThenInclude) not supported EF-X535
-        await SpecFails.TranslationFailedAsync(() => base.Include18_3_2(async));
+        await base.Include18_3_2(async);
+
+        AssertMql(
+            """
+LevelOne.{ "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Optional_Id", "as" : "_lookup_OneToOne_Optional_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Optional_FK1", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Level2", "localField" : "_id", "foreignField" : "Level1_Required_Id", "as" : "_lookup_OneToOne_Required_FK1" } }, { "$unwind" : { "path" : "$_lookup_OneToOne_Required_FK1", "preserveNullAndEmptyArrays" : true } }, { "$sort" : { "_lookup_OneToOne_Required_FK1.Name" : 1 } }, { "$limit" : 10 }
+""");
     }
 #endif
 

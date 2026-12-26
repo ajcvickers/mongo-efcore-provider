@@ -181,18 +181,12 @@ RootEntity.?
 
     public override async Task Select_untranslatable_method_on_associate_scalar_property(QueryTrackingBehavior queryTrackingBehavior)
     {
-#if EF10
-        // Fails: Query shape (cross-collection subquery, left-join pushdown, SelectMany) not translated #35
-        await global::MongoDB.EntityFrameworkCore.SpecificationTests.Query.MongoSpecTestHelpers.AssertKnownGapAsync(() => base.Select_untranslatable_method_on_associate_scalar_property(queryTrackingBehavior));
-#else
         await base.Select_untranslatable_method_on_associate_scalar_property(queryTrackingBehavior);
 
         AssertMql(
-"""
+            """
 RootEntity.?
 """);
-    
-#endif
     }
 
     public override async Task Select_associate_collection(QueryTrackingBehavior queryTrackingBehavior)

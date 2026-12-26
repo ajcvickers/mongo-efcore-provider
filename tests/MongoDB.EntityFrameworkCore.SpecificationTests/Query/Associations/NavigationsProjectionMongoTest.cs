@@ -72,9 +72,10 @@ public class NavigationsProjectionMongoTest(NavigationsMongoFixture fixture)
     public override Task Select_unmapped_associate_scalar_property(QueryTrackingBehavior queryTrackingBehavior)
         => SpecFails.ThrowsAsync(() => base.Select_unmapped_associate_scalar_property(queryTrackingBehavior));
 
-    // Fails: Untranslatable client method in projection: driver ExpressionNotSupportedException instead of client evaluation EF-X855
-    public override Task Select_untranslatable_method_on_associate_scalar_property(QueryTrackingBehavior queryTrackingBehavior)
-        => SpecFails.ThrowsAsync(() => base.Select_untranslatable_method_on_associate_scalar_property(queryTrackingBehavior));
+    public override async Task Select_untranslatable_method_on_associate_scalar_property(QueryTrackingBehavior queryTrackingBehavior)
+    {
+        await base.Select_untranslatable_method_on_associate_scalar_property(queryTrackingBehavior);
+    }
 
     // Fails: Query over associate documents in a separate collection cannot be translated (subquery/SelectMany/aggregate) EF-X852
     public override Task Select_associate_collection(QueryTrackingBehavior queryTrackingBehavior)

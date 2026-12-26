@@ -2731,8 +2731,16 @@ Orders.{ "$match" : { "OrderDate" : { "$ne" : null } } }, { "$project" : { "Ship
 
     public override async Task ToString_with_formatter_is_evaluated_on_the_client(bool async)
     {
-        await AssertTranslationFailed(() =>
-            base.ToString_with_formatter_is_evaluated_on_the_client(async));
+        await base.ToString_with_formatter_is_evaluated_on_the_client(async);
+
+        AssertMql(
+            """
+Orders.{ "$match" : { "OrderDate" : { "$ne" : null } } }
+""",
+            //
+            """
+Orders.{ "$match" : { "OrderDate" : { "$ne" : null } } }
+""");
     }
 
     public override async Task Select_expression_other_to_string(bool async)

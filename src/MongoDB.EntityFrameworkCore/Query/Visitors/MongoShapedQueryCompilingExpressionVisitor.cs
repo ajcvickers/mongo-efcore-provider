@@ -253,7 +253,7 @@ internal sealed class MongoShapedQueryCompilingExpressionVisitor : ShapedQueryCo
                 && !(mongoQueryExpression.Select.HasBareJoinInnerEntityLeaf
                     && shapedQueryExpression.ShaperExpression.UnwrapIncludes() is StructuralTypeShaperExpression))
             || projectedEntityType?.IsOwned() == true
-            || (mongoQueryExpression.Select.Route == NativeRoute.Projection
+            || ((mongoQueryExpression.Select.Route == NativeRoute.Projection || mongoQueryExpression.Select.EvaluatesProjectionOnClient)
                 && shapedQueryExpression.ShaperExpression is MemberInitExpression or NewExpression or BinaryExpression or ConditionalExpression)
             || MongoQueryableMethodTranslatingExpressionVisitor.IsCastEntityShaper(shapedQueryExpression.ShaperExpression))
         {

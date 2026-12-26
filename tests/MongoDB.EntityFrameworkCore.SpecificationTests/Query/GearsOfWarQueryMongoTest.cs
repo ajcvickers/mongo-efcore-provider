@@ -16,6 +16,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.EntityFrameworkCore.TestModels.GearsOfWarModel;
 using Microsoft.EntityFrameworkCore.TestUtilities;
 using MongoDB.EntityFrameworkCore.FunctionalTests.Utilities;
 
@@ -55,43 +56,63 @@ Gears.{ "$match" : { "_id.Nickname" : { "$eq" : null }, "_id.SquadId" : { "$eq" 
 
         AssertMql(
             """
-Weapons.{ "$project" : { "_v" : { "$toString" : "$Name" }, "_id" : 0 } }
+Weapons.
 """);
     }
 
     public override async Task ToString_boolean_property_non_nullable(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.ToString_boolean_property_non_nullable(async), "Failure");
+        await base.ToString_boolean_property_non_nullable(async);
+
+        AssertMql(
+            """
+Weapons.
+""");
     }
 
     public override async Task ToString_boolean_property_nullable(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.ToString_boolean_property_nullable(async), "Failure");
+        await base.ToString_boolean_property_nullable(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }
+""");
     }
 
 #if EF9 || (EF10 || EF11)
     public override async Task ToString_boolean_computed_nullable(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.ToString_boolean_computed_nullable(async), "Failure");
+        await base.ToString_boolean_computed_nullable(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }
+""");
     }
 #endif
 
 #if EF9 || (EF10 || EF11)
     public override async Task ToString_enum_property_projection(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.ToString_enum_property_projection(async), "Failure");
+        await base.ToString_enum_property_projection(async);
+
+        AssertMql(
+            """
+Gears.
+""");
     }
 #endif
 
 #if EF9 || (EF10 || EF11)
     public override async Task ToString_nullable_enum_property_projection(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.ToString_nullable_enum_property_projection(async), "Failure");
+        await base.ToString_nullable_enum_property_projection(async);
+
+        AssertMql(
+            """
+Weapons.
+""");
     }
 #endif
 
@@ -399,8 +420,12 @@ Weapons.{ "$match" : { "IsAutomatic" : { "$eq" : true } } }, { "$project" : { "I
 #if EF9 || (EF10 || EF11)
     public override async Task Select_inverted_nullable_boolean(bool async)
     {
-        // Fails: Server error executing the generated pipeline EF-X528
-        await SpecFails.ThrowsAsync(() => base.Select_inverted_nullable_boolean(async), "MongoCommandException");
+        await base.Select_inverted_nullable_boolean(async);
+
+        AssertMql(
+            """
+Factions.{ "$match" : { "_t" : { "$eq" : "LocustHorde" } } }
+""");
     }
 #endif
 
@@ -718,7 +743,7 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$project" : { "_v" : { "$ne" : [{
 
         AssertMql(
             """
-Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$project" : { "_v" : { "$cond" : { "if" : { "$ne" : ["$LeaderNickname", null] }, "then" : { "Name" : "$_id.Nickname" }, "else" : { "Name" : "$FullName" } } }, "_id" : 0 } }
+Gears.{ "$sort" : { "_id.Nickname" : 1 } }
 """);
     }
 
@@ -770,7 +795,7 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$match" : { "$or" : [{ "LeaderNic
 
         AssertMql(
             """
-Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$project" : { "_v" : { "$ifNull" : [{ "Name" : "$LeaderNickname" }, { "Name" : "$FullName" }] }, "_id" : 0 } }
+Gears.{ "$sort" : { "_id.Nickname" : 1 } }
 """);
     }
 
@@ -1285,8 +1310,12 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 #if (EF10 || EF11)
     public override async Task Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_coalesce_result4(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_coalesce_result4(async), "Failure");
+        await base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_coalesce_result4(async);
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Weapons", "localField" : "_lookup_Gear.FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "OwnerFullName" : { "$ne" : null } } }], "as" : "_lookup_Gear._lookup_Weapons" } }
+""");
     }
 #endif
 
@@ -1317,8 +1346,12 @@ Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreig
 #if (EF10 || EF11)
     public override async Task Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_complex_projection_result(bool async)
     {
-        // Fails: Wrong results compared with the reference (client) evaluation EF-X530
-        await SpecFails.ThrowsAsync(() => base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_complex_projection_result(async), "Failure");
+        await base.Include_on_GroupJoin_SelectMany_DefaultIfEmpty_with_complex_projection_result(async);
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$lookup" : { "from" : "Weapons", "localField" : "_lookup_Gear.FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "OwnerFullName" : { "$ne" : null } } }], "as" : "_lookup_Gear._lookup_Weapons" } }
+""");
     }
 #endif
 
@@ -3661,8 +3694,12 @@ Gears.{ "$project" : { "_id" : 0, "_document" : "$$ROOT", "_key1" : { "$ne" : [{
 
     public override async Task GetValueOrDefault_in_projection(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.GetValueOrDefault_in_projection(async), "Expression not supported");
+        await base.GetValueOrDefault_in_projection(async);
+
+        AssertMql(
+            """
+Weapons.
+""");
     }
 
     public override async Task GetValueOrDefault_in_filter(bool async)
@@ -3812,7 +3849,7 @@ Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$Co
 
         AssertMql(
             """
-Factions.{ "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$unwind" : { "path" : "$_lookup_Capital", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Capital" : { "$ifNull" : ["$_lookup_Capital", null] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" } } }, { "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$unwind" : { "path" : "$_lookup_Commander", "preserveNullAndEmptyArrays" : true } }, { "$set" : { "_lookup_Commander" : { "$ifNull" : ["$_lookup_Commander", null] } } }, { "$match" : { "_lookup_Commander._id" : { "$ne" : "Bar" } } }
+Factions.{ "$lookup" : { "from" : "LocustLeaders", "let" : { "localField" : "$CommanderName" }, "pipeline" : [{ "$match" : { "$expr" : { "$eq" : ["$_id", "$$localField"] } } }, { "$match" : { "_t" : { "$in" : ["LocustCommander"] } } }], "as" : "_lookup_Commander" } }, { "$set" : { "_lookup_Commander" : { "$arrayElemAt" : ["$_lookup_Commander", 0] } } }, { "$lookup" : { "from" : "Cities", "localField" : "CapitalName", "foreignField" : "_id", "as" : "_lookup_Capital" } }, { "$set" : { "_lookup_Capital" : { "$arrayElemAt" : ["$_lookup_Capital", 0] } } }, { "$match" : { "_lookup_Capital._id" : { "$ne" : "Foo" }, "_lookup_Commander._id" : { "$ne" : "Bar" } } }
 """);
     }
 #endif
@@ -5250,7 +5287,7 @@ Factions.{ "$match" : { "ServerAddress" : { "$eq" : "127.0.0.1" } } }
 
         AssertMql(
             """
-Missions.{ "$project" : { "_v" : { "$eq" : ["$Difficulty", "Unknown"] }, "_id" : 0 } }
+Missions.
 """);
     }
 #endif
@@ -5391,8 +5428,12 @@ Gears.{ "$sort" : { "_id.Nickname" : 1 } }, { "$limit" : 1 }, { "$project" : { "
 
     public override async Task Using_indexer_on_byte_array_and_string_in_projection(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Using_indexer_on_byte_array_and_string_in_projection(async), "Expression not supported");
+        await base.Using_indexer_on_byte_array_and_string_in_projection(async);
+
+        AssertMql(
+            """
+Squads.
+""");
     }
 
 #if EF8 || EF9 || (EF10 || EF11)
@@ -5492,26 +5533,127 @@ Gears.{ "$sort" : { "_id.SquadId" : 1, "_id.Nickname" : 1 } }, { "$lookup" : { "
 #endif
 
 #if (EF10 || EF11)
+    // The base tests sort by `Result.Nickname`, which several rows share (every gear that Marcus leads coalesces to Marcus), so the pairing of expected
+    // and actual rows depends on the order of the server. They are restated here with the whole row in the sort key.
     public override async Task Join_include_coalesce_simple(bool async)
     {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Join_include_coalesce_simple(async));
-    }
-#endif
+        await AssertQuery(
+            async,
+            ss => from g in ss.Set<Gear>().Include(x => x.Weapons)
+                  join o in ss.Set<Gear>() on g.LeaderNickname equals o.Nickname into grouping
+                  from o in grouping.DefaultIfEmpty()
+                  select new { Result = o ?? g, IsMarcus = g.Nickname == "Marcus" },
+            elementSorter: e => (e.Result.Nickname, e.IsMarcus),
+            elementAsserter: (e, a) =>
+            {
+                AssertEqual(e.IsMarcus, a.IsMarcus);
+                if (a.IsMarcus)
+                {
+                    AssertInclude(e.Result, a.Result, new ExpectedInclude<Gear>(x => x.Weapons));
+                }
+                else
+                {
+                    AssertEqual(e.Result, a.Result);
+                }
+            });
 
-#if (EF10 || EF11)
+        await AssertQuery(
+            async,
+            ss => from g in ss.Set<Gear>()
+                  join o in ss.Set<Gear>().Include(x => x.Weapons) on g.LeaderNickname equals o.Nickname into grouping
+                  from o in grouping.DefaultIfEmpty()
+                  select o ?? g,
+            elementAsserter: (e, a) => AssertInclude(e, a, new ExpectedInclude<Gear>(x => x.Weapons)));
+
+        await AssertQuery(
+            async,
+            ss => from g in ss.Set<Gear>().Include(x => x.Weapons)
+                  join o in ss.Set<Gear>().Include(x => x.Weapons) on g.LeaderNickname equals o.Nickname into grouping
+                  from o in grouping.DefaultIfEmpty()
+                  select o ?? g,
+            elementAsserter: (e, a) => AssertInclude(e, a, new ExpectedInclude<Gear>(x => x.Weapons)));
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
+""",
+            //
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "_lookup_Gear.FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "OwnerFullName" : { "$ne" : null } } }], "as" : "_lookup_Gear._lookup_Weapons" } }, { "$project" : { "_lookup_Gear" : "$_lookup_Gear", "_ctorArg1" : "$$ROOT", "_id" : 0 } }
+""",
+            //
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "_lookup_Gear.FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "OwnerFullName" : { "$ne" : null } } }], "as" : "_lookup_Gear._lookup_Weapons" } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }, { "$project" : { "_lookup_Gear" : "$_lookup_Gear", "_ctorArg1" : "$$ROOT", "_id" : 0 } }
+""");
+    }
+
     public override async Task Join_include_coalesce_nested(bool async)
     {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Join_include_coalesce_nested(async));
-    }
-#endif
+        await AssertQuery(
+            async,
+            ss => from g in ss.Set<Gear>().Include(x => x.Weapons)
+                  join o in ss.Set<Gear>() on g.LeaderNickname equals o.Nickname into grouping
+                  from o in grouping.DefaultIfEmpty()
+                  select new { One = 1, Result = o ?? g ?? o, IsMarcus = g.Nickname == "Marcus" },
+            elementSorter: e => (e.Result.Nickname, e.IsMarcus),
+            elementAsserter: (e, a) =>
+            {
+                AssertEqual(e.IsMarcus, a.IsMarcus);
+                if (a.IsMarcus)
+                {
+                    AssertInclude(e.Result, a.Result, new ExpectedInclude<Gear>(x => x.Weapons));
+                }
+                else
+                {
+                    AssertEqual(e.Result, a.Result);
+                }
+            });
 
-#if (EF10 || EF11)
+        await AssertQuery(
+            async,
+            ss => from g in ss.Set<Gear>()
+                  join o in ss.Set<Gear>().Include(x => x.Weapons) on g.LeaderNickname equals o.Nickname into grouping
+                  from o in grouping.DefaultIfEmpty()
+                  select new { One = 1, Two = o, Result = o ?? g ?? o },
+            elementSorter: e => (e.Result.Nickname, e.Two?.Nickname),
+            elementAsserter: (e, a) => AssertInclude(e.Result, a.Result, new ExpectedInclude<Gear>(x => x.Weapons)));
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
+""",
+            //
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "_lookup_Gear.FullName", "foreignField" : "OwnerFullName", "pipeline" : [{ "$match" : { "OwnerFullName" : { "$ne" : null } } }], "as" : "_lookup_Gear._lookup_Weapons" } }
+""");
+    }
+
     public override async Task Join_include_conditional(bool async)
     {
-        // Fails: InvalidOperationException from query execution or materialization EF-X604
-        await SpecFails.ThrowsAsync<global::System.InvalidOperationException>(() => base.Join_include_conditional(async));
+        await AssertQuery(
+            async,
+            ss => from g in ss.Set<Gear>().Include(x => x.Weapons)
+                  join o in ss.Set<Gear>() on g.LeaderNickname equals o.Nickname into grouping
+                  from o in grouping.DefaultIfEmpty()
+                  select new { Result = o != null ? o : g, IsMarcus = g.Nickname == "Marcus" },
+            elementSorter: e => (e.Result.Nickname, e.IsMarcus),
+            elementAsserter: (e, a) =>
+            {
+                AssertEqual(e.IsMarcus, a.IsMarcus);
+                if (a.IsMarcus)
+                {
+                    AssertInclude(e.Result, a.Result, new ExpectedInclude<Gear>(x => x.Weapons));
+                }
+                else
+                {
+                    AssertEqual(e.Result, a.Result);
+                }
+            });
+
+        AssertMql(
+            """
+Gears.{ "$lookup" : { "from" : "Gears", "localField" : "LeaderNickname", "foreignField" : "_id.Nickname", "as" : "_lookup_Gear" } }, { "$unwind" : { "path" : "$_lookup_Gear", "preserveNullAndEmptyArrays" : true } }, { "$lookup" : { "from" : "Weapons", "localField" : "FullName", "foreignField" : "OwnerFullName", "as" : "_lookup_Weapons" } }
+""");
     }
 #endif
 
@@ -5538,8 +5680,12 @@ LocustLeaders.{ "$lookup" : { "from" : "LocustHighCommands", "localField" : "Hig
 #if EF9 || (EF10 || EF11)
     public override async Task Non_string_concat_uses_appropriate_type_mapping(bool async)
     {
-        // Fails: Expression not supported by the driver LINQ translator EF-X527
-        await SpecFails.ThrowsAsync(() => base.Non_string_concat_uses_appropriate_type_mapping(async), "Expression not supported");
+        await base.Non_string_concat_uses_appropriate_type_mapping(async);
+
+        AssertMql(
+            """
+Missions.
+""");
     }
 #endif
 
