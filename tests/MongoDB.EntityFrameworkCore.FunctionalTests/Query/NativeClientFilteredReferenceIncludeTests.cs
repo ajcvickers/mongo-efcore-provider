@@ -297,6 +297,45 @@ public class NativeClientFilteredReferenceIncludeTests(TemporaryDatabaseFixture 
         }
     }
 
+    /// <summary>
+    /// Paging on both sides of a join of the query, and then the join of the Include. The first page has the articles 1 to 6, of which 3 and 5 have no
+    /// category. The second page is over 1, 2, 4 and 6, and the author of article 4 is missing.
+    /// </summary>
+    [Theory]
+    [InlineData("First", 2)]
+    [InlineData("FirstOrDefault of a page of one dropped document", null)]
+    [InlineData("Last", 2)]
+    [InlineData("LastOrDefault of a page of one dropped document", null)]
+    [InlineData("Single", 2)]
+    public void A_reducer_looks_past_dropped_documents_of_a_page_on_both_sides_of_a_join(string name, int? expected)
+    {
+        var suffix = Seed();
+        foreach (var mode in new[] { MongoQueryProvider.NativeOnly, MongoQueryProvider.Native })
+        {
+            using var db = Db(mode, suffix);
+            var joined = db.Articles.AsNoTracking().OrderBy(a => a.Id).Take(6)
+                .Join(db.Set<Category>(), a => a.CategoryId, c => c.Id, (a, c) => a);
+
+            var article = name switch
+            {
+                "First" => joined.OrderByDescending(a => a.Id).Skip(1).Take(2).Include(a => a.Author).First(),
+                "FirstOrDefault of a page of one dropped document"
+                    => joined.OrderByDescending(a => a.Id).Skip(1).Take(1).Include(a => a.Author).FirstOrDefault(),
+                "Last" => joined.OrderBy(a => a.Id).Skip(1).Take(2).Include(a => a.Author).Last(),
+                "LastOrDefault of a page of one dropped document"
+                    => joined.OrderBy(a => a.Id).Skip(2).Take(1).Include(a => a.Author).LastOrDefault(),
+                "Single" => joined.OrderBy(a => a.Id).Skip(1).Take(2).Include(a => a.Author).Single(),
+                _ => throw new ArgumentOutOfRangeException(nameof(name))
+            };
+
+            Assert.Equal(expected, article?.Id);
+            if (article != null)
+            {
+                Assert.NotNull(article.Author);
+            }
+        }
+    }
+
     [Fact]
     public void Single_still_finds_a_second_document()
     {
